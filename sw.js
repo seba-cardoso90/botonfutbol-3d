@@ -1,0 +1,60 @@
+const CACHE_NAME = "botonfutbol-3d-v1.1.2";
+const CORE_ASSETS = [
+  "./",
+  "./index.html",
+  "./style.css?v=1.1.0",
+  "./manifest.json",
+  "./data/clubs.json",
+  "./i18n.js?v=1.1.0",
+  "./sound.js?v=1.1.0",
+  "./standalone_adapter.js?v=1.1.0",
+  "./game/vendor/three.min.js?v=1.1.0",
+  "./game/attributes.js?v=1.1.2",
+  "./game/physics.js?v=1.1.0",
+  "./game/rules.js?v=1.1.2",
+  "./game/ai.js?v=1.1.0",
+  "./game/replays.js?v=1.1.0",
+  "./game/championship.js?v=1.1.0",
+  "./game/renderer.js?v=1.1.0",
+  "./game/renderer3d.js?v=1.1.1",
+  "./game/game_ui.js?v=1.1.0",
+  "./icons/icon.svg",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      const netFetch = fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || netFetch;
+    })
+  );
+});

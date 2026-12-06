@@ -1,0 +1,1265 @@
+/**
+ * BotonGame - Renderizador 3D Real con Three.js (WebGL)
+ * Permite apreciar en 3D real:
+ * - Las diferentes alturas y diámetros físicos de cada botón (cilindros con brillo de resina)
+ * - Las fotos reales recortadas de los botones físicos (Mostar Velez) o materiales variados por botón
+ * - El vuelo parabólico 3D de la pelota-botón sobre barreras, golero y travesaño
+ * - El rodado sobre el borde (pelota inclinada 90° girando de canto)
+ * - Dos cámaras 3D suaves: "3D Mesa" (inclinada general) y "3D Púa" (agachado detrás del botón)
+ */
+window.BotonGame = window.BotonGame || {};
+
+(function (BG) {
+  "use strict";
+
+  const C = BG.Physics.CONST;
+  const hypot = BG.Physics.hypot;
+
+  let renderer = null;
+  let scene = null;
+  let camera = null;
+  let hostCanvas = null;
+
+  const buttonMeshes = new Map(); // id -> { group, capMesh, sideMesh, ringMesh, cardMesh, skinKey, heightVisual }
+  let ballGroup = null;
+  let ballDisc = null;
+  let ballShadow = null;
+  let ballHalo = null;
+  let aimGroup = null;
+  let aimLine = null;
+  let aimCone = null;
+  let aimRing = null;
+  let zoneOverlayMesh = null;
+  let zoneOverlayCanvas = null;
+  let zoneOverlayTex = null;
+  let benchGroup = null;
+  let lastBenchKey = "";
+  let lastZoneKey = "";
+  let lastCanvasW = 0;
+  let lastCanvasH = 0;
+  let cachedFitAspectKey = -1;
+  let cachedFitCamera = null;
+  let camTransitionActive = false;
+
+  const camPosCurrent = new THREE.Vector3(0, 195, 130);
+  const camTargetCurrent = new THREE.Vector3(0, 0, 5.5);
+  const _tmpDesiredPos = new THREE.Vector3();
+  const _tmpDesiredTarget = new THREE.Vector3();
+  const _tmpAimColor = new THREE.Color();
+  const _tmpHitVec = new THREE.Vector3();
+  const _tmpNdc = { x: 0, y: 0 };
+  const _aliveIdsSet = new Set();
+  const raycaster = typeof THREE !== "undefined" ? new THREE.Raycaster() : null;
+  const pitchPlane = typeof THREE !== "undefined" ? new THREE.Plane(new THREE.Vector3(0, 1, 0), 0) : null;
+
+  let sharedCardGeo = null;
+  let sharedCardMat = null;
+  let layoutDirty = true;
+  let lastShellFs = false;
+  let lastLayoutCheckTs = 0;
+  let shellResizeObs = null;
+  let lastBallShadowKey = "";
+  let cachedViewport = null;
+
+  const ZONE_OVERLAY_PHASES = new Set([
+    "PENALTY_SHOOTER_PLACE",
+    "PENALTY_GK_PLACE",
+    "PENALTY_ATT_PLACE",
+    "SHOOTOUT_SHOOTER_PLACE",
+    "SHOOTOUT_GK_PLACE",
+    "CORNER_ATT_PLACE",
+    "CORNER_DEF_PLACE",
+    "GOAL_KICK_DEF_PLACE",
+    "GOAL_KICK_OPP_PLACE",
+    "FK_OWN_SELECT",
+    "FK_OWN_DEF_ONE",
+    "CORNER_PICK_TAKER",
+    "THROW_IN_PICK",
+    "FK_RIVAL_SHOOTER",
+    "KICKOFF_PICK_TAKER",
+  ]);
+
+  const imgCache = new Map();
+  const texRevision = { v: 0 };
+
+  function loadImageCached(url) {
+    if (!url) return null;
+    if (imgCache.has(url)) {
+      const e = imgCache.get(url);
+      return e.loaded ? e.img : null;
+    }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const entry = { img, loaded: false };
+    imgCache.set(url, entry);
+    img.onload = () => {
+      entry.loaded = true;
+      texRevision.v++;
+    };
+    img.src = url;
+    return null;
+  }
+
+  function worldTo3D(wx, wy) {
+    return { x: wx - C.CENTER_X, z: wy - C.CENTER_Y };
+  }
+
+  function isAvailable() {
+    return typeof window.THREE !== "undefined";
+  }
+
+  function buildPitchTexture() {
+    const cv = document.createElement("canvas");
+    cv.width = 2048;
+    cv.height = 1280;
+    const ctx = cv.getContext("2d");
+
+    const totalW = C.PITCH_W + C.MARGIN_X * 2;
+    const totalH = C.PITCH_H + C.MARGIN_Y * 2;
+    const sx = cv.width / totalW;
+    const sy = cv.height / totalH;
+    const ox = C.MARGIN_X * sx;
+    const oy = C.MARGIN_Y * sy;
+    const pw = C.PITCH_W * sx;
+    const ph = C.PITCH_H * sy;
+
+    // Fondo azul marino exterior
+    ctx.fillStyle = "#12264d";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    // Tablero verde barnizado con gradiente y vetas sutiles
+    const padX = 7.2 * sx;
+    const padY = 6.0 * sy;
+    const grad = ctx.createRadialGradient(cv.width * 0.5, cv.height * 0.5, pw * 0.06, cv.width * 0.5, cv.height * 0.5, pw * 0.72);
+    grad.addColorStop(0, "#258749");
+    grad.addColorStop(0.55, "#1c6d39");
+    grad.addColorStop(1, "#134e28");
+    ctx.fillStyle = grad;
+    ctx.fillRect(ox - padX, oy - padY, pw + padX * 2, ph + padY * 2);
+
+    ctx.fillStyle = "rgba(255,255,255,0.028)";
+    const sw = pw / 10;
+    for (let i = 0; i < 10; i += 2) {
+      ctx.fillRect(ox + i * sw, oy, sw, ph);
+    }
+
+    // Líneas blancas del campo
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.92)";
+    ctx.lineWidth = 4.2;
+    ctx.strokeRect(ox, oy, pw, ph);
+
+    ctx.beginPath();
+    ctx.moveTo(ox + C.CENTER_X * sx, oy);
+    ctx.lineTo(ox + C.CENTER_X * sx, oy + ph);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(ox + C.CENTER_X * sx, oy + C.CENTER_Y * sy, C.CENTER_R * sx, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath();
+    ctx.arc(ox + C.CENTER_X * sx, oy + C.CENTER_Y * sy, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Áreas grandes y chicas
+    ctx.strokeRect(ox, oy + C.PEN_Y1 * sy, C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
+    ctx.strokeRect(ox + (C.PITCH_W - C.PEN_W) * sx, oy + C.PEN_Y1 * sy, C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
+    ctx.strokeRect(ox, oy + C.GOAL_AREA_Y1 * sy, C.GOAL_AREA_W * sx, (C.GOAL_AREA_Y2 - C.GOAL_AREA_Y1) * sy);
+    ctx.strokeRect(ox + (C.PITCH_W - C.GOAL_AREA_W) * sx, oy + C.GOAL_AREA_Y1 * sy, C.GOAL_AREA_W * sx, (C.GOAL_AREA_Y2 - C.GOAL_AREA_Y1) * sy);
+
+    // Puntos de penal y medialunas
+    const pL = ox + 19 * sx;
+    const pR = ox + (C.PITCH_W - 19) * sx;
+    const midY = oy + C.CENTER_Y * sy;
+    ctx.beginPath(); ctx.arc(pL, midY, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(pR, midY, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(pL, midY, 12.2 * sx, -0.74, 0.74); ctx.stroke();
+    ctx.beginPath(); ctx.arc(pR, midY, 12.2 * sx, Math.PI - 0.74, Math.PI + 0.74); ctx.stroke();
+
+    // Arcos de córner
+    const cr = 2.6 * sx;
+    ctx.beginPath(); ctx.arc(ox, oy, cr, 0, Math.PI * 0.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ox + pw, oy, cr, Math.PI * 0.5, Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ox, oy + ph, cr, -Math.PI * 0.5, 0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ox + pw, oy + ph, cr, Math.PI, Math.PI * 1.5); ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  function buildGoal3D(side) {
+    const g = new THREE.Group();
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.1 });
+    const netMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      roughness: 0.8,
+    });
+
+    const H = C.GOAL_CROSSBAR_Z;
+    const W = C.GOAL_W;
+    const D = C.GOAL_DEPTH;
+    const R = C.POST_R;
+    const lineX = side === -1 ? -C.CENTER_X : C.CENTER_X;
+    const backX = side === -1 ? lineX - D : lineX + D;
+    const z1 = C.GOAL_Y1 - C.CENTER_Y;
+    const z2 = C.GOAL_Y2 - C.CENTER_Y;
+
+    // 2 postes verticales
+    const postGeo = new THREE.CylinderGeometry(R, R, H, 16);
+    const p1 = new THREE.Mesh(postGeo, postMat);
+    p1.position.set(lineX, H / 2, z1);
+    p1.castShadow = true;
+    const p2 = new THREE.Mesh(postGeo, postMat);
+    p2.position.set(lineX, H / 2, z2);
+    p2.castShadow = true;
+
+    // Travesaño horizontal
+    const barGeo = new THREE.CylinderGeometry(R, R, W + R * 2, 16);
+    const bar = new THREE.Mesh(barGeo, postMat);
+    bar.rotation.x = Math.PI / 2;
+    bar.position.set(lineX, H, 0);
+    bar.castShadow = true;
+
+    // Barras traseras (suelo y soporte inclinado como los arcos de las fotos)
+    const sideBarGeo = new THREE.CylinderGeometry(R * 0.72, R * 0.72, D, 12);
+    const sb1 = new THREE.Mesh(sideBarGeo, postMat);
+    sb1.rotation.z = Math.PI / 2;
+    sb1.position.set((lineX + backX) / 2, R, z1);
+    const sb2 = new THREE.Mesh(sideBarGeo, postMat);
+    sb2.rotation.z = Math.PI / 2;
+    sb2.position.set((lineX + backX) / 2, R, z2);
+
+    const backBar = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.72, R * 0.72, W, 12), postMat);
+    backBar.rotation.x = Math.PI / 2;
+    backBar.position.set(backX, R, 0);
+
+    // Soportes diagonales desde travesaño al fondo
+    const diagLen = Math.sqrt(D * D + (H - R) * (H - R));
+    const diagAng = Math.atan2(D, H - R) * (side === -1 ? 1 : -1);
+    const dGeo = new THREE.CylinderGeometry(R * 0.65, R * 0.65, diagLen, 12);
+    const d1 = new THREE.Mesh(dGeo, postMat);
+    d1.position.set((lineX + backX) / 2, (H + R) / 2, z1);
+    d1.rotation.z = diagAng;
+    const d2 = new THREE.Mesh(dGeo, postMat);
+    d2.position.set((lineX + backX) / 2, (H + R) / 2, z2);
+    d2.rotation.z = diagAng;
+
+    // Redes laterales y trasera inclinada
+    const backNet = new THREE.Mesh(new THREE.PlaneGeometry(W, diagLen), netMat);
+    backNet.position.set((lineX + backX) / 2, (H + R) / 2, 0);
+    backNet.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+    backNet.rotation.x = (side === -1 ? -1 : 1) * (Math.PI / 2 - Math.atan2(H - R, D));
+
+    const sideNetShape = new THREE.Shape();
+    sideNetShape.moveTo(0, 0);
+    sideNetShape.lineTo(D, 0);
+    sideNetShape.lineTo(0, H);
+    sideNetShape.closePath();
+    const sideNetGeo = new THREE.ShapeGeometry(sideNetShape);
+    const sn1 = new THREE.Mesh(sideNetGeo, netMat);
+    sn1.position.set(lineX, 0, z1);
+    if (side === -1) sn1.rotation.y = Math.PI;
+    const sn2 = new THREE.Mesh(sideNetGeo, netMat);
+    sn2.position.set(lineX, 0, z2);
+    if (side === -1) sn2.rotation.y = Math.PI;
+
+    g.add(p1, p2, bar, sb1, sb2, backBar, d1, d2, backNet, sn1, sn2);
+    return g;
+  }
+
+  /**
+   * Genera una textura 256x256 para la tapa superior de cada botón
+   * (usa foto física real si existe, o material único procedural + escudo/dorsal, o retrato del jugador).
+   */
+  function buildButtonTopCanvasTexture(btn, team, skinMode, texSize) {
+    const sz = texSize || 256;
+    const cv = document.createElement("canvas");
+    cv.width = sz;
+    cv.height = sz;
+    const ctx = cv.getContext("2d");
+    if (sz !== 256) ctx.scale(sz / 256, sz / 256);
+    const cx = 128;
+    const cy = 128;
+    const r = 124;
+
+    const realBtnImg = btn.buttonTexture ? loadImageCached(btn.buttonTexture) : null;
+    const portraitImg = btn.foto ? loadImageCached(btn.foto) : null;
+    const badgeImg = team.badge ? loadImageCached(team.badge) : null;
+    const pal = team.palette;
+
+    if (skinMode === "physical" && realBtnImg) {
+      // Textura REAL recortada del botón físico + aro exterior del color del equipo para identificación instantánea
+      ctx.fillStyle = pal.primary;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+      const photoR = r * 0.85;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, photoR, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(realBtnImg, cx - photoR, cy - photoR, photoR * 2, photoR * 2);
+      ctx.restore();
+
+      // Aro fino interior blanco/claro que separa el borde del club de la foto real
+      ctx.strokeStyle = btn.isGK ? "#facc15" : pal.secondary;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, photoR, 0, Math.PI * 2); ctx.stroke();
+    } else if (skinMode === "portrait" && portraitImg) {
+      // Vista retrato del jugador con marco uniforme del equipo
+      const grad = ctx.createRadialGradient(cx - 35, cy - 35, 10, cx, cy, r);
+      grad.addColorStop(0, pal.accent);
+      grad.addColorStop(1, pal.primary);
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(portraitImg, cx - r * 0.78, cy - r * 0.78, r * 1.56, r * 1.56);
+      ctx.restore();
+
+      if (btn.isGK) {
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Pastilla dorsal
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath(); ctx.roundRect(cx - 34, cy + 52, 68, 36, 10); ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 28px Outfit, Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(btn.number || "?", cx, cy + 71);
+    } else {
+      // Botón físico uniforme del equipo (color único por club para lectura instantánea en el campo)
+      const grad = ctx.createRadialGradient(cx - 38, cy - 38, 12, cx, cy, r);
+      grad.addColorStop(0, pal.accent);
+      grad.addColorStop(0.62, pal.primary);
+      grad.addColorStop(1, pal.dark || "#0f172a");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+      // Anillo exterior limpio de resina (dorado para el golero, color secundario para el resto)
+      ctx.strokeStyle = btn.isGK ? "#facc15" : pal.secondary;
+      ctx.lineWidth = btn.isGK ? 12 : 8;
+      ctx.beginPath(); ctx.arc(cx, cy, r - 6, 0, Math.PI * 2); ctx.stroke();
+
+      // Etiqueta blanca clásica pegada (como en botones reales)
+      ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+      ctx.beginPath(); ctx.roundRect(cx - 72, cy - 46, 144, 34, 6); ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "800 20px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText((btn.shortName || "").slice(0, 11), cx, cy - 29);
+
+      if (badgeImg) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy + 34, 38, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.clip();
+        ctx.drawImage(badgeImg, cx - 32, cy + 2, 64, 64);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.beginPath(); ctx.roundRect(cx - 28, cy + 16, 56, 36, 8); ctx.fill();
+      ctx.fillStyle = btn.isGK ? "#fde047" : "#f8fafc";
+      ctx.font = "900 28px Outfit, Inter, sans-serif";
+      ctx.fillText(btn.number || "?", cx, cy + 35);
+    }
+
+    // Brillo suave superior de resina
+    const gloss = ctx.createLinearGradient(0, 0, 0, 160);
+    gloss.addColorStop(0, "rgba(255,255,255,0.22)");
+    gloss.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gloss;
+    ctx.beginPath(); ctx.arc(cx, cy, r - 2, 0, Math.PI * 2); ctx.fill();
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function ensureScene(canvas) {
+    if (!isAvailable()) return false;
+    if (renderer && hostCanvas === canvas) return true;
+
+    hostCanvas = canvas;
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "default" });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+
+    sharedCardGeo = new THREE.BoxGeometry(1.1, 1.5, 0.15);
+    sharedCardMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+    if (typeof ResizeObserver !== "undefined" && canvas.parentElement) {
+      if (shellResizeObs) shellResizeObs.disconnect();
+      shellResizeObs = new ResizeObserver(() => { layoutDirty = true; });
+      shellResizeObs.observe(canvas.parentElement);
+    }
+    layoutDirty = true;
+    cachedViewport = {
+      toWorldX: (clientX, clientY) => raycastToWorld(canvas, clientX, clientY).wx,
+      toWorldY: (clientY, clientX) => raycastToWorld(canvas, clientX, clientY).wy,
+      raycast: (clientX, clientY) => raycastToWorld(canvas, clientX, clientY),
+    };
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1325);
+
+    camera = new THREE.PerspectiveCamera(36, 16 / 10, 1, 700);
+    camera.position.copy(camPosCurrent);
+    camera.lookAt(camTargetCurrent);
+
+    // Iluminación cálida realista de salón/mesa
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.72);
+    scene.add(hemi);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.92);
+    dirLight.position.set(35, 130, 55);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.left = -110;
+    dirLight.shadow.camera.right = 110;
+    dirLight.shadow.camera.top = 75;
+    dirLight.shadow.camera.bottom = -75;
+    dirLight.shadow.camera.near = 20;
+    dirLight.shadow.camera.far = 260;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.25);
+    fillLight.position.set(-60, 70, -60);
+    scene.add(fillLight);
+
+    // Mesa + superficie de juego
+    const totalW = C.PITCH_W + C.MARGIN_X * 2;
+    const totalH = C.PITCH_H + C.MARGIN_Y * 2;
+    const tableGeo = new THREE.BoxGeometry(totalW, 4, totalH);
+    const pitchTex = buildPitchTexture();
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0x0f1f40, roughness: 0.55 });
+    const topMat = new THREE.MeshStandardMaterial({ map: pitchTex, roughness: 0.34, metalness: 0.05 });
+    const tableMesh = new THREE.Mesh(tableGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+    tableMesh.position.y = -2;
+    tableMesh.receiveShadow = true;
+    scene.add(tableMesh);
+
+    // Overlay dinámico para zonas (4 dedos, área córner, pasillo penal)
+    zoneOverlayCanvas = document.createElement("canvas");
+    zoneOverlayCanvas.width = 1024;
+    zoneOverlayCanvas.height = 640;
+    zoneOverlayTex = new THREE.CanvasTexture(zoneOverlayCanvas);
+    zoneOverlayMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(totalW, totalH),
+      new THREE.MeshBasicMaterial({ map: zoneOverlayTex, transparent: true, depthWrite: false })
+    );
+    zoneOverlayMesh.rotation.x = -Math.PI / 2;
+    zoneOverlayMesh.position.y = 0.06;
+    scene.add(zoneOverlayMesh);
+
+    // Arcos 3D
+    scene.add(buildGoal3D(-1));
+    scene.add(buildGoal3D(1));
+
+    // Pelota-botón 3D lenticular
+    ballGroup = new THREE.Group();
+    const discGeo = new THREE.CylinderGeometry(C.BALL_R * 0.94, C.BALL_R, 0.44, 28);
+    const discMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.05 });
+    ballDisc = new THREE.Mesh(discGeo, discMat);
+    ballDisc.castShadow = true;
+    const coreMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(C.BALL_R * 0.36, C.BALL_R * 0.36, 0.47, 16),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+    );
+    ballDisc.add(coreMesh);
+    ballGroup.add(ballDisc);
+    scene.add(ballGroup);
+
+    ballShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(C.BALL_R * 1.05, 20),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false })
+    );
+    ballShadow.rotation.x = -Math.PI / 2;
+    ballShadow.position.y = 0.04;
+    scene.add(ballShadow);
+
+    // Aro sutil en el césped alrededor de la pelota para distinguirla al instante en vista 3D Púa
+    ballHalo = new THREE.Mesh(
+      new THREE.RingGeometry(C.BALL_R * 1.35, C.BALL_R * 2.15, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false })
+    );
+    ballHalo.rotation.x = -Math.PI / 2;
+    ballHalo.position.y = 0.07;
+    ballHalo.visible = false;
+    scene.add(ballHalo);
+
+    // Grupo de puntería 3D a RAS DE PISO (sale desde la base del botón sin paralaje vertical)
+    aimGroup = new THREE.Group();
+    const shaftGeo = new THREE.BoxGeometry(1, 0.14, 0.52);
+    aimLine = new THREE.Mesh(shaftGeo, new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.92 }));
+    aimCone = new THREE.Mesh(new THREE.ConeGeometry(1.18, 3.0, 16), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    aimCone.rotation.z = -Math.PI / 2;
+    aimRing = new THREE.Mesh(
+      new THREE.RingGeometry(1, 1.45, 36),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    aimRing.rotation.x = -Math.PI / 2;
+    aimRing.position.y = 0.15;
+    aimGroup.add(aimLine, aimCone, aimRing);
+    aimGroup.visible = false;
+    scene.add(aimGroup);
+
+    return true;
+  }
+
+  function syncButtonMeshes(st) {
+    _aliveIdsSet.clear();
+    let shadowDirty = false;
+    const skinKey = `${st.buttonSkin}:${texRevision.v}`;
+    for (let i = 0; i < st.buttons.length; i++) {
+      const btn = st.buttons[i];
+      _aliveIdsSet.add(btn.id);
+      const team = st.teams[btn.team];
+      let rec = buttonMeshes.get(btn.id);
+
+      if (!rec) {
+        shadowDirty = true;
+        // Altura 3D real escalada sutilmente (x2.1) para que se aprecien a simple vista botones bajos vs altos/cúpula
+        const hVis = Math.max(0.85, btn.phys.heightZ * 2.15);
+        const r = btn.r;
+        const group = new THREE.Group();
+
+        const sideGeo = new THREE.CylinderGeometry(r * 0.90, r, hVis, 36, 1, false);
+        const sideMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(team.palette.primary),
+          roughness: 0.28,
+          metalness: 0.08,
+        });
+        const sideMesh = new THREE.Mesh(sideGeo, sideMat);
+        sideMesh.position.y = hVis / 2;
+        sideMesh.castShadow = true;
+        sideMesh.receiveShadow = true;
+
+        // Aro permanente del color del equipo en la base del botón (distinción instantánea entre clubes)
+        const teamRingMesh = new THREE.Mesh(
+          new THREE.RingGeometry(r * 0.96, r + 0.56, 36),
+          new THREE.MeshBasicMaterial({
+            color: new THREE.Color(team.palette.accent || team.palette.primary),
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.88,
+          })
+        );
+        teamRingMesh.rotation.x = -Math.PI / 2;
+        teamRingMesh.position.y = 0.06;
+
+        const capTex = buildButtonTopCanvasTexture(btn, team, st.buttonSkin, 256);
+        const capMesh = new THREE.Mesh(
+          new THREE.CircleGeometry(r * 0.90, 36),
+          new THREE.MeshStandardMaterial({ map: capTex, roughness: 0.26, metalness: 0.04 })
+        );
+        capMesh.rotation.x = -Math.PI / 2;
+        capMesh.position.y = hVis + 0.02;
+
+        const ringMesh = new THREE.Mesh(
+          new THREE.RingGeometry(r + 0.62, r + 1.25, 36),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+        );
+        ringMesh.rotation.x = -Math.PI / 2;
+        ringMesh.position.y = 0.09;
+        ringMesh.visible = false;
+
+        // Pequeña tarjeta amarilla flotante si tiene amonestación (geometría y material compartidos)
+        const cardMesh = new THREE.Mesh(sharedCardGeo, sharedCardMat);
+        cardMesh.position.set(r * 0.72, hVis + 1.1, -r * 0.55);
+        cardMesh.visible = false;
+
+        group.add(sideMesh, teamRingMesh, capMesh, ringMesh, cardMesh);
+        scene.add(group);
+        rec = { group, capMesh, sideMesh, teamRingMesh, ringMesh, cardMesh, skinKey, heightVisual: hVis };
+        buttonMeshes.set(btn.id, rec);
+      } else if (rec.skinKey !== skinKey) {
+        const newTex = buildButtonTopCanvasTexture(btn, team, st.buttonSkin, 256);
+        if (rec.capMesh.material.map) rec.capMesh.material.map.dispose();
+        rec.capMesh.material.map = newTex;
+        rec.capMesh.material.needsUpdate = true;
+        rec.skinKey = skinKey;
+      }
+
+      const wantVisible = !btn.expelled;
+      if (rec.group.visible !== wantVisible) {
+        rec.group.visible = wantVisible;
+        shadowDirty = true;
+      }
+      if (wantVisible) {
+        const px = btn.x - C.CENTER_X;
+        const pz = btn.y - C.CENTER_Y;
+        if (Math.abs(rec.group.position.x - px) > 0.005 || Math.abs(rec.group.position.z - pz) > 0.005) {
+          rec.group.position.set(px, 0, pz);
+          shadowDirty = true;
+        }
+
+        const isSel = st.selectedButtonId === btn.id;
+        const isLocked = !st.forcedShooterId && st.throwInLockedBtnId[btn.team] === btn.id && st.currentTurn === btn.team && st.phase === "PLAYING";
+        const isDrag = BG.Renderer.canDragInCurrentPhase(st, btn);
+        rec.ringMesh.visible = isSel || isLocked || isDrag;
+        if (isSel) rec.ringMesh.material.color.setHex(0xfacc15);
+        else if (isLocked) rec.ringMesh.material.color.setHex(0xef4444);
+        else if (isDrag) rec.ringMesh.material.color.setHex(0x38bdf8);
+
+        rec.cardMesh.visible = btn.yellowCards > 0;
+      }
+    }
+
+    // Limpiar y liberar memoria GPU de botones sobrantes si se inició un partido nuevo o hubo cambio
+    for (const [id, rec] of buttonMeshes.entries()) {
+      if (!_aliveIdsSet.has(id)) {
+        scene.remove(rec.group);
+        disposeGroup3D(rec.group);
+        buttonMeshes.delete(id);
+        shadowDirty = true;
+      }
+    }
+    return shadowDirty;
+  }
+
+  function buildBenchSignTexture(team, benchCount) {
+    const cv = document.createElement("canvas");
+    cv.width = 512;
+    cv.height = 64;
+    const ctx = cv.getContext("2d");
+    const pal = team.palette || { primary: "#38bdf8", accent: "#7dd3fc", secondary: "#f8fafc" };
+
+    // Fondo oscuro metálico del cartel del banco
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    // Franja superior e inferior con el color del equipo
+    ctx.fillStyle = pal.primary;
+    ctx.fillRect(0, 0, cv.width, 7);
+    ctx.fillRect(0, cv.height - 5, cv.width, 5);
+
+    // Pastilla lateral de color
+    ctx.fillStyle = pal.primary;
+    ctx.fillRect(10, 14, 10, 36);
+
+    // Nombre del club + cantidad de suplentes
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 24px Outfit, Inter, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    const teamLabel = String(team.name || "Equipo").slice(0, 18).toUpperCase();
+    ctx.fillText(teamLabel, 30, 33);
+
+    // Insignia derecha: SUPLENTES y cambios usados
+    const used = team.subsUsed || 0;
+    const maxS = team.maxSubs || 5;
+    const rightTxt = `BANCO (${benchCount}) • ${used}/${maxS} CAMBIOS`;
+    ctx.fillStyle = pal.accent || "#7dd3fc";
+    ctx.font = "700 17px Inter, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(rightTxt, cv.width - 14, 34);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 2;
+    return tex;
+  }
+
+  function disposeGroup3D(grp) {
+    if (!grp) return;
+    grp.traverse((obj) => {
+      if (obj.geometry && obj.geometry !== sharedCardGeo) obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (m === sharedCardMat) return;
+          if (m.map) m.map.dispose();
+          m.dispose();
+        });
+      }
+    });
+  }
+
+  /**
+   * Dibuja los 2 bancos de suplentes 3D detrás de la banda superior de la mesa,
+   * con los botones reales/ficticios esperando entrar (se actualiza solo cuando hay un cambio o cambia el lado/aspecto).
+   */
+  function syncBench3D(st) {
+    if (!scene || !st || !Array.isArray(st.teams) || st.teams.length < 2) return;
+    const keyParts = [
+      st.buttonSkin,
+      texRevision.v,
+      st.teamSides[0],
+      st.teamSides[1],
+      ...st.teams.map((t) => `${t.name}:${t.subsUsed || 0}:${(t.bench || []).map((p) => p.playerKey || p.name).join(",")}`),
+    ];
+    const benchKey = keyParts.join("|");
+    if (benchKey === lastBenchKey && benchGroup) return;
+    lastBenchKey = benchKey;
+
+    if (benchGroup) {
+      scene.remove(benchGroup);
+      disposeGroup3D(benchGroup);
+      benchGroup = null;
+    }
+
+    benchGroup = new THREE.Group();
+    const halfH = C.PITCH_H * 0.5 + C.MARGIN_Y;
+    const benchW = 74;
+    const benchD = 10.0;
+    const benchZ = -halfH - 1.8 - benchD * 0.5; // Justo arriba del borde superior de la mesa
+
+    st.teams.forEach((team, tIdx) => {
+      const side = st.teamSides[tIdx]; // -1 izquierda, +1 derecha
+      const centerX = side === -1 ? -44 : 44;
+      const pal = team.palette || { primary: "#38bdf8", accent: "#7dd3fc" };
+      const subs = Array.isArray(team.bench) ? team.bench : [];
+
+      const dugout = new THREE.Group();
+      dugout.position.set(centerX, 0, benchZ);
+
+      // 1. Plataforma del banco
+      const baseMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(benchW, 1.8, benchD),
+        new THREE.MeshStandardMaterial({ color: 0x162238, roughness: 0.6, metalness: 0.12 })
+      );
+      baseMesh.position.y = -1.1;
+      baseMesh.receiveShadow = true;
+      dugout.add(baseMesh);
+
+      // 2. Borde frontal iluminado con el color del equipo
+      const trimMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.primary), roughness: 0.35, metalness: 0.15 });
+      const trimMesh = new THREE.Mesh(new THREE.BoxGeometry(benchW, 0.5, 0.75), trimMat);
+      trimMesh.position.set(0, -0.05, benchD * 0.5 - 0.35);
+      dugout.add(trimMesh);
+
+      // 3. Respaldo y cartel superior del club
+      const backMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(benchW, 4.4, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.15 })
+      );
+      backMesh.position.set(0, 2.0, -benchD * 0.5 + 0.35);
+      dugout.add(backMesh);
+
+      const signTex = buildBenchSignTexture(team, subs.length);
+      const signMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(benchW - 1.2, 2.9),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      signMesh.position.set(0, 2.55, -benchD * 0.5 + 0.72);
+      dugout.add(signMesh);
+
+      // 4. Techito liviano translúcido estilo estadio + postes laterales
+      const roofMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(benchW, 0.2, 3.6),
+        new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.18 })
+      );
+      roofMesh.position.set(0, 4.25, -benchD * 0.5 + 1.9);
+      roofMesh.rotation.x = 0.14;
+      dugout.add(roofMesh);
+
+      [-benchW * 0.48, 0, benchW * 0.48].forEach((px) => {
+        const post = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, 4.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.55 })
+        );
+        post.position.set(px, 2.0, -benchD * 0.5 + 0.75);
+        dugout.add(post);
+      });
+
+      // 5. Botones suplentes sentados en fila ordenados (se actualizan en vivo al hacer cambios)
+      const visibleSubs = subs.slice(0, 12);
+      const count = visibleSubs.length;
+      if (count > 0) {
+        const usableW = benchW - 6.5;
+        const step = count > 1 ? Math.min(6.4, usableW / (count - 1)) : 0;
+        const startX = -((count - 1) * step) * 0.5;
+        const scaleFit = count > 10 ? 0.76 : count > 8 ? 0.84 : 0.90;
+
+        visibleSubs.forEach((sub, idx) => {
+          const r = (sub.phys ? sub.phys.radius : 2.1) * scaleFit;
+          const hVis = Math.max(0.75, (sub.phys ? sub.phys.heightZ : 0.95) * 1.95 * scaleFit);
+          const bx = startX + idx * step;
+          const bz = 1.25;
+
+          const subGrp = new THREE.Group();
+          subGrp.position.set(bx, -0.2, bz);
+
+          const sideMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(r * 0.90, r, hVis, 18, 1, false),
+            new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.primary), roughness: 0.3, metalness: 0.08 })
+          );
+          sideMesh.position.y = hVis * 0.5;
+          subGrp.add(sideMesh);
+
+          const capTex = buildButtonTopCanvasTexture(sub, team, st.buttonSkin, 128);
+          const capMesh = new THREE.Mesh(
+            new THREE.CircleGeometry(r * 0.90, 18),
+            new THREE.MeshStandardMaterial({ map: capTex, roughness: 0.28, metalness: 0.05 })
+          );
+          capMesh.rotation.x = -Math.PI / 2;
+          capMesh.position.y = hVis + 0.02;
+          subGrp.add(capMesh);
+
+          dugout.add(subGrp);
+        });
+      }
+
+      benchGroup.add(dugout);
+    });
+
+    scene.add(benchGroup);
+  }
+
+  function updateZoneOverlay3D(st) {
+    if (!zoneOverlayCanvas || !zoneOverlayTex || !zoneOverlayMesh) return;
+    if (!ZONE_OVERLAY_PHASES.has(st.phase)) {
+      zoneOverlayMesh.visible = false;
+      lastZoneKey = "NONE";
+      return;
+    }
+    zoneOverlayMesh.visible = true;
+    const sc = st.setupContext;
+    const zoneKey = `${st.phase}|${sc ? sc.defSide : ""}|${sc ? sc.allowAttackersInBox : ""}|${Math.round(st.ball.x * 2)}|${Math.round(st.ball.y * 2)}`;
+    if (zoneKey === lastZoneKey) return; // Evitar subir textura 1024x640 a la GPU cuando no cambió nada
+    lastZoneKey = zoneKey;
+
+    const ctx = zoneOverlayCanvas.getContext("2d");
+    const w = zoneOverlayCanvas.width;
+    const h = zoneOverlayCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const totalW = C.PITCH_W + C.MARGIN_X * 2;
+    const totalH = C.PITCH_H + C.MARGIN_Y * 2;
+    const sx = w / totalW;
+    const sy = h / totalH;
+    const tx = (wx) => (wx + C.MARGIN_X) * sx;
+    const ty = (wy) => (wy + C.MARGIN_Y) * sy;
+
+    if (
+      (st.phase === "PENALTY_SHOOTER_PLACE" ||
+        st.phase === "PENALTY_GK_PLACE" ||
+        st.phase === "PENALTY_ATT_PLACE" ||
+        st.phase === "SHOOTOUT_SHOOTER_PLACE" ||
+        st.phase === "SHOOTOUT_GK_PLACE") &&
+      st.setupContext
+    ) {
+      const defSide = st.setupContext.defSide;
+      const x1 = defSide === -1 ? tx(0) : tx(C.CENTER_X);
+      ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
+      ctx.fillRect(x1, ty(C.GOAL_Y1 - 6), C.CENTER_X * sx, (C.GOAL_W + 12) * sy);
+    }
+
+    if ((st.phase === "CORNER_ATT_PLACE" || st.phase === "CORNER_DEF_PLACE") && st.setupContext) {
+      const defSide = st.setupContext.defSide;
+      const rx = defSide === -1 ? tx(0) : tx(C.PITCH_W - C.PEN_W);
+      ctx.fillStyle = st.setupContext.allowAttackersInBox ? "rgba(16, 185, 129, 0.22)" : "rgba(239, 68, 68, 0.22)";
+      ctx.fillRect(rx, ty(C.PEN_Y1), C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
+      if (st.phase === "CORNER_DEF_PLACE") {
+        ctx.setLineDash([8, 8]);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(tx(st.ball.x), ty(st.ball.y), (4 * C.DEDO_CM + C.BALL_R) * sx, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    if ((st.phase === "GOAL_KICK_DEF_PLACE" || st.phase === "GOAL_KICK_OPP_PLACE") && st.setupContext) {
+      const defSide = st.setupContext.defSide;
+      const rx = defSide === -1 ? tx(0) : tx(C.PITCH_W - C.PEN_W);
+      ctx.fillStyle = st.phase === "GOAL_KICK_DEF_PLACE" ? "rgba(56, 189, 248, 0.22)" : "rgba(239, 68, 68, 0.18)";
+      ctx.fillRect(rx, ty(C.PEN_Y1), C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
+      if (st.phase === "GOAL_KICK_DEF_PLACE") {
+        // Área rival en rojo (prohibida para el equipo que saca de arco)
+        const oppSide = -defSide;
+        const orx = oppSide === -1 ? tx(0) : tx(C.PITCH_W - C.PEN_W);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.20)";
+        ctx.fillRect(orx, ty(C.PEN_Y1), C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
+      }
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(tx(st.ball.x), ty(st.ball.y), (4 * C.DEDO_CM + C.BALL_R) * sx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (st.phase === "FK_OWN_SELECT" || st.phase === "FK_OWN_DEF_ONE") {
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(tx(st.ball.x), ty(st.ball.y), (4 * C.DEDO_CM + C.BALL_R) * sx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (
+      st.phase === "CORNER_PICK_TAKER" ||
+      st.phase === "THROW_IN_PICK" ||
+      st.phase === "FK_RIVAL_SHOOTER" ||
+      st.phase === "FK_OWN_SELECT" ||
+      st.phase === "KICKOFF_PICK_TAKER"
+    ) {
+      const ringRad = (st.phase === "CORNER_PICK_TAKER" || st.phase === "THROW_IN_PICK") ? 13 : 14;
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.92)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(tx(st.ball.x), ty(st.ball.y), ringRad * sx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    zoneOverlayTex.needsUpdate = true;
+  }
+
+  /**
+   * Calcula la distancia exacta de cámara 3D para que las 4 esquinas de la mesa
+   * (incluidos los córners inferiores y sus márgenes verdes externos) queden 100% visibles
+   * sin recorte en cualquier relación de aspecto (normal o pantalla completa).
+   */
+  function computeFittedTableCamera(aspect) {
+    const aspKey = Math.round(aspect * 100);
+    if (cachedFitCamera && cachedFitAspectKey === aspKey) {
+      return cachedFitCamera;
+    }
+    const halfW = C.PITCH_W * 0.5 + C.MARGIN_X;
+    const halfH = C.PITCH_H * 0.5 + C.MARGIN_Y;
+    const benchTopZ = -halfH - 13.5; // Incluye visualmente los bancos de suplentes detrás de la banda superior
+    const targetZ = 0.0;
+    const tiltRad = (58 * Math.PI) / 180;
+    const sinT = Math.sin(tiltRad);
+    const cosT = Math.cos(tiltRad);
+    const tanHalfFov = Math.tan(((camera ? camera.fov : 36) * Math.PI) / 360);
+    const corners = [
+      [-halfW, benchTopZ],
+      [halfW, benchTopZ],
+      [-halfW, halfH],
+      [halfW, halfH],
+    ];
+
+    let bestD = 260;
+    for (let D = 135; D <= 360; D += 2) {
+      const cy = D * sinT;
+      const cz = targetZ + D * cosT;
+      let ok = true;
+      for (let i = 0; i < 4; i++) {
+        const dx = corners[i][0];
+        const dy = -cy;
+        const dz = corners[i][1] - cz;
+        const vz = dy * (-sinT) + dz * (-cosT);
+        if (vz <= 1) { ok = false; break; }
+        const vy = dy * cosT + dz * (-sinT);
+        const ndcY = Math.abs(vy / (vz * tanHalfFov));
+        const ndcX = Math.abs(dx / (vz * tanHalfFov * Math.max(0.6, aspect)));
+        if (ndcX > 0.96 || ndcY > 0.95) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        bestD = D;
+        break;
+      }
+    }
+    cachedFitAspectKey = aspKey;
+    cachedFitCamera = {
+      pos: new THREE.Vector3(0, bestD * sinT, targetZ + bestD * cosT),
+      target: new THREE.Vector3(0, 0, targetZ),
+    };
+    return cachedFitCamera;
+  }
+
+  function pickAimFocusButton(st) {
+    if (st.selectedButtonId) {
+      const sel = st.buttons.find((b) => b.id === st.selectedButtonId && !b.expelled && b.team === st.currentTurn);
+      if (sel) return sel;
+    }
+    if (st.forcedShooterId) {
+      const forced = st.buttons.find((b) => b.id === st.forcedShooterId && !b.expelled);
+      if (forced) return forced;
+    }
+    // Por defecto enfocar el botón activo del turno MÁS CERCANO a la pelota (no el golero)
+    const teamBtns = st.buttons.filter((b) => b.team === st.currentTurn && !b.expelled);
+    if (teamBtns.length === 0) return null;
+    teamBtns.sort((a, b) => hypot(a.x - st.ball.x, a.y - st.ball.y) - hypot(b.x - st.ball.x, b.y - st.ball.y));
+    return teamBtns[0];
+  }
+
+  function updateCamera(st, interaction) {
+    // Mientras el jugador está estirando la flecha de disparo, mantener la cámara 100% fija para máxima precisión
+    if (st.cameraMode === "3d_aim" && interaction && interaction.aiming) {
+      camTransitionActive = false;
+      camera.position.copy(camPosCurrent);
+      camera.lookAt(camTargetCurrent);
+      return;
+    }
+
+    const fitted = computeFittedTableCamera(camera ? camera.aspect : 1.6);
+    let desiredPos = fitted.pos;
+    let desiredTarget = fitted.target;
+    let targetFov = 36;
+
+    if (st.cameraMode === "3d_aim" && (st.phase === "PLAYING" || st.phase === "RESOLVING")) {
+      // Determinar el equipo desde cuya perspectiva atacamos:
+      // - En 1 vs IA: siempre la perspectiva del jugador humano (nunca gira para mirar hacia tu propio arco)
+      // - En Online: siempre tu propio asiento
+      // - En 1 vs 1 local: el equipo del turno actual
+      const perspTeam =
+        st.mode === "ai"
+          ? 1 - st.aiTeam
+          : st.mode === "online" && st.onlineRoom
+            ? st.onlineRoom.seat
+            : st.currentTurn;
+      const fwdX = st.teamSides[perspTeam] === -1 ? 1 : -1; // Dirección fija SIEMPRE hacia el arco rival
+      const ballP = worldTo3D(st.ball.x, st.ball.y);
+      const sel = st.phase === "PLAYING" ? pickAimFocusButton(st) : null;
+      const selP = sel && sel.team === perspTeam ? worldTo3D(sel.x, sel.y) : ballP;
+
+      // Campo visual panorámico amplio para abarcar bandas, compañeros, rivales y arco rival
+      targetFov = st.phase === "RESOLVING" ? 52 : 54;
+
+      // Anclar la cámara SIEMPRE por detrás de la pelota y del botón seleccionado (lado propio),
+      // mirando de frente hacia el arco rival (jamás gira 180° hacia el arco propio)
+      const rearX = fwdX === 1 ? Math.min(ballP.x, selP.x) : Math.max(ballP.x, selP.x);
+      const focusX = ballP.x * 0.55 + selP.x * 0.45;
+      const focusZ = ballP.z * 0.55 + selP.z * 0.45;
+
+      const backDist = st.phase === "RESOLVING" ? 104 : 92;
+      const camHeight = st.phase === "RESOLVING" ? 112 : 98;
+
+      const rawCamX = rearX - fwdX * backDist;
+      // Limitar para que nunca se aleje de más detrás del arco propio ni pase por delante de la jugada
+      const camX = fwdX === 1
+        ? Math.max(-152, Math.min(28, rawCamX))
+        : Math.min(152, Math.max(-28, rawCamX));
+      const camZ = Math.max(-18, Math.min(18, focusZ * 0.34));
+
+      // Punto de mira proyectado hacia adelante (arco rival) conservando visibilidad de toda la cancha
+      const rawTgtX = focusX + fwdX * 36;
+      const tgtX = fwdX === 1
+        ? Math.max(-35, Math.min(68, rawTgtX))
+        : Math.min(35, Math.max(-68, rawTgtX));
+      const tgtZ = Math.max(-16, Math.min(16, focusZ * 0.32));
+
+      _tmpDesiredPos.set(camX, camHeight, camZ);
+      _tmpDesiredTarget.set(tgtX, st.phase === "RESOLVING" ? Math.min(3.5, st.ball.z * 0.35) : 0.5, tgtZ);
+      desiredPos = _tmpDesiredPos;
+      desiredTarget = _tmpDesiredTarget;
+    }
+
+    // Transición suave de FOV (36° en 3D Mesa <-> 50° panorámico en 3D Púa)
+    let fovMoving = false;
+    if (camera && Math.abs(camera.fov - targetFov) > 0.08) {
+      camera.fov += (targetFov - camera.fov) * 0.18;
+      camera.updateProjectionMatrix();
+      fovMoving = true;
+    } else if (camera && camera.fov !== targetFov) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+
+    const distPos = camPosCurrent.distanceTo(desiredPos);
+    const distTgt = camTargetCurrent.distanceTo(desiredTarget);
+    camTransitionActive = distPos > 0.25 || distTgt > 0.15 || fovMoving;
+    if (distPos > 0.25 || distTgt > 0.15) {
+      camPosCurrent.lerp(desiredPos, 0.16);
+      camTargetCurrent.lerp(desiredTarget, 0.18);
+    } else {
+      camPosCurrent.copy(desiredPos);
+      camTargetCurrent.copy(desiredTarget);
+    }
+    camera.position.copy(camPosCurrent);
+    camera.lookAt(camTargetCurrent);
+  }
+
+  function updateAim3D(st, interaction) {
+    if (!aimGroup) return;
+    if (!interaction || !interaction.aiming || st.phase !== "PLAYING" || interaction.aimPower01 < 0.04) {
+      aimGroup.visible = false;
+      return;
+    }
+    const btn = st.buttons.find((b) => b.id === interaction.aimButtonId);
+    if (!btn) { aimGroup.visible = false; return; }
+
+    aimGroup.visible = true;
+    const p3 = worldTo3D(btn.x, btn.y);
+    const power = interaction.aimPower01;
+    _tmpAimColor.setHSL((1 - power) / 3, 0.90, 0.55);
+    const col = _tmpAimColor;
+
+    if (st.showAimArrow) {
+      aimLine.visible = true;
+      aimCone.visible = true;
+      aimRing.visible = false;
+
+      // La flecha parte directamente desde la BASE del botón a ras de mesa (y=0.18) para eliminar paralaje 3D
+      const ang = Math.atan2(interaction.aimDirY, interaction.aimDirX);
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      const len = 14 + power * 36;
+      const shaftLen = Math.max(2, len - 1.4);
+      const ex = p3.x + cosA * len;
+      const ez = p3.z + sinA * len;
+      const baseY = 0.16;
+
+      aimLine.scale.set(shaftLen, 1, 1);
+      aimLine.position.set(p3.x + cosA * (shaftLen * 0.5), baseY, p3.z + sinA * (shaftLen * 0.5));
+      aimLine.rotation.set(0, -ang, 0);
+      aimLine.material.color.copy(col);
+
+      aimCone.position.set(ex, baseY + 0.08, ez);
+      aimCone.rotation.set(0, -ang, -Math.PI / 2);
+      aimCone.material.color.copy(col);
+    } else {
+      aimLine.visible = false;
+      aimCone.visible = false;
+      aimRing.visible = true;
+      aimRing.position.set(p3.x, 0.16, p3.z);
+      const scaleR = btn.r + 1.0 + power * 4.2;
+      aimRing.scale.set(scaleR, scaleR, 1);
+      aimRing.material.color.copy(col);
+    }
+  }
+
+  function renderFrame3D(canvas, st, interaction) {
+    if (!ensureScene(canvas) || !st) return null;
+
+    const totalW = C.PITCH_W + C.MARGIN_X * 2;
+    const totalH = C.PITCH_H + C.MARGIN_Y * 2;
+    const shell = canvas.parentElement;
+    const isFs = !!(shell && shell.parentElement && shell.parentElement.classList.contains("game-fullscreen"));
+    const nowTs = performance.now();
+    if (layoutDirty || isFs !== lastShellFs || lastCanvasW === 0 || nowTs - lastLayoutCheckTs > 600) {
+      layoutDirty = false;
+      lastShellFs = isFs;
+      lastLayoutCheckTs = nowTs;
+      let cssW, cssH;
+      if (isFs && shell) {
+        cssW = Math.max(320, Math.floor(shell.clientWidth));
+        cssH = Math.max(240, Math.floor(shell.clientHeight));
+        if (canvas.style.width !== cssW + "px") canvas.style.width = cssW + "px";
+        if (canvas.style.height !== cssH + "px") canvas.style.height = cssH + "px";
+      } else {
+        const rect = shell ? shell.getBoundingClientRect() : canvas.getBoundingClientRect();
+        cssW = Math.max(320, Math.floor(rect.width || 960));
+        cssH = Math.round(cssW * (totalH / totalW));
+        if (canvas.style.width !== "100%") canvas.style.width = "100%";
+        if (canvas.style.height !== cssH + "px") canvas.style.height = cssH + "px";
+      }
+
+      if (cssW !== lastCanvasW || cssH !== lastCanvasH) {
+        lastCanvasW = cssW;
+        lastCanvasH = cssH;
+        renderer.setSize(cssW, cssH, false);
+        camera.aspect = cssW / cssH;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    let shadowDirty = syncButtonMeshes(st);
+    syncBench3D(st);
+    updateZoneOverlay3D(st);
+
+    // Actualizar pelota-botón 3D
+    const bp = worldTo3D(st.ball.x, st.ball.y);
+    const ballY = Math.max(0.24, st.ball.z + 0.24);
+    ballGroup.position.set(bp.x, ballY, bp.z);
+    if (st.ball.edgeRollTimer > 0) {
+      // Rodando sobre su borde (inclinada 90°)
+      ballDisc.rotation.set(Math.PI / 2, -(st.ball.edgeRollAngle || 0), st.ball.spinPhase * 2);
+      ballGroup.position.y = Math.max(C.BALL_R, ballY);
+    } else {
+      ballDisc.rotation.set(0, st.ball.spinPhase * 0.5, 0);
+    }
+    ballShadow.position.set(bp.x, 0.05, bp.z);
+    const shScale = Math.max(0.6, 1.0 - st.ball.z * 0.03);
+    ballShadow.scale.set(shScale, shScale, 1);
+    ballShadow.material.opacity = Math.max(0.12, 0.36 - st.ball.z * 0.025);
+
+    const ballShadowKey = `${Math.round(bp.x * 20)}|${Math.round(ballY * 20)}|${Math.round(bp.z * 20)}`;
+    if (ballShadowKey !== lastBallShadowKey) {
+      lastBallShadowKey = ballShadowKey;
+      shadowDirty = true;
+    }
+
+    if (ballHalo) {
+      ballHalo.visible = st.cameraMode === "3d_aim";
+      if (ballHalo.visible) {
+        ballHalo.position.set(bp.x, 0.07, bp.z);
+      }
+    }
+
+    updateAim3D(st, interaction);
+    updateCamera(st, interaction);
+
+    if (shadowDirty) {
+      renderer.shadowMap.needsUpdate = true;
+    }
+    renderer.render(scene, camera);
+
+    // Devolver viewport con raycasting 3D -> coordenadas exactas (wx, wy) sobre el tablero
+    return cachedViewport;
+  }
+
+  function raycastToWorld(canvas, clientX, clientY) {
+    if (!camera || !raycaster || !pitchPlane) return { wx: C.CENTER_X, wy: C.CENTER_Y };
+    const r = canvas.getBoundingClientRect();
+    _tmpNdc.x = ((clientX - r.left) / r.width) * 2 - 1;
+    _tmpNdc.y = -((clientY - r.top) / r.height) * 2 + 1;
+    raycaster.setFromCamera(_tmpNdc, camera);
+    const ok = raycaster.ray.intersectPlane(pitchPlane, _tmpHitVec);
+    if (!ok) return { wx: C.CENTER_X, wy: C.CENTER_Y };
+    return { wx: _tmpHitVec.x + C.CENTER_X, wy: _tmpHitVec.z + C.CENTER_Y };
+  }
+
+  function resetSceneButtons() {
+    for (const [, rec] of buttonMeshes.entries()) {
+      if (scene) scene.remove(rec.group);
+      disposeGroup3D(rec.group);
+    }
+    buttonMeshes.clear();
+    if (benchGroup && scene) {
+      scene.remove(benchGroup);
+      disposeGroup3D(benchGroup);
+    }
+    benchGroup = null;
+    lastBenchKey = "";
+    lastBallShadowKey = "";
+    if (renderer) renderer.shadowMap.needsUpdate = true;
+  }
+
+  function isCameraMoving() {
+    return camTransitionActive;
+  }
+
+  function getTexRevision() {
+    return texRevision.v;
+  }
+
+  function markLayoutDirty() {
+    layoutDirty = true;
+  }
+
+  BG.Renderer3D = {
+    isAvailable,
+    renderFrame3D,
+    raycastToWorld,
+    resetSceneButtons,
+    isCameraMoving,
+    getTexRevision,
+    markLayoutDirty,
+  };
+})(window.BotonGame);

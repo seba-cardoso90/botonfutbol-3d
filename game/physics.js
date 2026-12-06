@@ -1,0 +1,888 @@
+/**
+ * BotonGame - Motor Físico 2.5D Determinista para Fútbol de Botones
+ * Coordenadas en centímetros reales de mesa estándar: 165 cm x 100 cm.
+ * Eje Z (altura) para elevación de pelota-botón, bloqueo según altura de botones,
+ * travesaño del arco, pique amortiguado de disco lenticular y rodado sobre el borde.
+ */
+window.BotonGame = window.BotonGame || {};
+
+(function (BG) {
+  "use strict";
+
+  const CONST = {
+    PITCH_W: 165,
+    PITCH_H: 100,
+    MARGIN_X: 15,
+    MARGIN_Y: 11,
+    CENTER_X: 82.5,
+    CENTER_Y: 50,
+    CENTER_R: 13,
+    PEN_W: 28,
+    PEN_Y1: 24,
+    PEN_Y2: 76,
+    GOAL_AREA_W: 10,
+    GOAL_AREA_Y1: 37,
+    GOAL_AREA_Y2: 63,
+    GOAL_Y1: 40,
+    GOAL_Y2: 60,
+    GOAL_W: 20,
+    GOAL_DEPTH: 8.2,
+    GOAL_CROSSBAR_Z: 7.8, // Altura de travesaño calibrada respecto a botones (0.55..1.45 cm) y parábola
+    POST_R: 0.55,
+    DEDO_CM: 1.8, // 1 dedo promedio = 1.8 cm (2 dedos = 3.6 cm, 4 dedos = 7.2 cm)
+    BALL_R: 0.82,
+    BALL_MASS: 0.14,
+    GRAVITY: 360, // cm/s² calibrado para arco realista que entra debajo del travesaño
+    BALL_GROUND_FRICTION: 128, // Disco plano frena rápido en la mesa
+    BALL_EDGE_FRICTION: 38,    // Rodando sobre su borde desliza más antes de caer plano
+    STOP_SPEED: 1.4,
+    FIXED_DT: 1 / 240,
+  };
+
+  const STOP_SPEED_SQ = CONST.STOP_SPEED * CONST.STOP_SPEED;
+
+  const GOAL_POSTS = [
+    { x: 0, y: CONST.GOAL_Y1 },
+    { x: 0, y: CONST.GOAL_Y2 },
+    { x: CONST.PITCH_W, y: CONST.GOAL_Y1 },
+    { x: CONST.PITCH_W, y: CONST.GOAL_Y2 },
+  ];
+
+  // Buffer reutilizable para evitar crear un nuevo array en cada sub-paso físico (240 Hz + simulaciones de IA)
+  const _activeButtonsBuf = [];
+
+  function hypot(dx, dy) {
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function createBall(x, y) {
+    return {
+      x: x !== undefined ? x : CONST.CENTER_X,
+      y: y !== undefined ? y : CONST.CENTER_Y,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      r: CONST.BALL_R,
+      mass: CONST.BALL_MASS,
+      edgeRollTimer: 0,
+      edgeRollAngle: 0,
+      edgeRollCurve: 0,
+      spinPhase: 0,
+      restingOnButtonId: null,
+      handballType: null, // 'encima' | 'debajo' | null
+    };
+  }
+
+  function createShotTracker(shooterBtn, buttons, ball, teamTurn) {
+    const startPos = {};
+    for (const b of buttons) {
+      startPos[b.id] = { x: b.x, y: b.y };
+    }
+    return {
+      shooterId: shooterBtn.id,
+      shooterTeam: teamTurn,
+      startPos,
+      buttonFirstExit: {}, // { [btnId]: { x, y, edge } } punto exacto contra la banda donde salió por primera vez
+      exitedButtons: new Set(), // Botones que ya salieron de la cancha en este tiro (efectos posteriores no valen)
+      ballStartX: ball.x,
+      ballStartY: ball.y,
+      shooterTouchedBall: false,
+      shooterTouchedRivalBeforeBall: false,
+      directRivalIds: new Set(),
+      rivalContactPos: {}, // { [rivalBtnId]: { x, y } } punto exacto del primer contacto entre botones
+      firstRivalContactPos: null, // fallback si la víctima con mayor desplazamiento fue movida en cadena
+      lastTouchTeam: null,
+      lastTouchButtonId: null,
+      touchedDefender: false,
+      touchedAttacker: false,
+      goalSide: null, // 'left' | 'right'
+      overCrossbar: false,
+      outSide: null,  // 'top' | 'bottom' | 'left' | 'right'
+      outPos: null,
+      ballMoved: false,
+      maxHeightZ: 0,
+      bounced: 0,
+      edgeRolled: false,
+      elapsed: 0,
+    };
+  }
+
+  /**
+   * Calcula la elevación física real (0..0.96, donde 0 = 0° raso pared vertical y 1 = 90° vertical)
+   * exclusivamente a partir del atributo 'elevacion_tiro' (1..20) del botón y la fuerza aplicada (0..1).
+   * - Puntaje 1  => 0% (0°, pared vertical: nunca levanta la pelota)
+   * - Puntaje 10 con ~75% de potencia => ~45% (~40°)
+   * - Puntaje 20 con alta potencia    => ~96% (~86°, prácticamente 90°)
+   */
+  function computeAutoElevation(elevScore, power01) {
+    const e = Number(elevScore) || 1;
+    if (e <= 1.0) return 0;
+    const slope01 = clamp((e - 1) / 19, 0, 1);
+    const p = clamp(Number(power01) || 0, 0, 1);
+    return clamp(slope01 * (0.28 + 0.88 * p), 0, 0.96);
+  }
+
+  /**
+   * Lanza un botón con la púa/paleta según dirección y potencia (0..1).
+   * La elevación se calcula automáticamente al impactar la pelota según la inclinación física del botón y la fuerza.
+   */
+  function applyButtonImpulse(btn, dirX, dirY, power01, elevationOrSeed, seedOpt) {
+    const len = hypot(dirX, dirY);
+    if (len < 1e-6) return;
+    const nx = dirX / len;
+    const ny = dirY / len;
+
+    // Leve dispersión determinista según 'limado' del botón
+    const p = clamp(power01, 0.05, 1.0);
+    const seed = seedOpt !== undefined ? seedOpt : (elevationOrSeed || 1);
+    const scatter = btn.phys.scatterRad * (0.35 + 0.65 * p);
+    const pseudo = Math.sin(seed * 12.9898 + btn.x * 78.233) * 43758.5453;
+    const rand = (pseudo - Math.floor(pseudo)) * 2 - 1; // -1..1
+    const angle = Math.atan2(ny, nx) + rand * scatter;
+
+    const speed = btn.phys.maxLaunchSpeed * (0.14 + 0.86 * Math.pow(p, 1.08));
+    btn.vx = Math.cos(angle) * speed;
+    btn.vy = Math.sin(angle) * speed;
+    btn._shotPower01 = p;
+    btn._shotSeed = seed;
+  }
+
+  /**
+   * Avanza un sub-paso fijo dt de la simulación física 2.5D.
+   */
+  function stepSub(buttons, ball, tracker, dt) {
+    _activeButtonsBuf.length = 0;
+    for (let i = 0; i < buttons.length; i++) {
+      if (!buttons[i].expelled) _activeButtonsBuf.push(buttons[i]);
+    }
+    const activeCount = _activeButtonsBuf.length;
+
+    // 1. Integrar posiciones de botones y aplicar fricción según 'pulido'
+    for (let i = 0; i < activeCount; i++) {
+      const b = _activeButtonsBuf[i];
+      if (b.vx === 0 && b.vy === 0) continue;
+      const prevX = b.x;
+      const prevY = b.y;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+
+      // Registrar el primer punto exacto donde un botón que estaba dentro cruza una banda/línea hacia afuera.
+      // REGLA OFICIAL: Una vez que un botón sale de la cancha, ningún efecto posterior suyo vale
+      // (no puede rebotar y volver a ingresar para golpear rivales ni la pelota).
+      if (tracker && !tracker.buttonFirstExit[b.id]) {
+        const wasInside = prevX >= 0 && prevX <= CONST.PITCH_W && prevY >= 0 && prevY <= CONST.PITCH_H;
+        if (wasInside) {
+          const inGoalMouth = b.y >= CONST.GOAL_Y1 && b.y <= CONST.GOAL_Y2;
+          const gkAllowedLeft = b.isGK && inGoalMouth && b.x >= -0.15;
+          const gkAllowedRight = b.isGK && inGoalMouth && b.x <= CONST.PITCH_W + 0.15;
+
+          if (b.y < 0) {
+            const cx = clamp(b.x, 0, CONST.PITCH_W);
+            tracker.buttonFirstExit[b.id] = { x: clamp(b.x, b.r, CONST.PITCH_W - b.r), y: b.r, lineX: cx, lineY: 0, edge: "top" };
+            tracker.exitedButtons.add(b.id);
+          } else if (b.y > CONST.PITCH_H) {
+            const cx = clamp(b.x, 0, CONST.PITCH_W);
+            tracker.buttonFirstExit[b.id] = { x: clamp(b.x, b.r, CONST.PITCH_W - b.r), y: CONST.PITCH_H - b.r, lineX: cx, lineY: CONST.PITCH_H, edge: "bottom" };
+            tracker.exitedButtons.add(b.id);
+          } else if (b.x < 0 && !gkAllowedLeft) {
+            const cy = clamp(b.y, 0, CONST.PITCH_H);
+            tracker.buttonFirstExit[b.id] = { x: b.r, y: clamp(b.y, b.r, CONST.PITCH_H - b.r), lineX: 0, lineY: cy, edge: "left" };
+            tracker.exitedButtons.add(b.id);
+          } else if (b.x > CONST.PITCH_W && !gkAllowedRight) {
+            const cy = clamp(b.y, 0, CONST.PITCH_H);
+            tracker.buttonFirstExit[b.id] = { x: CONST.PITCH_W - b.r, y: clamp(b.y, b.r, CONST.PITCH_H - b.r), lineX: CONST.PITCH_W, lineY: cy, edge: "right" };
+            tracker.exitedButtons.add(b.id);
+          }
+        }
+      }
+
+      const alreadyExited = !!(tracker && tracker.exitedButtons && tracker.exitedButtons.has(b.id));
+      const sp = hypot(b.vx, b.vy);
+      if (sp > 0) {
+        // Si ya salió de la cancha, frena rápido por fuera sin volver a ingresar
+        const decel = b.phys.friction * (alreadyExited ? 2.6 : 1.0) * dt;
+        if (sp <= decel || sp < CONST.STOP_SPEED) {
+          b.vx = 0;
+          b.vy = 0;
+        } else {
+          const factor = (sp - decel) / sp;
+          b.vx *= factor;
+          b.vy *= factor;
+        }
+      }
+
+      // Contener botones dentro del marco exterior de la mesa SIN rebotar de vuelta hacia la cancha
+      const minX = -CONST.MARGIN_X + b.r;
+      const maxX = CONST.PITCH_W + CONST.MARGIN_X - b.r;
+      const minY = -CONST.MARGIN_Y + b.r;
+      const maxY = CONST.PITCH_H + CONST.MARGIN_Y - b.r;
+      if (b.x < minX) { b.x = minX; b.vx = 0; b.vy *= 0.4; }
+      if (b.x > maxX) { b.x = maxX; b.vx = 0; b.vy *= 0.4; }
+      if (b.y < minY) { b.y = minY; b.vy = 0; b.vx *= 0.4; }
+      if (b.y > maxY) { b.y = maxY; b.vy = 0; b.vx *= 0.4; }
+
+      // Si el botón ya salió de la cancha, impedirle volver a entrar o rebotar contra postes
+      if (alreadyExited) {
+        const ex = tracker.buttonFirstExit[b.id];
+        if (ex) {
+          if (ex.edge === "top" && b.y > -0.05) { b.y = -0.05; b.vy = 0; }
+          if (ex.edge === "bottom" && b.y < CONST.PITCH_H + 0.05) { b.y = CONST.PITCH_H + 0.05; b.vy = 0; }
+          if (ex.edge === "left" && b.x > -0.05) { b.x = -0.05; b.vx = 0; }
+          if (ex.edge === "right" && b.x < CONST.PITCH_W + 0.05) { b.x = CONST.PITCH_W + 0.05; b.vx = 0; }
+        }
+      } else {
+        collideCircleWithGoalStructure(b, false);
+      }
+    }
+
+    // 2. Integrar pelota (si no quedó reposando encima de un botón)
+    if (ball.restingOnButtonId) {
+      let host = null;
+      for (let i = 0; i < activeCount; i++) {
+        if (_activeButtonsBuf[i].id === ball.restingOnButtonId) {
+          host = _activeButtonsBuf[i];
+          break;
+        }
+      }
+      if (host) {
+        ball.x = host.x;
+        ball.y = host.y;
+        ball.z = host.phys.heightZ;
+        ball.vx = host.vx;
+        ball.vy = host.vy;
+        ball.vz = 0;
+      }
+    } else {
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.z += ball.vz * dt;
+
+      if (ball.z > tracker.maxHeightZ) tracker.maxHeightZ = ball.z;
+
+      if (ball.z > 0) {
+        ball.vz -= CONST.GRAVITY * dt;
+        const airDrag = 1 - 0.14 * dt;
+        ball.vx *= airDrag;
+        ball.vy *= airDrag;
+        ball.spinPhase += hypot(ball.vx, ball.vy) * dt * 0.9;
+      }
+
+      // Impacto de la pelota con la mesa (Z <= 0)
+      if (ball.z <= 0) {
+        const impactVz = Math.abs(ball.vz);
+        ball.z = 0;
+        if (impactVz > 12) {
+          tracker.bounced++;
+          ball.vz = impactVz * 0.34;
+          const spBefore = hypot(ball.vx, ball.vy);
+          ball.vx *= 0.72;
+          ball.vy *= 0.72;
+
+          // Rodado breve sobre el borde (de canto)
+          if (
+            ball.edgeRollTimer <= 0 &&
+            impactVz > 18 &&
+            spBefore > 26 &&
+            tracker.bounced <= 2
+          ) {
+            const pCheck = Math.abs(Math.sin((ball.x + ball.y) * 1.37 + impactVz));
+            if (pCheck > 0.58) {
+              ball.edgeRollTimer = 0.35 + (pCheck - 0.58) * 1.1;
+              ball.edgeRollAngle = Math.atan2(ball.vy, ball.vx);
+              ball.edgeRollCurve = (pCheck > 0.78 ? 1 : -1) * 0.55;
+              tracker.edgeRolled = true;
+            }
+          }
+        } else {
+          ball.vz = 0;
+        }
+
+        const sp = hypot(ball.vx, ball.vy);
+        if (sp > 0) {
+          let fric = CONST.BALL_GROUND_FRICTION;
+          if (ball.edgeRollTimer > 0 && sp > 12) {
+            ball.edgeRollTimer -= dt;
+            fric = CONST.BALL_EDGE_FRICTION;
+            const ang = Math.atan2(ball.vy, ball.vx) + ball.edgeRollCurve * dt;
+            ball.vx = Math.cos(ang) * sp;
+            ball.vy = Math.sin(ang) * sp;
+            ball.edgeRollAngle = ang;
+            ball.spinPhase += sp * dt * 1.6;
+          } else {
+            ball.edgeRollTimer = 0;
+          }
+          const decel = fric * dt;
+          if (sp <= decel || sp < CONST.STOP_SPEED) {
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.edgeRollTimer = 0;
+          } else {
+            const f = (sp - decel) / sp;
+            ball.vx *= f;
+            ball.vy *= f;
+          }
+        }
+      }
+
+      // Bordes exteriores de la mesa para la pelota
+      const bMinX = -CONST.MARGIN_X + ball.r;
+      const bMaxX = CONST.PITCH_W + CONST.MARGIN_X - ball.r;
+      const bMinY = -CONST.MARGIN_Y + ball.r;
+      const bMaxY = CONST.PITCH_H + CONST.MARGIN_Y - ball.r;
+      if (ball.x < bMinX) { ball.x = bMinX; ball.vx = 0; ball.vy *= 0.4; }
+      if (ball.x > bMaxX) { ball.x = bMaxX; ball.vx = 0; ball.vy *= 0.4; }
+      if (ball.y < bMinY) { ball.y = bMinY; ball.vy = 0; ball.vx *= 0.4; }
+      if (ball.y > bMaxY) { ball.y = bMaxY; ball.vy = 0; ball.vx *= 0.4; }
+
+      // Si la pelota ya salió oficialmente de la cancha, frenar rápido afuera e impedir que vuelva a ingresar
+      if (tracker && tracker.outSide) {
+        const brake = Math.max(0, 1 - 6.5 * dt);
+        ball.vx *= brake;
+        ball.vy *= brake;
+        if (tracker.outSide === "top" && ball.y > -0.05) { ball.y = -0.05; ball.vy = 0; }
+        else if (tracker.outSide === "bottom" && ball.y < CONST.PITCH_H + 0.05) { ball.y = CONST.PITCH_H + 0.05; ball.vy = 0; }
+        else if (tracker.outSide === "left" && ball.x > -0.05) { ball.x = -0.05; ball.vx = 0; }
+        else if (tracker.outSide === "right" && ball.x < CONST.PITCH_W + 0.05) { ball.x = CONST.PITCH_W + 0.05; ball.vx = 0; }
+      }
+
+      collideCircleWithGoalStructure(ball, true, tracker);
+    }
+
+    // 3. Colisiones botón vs botón
+    for (let i = 0; i < activeCount; i++) {
+      const a = _activeButtonsBuf[i];
+      for (let j = i + 1; j < activeCount; j++) {
+        resolveButtonButtonCollision(a, _activeButtonsBuf[j], tracker);
+      }
+    }
+
+    // 4. Colisiones botón vs pelota (con altura Z y detección encima/debajo)
+    //    Si la pelota ya salió de la cancha (tracker.outSide), no puede ser tocada ni rebotada de vuelta al campo
+    if (!ball.restingOnButtonId && !(tracker && tracker.outSide)) {
+      for (let i = 0; i < activeCount; i++) {
+        resolveButtonBallCollision(_activeButtonsBuf[i], ball, tracker);
+      }
+    }
+
+    // 5. Verificar cruce de línea de gol o salida (> 50% de la pelota = centro cruzó línea)
+    if (!tracker.goalSide && !tracker.outSide) {
+      const inMouthY = ball.y >= CONST.GOAL_Y1 + ball.r * 0.08 && ball.y <= CONST.GOAL_Y2 - ball.r * 0.08;
+      const underBar = ball.z <= CONST.GOAL_CROSSBAR_Z;
+
+      // En saque de banda, si durante el impacto inicial (< 0.18s) la pelota queda momentáneamente
+      // aprisionada entre el sacador y un rival pegado sobre la banda de origen, exigir salida real hacia afuera
+      // para evitar falsos positivos antes de que la pelota cruce el campo hacia otro lateral.
+      const isInitialThrowPinchTop =
+        tracker.wasThrowIn && tracker.ballStartY < 4 && tracker.elapsed < 0.18 && (ball.vy > -1.0 || ball.y > -ball.r * 0.6);
+      const isInitialThrowPinchBot =
+        tracker.wasThrowIn && tracker.ballStartY > CONST.PITCH_H - 4 && tracker.elapsed < 0.18 && (ball.vy < 1.0 || ball.y < CONST.PITCH_H + ball.r * 0.6);
+
+      if (ball.x < 0) {
+        if (inMouthY && underBar) {
+          tracker.goalSide = "left";
+        } else {
+          tracker.outSide = "left";
+          tracker.overCrossbar = inMouthY && !underBar;
+          tracker.outPos = { x: 0, y: clamp(ball.y, 0, CONST.PITCH_H) };
+        }
+      } else if (ball.x > CONST.PITCH_W) {
+        if (inMouthY && underBar) {
+          tracker.goalSide = "right";
+        } else {
+          tracker.outSide = "right";
+          tracker.overCrossbar = inMouthY && !underBar;
+          tracker.outPos = { x: CONST.PITCH_W, y: clamp(ball.y, 0, CONST.PITCH_H) };
+        }
+      } else if (ball.y < 0 && !isInitialThrowPinchTop) {
+        tracker.outSide = "top";
+        tracker.outPos = { x: clamp(ball.x, 0, CONST.PITCH_W), y: 0 };
+      } else if (ball.y > CONST.PITCH_H && !isInitialThrowPinchBot) {
+        tracker.outSide = "bottom";
+        tracker.outPos = { x: clamp(ball.x, 0, CONST.PITCH_W), y: CONST.PITCH_H };
+      }
+    }
+
+    tracker.elapsed += dt;
+  }
+
+  function resolveButtonButtonCollision(a, b, tracker) {
+    const dx = b.x - a.x;
+    const minDist = a.r + b.r;
+    if (dx > minDist || dx < -minDist) return;
+    const dy = b.y - a.y;
+    if (dy > minDist || dy < -minDist) return;
+    const distSq = dx * dx + dy * dy;
+    if (distSq >= minDist * minDist || distSq < 1e-9) return;
+    // REGLA OFICIAL: Ningún botón que ya haya salido de la cancha puede producir golpes/efectos válidos
+    if (tracker && tracker.exitedButtons && (tracker.exitedButtons.has(a.id) || tracker.exitedButtons.has(b.id))) {
+      return;
+    }
+
+    const dist = Math.sqrt(distSq);
+    const nx = dx / dist;
+    const ny = dy / dist;
+
+    if (tracker) {
+      if (a.id === tracker.shooterId && b.team !== a.team && !tracker.shooterTouchedBall) {
+        tracker.shooterTouchedRivalBeforeBall = true;
+        tracker.directRivalIds.add(b.id);
+        const ratio = a.r / (a.r + b.r);
+        const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
+        if (!tracker.rivalContactPos[b.id]) tracker.rivalContactPos[b.id] = cPos;
+        if (!tracker.firstRivalContactPos) tracker.firstRivalContactPos = cPos;
+      } else if (b.id === tracker.shooterId && a.team !== b.team && !tracker.shooterTouchedBall) {
+        tracker.shooterTouchedRivalBeforeBall = true;
+        tracker.directRivalIds.add(a.id);
+        const ratio = a.r / (a.r + b.r);
+        const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
+        if (!tracker.rivalContactPos[a.id]) tracker.rivalContactPos[a.id] = cPos;
+        if (!tracker.firstRivalContactPos) tracker.firstRivalContactPos = cPos;
+      }
+    }
+
+    const invA = 1 / a.phys.mass;
+    const invB = 1 / b.phys.mass;
+    const invSum = invA + invB;
+    const overlap = minDist - dist;
+    a.x -= nx * overlap * (invA / invSum);
+    a.y -= ny * overlap * (invA / invSum);
+    b.x += nx * overlap * (invB / invSum);
+    b.y += ny * overlap * (invB / invSum);
+
+    const rvx = b.vx - a.vx;
+    const rvy = b.vy - a.vy;
+    const velAlongNormal = rvx * nx + rvy * ny;
+    if (velAlongNormal > 0) return;
+
+    const e = 0.78;
+    const j = (-(1 + e) * velAlongNormal) / invSum;
+    const ix = j * nx;
+    const iy = j * ny;
+    a.vx -= ix * invA;
+    a.vy -= iy * invA;
+    b.vx += ix * invB;
+    b.vy += iy * invB;
+  }
+
+  function resolveButtonBallCollision(btn, ball, tracker) {
+    const dx = ball.x - btn.x;
+    const minDist = btn.r + ball.r;
+    if (dx > minDist || dx < -minDist) return;
+    const dy = ball.y - btn.y;
+    if (dy > minDist || dy < -minDist) return;
+    const distSq = dx * dx + dy * dy;
+    if (distSq >= minDist * minDist) return;
+    // REGLA OFICIAL: Un botón que ya salió de la cancha no puede tocar ni desviar la pelota
+    if (tracker && tracker.exitedButtons && tracker.exitedButtons.has(btn.id)) {
+      return;
+    }
+
+    const dist = Math.sqrt(distSq) || 0.0001;
+
+    // Si la pelota vuela claramente POR ENCIMA de la altura física de este botón, pasa libre!
+    if (ball.z > btn.phys.heightZ + 0.16) {
+      return;
+    }
+
+    // Caso 1: Pelota descendiendo sobre la cara superior del botón (posible "encima" = Mano)
+    if (
+      ball.z >= btn.phys.heightZ - 0.18 &&
+      ball.vz <= 0 &&
+      dist < btn.r - ball.r * 0.12
+    ) {
+      const sp = hypot(ball.vx - btn.vx, ball.vy - btn.vy);
+      if (Math.abs(ball.vz) < 26 && sp < 36) {
+        ball.restingOnButtonId = btn.id;
+        ball.handballType = "encima";
+        ball.z = btn.phys.heightZ;
+        ball.vz = 0;
+        recordBallTouch(btn, tracker);
+        return;
+      } else {
+        ball.z = btn.phys.heightZ + 0.05;
+        ball.vz = Math.abs(ball.vz) * 0.42;
+        ball.vx *= 0.75;
+        ball.vy *= 0.75;
+        recordBallTouch(btn, tracker);
+        return;
+      }
+    }
+
+    // Caso 2: Impacto normal borde de botón <-> pelota
+    const nx = dx / dist;
+    const ny = dy / dist;
+
+    const overlap = minDist - dist;
+    ball.x += nx * (overlap + 0.02);
+    ball.y += ny * (overlap + 0.02);
+
+    // Registrar contacto botón <-> pelota ANTES del filtro velAlongNormal,
+    // para que cualquier roce/contacto real del tirador con la pelota cuente (no cobrar falta si golpeó rival y luego pelota)
+    recordBallTouch(btn, tracker);
+    tracker.ballMoved = true;
+
+    const rvx = ball.vx - btn.vx;
+    const rvy = ball.vy - btn.vy;
+    const velAlongNormal = rvx * nx + rvy * ny;
+    if (velAlongNormal > 0) return;
+
+    const btnSpeed = hypot(btn.vx, btn.vy);
+    const invBtn = 1 / btn.phys.mass;
+    const invBall = 1 / ball.mass;
+
+    const isShooter = tracker && btn.id === tracker.shooterId;
+    const powerBoost = isShooter ? btn.phys.shotPowerFactor : 0.96;
+    const e = 0.72;
+    const j = (-(1 + e) * velAlongNormal) / (invBtn + invBall);
+
+    ball.vx += (j * invBall * nx) * powerBoost;
+    ball.vy += (j * invBall * ny) * powerBoost;
+
+    btn.vx -= j * invBtn * nx * 0.55;
+    btn.vy -= j * invBtn * ny * 0.55;
+
+    // Elevación 3D (eje Z) automática según inclinación física del botón ('elevacion_tiro' 1..20) + fuerza de impacto:
+    // - elevacion_tiro == 1: borde tipo "pared" -> 0° (siempre raso, nunca eleva la pelota)
+    // - elevacion_tiro == 10 con ~75% de fuerza -> ~45% (~40° de salida)
+    // - elevacion_tiro == 20 con alta fuerza -> ~96% (~86°, prácticamente vertical)
+    if (isShooter && btnSpeed > 14) {
+      if (btn.attrs.elevacion_tiro > 1.0) {
+        const arrivalPower01 = clamp(btnSpeed / Math.max(40, btn.phys.maxLaunchSpeed), 0.06, 1.0);
+        const effPower01 = btn._shotPower01 !== undefined
+          ? clamp(btn._shotPower01 * 0.62 + arrivalPower01 * 0.38, 0.06, 1.0)
+          : arrivalPower01;
+        const elev01 = computeAutoElevation(btn.attrs.elevacion_tiro, effPower01);
+        if (elev01 > 0.005) {
+          const angRad = elev01 * (Math.PI * 0.5);
+          const launchSpeed = hypot(ball.vx, ball.vy);
+          const horizScale = Math.max(0.10, Math.cos(angRad));
+          const vz = clamp(launchSpeed * Math.sin(angRad) * 0.62, 0, 120);
+          ball.vx *= horizScale;
+          ball.vy *= horizScale;
+          if (vz > 2.0) {
+            ball.vz = Math.max(ball.vz, vz);
+          }
+        }
+      }
+    } else if (!isShooter && hypot(ball.vx, ball.vy) > 45 && ball.z < 0.3) {
+      const pCheck = Math.abs(Math.sin(ball.x * 3.1 + ball.y * 2.7));
+      if (pCheck > 0.72) {
+        ball.edgeRollTimer = 0.35;
+        ball.edgeRollCurve = pCheck > 0.86 ? 0.5 : -0.5;
+        tracker.edgeRolled = true;
+      }
+    }
+  }
+
+  function recordBallTouch(btn, tracker) {
+    if (!tracker) return;
+    if (btn.id === tracker.shooterId) {
+      tracker.shooterTouchedBall = true;
+    }
+    tracker.lastTouchTeam = btn.team;
+    tracker.lastTouchButtonId = btn.id;
+    if (btn.team === tracker.shooterTeam) {
+      tracker.touchedAttacker = true;
+    } else {
+      tracker.touchedDefender = true;
+    }
+  }
+
+  function collideCircleWithGoalStructure(obj, isBall, tracker) {
+    // Salida rápida: la gran mayoría del tiempo el objeto está lejos de ambas líneas de gol
+    if (obj.x > 6 && obj.x < CONST.PITCH_W - 6) return;
+
+    const minD = obj.r + CONST.POST_R;
+    const minDSq = minD * minD;
+    for (let i = 0; i < 4; i++) {
+      const p = GOAL_POSTS[i];
+      const dx = obj.x - p.x;
+      if (dx > minD || dx < -minD) continue;
+      const dy = obj.y - p.y;
+      if (dy > minD || dy < -minD) continue;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < minDSq && dSq > 1e-9) {
+        if (isBall && obj.z > CONST.GOAL_CROSSBAR_Z + 0.6) continue;
+        const d = Math.sqrt(dSq);
+        const nx = dx / d;
+        const ny = dy / d;
+        obj.x = p.x + nx * minD;
+        obj.y = p.y + ny * minD;
+        const vn = obj.vx * nx + obj.vy * ny;
+        if (vn < 0) {
+          const e = isBall ? 0.65 : 0.45;
+          obj.vx -= (1 + e) * vn * nx;
+          obj.vy -= (1 + e) * vn * ny;
+        }
+      }
+    }
+
+    if (isBall) {
+      const inY = obj.y >= CONST.GOAL_Y1 && obj.y <= CONST.GOAL_Y2;
+      // Travesaño horizontal
+      if (inY && Math.abs(obj.z - CONST.GOAL_CROSSBAR_Z) < 0.7) {
+        if (Math.abs(obj.x - 0) < obj.r + CONST.POST_R) {
+          obj.vx = -obj.vx * 0.58;
+          obj.vz = Math.abs(obj.vz) * 0.45;
+          obj.x = obj.x >= 0 ? obj.r + CONST.POST_R : -(obj.r + CONST.POST_R);
+        } else if (Math.abs(obj.x - CONST.PITCH_W) < obj.r + CONST.POST_R) {
+          obj.vx = -obj.vx * 0.58;
+          obj.vz = Math.abs(obj.vz) * 0.45;
+          obj.x = obj.x <= CONST.PITCH_W ? CONST.PITCH_W - (obj.r + CONST.POST_R) : CONST.PITCH_W + (obj.r + CONST.POST_R);
+        }
+      }
+
+      // Red del arco SOLO atrapa pelotas que hayan entrado por DEBAJO del travesaño (no las que pasan por arriba)
+      const enteredUnderBar = !(tracker && tracker.overCrossbar) && obj.z <= CONST.GOAL_CROSSBAR_Z;
+      if (enteredUnderBar && inY) {
+        if (obj.x < 0) {
+          if (obj.x - obj.r < -CONST.GOAL_DEPTH) {
+            obj.x = -CONST.GOAL_DEPTH + obj.r;
+            obj.vx = Math.abs(obj.vx) * 0.16;
+            obj.vy *= 0.5;
+          }
+          if (obj.y - obj.r < CONST.GOAL_Y1) {
+            obj.y = CONST.GOAL_Y1 + obj.r;
+            obj.vy = Math.abs(obj.vy) * 0.25;
+          }
+          if (obj.y + obj.r > CONST.GOAL_Y2) {
+            obj.y = CONST.GOAL_Y2 - obj.r;
+            obj.vy = -Math.abs(obj.vy) * 0.25;
+          }
+        }
+        if (obj.x > CONST.PITCH_W) {
+          if (obj.x + obj.r > CONST.PITCH_W + CONST.GOAL_DEPTH) {
+            obj.x = CONST.PITCH_W + CONST.GOAL_DEPTH - obj.r;
+            obj.vx = -Math.abs(obj.vx) * 0.16;
+            obj.vy *= 0.5;
+          }
+          if (obj.y - obj.r < CONST.GOAL_Y1) {
+            obj.y = CONST.GOAL_Y1 + obj.r;
+            obj.vy = Math.abs(obj.vy) * 0.25;
+          }
+          if (obj.y + obj.r > CONST.GOAL_Y2) {
+            obj.y = CONST.GOAL_Y2 - obj.r;
+            obj.vy = -Math.abs(obj.vy) * 0.25;
+          }
+        }
+      }
+    } else {
+      if (obj.x < 0 && obj.y > CONST.GOAL_Y1 && obj.y < CONST.GOAL_Y2) {
+        if (obj.x - obj.r < -CONST.GOAL_DEPTH) {
+          obj.x = -CONST.GOAL_DEPTH + obj.r;
+          obj.vx = Math.abs(obj.vx) * 0.2;
+        }
+      }
+      if (obj.x > CONST.PITCH_W && obj.y > CONST.GOAL_Y1 && obj.y < CONST.GOAL_Y2) {
+        if (obj.x + obj.r > CONST.PITCH_W + CONST.GOAL_DEPTH) {
+          obj.x = CONST.PITCH_W + CONST.GOAL_DEPTH - obj.r;
+          obj.vx = -Math.abs(obj.vx) * 0.2;
+        }
+      }
+    }
+  }
+
+  function isEverythingStopped(buttons, ball) {
+    for (let i = 0; i < buttons.length; i++) {
+      const b = buttons[i];
+      if (b.expelled) continue;
+      if (b.vx * b.vx + b.vy * b.vy > STOP_SPEED_SQ) return false;
+    }
+    if (!ball.restingOnButtonId) {
+      if (ball.z > 0.05 || Math.abs(ball.vz) > 1.5) return false;
+      if (ball.vx * ball.vx + ball.vy * ball.vy > STOP_SPEED_SQ) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Regla oficial de botones en límites de la cancha:
+   * 1. Si un botón SALIÓ de la cancha (su centro cruzó una banda/línea, salvo el golero en su arco),
+   *    VUELVE CONTRA LA BANDA EXACTA POR DONDE SALIÓ INICIALMENTE (firstExitMap[b.id]).
+   * 2. Si solo tiene una pequeña parte sobresaliendo de las líneas, se ajusta hacia adentro
+   *    para que la totalidad quede dentro de la cancha (el golero puede quedar hasta 50% en su arco).
+   */
+  function clampButtonsInsidePitch(buttons, teamSides, firstExitMap) {
+    const returnedOut = [];
+
+    for (const b of buttons) {
+      if (b.expelled) continue;
+      const ownSide = teamSides ? teamSides[b.team] : (b.team === 0 ? -1 : 1);
+      const inOwnGoalMouthY = b.y >= CONST.GOAL_Y1 + b.r * 0.15 && b.y <= CONST.GOAL_Y2 - b.r * 0.15;
+
+      const gkAllowedLeft = b.isGK && ownSide === -1 && inOwnGoalMouthY;
+      const gkAllowedRight = b.isGK && ownSide === 1 && inOwnGoalMouthY;
+
+      const exitedX =
+        (b.x < (gkAllowedLeft ? -0.15 : 0)) ||
+        (b.x > (gkAllowedRight ? CONST.PITCH_W + 0.15 : CONST.PITCH_W));
+      const exitedY = b.y < 0 || b.y > CONST.PITCH_H;
+
+      const exitPt = firstExitMap && firstExitMap[b.id];
+      if ((exitedX || exitedY) && exitPt && !(b.isGK && ((ownSide === -1 && exitPt.edge === "left" && inOwnGoalMouthY) || (ownSide === 1 && exitPt.edge === "right" && inOwnGoalMouthY)))) {
+        b.x = exitPt.x;
+        b.y = exitPt.y;
+        b.vx = 0;
+        b.vy = 0;
+        returnedOut.push(b);
+      }
+
+      // Ajuste fino para que ninguna pequeña parte sobresalga de las líneas
+      b.y = clamp(b.y, b.r, CONST.PITCH_H - b.r);
+      const inMouthNow = b.y >= CONST.GOAL_Y1 + b.r * 0.15 && b.y <= CONST.GOAL_Y2 - b.r * 0.15;
+      let minX = b.r;
+      let maxX = CONST.PITCH_W - b.r;
+      if (b.isGK && inMouthNow) {
+        if (ownSide === -1) minX = 0;
+        if (ownSide === 1) maxX = CONST.PITCH_W;
+      }
+      b.x = clamp(b.x, minX, maxX);
+    }
+
+    resolveStaticOverlaps(buttons);
+    return returnedOut;
+  }
+
+  function resolveStaticOverlaps(buttons) {
+    const active = buttons.filter((b) => !b.expelled);
+    for (let iter = 0; iter < 6; iter++) {
+      let moved = false;
+      for (let i = 0; i < active.length; i++) {
+        const a = active[i];
+        for (let j = i + 1; j < active.length; j++) {
+          const b = active[j];
+          const dx = b.x - a.x;
+          const minD = a.r + b.r + 0.08;
+          if (dx > minD || dx < -minD) continue;
+          const dy = b.y - a.y;
+          if (dy > minD || dy < -minD) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            const nx = d > 1e-5 ? dx / d : 1;
+            const ny = d > 1e-5 ? dy / d : 0;
+            const push = (minD - d) * 0.5;
+            a.x -= nx * push;
+            a.y -= ny * push;
+            b.x += nx * push;
+            b.y += ny * push;
+            moved = true;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+  }
+
+  /**
+   * Calcula las faltas según el desplazamiento de botones rivales en "dedos" (1.8 cm/dedo).
+   * REGLAS OFICIALES:
+   * - Si el botón que realiza el tiro toca la pelota en cualquier momento del disparo
+   *   (incluso después de haber golpeado a un rival), NO es falta.
+   * - Si el jugador que recibe la falta sale de la cancha por el impulso, la distancia se cuenta
+   *   estrictamente hasta el punto exacto donde cruzó la línea de salida.
+   * - Calcula 'suspensionMatches' (cada 4 dedos = 1 fecha de suspensión acumulativa).
+   */
+  function evaluateFoul(buttons, tracker) {
+    if (!tracker || !tracker.shooterTouchedRivalBeforeBall || tracker.shooterTouchedBall) {
+      return { foul: false };
+    }
+    let worstDisp = 0;
+    let worstRival = null;
+    let worstStart = null;
+    let worstExitedPitch = false;
+
+    for (const b of buttons) {
+      if (b.expelled || b.team === tracker.shooterTeam) continue;
+      const start = tracker.startPos[b.id];
+      if (!start) continue;
+
+      const exitPt = tracker.buttonFirstExit && tracker.buttonFirstExit[b.id];
+      const endX = exitPt && exitPt.lineX !== undefined ? exitPt.lineX : b.x;
+      const endY = exitPt && exitPt.lineY !== undefined ? exitPt.lineY : b.y;
+      const disp = hypot(endX - start.x, endY - start.y);
+
+      if (disp > worstDisp) {
+        worstDisp = disp;
+        worstRival = b;
+        worstStart = start;
+        worstExitedPitch = !!exitPt;
+      }
+    }
+
+    const dedos = worstDisp / CONST.DEDO_CM;
+    const roundedDedos = Math.round(dedos * 10) / 10;
+    const suspensionMatches = dedos > 4.0 ? Math.max(1, Math.floor(dedos / 4.0)) : 0;
+    const contactPos =
+      (worstRival && tracker.rivalContactPos && tracker.rivalContactPos[worstRival.id]) ||
+      tracker.firstRivalContactPos ||
+      worstStart;
+
+    if (dedos > 4.0) {
+      return {
+        foul: true,
+        card: "red",
+        dedos: roundedDedos,
+        suspensionMatches,
+        exitedPitch: worstExitedPitch,
+        victim: worstRival,
+        victimStart: worstStart,
+        contactPos,
+      };
+    }
+    if (dedos >= 2.0) {
+      return {
+        foul: true,
+        card: "yellow",
+        dedos: roundedDedos,
+        suspensionMatches: 0,
+        exitedPitch: worstExitedPitch,
+        victim: worstRival,
+        victimStart: worstStart,
+        contactPos,
+      };
+    }
+    return { foul: false, dedos: roundedDedos };
+  }
+
+  function separateButtonFromBallTangentially(btn, ball, teamSides) {
+    let dx = btn.x - ball.x;
+    let dy = btn.y - ball.y;
+    let d = hypot(dx, dy);
+    if (d < 0.05) {
+      dx = CONST.CENTER_X - ball.x;
+      dy = CONST.CENTER_Y - ball.y;
+      d = hypot(dx, dy) || 1;
+    }
+    const nx = dx / d;
+    const ny = dy / d;
+    const targetDist = btn.r + ball.r + 0.15;
+    btn.x = ball.x + nx * targetDist;
+    btn.y = ball.y + ny * targetDist;
+    ball.restingOnButtonId = null;
+    ball.handballType = null;
+    ball.z = 0;
+    clampButtonsInsidePitch([btn], teamSides);
+  }
+
+  BG.Physics = {
+    CONST,
+    computeAutoElevation,
+    createBall,
+    createShotTracker,
+    applyButtonImpulse,
+    stepSub,
+    isEverythingStopped,
+    clampButtonsInsidePitch,
+    resolveStaticOverlaps,
+    evaluateFoul,
+    separateButtonFromBallTangentially,
+    hypot,
+    clamp,
+  };
+})(window.BotonGame);

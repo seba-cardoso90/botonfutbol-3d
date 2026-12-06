@@ -1,0 +1,846 @@
+/**
+ * BotonGame - Atributos físicos de botones (Solo en memoria para el simulador)
+ * NUNCA modifica ni escribe valores simulados en la base de datos real.
+ * Cuando un jugador ya posee valores reales en Botonapp, se usan automáticamente.
+ */
+window.BotonGame = window.BotonGame || {};
+
+(function (BG) {
+  "use strict";
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // Hash determinista simple para que un mismo jugador sin stats tenga
+  // siempre exactamente los mismos atributos estimados entre partidos.
+  function hashStr(str) {
+    let h = 2166136261;
+    const s = String(str || "btn");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function seededRange(seed, salt, min, max) {
+    const h = hashStr(seed + ":" + salt);
+    const t = (h % 10000) / 10000;
+    return min + t * (max - min);
+  }
+
+  function normalizePos(pos) {
+    const p = String(pos || "").trim().toUpperCase();
+    if (p === "GK" || p.includes("ARQ") || p.includes("GOL")) return "GK";
+    if (p === "DFC" || p.includes("DEF") || p === "DC" || p === "CEN") return "DFC";
+    if (p === "LT" || p.includes("LAT")) return "LT";
+    if (p === "MC" || p.includes("MED") || p.includes("VOL")) return "MC";
+    if (p === "ARM" || p.includes("ENG") || p.includes("MP")) return "ARM";
+    if (p === "EXT" || p.includes("DEL") || p.includes("ATA") || p === "DL") return "EXT";
+    return "MC";
+  }
+
+  function validNum(v) {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  // Texturas recortadas de botones físicos reales (Mostar Velez) + color de canto lateral
+  const REAL_BUTTON_TEXTURES = {
+    mehmedovic_teo:  { tex: "game/button_textures/mehmedovic_teo.png",  rim: "#8a5a44", heightBoost: 1.05 },
+    kovac_rejan:     { tex: "game/button_textures/kovac_rejan.png",     rim: "#b45309", heightBoost: 1.00 },
+    maurente_ashley: { tex: "game/button_textures/maurente_ashley.png", rim: "#a8a29e", heightBoost: 0.90 },
+    hergueta_tomas:  { tex: "game/button_textures/hergueta_tomas.png",  rim: "#292524", heightBoost: 1.15 },
+    han_liu:         { tex: "game/button_textures/han_liu.png",         rim: "#d6d3d1", heightBoost: 0.88 },
+    van_belt_dieter: { tex: "game/button_textures/van_belt_dieter.png", rim: "#64748b", heightBoost: 1.00 },
+    ramos_lorenzo:   { tex: "game/button_textures/ramos_lorenzo.png",   rim: "#1c1917", heightBoost: 1.12 },
+    mariategui_luis: { tex: "game/button_textures/mariategui_luis.png", rim: "#cbd5e1", heightBoost: 1.10 },
+    johansen_jeremy: { tex: "game/button_textures/johansen_jeremy.png", rim: "#785a32", heightBoost: 1.02 },
+    del_teso_elio:   { tex: "game/button_textures/del_teso_elio.png",   rim: "#7c4a2d", heightBoost: 0.90 },
+    rionda_mario:    { tex: "game/button_textures/rionda_mario.png",    rim: "#291811", heightBoost: 0.92 },
+    vukic_lautaro:   { tex: "game/button_textures/vukic_lautaro.png",   rim: "#713f12", heightBoost: 1.38 },
+    castro_jorge:    { tex: "game/button_textures/castro_jorge.png",    rim: "#1e3a5f", heightBoost: 1.00 },
+    zampelli_paulo:  { tex: "game/button_textures/zampelli_paulo.png",  rim: "#0284c7", heightBoost: 0.95 },
+    kollman_hans:    { tex: "game/button_textures/kollman_hans.png",    rim: "#2a120d", heightBoost: 1.05 },
+    nukic_andrej:    { tex: "game/button_textures/nukic_andrej.png",    rim: "#0f172a", heightBoost: 1.05 },
+    markovic_omar:   { tex: "game/button_textures/markovic_omar.png",   rim: "#6b0f1a", heightBoost: 1.05 },
+    zegovic_zoltan:  { tex: "game/button_textures/zegovic_zoltan.png",  rim: "#064e3b", heightBoost: 1.18 },
+  };
+
+  // Materiales físicos variados para clubes sin foto física cargada (cada botón se ve único)
+  const BUTTON_MATERIALS = [
+    { name: "carey",     top: "#7c3f1d", mid: "#451a03", rim: "#271005", vein: "rgba(251,191,36,0.28)" },
+    { name: "nacar",     top: "#f1efe7", mid: "#d6d0be", rim: "#8c8575", vein: "rgba(255,255,255,0.45)" },
+    { name: "ambar",     top: "#f59e0b", mid: "#b45309", rim: "#78350f", vein: "rgba(254,240,138,0.35)" },
+    { name: "azabache",  top: "#334155", mid: "#0f172a", rim: "#020617", vein: "rgba(148,163,184,0.20)" },
+    { name: "rubi",      top: "#9f1239", mid: "#6b0f1a", rim: "#3b0712", vein: "rgba(251,113,133,0.25)" },
+    { name: "esmeralda", top: "#047857", mid: "#064e3b", rim: "#022c22", vein: "rgba(110,231,183,0.22)" },
+    { name: "marmol_az", top: "#38bdf8", mid: "#0369a1", rim: "#0c4a6e", vein: "rgba(240,249,255,0.40)" },
+    { name: "gris_mate", top: "#94a3b8", mid: "#64748b", rim: "#334155", vein: "rgba(226,232,240,0.20)" },
+    { name: "marino",    top: "#1d4ed8", mid: "#1e3a8a", rim: "#0f1d45", vein: "rgba(147,197,253,0.22)" },
+    { name: "cobre",     top: "#b87352", mid: "#7c452b", rim: "#472315", vein: "rgba(254,215,170,0.26)" },
+    { name: "hueso",     top: "#fafaf9", mid: "#e7e5e4", rim: "#a8a29e", vein: "rgba(120,113,108,0.16)" },
+  ];
+
+  function slugifyName(s) {
+    return String(s || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+  }
+
+  function lookupPhysicalButtonStyle(name, isGK) {
+    const slug = slugifyName(name);
+    if (REAL_BUTTON_TEXTURES[slug]) {
+      return {
+        buttonTexture: REAL_BUTTON_TEXTURES[slug].tex,
+        rimColor: REAL_BUTTON_TEXTURES[slug].rim,
+        heightBoost: REAL_BUTTON_TEXTURES[slug].heightBoost || 1.0,
+        material: BUTTON_MATERIALS[0],
+      };
+    }
+    const matIdx = isGK ? 9 : hashStr(name + ":mat") % BUTTON_MATERIALS.length;
+    const mat = BUTTON_MATERIALS[matIdx];
+    return {
+      buttonTexture: "",
+      rimColor: mat.rim,
+      heightBoost: 1.0,
+      material: mat,
+    };
+  }
+
+  // Perfiles base por posición (escala 1-20, consistente con los datos reales de Botonapp)
+  const POS_PROFILES = {
+    GK:  { diametro: 16.5, altura: 15.5, peso: 15.5, pulido: 13.5, limado: 12.0, elevacion_tiro: 3.0,  velocidad: 10.5, tiro_distancia: 10.0 },
+    DFC: { diametro: 15.0, altura: 14.5, peso: 15.0, pulido: 14.5, limado: 15.0, elevacion_tiro: 11.5, velocidad: 12.0, tiro_distancia: 12.5 },
+    LT:  { diametro: 13.5, altura: 13.0, peso: 13.5, pulido: 15.0, limado: 15.0, elevacion_tiro: 12.5, velocidad: 14.0, tiro_distancia: 13.0 },
+    MC:  { diametro: 14.0, altura: 13.0, peso: 13.5, pulido: 15.5, limado: 15.0, elevacion_tiro: 13.0, velocidad: 14.0, tiro_distancia: 13.5 },
+    ARM: { diametro: 12.0, altura: 13.5, peso: 13.0, pulido: 15.5, limado: 16.0, elevacion_tiro: 13.5, velocidad: 13.5, tiro_distancia: 14.0 },
+    EXT: { diametro: 12.0, altura: 12.0, peso: 12.0, pulido: 16.0, limado: 16.0, elevacion_tiro: 14.5, velocidad: 15.5, tiro_distancia: 14.5 },
+  };
+
+  /**
+   * Resuelve los atributos de un jugador para el simulador.
+   * Prioriza 100% los datos reales de la DB; solo estima en memoria los faltantes.
+   */
+  function resolvePlayerAttributes(rawPlayer, forceRole) {
+    const name = rawPlayer.nombre_completo || rawPlayer.nombre || "Jugador";
+    const pos = forceRole || normalizePos(rawPlayer.posicion_actual || rawPlayer.posicion_ideal);
+    const isGK = pos === "GK";
+
+    const rating = validNum(rawPlayer.puntaje) || validNum(rawPlayer.valor) || 72;
+    // Factor de ajuste por puntaje (-2.5 a +2.5 puntos sobre escala 1-20)
+    const ratingDelta = clamp((rating - 72) / 6.0, -2.5, 2.8);
+    const base = POS_PROFILES[pos] || POS_PROFILES.MC;
+
+    const fields = [
+      "diametro",
+      "altura",
+      "peso",
+      "pulido",
+      "limado",
+      "elevacion_tiro",
+      "velocidad",
+      "tiro_distancia",
+    ];
+
+    const attrs = {};
+    let realCount = 0;
+
+    for (const f of fields) {
+      const realVal = validNum(rawPlayer[f]);
+      if (realVal !== null) {
+        attrs[f] = clamp(realVal, 1, 20);
+        realCount++;
+      } else {
+        const jitter = seededRange(name, f, -1.6, 1.6);
+        let val = base[f] + ratingDelta * 0.75 + jitter;
+        // Golero habitualmente sin inclinación/elevación (valor 1) salvo que tenga valor real cargado
+        if (isGK && f === "elevacion_tiro") {
+          val = 1.0;
+        }
+        attrs[f] = Math.round(clamp(val, 1, 20) * 10) / 10;
+      }
+    }
+
+    // Inclinación / elevación efectiva (0..1):
+    // Regla oficial: si elevacion_tiro == 1, NO eleva la pelota en absoluto (0).
+    const elevNorm = attrs.elevacion_tiro <= 1.0 ? 0 : clamp((attrs.elevacion_tiro - 1) / 19, 0, 1);
+    const limadoBonus = 0.85 + 0.15 * ((attrs.limado - 1) / 19);
+    const inclinacion = elevNorm === 0 ? 0 : clamp(elevNorm * limadoBonus, 0, 1);
+
+    // Parámetros físicos calibrados al tablero real (165 cm x 100 cm)
+    // Diámetro real de botón: 3.4 cm (chico) a 5.6 cm (grande) -> radio 1.70..2.80 cm
+    const radius = 1.70 + ((attrs.diametro - 1) / 19) * 1.10;
+    const visualStyle = lookupPhysicalButtonStyle(name, isGK);
+    // Altura Z del botón: 0.55 cm (bajo) a 1.55 cm (alto/abombado)
+    const heightZ = (0.55 + ((attrs.altura - 1) / 19) * 0.95) * visualStyle.heightBoost;
+    // Masa del botón: 0.65 (liviano) a 1.75 (pesado)
+    const mass = 0.65 + ((attrs.peso - 1) / 19) * 1.10;
+    // Rozamiento: mayor pulido = menor fricción (desliza más lejos y suave)
+    const friction = 98 - ((attrs.pulido - 1) / 19) * 46; // cm/s² aprox (52..98)
+    // Precisión / dispersión angular por limado (radianes máx de desvío leve)
+    const scatterRad = (0.042 - ((attrs.limado - 1) / 19) * 0.036); // 0.006..0.042 rad
+    // Velocidad máxima de lanzamiento de botón (cm/s)
+    const maxLaunchSpeed = 128 + ((attrs.velocidad - 1) / 19) * 58; // 128..186 cm/s
+    // Transferencia de potencia a la pelota en remate (factor)
+    const shotPowerFactor = 1.08 + ((attrs.tiro_distancia - 1) / 19) * 0.48; // 1.08..1.56
+    // Factor de elevación máxima al impactar la pelota: 0 exacto si elevacion_tiro == 1
+    const maxLoftFactor = inclinacion; // 0.00..1.00
+
+    return {
+      raw: rawPlayer,
+      name,
+      shortName: getShortLabel(rawPlayer),
+      number: String(rawPlayer.numero_actual || "").trim() || "",
+      pos,
+      isGK,
+      foto: rawPlayer.foto || "",
+      buttonTexture: visualStyle.buttonTexture,
+      rimColor: visualStyle.rimColor,
+      material: visualStyle.material,
+      puntaje: Math.round(rating * 10) / 10,
+      attrs,
+      inclinacion: Math.round(inclinacion * 100),
+      statsSource: realCount === fields.length ? "real" : realCount > 0 ? "partial" : "sim",
+      realCount,
+      phys: {
+        radius,
+        heightZ,
+        mass,
+        friction,
+        scatterRad,
+        maxLaunchSpeed,
+        shotPowerFactor,
+        maxLoftFactor,
+      },
+    };
+  }
+
+  function getShortLabel(p) {
+    const ap = String(p.apellido || "").trim();
+    if (ap) return ap.slice(0, 12);
+    const full = String(p.nombre_completo || p.nombre || "Jug").trim();
+    return full.split(/\s+/)[0].slice(0, 12);
+  }
+
+  // ==================== 11 INICIAL PREDETERMINADO Y BANCO DE SUPLENTES ====================
+
+  const DEFAULT_LINEUPS_KEY = "botonapp_default_lineups_v1";
+
+  const FICTIONAL_FIRST_NAMES = [
+    "Mateo", "Lucas", "Thiago", "Bruno", "Nicolás", "Facundo", "Santiago", "Joaquín",
+    "Emiliano", "Valentín", "Tomás", "Lautaro", "Agustín", "Franco", "Ignacio", "Rodrigo",
+    "Martín", "Federico", "Diego", "Gonzalo", "Sebastián", "Mauro", "Ramiro", "Ezequiel",
+  ];
+
+  const FICTIONAL_LAST_NAMES = [
+    "Silva", "Pereyra", "Rodríguez", "Gómez", "Fernández", "Martínez", "López", "Sosa",
+    "Acosta", "Cabrera", "Benítez", "Medina", "Vega", "Molina", "Castro", "Romero",
+    "Herrera", "Vargas", "Navarro", "Peralta", "Morales", "Ríos", "Suárez", "Bianchi",
+  ];
+
+  function loadDefaultLineupsMap() {
+    try {
+      const raw = localStorage.getItem(DEFAULT_LINEUPS_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function loadDefaultLineup(teamName) {
+    if (!teamName) return null;
+    const map = loadDefaultLineupsMap();
+    const entry = map[teamName];
+    if (!entry || typeof entry !== "object") return null;
+    if (!entry.gk || !Array.isArray(entry.outfield)) return null;
+    return {
+      gk: String(entry.gk),
+      outfield: entry.outfield.map(String),
+    };
+  }
+
+  function saveDefaultLineup(teamName, lineup) {
+    if (!teamName || !lineup || !lineup.gk || !Array.isArray(lineup.outfield)) return false;
+    const map = loadDefaultLineupsMap();
+    map[teamName] = {
+      gk: String(lineup.gk),
+      outfield: lineup.outfield.slice(0, 10).map(String),
+    };
+    try {
+      localStorage.setItem(DEFAULT_LINEUPS_KEY, JSON.stringify(map));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearDefaultLineup(teamName) {
+    if (!teamName) return false;
+    const map = loadDefaultLineupsMap();
+    if (!map[teamName]) return false;
+    delete map[teamName];
+    try {
+      localStorage.setItem(DEFAULT_LINEUPS_KEY, JSON.stringify(map));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function hasDefaultLineup(teamName) {
+    return !!loadDefaultLineup(teamName);
+  }
+
+  function makeFictionalPlayer(teamName, idx, pos, number) {
+    const h1 = hashStr(`${teamName}:fict:${idx}:fn`);
+    const h2 = hashStr(`${teamName}:fict:${idx}:ln`);
+    const first = FICTIONAL_FIRST_NAMES[h1 % FICTIONAL_FIRST_NAMES.length];
+    const last = FICTIONAL_LAST_NAMES[h2 % FICTIONAL_LAST_NAMES.length];
+    const fullName = `${first} ${last}`;
+    const rating = Math.round(67 + (hashStr(`${teamName}:fict:${idx}:rt`) % 9)); // 67..75
+    const resolved = resolvePlayerAttributes(
+      {
+        nombre_completo: fullName,
+        apellido: last,
+        posicion_actual: pos,
+        numero_actual: String(number),
+        puntaje: rating,
+      },
+      pos
+    );
+    resolved.isFictional = true;
+    resolved.playerKey = `fict_${teamName}_${idx}_${number}`;
+    return resolved;
+  }
+
+  /**
+   * Devuelve 11 descriptores visuales y tácticos (slot 0 = GK, slots 1..10 = campo)
+   * para la formación elegida (integrada o guardada en localStorage).
+   */
+  function getFormationSlotDescriptors(formationName) {
+    let rawSlots = null;
+    let isFullPitch = false;
+
+    if (BG.Rules && typeof BG.Rules.listSavedFormations === "function") {
+      const list = BG.Rules.listSavedFormations();
+      const norm = (s) => String(s || "").toLowerCase().replace(/[-_.\s]+/g, " ").trim();
+      const target = norm(formationName);
+      const found = list.find((f) => norm(f.name) === target || f.id === formationName);
+      if (found && Array.isArray(found.slots) && found.slots.length >= 11) {
+        rawSlots = found.slots;
+        isFullPitch = !!found.fullPitch;
+      }
+    }
+    if (!rawSlots) {
+      const entry = FORMATIONS[formationName] || FORMATIONS["4.3.3 Saque inicial"] || FORMATIONS["4-3-3"];
+      if (Array.isArray(entry)) {
+        rawSlots = entry;
+        isFullPitch = false;
+      } else if (entry && Array.isArray(entry.slots)) {
+        rawSlots = entry.slots;
+        isFullPitch = !!entry.fullPitch;
+      }
+    }
+    if (!rawSlots || rawSlots.length < 11) {
+      rawSlots = FORMATIONS["4-3-3"];
+      isFullPitch = false;
+    }
+
+    const slots11 = rawSlots.slice(0, 11);
+    const maxFx = Math.max(0.45, ...slots11.slice(1).map((s) => Number(s.fx) || 0.4));
+
+    const ROLE_NAMES = {
+      GK: "Golero",
+      DFC: "Def. Central",
+      LT: "Lateral",
+      MC: "Volante",
+      ARM: "Enganche",
+      EXT: "Delantero",
+    };
+    const ROLE_SHORT = {
+      GK: "GK",
+      DFC: "DFC",
+      LT: "LT",
+      MC: "MC",
+      ARM: "ARM",
+      EXT: "DEL",
+    };
+
+    const inferRole = (s, idx) => {
+      if (idx === 0) return "GK";
+      if (s.role && ROLE_NAMES[s.role]) return s.role;
+      const relX = (Number(s.fx) || 0.3) / maxFx;
+      const fy = Number(s.fy) || 0.5;
+      if (relX < 0.36) return (fy < 0.24 || fy > 0.76) ? "LT" : "DFC";
+      if (relX < 0.72) return (fy >= 0.4 && fy <= 0.6 && relX > 0.52) ? "ARM" : "MC";
+      return "EXT";
+    };
+
+    return slots11.map((s, idx) => {
+      const role = inferRole(s, idx);
+      const fy = clamp(Number(s.fy) || 0.5, 0.05, 0.95);
+      const fx = clamp(Number(s.fx) || 0, 0, 1);
+
+      let zoneTag = "";
+      if (idx > 0) {
+        if (fy < 0.34) zoneTag = "Arr";
+        else if (fy > 0.66) zoneTag = "Abj";
+        else zoneTag = "Cen";
+      }
+
+      // Coordenadas limpias para la mini-cancha (0..100%) evitando superposiciones
+      let px;
+      if (idx === 0) {
+        px = 7;
+      } else {
+        const normX = fx / maxFx; // 0..1
+        px = Math.round(clamp(19 + normX * 72, 18, 92));
+      }
+      const py = Math.round(clamp(8 + fy * 84, 9, 91));
+
+      return {
+        slotIndex: idx,
+        role,
+        shortRole: ROLE_SHORT[role] || role,
+        label: idx === 0 ? "Golero" : `${ROLE_NAMES[role] || role}${zoneTag ? ` (${zoneTag})` : ""}`,
+        px,
+        py,
+        fx,
+        fy,
+        isFullPitch,
+      };
+    });
+  }
+
+  function posAffinityScore(playerPos, slotRole) {
+    const p = normalizePos(playerPos);
+    if (p === slotRole) return 100;
+    const compat = {
+      DFC: { LT: 72, MC: 45, ARM: 20, EXT: 10, GK: 5 },
+      LT:  { DFC: 70, MC: 62, EXT: 48, ARM: 35, GK: 5 },
+      MC:  { ARM: 82, LT: 60, DFC: 52, EXT: 55, GK: 5 },
+      ARM: { MC: 84, EXT: 74, LT: 45, DFC: 25, GK: 5 },
+      EXT: { ARM: 74, MC: 52, LT: 45, DFC: 15, GK: 5 },
+      GK:  { DFC: 20, MC: 10, LT: 10, ARM: 5, EXT: 5 },
+    };
+    return (compat[p] && compat[p][slotRole]) || 10;
+  }
+
+  /**
+   * Ordena un grupo de 10 jugadores de campo para ubicar a cada uno en el puesto
+   * de la formación más afín a su posición natural.
+   */
+  function autoOrderPlayersToFormation(players10, formationName) {
+    const descs = getFormationSlotDescriptors(formationName).slice(1);
+    const pool = players10.slice();
+    const result = new Array(10).fill(null);
+
+    // Emparejamiento greedy por mayor afinidad (exactos primero, luego más compatibles)
+    const pairs = [];
+    for (let sIdx = 0; sIdx < descs.length; sIdx++) {
+      for (let pIdx = 0; pIdx < pool.length; pIdx++) {
+        const p = pool[pIdx];
+        if (!p) continue;
+        const score = posAffinityScore(p.pos, descs[sIdx].role) + (p.puntaje || 70) * 0.05;
+        pairs.push({ sIdx, pIdx, score });
+      }
+    }
+    pairs.sort((a, b) => b.score - a.score);
+    const usedSlots = new Set();
+    const usedPlayers = new Set();
+    for (const pair of pairs) {
+      if (usedSlots.has(pair.sIdx) || usedPlayers.has(pair.pIdx)) continue;
+      result[pair.sIdx] = pool[pair.pIdx];
+      usedSlots.add(pair.sIdx);
+      usedPlayers.add(pair.pIdx);
+      if (usedSlots.size === 10) break;
+    }
+    // Completar cualquier hueco residual
+    let remIdx = 0;
+    for (let i = 0; i < 10; i++) {
+      if (!result[i]) {
+        while (remIdx < pool.length && usedPlayers.has(remIdx)) remIdx++;
+        if (remIdx < pool.length) {
+          result[i] = pool[remIdx];
+          usedPlayers.add(remIdx);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Construye el plantel completo de partido para un club:
+   * - 11 titulares (1 golero + 10 de campo en orden de posición exacto), respetando selección personalizada o 11 predeterminado guardado.
+   * - Banco de suplentes: TODOS los jugadores reales restantes del plantel.
+   *   Si hay menos de 7 suplentes reales, completa automáticamente hasta 7 con jugadores ficticios nuevos.
+   */
+  function buildMatchRoster(teamName, dbPlayers, customLineup, suspendedNames, formationName) {
+    const suspSet = new Set(Array.isArray(suspendedNames) ? suspendedNames : []);
+    const list = Array.isArray(dbPlayers) ? dbPlayers.slice() : [];
+
+    const allResolved = list.map((p, idx) => {
+      const r = resolvePlayerAttributes(p);
+      r.isFictional = false;
+      r.playerKey = r.name || `real_${idx}`;
+      return r;
+    });
+
+    const suspended = allResolved.filter((p) => suspSet.has(p.name));
+    const available = allResolved.filter((p) => !suspSet.has(p.name));
+
+    // Ordenar para selección automática (prioriza stats reales, foto y mejor puntaje)
+    available.sort((a, b) => {
+      if (b.realCount !== a.realCount) return b.realCount - a.realCount;
+      if ((b.foto ? 1 : 0) !== (a.foto ? 1 : 0)) return (b.foto ? 1 : 0) - (a.foto ? 1 : 0);
+      return b.puntaje - a.puntaje;
+    });
+
+    const defaultLineup = loadDefaultLineup(teamName);
+    const activeLineup = customLineup || defaultLineup || null;
+    const usedCustom = !!customLineup;
+    const usedDefault = !customLineup && !!defaultLineup;
+
+    const remaining = available.slice();
+    const takeByName = (targetName) => {
+      if (!targetName) return null;
+      const idx = remaining.findIndex((p) => p.name === targetName || p.playerKey === targetName);
+      if (idx < 0) return null;
+      return remaining.splice(idx, 1)[0];
+    };
+
+    const usedNums = new Set(allResolved.map((p) => p.number).filter(Boolean));
+    let fillerNum = 2;
+    const allocNum = (preferred) => {
+      if (preferred && !usedNums.has(String(preferred))) {
+        usedNums.add(String(preferred));
+        return String(preferred);
+      }
+      while (usedNums.has(String(fillerNum))) fillerNum++;
+      usedNums.add(String(fillerNum));
+      return String(fillerNum);
+    };
+
+    let fictCounter = 1;
+
+    // 1. Elegir Golero titular (slot 0)
+    let gk = null;
+    if (activeLineup && activeLineup.gk) {
+      const chosenGk = takeByName(activeLineup.gk);
+      if (chosenGk) {
+        gk = chosenGk.isGK ? chosenGk : Object.assign(resolvePlayerAttributes(chosenGk.raw, "GK"), { isFictional: false, playerKey: chosenGk.playerKey });
+      }
+    }
+    if (!gk) {
+      let gkIdx = remaining.findIndex((p) => p.isGK || p.number === "1");
+      if (gkIdx >= 0) {
+        const picked = remaining.splice(gkIdx, 1)[0];
+        gk = picked.isGK ? picked : Object.assign(resolvePlayerAttributes(picked.raw, "GK"), { isFictional: false, playerKey: picked.playerKey });
+      } else if (remaining.length > 0) {
+        let bestIdx = 0;
+        let bestScore = -1;
+        remaining.forEach((p, idx) => {
+          const s = p.attrs.diametro + p.attrs.altura;
+          if (s > bestScore) { bestScore = s; bestIdx = idx; }
+        });
+        const picked = remaining.splice(bestIdx, 1)[0];
+        gk = Object.assign(resolvePlayerAttributes(picked.raw, "GK"), { isFictional: false, playerKey: picked.playerKey });
+      } else {
+        gk = makeFictionalPlayer(teamName, fictCounter++, "GK", allocNum("1"));
+      }
+    }
+    if (!gk.number) gk.number = allocNum("1");
+
+    // 2. Elegir 10 jugadores de campo titulares preservando exactamente el puesto (slot 1..10)
+    const slotDescs = getFormationSlotDescriptors(formationName || "4.3.3 Saque inicial").slice(1);
+    const outfieldSlots = new Array(10).fill(null);
+    const hasExplicitOrder = !!(activeLineup && Array.isArray(activeLineup.outfield) && activeLineup.outfield.length > 0);
+
+    if (hasExplicitOrder) {
+      for (let i = 0; i < Math.min(10, activeLineup.outfield.length); i++) {
+        const p = takeByName(activeLineup.outfield[i]);
+        if (p) {
+          if (p.isGK) {
+            const asField = resolvePlayerAttributes(p.raw, slotDescs[i]?.role || "DFC");
+            asField.isFictional = false;
+            asField.playerKey = p.playerKey;
+            outfieldSlots[i] = asField;
+          } else {
+            outfieldSlots[i] = p;
+          }
+        }
+      }
+    }
+
+    // Completar puestos vacíos (o todo el 11 si es automático) priorizando afinidad con cada puesto
+    for (let i = 0; i < 10; i++) {
+      if (outfieldSlots[i]) continue;
+      if (remaining.length > 0) {
+        const wantRole = slotDescs[i] ? slotDescs[i].role : "MC";
+        let bestIdx = 0;
+        if (hasExplicitOrder) {
+          // Si faltó solo 1 jugador (ej. sancionado), buscar el mejor reemplazo afín a ese puesto
+          let bestScore = -1e9;
+          remaining.forEach((cand, idx) => {
+            const s = (cand.isGK ? -200 : 0) + posAffinityScore(cand.pos, wantRole) * 1.4 + (cand.puntaje || 70);
+            if (s > bestScore) { bestScore = s; bestIdx = idx; }
+          });
+        } else {
+          const nonGkIdx = remaining.findIndex((p) => !p.isGK);
+          bestIdx = nonGkIdx >= 0 ? nonGkIdx : 0;
+        }
+        const p = remaining.splice(bestIdx, 1)[0];
+        if (p.isGK) {
+          const asField = resolvePlayerAttributes(p.raw, wantRole);
+          asField.isFictional = false;
+          asField.playerKey = p.playerKey;
+          outfieldSlots[i] = asField;
+        } else {
+          outfieldSlots[i] = p;
+        }
+      } else {
+        const pos = (slotDescs[i] && slotDescs[i].role) || "MC";
+        outfieldSlots[i] = makeFictionalPlayer(teamName, fictCounter++, pos, allocNum());
+      }
+    }
+
+    // Si fue selección automática (sin 11 guardado), ordenar los 10 titulares según su posición natural en la formación
+    const outfield = hasExplicitOrder ? outfieldSlots : autoOrderPlayersToFormation(outfieldSlots, formationName || "4.3.3 Saque inicial");
+
+    outfield.forEach((p) => {
+      if (!p.number) p.number = allocNum();
+    });
+
+    // 3. Banco de suplentes: TODOS los jugadores reales restantes del plantel (excluyendo sancionados)
+    const bench = remaining.map((p) => {
+      if (!p.number) p.number = allocNum();
+      return p;
+    });
+    const realBenchCount = bench.length;
+
+    // 4. Lógica de suplentes respetando expulsados/sancionados:
+    //    El plantel base de cualquier club tiene al menos 18 jugadores (11 titulares + 7 suplentes).
+    //    Si hay jugadores suspendidos, esos cupos NO se rellenan con ficticios: vuelven recién al cumplir la pena.
+    //    Ej: 19 reales (11+8) con 2 expulsados => 11 titulares + 6 suplentes (0 ficticios).
+    const fullSquadSize = Math.max(allResolved.length, 18);
+    const totalSuspendedCount = suspSet.size;
+    const targetBenchMin = Math.max(0, fullSquadSize - 11 - totalSuspendedCount);
+
+    const benchFillRoles = ["GK", "DFC", "LT", "MC", "ARM", "EXT", "EXT"];
+    let fictionalBenchCount = 0;
+    let safetyGuard = 0;
+    while (bench.length < targetBenchMin && safetyGuard < 30) {
+      safetyGuard++;
+      const hasBenchGk = bench.some((p) => p.isGK);
+      const roleIdx = bench.length;
+      const pos = !hasBenchGk ? "GK" : (benchFillRoles[roleIdx] === "GK" ? "MC" : benchFillRoles[roleIdx] || "MC");
+      const preferredNum = pos === "GK" ? "12" : null;
+      const cand = makeFictionalPlayer(teamName, fictCounter++, pos, allocNum(preferredNum));
+      if (suspSet.has(cand.name)) continue;
+      bench.push(cand);
+      fictionalBenchCount++;
+    }
+
+    return {
+      starters: [gk, ...outfield],
+      bench,
+      suspended,
+      usedDefault,
+      usedCustom,
+      realBenchCount,
+      fictionalBenchCount,
+    };
+  }
+
+  /**
+   * Selecciona un 11 titular (1 golero + 10 de campo) para un equipo.
+   * Mantiene compatibilidad directa delegando en buildMatchRoster.
+   */
+  function buildSquadEleven(teamName, dbPlayers, customLineup, suspendedNames) {
+    return buildMatchRoster(teamName, dbPlayers, customLineup, suspendedNames).starters;
+  }
+
+  /**
+   * Formaciones tácticas iniciales (en campo propio, fuera del círculo central).
+   * side = -1 (ataca hacia derecha, campo propio x ∈ [0, 82.5])
+   * side = +1 (ataca hacia izquierda, campo propio x ∈ [82.5, 165])
+   */
+  const FORMATIONS = {
+    "4.3.3 Saque inicial": {
+      fullPitch: true,
+      slots: [
+        { role: "GK",  fx: 0.00, fy: 0.50 },
+        { role: "DFC", fx: 0.04, fy: 0.42 },
+        { role: "DFC", fx: 0.04, fy: 0.58 },
+        { role: "LT",  fx: 0.07, fy: 0.08 },
+        { role: "LT",  fx: 0.06, fy: 0.92 },
+        { role: "MC",  fx: 0.19, fy: 0.27 },
+        { role: "MC",  fx: 0.20, fy: 0.49 },
+        { role: "MC",  fx: 0.18, fy: 0.72 },
+        { role: "EXT", fx: 0.47, fy: 0.09 },
+        { role: "EXT", fx: 0.42, fy: 0.50 },
+        { role: "EXT", fx: 0.46, fy: 0.91 },
+      ],
+    },
+    "4.3.3 Saque arco ofensivo": {
+      fullPitch: true,
+      slots: [
+        { role: "GK",  fx: 0.00,  fy: 0.50 },
+        { role: "DFC", fx: 0.035, fy: 0.43 },
+        { role: "DFC", fx: 0.035, fy: 0.57 },
+        { role: "LT",  fx: 0.055, fy: 0.11 },
+        { role: "LT",  fx: 0.035, fy: 0.85 },
+        { role: "MC",  fx: 0.165, fy: 0.28 },
+        { role: "MC",  fx: 0.115, fy: 0.48 },
+        { role: "MC",  fx: 0.155, fy: 0.67 },
+        { role: "EXT", fx: 0.54,  fy: 0.08 },
+        { role: "EXT", fx: 0.78,  fy: 0.48 },
+        { role: "EXT", fx: 0.57,  fy: 0.84 },
+      ],
+    },
+    "4.3.3 Saque arco defensivo": {
+      fullPitch: true,
+      slots: [
+        { role: "GK",  fx: 0.00,  fy: 0.50 },
+        { role: "DFC", fx: 0.035, fy: 0.43 },
+        { role: "DFC", fx: 0.035, fy: 0.57 },
+        { role: "LT",  fx: 0.055, fy: 0.11 },
+        { role: "LT",  fx: 0.035, fy: 0.92 },
+        { role: "MC",  fx: 0.165, fy: 0.28 },
+        { role: "MC",  fx: 0.155, fy: 0.49 },
+        { role: "MC",  fx: 0.140, fy: 0.69 },
+        { role: "EXT", fx: 0.54,  fy: 0.08 },
+        { role: "EXT", fx: 0.63,  fy: 0.50, alignBallY: true },
+        { role: "EXT", fx: 0.56,  fy: 0.91 },
+      ],
+    },
+    "4-4-2": {
+      fullPitch: true,
+      slots: [
+        { role: "GK",  fx: 0.00, fy: 0.50 },
+        { role: "DFC", fx: 0.04, fy: 0.42 },
+        { role: "DFC", fx: 0.04, fy: 0.58 },
+        { role: "LT",  fx: 0.07, fy: 0.10 },
+        { role: "LT",  fx: 0.07, fy: 0.90 },
+        { role: "MC",  fx: 0.19, fy: 0.22 },
+        { role: "MC",  fx: 0.19, fy: 0.42 },
+        { role: "MC",  fx: 0.19, fy: 0.58 },
+        { role: "MC",  fx: 0.19, fy: 0.78 },
+        { role: "EXT", fx: 0.45, fy: 0.24 },
+        { role: "EXT", fx: 0.45, fy: 0.76 },
+      ],
+    },
+    "4-3-3": {
+      fullPitch: true,
+      slots: [
+        { role: "GK",  fx: 0.00, fy: 0.50 },
+        { role: "DFC", fx: 0.04, fy: 0.42 },
+        { role: "DFC", fx: 0.04, fy: 0.58 },
+        { role: "LT",  fx: 0.07, fy: 0.08 },
+        { role: "LT",  fx: 0.06, fy: 0.92 },
+        { role: "MC",  fx: 0.19, fy: 0.27 },
+        { role: "MC",  fx: 0.20, fy: 0.49 },
+        { role: "MC",  fx: 0.18, fy: 0.72 },
+        { role: "EXT", fx: 0.47, fy: 0.09 },
+        { role: "EXT", fx: 0.42, fy: 0.50 },
+        { role: "EXT", fx: 0.46, fy: 0.91 },
+      ],
+    },
+    "3-5-2": {
+      fullPitch: true,
+      slots: [
+        { role: "GK",  fx: 0.00, fy: 0.50 },
+        { role: "DFC", fx: 0.04, fy: 0.42 },
+        { role: "DFC", fx: 0.04, fy: 0.58 },
+        { role: "DFC", fx: 0.11, fy: 0.50 },
+        { role: "LT",  fx: 0.12, fy: 0.10 },
+        { role: "MC",  fx: 0.22, fy: 0.30 },
+        { role: "ARM", fx: 0.25, fy: 0.50 },
+        { role: "MC",  fx: 0.22, fy: 0.70 },
+        { role: "LT",  fx: 0.12, fy: 0.90 },
+        { role: "EXT", fx: 0.46, fy: 0.22 },
+        { role: "EXT", fx: 0.46, fy: 0.78 },
+      ],
+    },
+    "5-3-2": {
+      fullPitch: true,
+      slots: [
+        { role: "GK",  fx: 0.00, fy: 0.50 },
+        { role: "DFC", fx: 0.04, fy: 0.42 },
+        { role: "DFC", fx: 0.04, fy: 0.58 },
+        { role: "DFC", fx: 0.12, fy: 0.50 },
+        { role: "LT",  fx: 0.06, fy: 0.10 },
+        { role: "LT",  fx: 0.06, fy: 0.90 },
+        { role: "MC",  fx: 0.20, fy: 0.25 },
+        { role: "MC",  fx: 0.20, fy: 0.50 },
+        { role: "MC",  fx: 0.20, fy: 0.75 },
+        { role: "EXT", fx: 0.45, fy: 0.26 },
+        { role: "EXT", fx: 0.45, fy: 0.74 },
+      ],
+    },
+  };
+
+  // Paleta de alto contraste sobre mesa verde (sin verde para no camuflarse con el campo)
+  const TEAM_PALETTES = [
+    { name: "Azul",     group: "blue",   primary: "#0284c7", secondary: "#f8fafc", accent: "#38bdf8", dark: "#0c4a6e" },
+    { name: "Rojo",     group: "red",    primary: "#dc2626", secondary: "#fef2f2", accent: "#f87171", dark: "#7f1d1d" },
+    { name: "Amarillo", group: "yellow", primary: "#eab308", secondary: "#0f172a", accent: "#fde047", dark: "#854d0e" },
+    { name: "Blanco",   group: "white",  primary: "#e2e8f0", secondary: "#0f172a", accent: "#ffffff", dark: "#64748b" },
+    { name: "Violeta",  group: "purple", primary: "#9333ea", secondary: "#faf5ff", accent: "#c084fc", dark: "#581c87" },
+    { name: "Naranja",  group: "orange", primary: "#ea580c", secondary: "#fff7ed", accent: "#fb923c", dark: "#7c2d12" },
+    { name: "Negro",    group: "dark",   primary: "#334155", secondary: "#f8fafc", accent: "#94a3b8", dark: "#0f172a" },
+    { name: "Fucsia",   group: "pink",   primary: "#db2777", secondary: "#fdf2f8", accent: "#f472b6", dark: "#831843" },
+  ];
+
+  // Grupos visualmente parecidos que no deben enfrentarse entre sí
+  const CLASH_GROUPS = {
+    red: ["red", "orange", "pink"],
+    orange: ["orange", "red", "yellow"],
+    pink: ["pink", "red", "purple"],
+    purple: ["purple", "pink", "blue", "dark"],
+    blue: ["blue", "purple", "dark"],
+    dark: ["dark", "blue", "purple"],
+    yellow: ["yellow", "white", "orange"],
+    white: ["white", "yellow"],
+  };
+
+  function getTeamPalette(teamName, fallbackIndex) {
+    const h = hashStr(teamName || "club");
+    const pal = TEAM_PALETTES[(h + (fallbackIndex || 0)) % TEAM_PALETTES.length];
+    return { ...pal };
+  }
+
+  function getContrastingTeamPalettes(team1Name, team2Name) {
+    const pal1 = getTeamPalette(team1Name, 0);
+    const forbidden = new Set(CLASH_GROUPS[pal1.group] || [pal1.group]);
+    let pal2 = getTeamPalette(team2Name, 3);
+    if (forbidden.has(pal2.group)) {
+      const h2 = hashStr(team2Name || "rival");
+      const candidates = TEAM_PALETTES.filter((p) => !forbidden.has(p.group));
+      pal2 = { ...(candidates[h2 % candidates.length] || TEAM_PALETTES[1]) };
+    }
+    return [pal1, pal2];
+  }
+
+  BG.Attributes = {
+    resolvePlayerAttributes,
+    buildMatchRoster,
+    buildSquadEleven,
+    getFormationSlotDescriptors,
+    autoOrderPlayersToFormation,
+    loadDefaultLineup,
+    saveDefaultLineup,
+    clearDefaultLineup,
+    hasDefaultLineup,
+    FORMATIONS,
+    getTeamPalette,
+    getContrastingTeamPalettes,
+    normalizePos,
+  };
+})(window.BotonGame);

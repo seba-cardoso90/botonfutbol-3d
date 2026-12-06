@@ -1,0 +1,1806 @@
+/**
+ * BotonGame - Inteligencia Artificial Táctica de 5 Niveles + Aprendizaje Adaptativo Persistente
+ *
+ * Escala recalibrada de dificultad:
+ * - Nivel 1 (Principiante): Heurística simple, dispersión alta, fácil de vencer.
+ * - Nivel 2 (Amateur):      Equivalente al antiguo Nivel 5 (heurística geométrica sin simulación física).
+ * - Nivel 3 (Competitivo):  Simulación física predictiva en memoria (~36 jugadas/turno), evita faltas y errores.
+ * - Nivel 4 (Profesional):  Simulación avanzada (~75 jugadas/turno), bloqueo defensivo 2-ply, micro-refinamiento y memoria táctica.
+ * - Nivel 5 (Maestro):      Precisión quirúrgica (~120 jugadas + doble refinamiento), lectura de rebotes/elevación exacta y aprendizaje completo.
+ *
+ * Memoria Táctica Adaptativa (localStorage):
+ * - Aprende automáticamente de cada partido y tiro del humano: zonas de ataque, palos preferidos en tiros/penales,
+ *   efectividad de tiros rasos vs elevados y bandas más productivas, ajustando sus decisiones y posicionamiento defensivo.
+ */
+window.BotonGame = window.BotonGame || {};
+
+(function (BG) {
+  "use strict";
+
+  const C = BG.Physics.CONST;
+  const hypot = BG.Physics.hypot;
+  const clamp = BG.Physics.clamp;
+
+  const MEMORY_KEY = "botonapp_ai_memory_v1";
+
+  const LEVEL_CONFIG = {
+    1: {
+      name: "Nivel 1 • Principiante",
+      short: "Principiante",
+      useSim: false,
+      aimJitter: 0.115,
+      foulMargin: 0.6,
+      foulPenalty: 140,
+      goalSamples: 2,
+      gkClearPower: 0.56,
+      smartPass: false,
+      smartWall: false,
+      budgetMs: 0,
+      maxCandidates: 0,
+      refineSteps: 0,
+      defensiveLookahead: 0,
+      useMemory: false,
+      memoryWeight: 0,
+    },
+    2: {
+      name: "Nivel 2 • Amateur",
+      short: "Amateur",
+      useSim: false,
+      aimJitter: 0.015,
+      foulMargin: 2.5,
+      foulPenalty: 1150,
+      goalSamples: 7,
+      gkClearPower: 0.93,
+      smartPass: true,
+      smartWall: true,
+      budgetMs: 0,
+      maxCandidates: 0,
+      refineSteps: 0,
+      defensiveLookahead: 0.15,
+      useMemory: false,
+      memoryWeight: 0,
+    },
+    3: {
+      name: "Nivel 3 • Competitivo",
+      short: "Competitivo",
+      useSim: true,
+      aimJitter: 0.012,
+      foulMargin: 2.0,
+      foulPenalty: 1300,
+      goalSamples: 5,
+      gkClearPower: 0.92,
+      smartPass: true,
+      smartWall: true,
+      budgetMs: 24,
+      maxCandidates: 38,
+      refineSteps: 0,
+      simDt: 1 / 80,
+      defensiveLookahead: 0.45,
+      useMemory: false,
+      memoryWeight: 0,
+    },
+    4: {
+      name: "Nivel 4 • Profesional",
+      short: "Profesional",
+      useSim: true,
+      aimJitter: 0.0042,
+      foulMargin: 2.2,
+      foulPenalty: 1600,
+      goalSamples: 7,
+      gkClearPower: 0.95,
+      smartPass: true,
+      smartWall: true,
+      budgetMs: 42,
+      maxCandidates: 76,
+      refineSteps: 10,
+      simDt: 1 / 95,
+      defensiveLookahead: 0.85,
+      useMemory: true,
+      memoryWeight: 0.65,
+    },
+    5: {
+      name: "Nivel 5 • Maestro",
+      short: "Maestro",
+      useSim: true,
+      aimJitter: 0.0007,
+      foulMargin: 2.4,
+      foulPenalty: 2000,
+      goalSamples: 9,
+      gkClearPower: 0.96,
+      smartPass: true,
+      smartWall: true,
+      budgetMs: 65,
+      maxCandidates: 125,
+      refineSteps: 18,
+      simDt: 1 / 115,
+      defensiveLookahead: 1.0,
+      useMemory: true,
+      memoryWeight: 1.0,
+    },
+  };
+
+  function getLevelCfg(st) {
+    const lvl = clamp(Number(st && st.aiDifficulty) || 3, 1, 5);
+    return { lvl, ...LEVEL_CONFIG[lvl] };
+  }
+
+  // ==================== MEMORIA TÁCTICA ADAPTATIVA (APRENDIZAJE ENTRE PARTIDOS) ====================
+
+  function createDefaultMemory() {
+    return {
+      version: 1,
+      matchesPlayed: 0,
+      aiWins: 0,
+      draws: 0,
+      aiLosses: 0,
+      aiGoals: 0,
+      humanGoals: 0,
+      shotsObserved: 0,
+      // Tendencias aprendidas del jugador humano
+      humanGoalZones: { top: 1, center: 1, bottom: 1 },
+      humanTargetPosts: { top: 1, center: 1, bottom: 1 },
+      humanPenaltyPosts: { top: 1, center: 1, bottom: 1 },
+      // Efectividad real de las tácticas de la IA
+      aiTactics: {
+        lowGoal: { tries: 2, goals: 1 },
+        loftGoal: { tries: 2, goals: 1 },
+        topFlank: { tries: 2, goals: 1 },
+        midFlank: { tries: 2, goals: 1 },
+        botFlank: { tries: 2, goals: 1 },
+        penTop: { tries: 2, goals: 1 },
+        penBot: { tries: 2, goals: 1 },
+      },
+      // Pesos dinámicos auto-calibrados
+      weights: {
+        aggression: 1.0, // 0.78 .. 1.32
+        defense: 1.0,    // 0.82 .. 1.48
+        loftPref: 1.0,   // 0.78 .. 1.32
+        wingBias: 0.0,   // -0.35 (arriba) .. +0.35 (abajo)
+      },
+    };
+  }
+
+  let cachedMemory = null;
+
+  function loadMemory() {
+    if (cachedMemory) return cachedMemory;
+    try {
+      const raw = localStorage.getItem(MEMORY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.version === 1) {
+          const def = createDefaultMemory();
+          cachedMemory = {
+            ...def,
+            ...parsed,
+            humanGoalZones: { ...def.humanGoalZones, ...(parsed.humanGoalZones || {}) },
+            humanTargetPosts: { ...def.humanTargetPosts, ...(parsed.humanTargetPosts || {}) },
+            humanPenaltyPosts: { ...def.humanPenaltyPosts, ...(parsed.humanPenaltyPosts || {}) },
+            aiTactics: { ...def.aiTactics, ...(parsed.aiTactics || {}) },
+            weights: { ...def.weights, ...(parsed.weights || {}) },
+          };
+          return cachedMemory;
+        }
+      }
+    } catch (_) {}
+    cachedMemory = createDefaultMemory();
+    return cachedMemory;
+  }
+
+  function saveMemory(mem) {
+    cachedMemory = mem;
+    try {
+      localStorage.setItem(MEMORY_KEY, JSON.stringify(mem));
+    } catch (_) {}
+  }
+
+  function resetMemory() {
+    const fresh = createDefaultMemory();
+    saveMemory(fresh);
+    return fresh;
+  }
+
+  function getMemorySummary() {
+    const m = loadMemory();
+    const adaptPct = Math.round(Math.min(1, (m.matchesPlayed * 3 + m.shotsObserved * 0.04) / 30) * 100);
+    return {
+      matchesPlayed: m.matchesPlayed,
+      aiWins: m.aiWins,
+      draws: m.draws,
+      aiLosses: m.aiLosses,
+      aiGoals: m.aiGoals,
+      humanGoals: m.humanGoals,
+      shotsObserved: m.shotsObserved,
+      adaptPct,
+      weights: { ...m.weights },
+    };
+  }
+
+  function zone3FromY(y) {
+    if (y < C.PITCH_H * 0.36) return "top";
+    if (y > C.PITCH_H * 0.64) return "bottom";
+    return "center";
+  }
+
+  function post3FromGoalY(y) {
+    const rel = (y - C.GOAL_Y1) / C.GOAL_W;
+    if (rel < 0.36) return "top";
+    if (rel > 0.64) return "bottom";
+    return "center";
+  }
+
+  function recalibrateMemoryWeights(mem) {
+    const lowRate = mem.aiTactics.lowGoal.goals / Math.max(1, mem.aiTactics.lowGoal.tries);
+    const loftRate = mem.aiTactics.loftGoal.goals / Math.max(1, mem.aiTactics.loftGoal.tries);
+    mem.weights.loftPref = clamp(1.0 + (loftRate - lowRate) * 0.65, 0.78, 1.32);
+
+    const topRate = mem.aiTactics.topFlank.goals / Math.max(1, mem.aiTactics.topFlank.tries);
+    const botRate = mem.aiTactics.botFlank.goals / Math.max(1, mem.aiTactics.botFlank.tries);
+    mem.weights.wingBias = clamp((botRate - topRate) * 0.6, -0.35, 0.35);
+
+    const mp = Math.max(1, mem.matchesPlayed);
+    const avgConceded = mem.humanGoals / mp;
+    const avgScored = mem.aiGoals / mp;
+    // Si el humano convierte muchos goles por partido, subir prioridad defensiva; si la IA anota poco, subir agresividad
+    mem.weights.defense = clamp(0.95 + (avgConceded - 1.4) * 0.16, 0.82, 1.48);
+    mem.weights.aggression = clamp(1.0 + (1.8 - avgScored) * 0.10, 0.80, 1.32);
+  }
+
+  /**
+   * Registra cada disparo completado en partidas 1 vs IA para que la IA aprenda
+   * tendencias reales del usuario y qué tácticas propias convierten más goles.
+   */
+  function recordShotOutcome(st, tr, outcome) {
+    if (!st || st.mode !== "ai" || !tr) return;
+    const mem = loadMemory();
+    const aiTeam = st.aiTeam;
+    const humanTeam = 1 - aiTeam;
+    mem.shotsObserved = (mem.shotsObserved || 0) + 1;
+
+    const isGoal = !!(outcome && outcome.kind === "goal");
+    const aiGoalSide = st.teamSides[aiTeam] === -1 ? "left" : "right";
+    const humanGoalSide = st.teamSides[humanTeam] === -1 ? "left" : "right";
+
+    if (tr.shooterTeam === humanTeam) {
+      // Aprender zonas y palos desde donde ataca / anota el humano
+      const zZone = zone3FromY(tr.ballStartY);
+      const pZone = post3FromGoalY(st.ball ? st.ball.y : C.CENTER_Y);
+      if (isGoal && tr.goalSide === aiGoalSide) {
+        mem.humanGoalZones[zZone] = Math.min(50, (mem.humanGoalZones[zZone] || 1) + 1.5);
+        mem.humanTargetPosts[pZone] = Math.min(50, (mem.humanTargetPosts[pZone] || 1) + 1.6);
+        if (tr.shotType === "penalty" || tr.shotType === "shootout_penalty") {
+          mem.humanPenaltyPosts[pZone] = Math.min(40, (mem.humanPenaltyPosts[pZone] || 1) + 2.0);
+        }
+      } else if (tr.shotType === "penalty" || tr.shotType === "shootout_penalty") {
+        mem.humanPenaltyPosts[pZone] = Math.min(40, (mem.humanPenaltyPosts[pZone] || 1) + 0.9);
+      } else if (tr.ballMoved && Math.abs(st.ball.x - (st.teamSides[aiTeam] === -1 ? 0 : C.PITCH_W)) < 20) {
+        mem.humanTargetPosts[pZone] = Math.min(50, (mem.humanTargetPosts[pZone] || 1) + 0.35);
+      }
+    } else if (tr.shooterTeam === aiTeam) {
+      // Aprender qué tipo de tiros de la IA resultan más efectivos contra este humano
+      const scoredByAi = isGoal && tr.goalSide === humanGoalSide;
+      const inOppHalf = BG.Rules.isInOpponentHalf(tr.ballStartX, aiTeam, st.teamSides);
+      if (tr.shotType === "penalty" || tr.shotType === "shootout_penalty") {
+        const key = (st.ball && st.ball.y < C.CENTER_Y) ? "penTop" : "penBot";
+        mem.aiTactics[key].tries = Math.min(60, mem.aiTactics[key].tries + 1);
+        if (scoredByAi) mem.aiTactics[key].goals = Math.min(60, mem.aiTactics[key].goals + 1);
+      } else if (inOppHalf && tr.ballMoved) {
+        const loftKey = tr.maxHeightZ > 1.35 ? "loftGoal" : "lowGoal";
+        mem.aiTactics[loftKey].tries = Math.min(80, mem.aiTactics[loftKey].tries + 1);
+        if (scoredByAi) mem.aiTactics[loftKey].goals = Math.min(80, mem.aiTactics[loftKey].goals + 1);
+
+        const flankKey = zone3FromY(tr.ballStartY) === "top" ? "topFlank" : zone3FromY(tr.ballStartY) === "bottom" ? "botFlank" : "midFlank";
+        mem.aiTactics[flankKey].tries = Math.min(80, mem.aiTactics[flankKey].tries + 1);
+        if (scoredByAi) mem.aiTactics[flankKey].goals = Math.min(80, mem.aiTactics[flankKey].goals + 1);
+      }
+    }
+
+    recalibrateMemoryWeights(mem);
+    saveMemory(mem);
+  }
+
+  function recordMatchFinished(st) {
+    if (!st || st.mode !== "ai" || st._aiMatchRecorded) return;
+    st._aiMatchRecorded = true;
+    const mem = loadMemory();
+    const aiTeam = st.aiTeam;
+    const humanTeam = 1 - aiTeam;
+    const sAi = st.teams[aiTeam].score || 0;
+    const sHu = st.teams[humanTeam].score || 0;
+
+    mem.matchesPlayed = (mem.matchesPlayed || 0) + 1;
+    mem.aiGoals = (mem.aiGoals || 0) + sAi;
+    mem.humanGoals = (mem.humanGoals || 0) + sHu;
+    if (sAi > sHu) mem.aiWins++;
+    else if (sAi < sHu) mem.aiLosses++;
+    else mem.draws++;
+
+    recalibrateMemoryWeights(mem);
+    saveMemory(mem);
+  }
+
+  function getActiveWeights(cfg) {
+    if (!cfg.useMemory) {
+      return { aggression: 1.0, defense: 1.0, loftPref: 1.0, wingBias: 0.0, mem: null, adapt: 0 };
+    }
+    const mem = loadMemory();
+    const adapt = Math.min(1, (mem.matchesPlayed * 3 + mem.shotsObserved * 0.04) / 24) * cfg.memoryWeight;
+    const blend = (v, neutral) => neutral + (v - neutral) * adapt;
+    return {
+      aggression: blend(mem.weights.aggression, 1.0),
+      defense: blend(mem.weights.defense, 1.0),
+      loftPref: blend(mem.weights.loftPref, 1.0),
+      wingBias: blend(mem.weights.wingBias, 0.0),
+      mem,
+      adapt,
+    };
+  }
+
+  // ==================== UTILIDADES GEOMÉTRICAS Y FÍSICA HEADLESS ====================
+
+  function isAiTurn(st) {
+    if (st.mode !== "ai") return false;
+    if (st.phase === "FULL_TIME" || st.phase === "RESOLVING") return false;
+    return st.phaseTeam === st.aiTeam;
+  }
+
+  function pathHitsRival(buttons, aiTeam, x1, y1, x2, y2, shooterR, margin, extend) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = hypot(dx, dy);
+    if (dist < 1e-4) return false;
+    const ex = x2 + (dx / dist) * (extend || 0);
+    const ey = y2 + (dy / dist) * (extend || 0);
+    const sdx = ex - x1;
+    const sdy = ey - y1;
+    const lenSq = sdx * sdx + sdy * sdy;
+    const m = margin !== undefined ? margin : 1.0;
+
+    for (let i = 0; i < buttons.length; i++) {
+      const b = buttons[i];
+      if (b.expelled || b.team === aiTeam) continue;
+      const t = clamp(((b.x - x1) * sdx + (b.y - y1) * sdy) / lenSq, 0, 1);
+      const rx = b.x - (x1 + t * sdx);
+      const ry = b.y - (y1 + t * sdy);
+      const lim = b.r + shooterR + m;
+      if (rx * rx + ry * ry < lim * lim) return true;
+    }
+    return false;
+  }
+
+  function pathHitsOwnTeammate(buttons, aiTeam, selfId, x1, y1, x2, y2, shooterR) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-5) return false;
+    for (let i = 0; i < buttons.length; i++) {
+      const b = buttons[i];
+      if (b.expelled || b.team !== aiTeam || b.id === selfId) continue;
+      const t = clamp(((b.x - x1) * dx + (b.y - y1) * dy) / lenSq, 0.05, 0.96);
+      const rx = b.x - (x1 + t * dx);
+      const ry = b.y - (y1 + t * dy);
+      const lim = b.r + shooterR + 0.35;
+      if (rx * rx + ry * ry < lim * lim) return true;
+    }
+    return false;
+  }
+
+  function analyzeBallLineObstacles(buttons, teamFor, bx, by, gx, gy) {
+    const dx = gx - bx;
+    const dy = gy - by;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-5) return { count: 0, maxH: 0 };
+    let count = 0;
+    let maxH = 0;
+    for (let i = 0; i < buttons.length; i++) {
+      const b = buttons[i];
+      if (b.expelled || b.team === teamFor) continue;
+      const t = clamp(((b.x - bx) * dx + (b.y - by) * dy) / lenSq, 0.04, 0.99);
+      const rx = b.x - (bx + t * dx);
+      const ry = b.y - (by + t * dy);
+      const lim = b.r + C.BALL_R + 0.9;
+      if (rx * rx + ry * ry < lim * lim) {
+        count++;
+        if (b.phys.heightZ > maxH) maxH = b.phys.heightZ;
+      }
+    }
+    return { count, maxH };
+  }
+
+  /**
+   * Estima el peligro inmediato que tendrá un equipo (attackerTeam) sobre el arco rival
+   * dada una configuración de botones y pelota en el tablero (evaluación 2-ply rápida).
+   */
+  function evaluateBoardThreat(buttons, ballX, ballY, attackerTeam, teamSides) {
+    const attSide = teamSides[attackerTeam];
+    const targetGoalX = attSide === -1 ? C.PITCH_W : 0;
+    const inOppHalf = attSide === -1 ? ballX > C.CENTER_X : ballX < C.CENTER_X;
+    if (!inOppHalf) {
+      // En campo propio no puede hacer gol directo, pero igual conviene valorar qué tan cerca está de cruzar
+      const distHalf = Math.abs(ballX - C.CENTER_X);
+      return Math.max(0, 28 - distHalf * 0.45);
+    }
+
+    const goalDist = hypot(targetGoalX - ballX, C.CENTER_Y - ballY);
+    const baseDanger = clamp(150 - goalDist * 1.15, 25, 135);
+    let bestThreat = 0;
+
+    for (const b of buttons) {
+      if (b.expelled || b.team !== attackerTeam || b.isGK) continue;
+      const dBall = hypot(ballX - b.x, ballY - b.y);
+      if (dBall > 52) continue;
+
+      // Dirección hacia el punto del arco más despejado (3 muestras rápidas)
+      const gdx = targetGoalX - ballX;
+      const gdy = C.CENTER_Y - ballY;
+      const gd = hypot(gdx, gdy) || 1;
+      const align = ((ballX - b.x) * (gdx / gd) + (ballY - b.y) * (gdy / gd)) / (dBall || 1);
+      if (align < 0.25) continue;
+
+      const blockedPath = pathHitsRival(buttons, attackerTeam, b.x, b.y, ballX, ballY, b.r, 0.4, 0);
+      if (blockedPath) continue;
+
+      // Chequear si hay defensores tapando la línea al arco (3 alturas: palo arriba, centro, palo abajo)
+      let minObs = 99;
+      for (const gy of [C.GOAL_Y1 + 3.2, C.CENTER_Y, C.GOAL_Y2 - 3.2]) {
+        const obs = analyzeBallLineObstacles(buttons, attackerTeam, ballX, ballY, targetGoalX, gy).count;
+        if (obs < minObs) minObs = obs;
+      }
+
+      const laneFactor = minObs === 0 ? 1.35 : minObs === 1 ? 0.72 : 0.36;
+      const distFactor = clamp(1.18 - dBall * 0.016, 0.35, 1.15);
+      const threat = baseDanger * align * laneFactor * distFactor;
+      if (threat > bestThreat) bestThreat = threat;
+    }
+    return bestThreat;
+  }
+
+  /**
+   * Simulación física determinista en memoria de un disparo candidato usando el MISMO motor BG.Physics.stepSub.
+   * No toca el estado real del partido ni el DOM.
+   */
+  function simulateCandidateShot(st, btnId, angleRad, power01, dtSim) {
+    const aiTeam = st.aiTeam;
+    const simButtons = st.buttons.map((b) => ({
+      id: b.id,
+      team: b.team,
+      slot: b.slot,
+      isGK: b.isGK,
+      r: b.r,
+      x: b.x,
+      y: b.y,
+      vx: 0,
+      vy: 0,
+      yellowCards: b.yellowCards || 0,
+      expelled: b.expelled,
+      phys: b.phys,
+      attrs: b.attrs,
+    }));
+    const shooter = simButtons.find((b) => b.id === btnId);
+    if (!shooter || shooter.expelled) return null;
+
+    const simBall = BG.Physics.createBall(st.ball.x, st.ball.y);
+    const tracker = BG.Physics.createShotTracker(shooter, simButtons, simBall, aiTeam);
+    if (st.currentShotType === "corner" || st.currentShotType === "throwin" || st.currentShotType === "freekick") {
+      tracker.startPos[shooter.id] = {
+        x: clamp(shooter.x, shooter.r + 0.5, C.PITCH_W - shooter.r - 0.5),
+        y: clamp(shooter.y, shooter.r + 0.5, C.PITCH_H - shooter.r - 0.5),
+      };
+    }
+    tracker.wasThrowIn = st.currentShotIsThrowIn;
+    tracker.shotType = st.currentShotType;
+
+    // Impulso exacto en el ángulo central (sin sesgo artificial de semilla; el margen de dispersión se verifica aparte)
+    const p = clamp(power01, 0.05, 1.0);
+    const speed = shooter.phys.maxLaunchSpeed * (0.14 + 0.86 * Math.pow(p, 1.08));
+    shooter.vx = Math.cos(angleRad) * speed;
+    shooter.vy = Math.sin(angleRad) * speed;
+    shooter._shotPower01 = p;
+
+    const dt = dtSim || 1 / 90;
+    const maxSteps = Math.round(2.5 / dt);
+    for (let step = 0; step < maxSteps; step++) {
+      BG.Physics.stepSub(simButtons, simBall, tracker, dt);
+      if (tracker.goalSide || tracker.outSide) break;
+      if (step > 8 && (step & 3) === 0 && BG.Physics.isEverythingStopped(simButtons, simBall)) break;
+    }
+
+    const foul = BG.Physics.evaluateFoul(simButtons, tracker);
+    return { simButtons, simBall, tracker, foul, shooter, power01: p };
+  }
+
+  /**
+   * Verifica la disciplina del tiro elegido probando los dos bordes extremos de dispersión
+   * ('limado' + jitter + margen). Evita que un leve desvío físico convierta un tiro limpio en roja.
+   */
+  function isCandidateDisciplineSafe(st, cand, cfg) {
+    const aiTeam = st.aiTeam;
+    const side = st.teamSides[aiTeam];
+    const btn = st.buttons.find((b) => b.id === cand.btnId && !b.expelled);
+    if (!btn) return false;
+
+    const alreadyYellow = (btn.yellowCards || 0) >= 1;
+    const teamReds = (st.teams[aiTeam] && st.teams[aiTeam].reds) || 0;
+    const p = clamp(cand.power, 0.05, 1.0);
+    const worstScatter = btn.phys.scatterRad * (0.35 + 0.65 * p) + (cfg.aimJitter || 0) + 0.014;
+    const checkAngles = [cand.angle - worstScatter, cand.angle + worstScatter, cand.angle];
+
+    for (let i = 0; i < checkAngles.length; i++) {
+      const sim = simulateCandidateShot(st, cand.btnId, checkAngles[i], p, 1 / 100);
+      if (!sim) return false;
+      const f = sim.foul;
+      if (f && f.foul) {
+        // Rechazar cualquier posibilidad de roja directa, 2da amarilla o penal
+        if (f.card === "red" || alreadyYellow) return false;
+        const cPos = f.contactPos || f.victimStart || { x: sim.tracker.ballStartX, y: sim.tracker.ballStartY };
+        if (BG.Rules.isInsidePenaltyArea(cPos.x, cPos.y, side, 0.5)) return false;
+        // También evitar amarillas evitables en tiros fuertes o si ya hay expulsados
+        if (p > 0.48 || teamReds >= 1 || cfg.lvl >= 3) return false;
+      }
+      // Si ya está amonestado, ni siquiera arriesgar golpear a un rival antes de la pelota
+      if (alreadyYellow && sim.tracker.shooterTouchedRivalBeforeBall) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Genera una jugada táctica 100% limpia y sin riesgo de falta cuando la pelota está rodeada de rivales
+   * (acomodarse detrás de la pelota o cerrar el carril de tiro hacia el arco propio a potencia controlada).
+   */
+  function findGuaranteedSafeMove(st, eligible, cfg) {
+    const aiTeam = st.aiTeam;
+    const side = st.teamSides[aiTeam];
+    const oppGoalX = side === -1 ? C.PITCH_W : 0;
+    const ownGoalX = side === -1 ? 0 : C.PITCH_W;
+    const ballInOwnHalf = !BG.Rules.isInOpponentHalf(st.ball.x, aiTeam, st.teamSides);
+
+    // Objetivo táctico ideal: si defienden, cerrar el arco; si atacan, perfilarse detrás de la pelota
+    const anchorX = ballInOwnHalf
+      ? st.ball.x * 0.55 + ownGoalX * 0.45
+      : clamp(st.ball.x - (side === -1 ? 10 : -10), 8, C.PITCH_W - 8);
+    const anchorY = ballInOwnHalf ? st.ball.y * 0.6 + C.CENTER_Y * 0.4 : st.ball.y;
+
+    const fieldBtns = eligible
+      .filter((b) => !b.isGK)
+      .sort((a, b) => hypot(a.x - anchorX, a.y - anchorY) - hypot(b.x - anchorX, b.y - anchorY));
+    const pool = fieldBtns.length > 0 ? fieldBtns.slice(0, 5) : eligible.slice(0, 2);
+
+    let bestSafe = null;
+    let bestSafeScore = -1e9;
+    const dirs = [0, 0.6, -0.6, 1.25, -1.25, 2.0, -2.0, Math.PI];
+
+    for (const b of pool) {
+      const baseAng = Math.atan2(anchorY - b.y, anchorX - b.x);
+      for (const dOff of dirs) {
+        const ang = baseAng + dOff;
+        const pow = 0.24;
+        const cand = { btnId: b.id, angle: ang, power: pow, isPos: true };
+        const sim = simulateCandidateShot(st, b.id, ang, pow, 1 / 100);
+        if (!sim) continue;
+        if ((sim.foul && sim.foul.foul) || sim.tracker.shooterTouchedRivalBeforeBall) continue;
+        if (sim.tracker.goalSide === (side === -1 ? "left" : "right")) continue;
+        if (!isCandidateDisciplineSafe(st, cand, cfg)) continue;
+
+        const movedDist = hypot(sim.shooter.x - anchorX, sim.shooter.y - anchorY);
+        const sc = -movedDist - (sim.tracker.exitedButtons && sim.tracker.exitedButtons.has(b.id) ? 80 : 0);
+        if (sc > bestSafeScore) {
+          bestSafeScore = sc;
+          bestSafe = cand;
+        }
+      }
+      if (bestSafe && bestSafeScore > -28) break;
+    }
+    return bestSafe;
+  }
+
+  /**
+   * Evalúa el resultado físico exacto de una jugada simulada para la IA.
+   */
+  function scoreSimulatedOutcome(st, sim, cfg, aw, isPositioningMove) {
+    const aiTeam = st.aiTeam;
+    const humanTeam = 1 - aiTeam;
+    const side = st.teamSides[aiTeam];
+    const oppGoalSide = side === -1 ? "right" : "left";
+    const ownGoalSide = side === -1 ? "left" : "right";
+    const oppGoalX = side === -1 ? C.PITCH_W : 0;
+    const ownGoalX = side === -1 ? 0 : C.PITCH_W;
+    const isThrowIn = st.currentShotIsThrowIn || st.currentShotType === "throwin";
+    const isPenalty = st.currentShotType === "penalty" || st.currentShotType === "shootout_penalty";
+    const canScoreNow = isPenalty || BG.Rules.isInOpponentHalf(st.ball.x, aiTeam, st.teamSides);
+
+    const tr = sim.tracker;
+    const ball = sim.simBall;
+    const foul = sim.foul;
+    const alreadyYellow = (sim.shooter.yellowCards || 0) >= 1;
+    const teamReds = (st.teams[aiTeam] && st.teams[aiTeam].reds) || 0;
+    const discMult = 1.0 + teamReds * 0.45;
+
+    // 1. Falta cometida por la IA -> castigo severo (especialmente roja, 2da amarilla o penal)
+    if (foul && foul.foul) {
+      const cPos = foul.contactPos || foul.victimStart || { x: tr.ballStartX, y: tr.ballStartY };
+      const inOwnBox = BG.Rules.isInsidePenaltyArea(cPos.x, cPos.y, side, 0.5);
+      const isRedOutcome = foul.card === "red" || alreadyYellow;
+      let pen = isRedOutcome ? -7800 : -3900;
+      if (inOwnBox) pen -= 4500; // ¡Jamás regalar un penal!
+      return pen * discMult;
+    }
+
+    // 1b. Juego limpio: evitar tiros temerarios que chocan primero a un rival (un leve desvío del limado lo vuelve roja!)
+    let recklessPenalty = 0;
+    if (tr.shooterTouchedRivalBeforeBall) {
+      const highPow = (sim.power01 || 0.5) > 0.62;
+      recklessPenalty = (alreadyYellow ? -3600 : highPow ? -2400 : -1500) * discMult;
+    }
+
+    // 2. Gol convertido
+    if (tr.goalSide) {
+      if (tr.goalSide === ownGoalSide) {
+        return -9500; // ¡Nunca gol en contra!
+      }
+      if (tr.goalSide === oppGoalSide) {
+        if (isThrowIn) return -420; // Gol directo de lateral no vale -> saque de arco rival
+        if (!canScoreNow) return -320; // Gol desde campo propio no vale -> saque de arco rival
+        // ¡GOL VÁLIDO VERIFICADO POR FÍSICA REAL!
+        let goalScore = 5200;
+        // Preferir entrar bien dentro de los palos (margen de seguridad contra el limado real)
+        const marginTop = ball.y - C.GOAL_Y1;
+        const marginBot = C.GOAL_Y2 - ball.y;
+        const postMargin = Math.min(marginTop, marginBot);
+        goalScore += clamp(postMargin * 38, -220, 260);
+        // Preferir tiros bajo el travesaño con margen cómodo
+        const barMargin = C.GOAL_CROSSBAR_Z - ball.z;
+        goalScore += clamp(barMargin * 25, -180, 120);
+        // Preferencia aprendida por Memoria Táctica (tiros rasos vs elevados)
+        const isLofted = tr.maxHeightZ > 1.35;
+        goalScore += isLofted ? (aw.loftPref - 1.0) * 160 : (1.0 - aw.loftPref) * 120;
+        // En penales, preferir el palo que históricamente rindió mejor contra el humano
+        if (isPenalty && aw.mem && aw.adapt > 0.05) {
+          const topR = aw.mem.aiTactics.penTop.goals / Math.max(1, aw.mem.aiTactics.penTop.tries);
+          const botR = aw.mem.aiTactics.penBot.goals / Math.max(1, aw.mem.aiTactics.penBot.tries);
+          goalScore += (ball.y < C.CENTER_Y ? (topR - botR) : (botR - topR)) * 180 * aw.adapt;
+        }
+        return goalScore + recklessPenalty;
+      }
+    }
+
+    // 3. Mano (pelota encima/debajo de botón)
+    if (ball.handballType && !isThrowIn && ball.restingOnButtonId) {
+      const ownerBtn = sim.simButtons.find((b) => b.id === ball.restingOnButtonId);
+      if (ownerBtn) {
+        const inAiBox = BG.Rules.isInsidePenaltyArea(ball.x, ball.y, side, 0.5);
+        const inHuBox = BG.Rules.isInsidePenaltyArea(ball.x, ball.y, -side, 0.5);
+        if (ownerBtn.team === aiTeam) {
+          return inAiBox ? -4200 : -1500;
+        } else {
+          // ¡Provocó mano rival!
+          return inHuBox ? 2200 : 620;
+        }
+      }
+    }
+
+    // 4. Pelota salió de la cancha
+    if (tr.outSide) {
+      const isLeftEnd = tr.outSide === "left";
+      const isRightEnd = tr.outSide === "right";
+      if (isLeftEnd || isRightEnd) {
+        const endSide = isLeftEnd ? -1 : 1;
+        const lastAi = tr.lastTouchTeam === aiTeam;
+        if (endSide === side) {
+          // Fondo propio: JAMÁS regalar un córner pateando hacia el propio fondo (especialmente en saque de arco!)
+          const isGkShot = st.currentShotType === "goalkick";
+          return lastAi ? (isGkShot ? -3800 : -2400) : 120;
+        } else {
+          // Fondo rival: si rebotó en rival -> córner a favor de la IA; si la tiró afuera la IA -> saque de arco rival
+          let s = lastAi ? -240 : 280;
+          if (tr.overCrossbar) s -= 140;
+          return s;
+        }
+      } else {
+        // Banda lateral
+        const lastAi = tr.lastTouchTeam === aiTeam;
+        const prog = (ball.x - tr.ballStartX) * (side === -1 ? 1 : -1);
+        return lastAi ? (-170 + prog * 0.6) : (160 + prog * 0.9);
+      }
+    }
+
+    // 5. La pelota sigue en juego: evaluar avance, preparación de ataque y peligro defensivo 2-ply
+    let score = recklessPenalty;
+
+    if (!tr.ballMoved && !isPositioningMove) {
+      // Falló al golpear la pelota cuando intentaba patear
+      score -= 320;
+    }
+
+    // Progreso territorial de la pelota hacia el arco rival
+    const progressX = (ball.x - st.ball.x) * (side === -1 ? 1 : -1);
+    const ballInOppHalf = BG.Rules.isInOpponentHalf(ball.x, aiTeam, st.teamSides);
+    const distToOppGoal = hypot(oppGoalX - ball.x, C.CENTER_Y - ball.y);
+    const distToOwnGoal = hypot(ownGoalX - ball.x, C.CENTER_Y - ball.y);
+
+    score += progressX * 2.1 * aw.aggression;
+    score += (165 - distToOppGoal) * 1.45 * aw.aggression;
+    if (ballInOppHalf) score += 135 * aw.aggression;
+    if (distToOwnGoal < 30) score -= (30 - distToOwnGoal) * 6.5 * aw.defense;
+
+    // Evitar dejar la pelota pegada a la banda donde cuesta rematar
+    const edgeMarginY = Math.min(ball.y, C.PITCH_H - ball.y);
+    if (edgeMarginY < 9) score -= (9 - edgeMarginY) * 9;
+
+    // Sesgo aprendido por banda más productiva (arriba vs abajo)
+    if (Math.abs(aw.wingBias) > 0.02) {
+      const yNorm = (ball.y - C.CENTER_Y) / (C.PITCH_H * 0.5); // -1..+1
+      score += yNorm * aw.wingBias * 85;
+    }
+
+    // Penalizar que el golero de la IA salga muy lejos de su arco
+    const simGk = sim.simButtons.find((b) => b.team === aiTeam && b.isGK && !b.expelled);
+    if (simGk) {
+      const gkDist = hypot(simGk.x - ownGoalX, simGk.y - C.CENTER_Y);
+      if (gkDist > 18) score -= (gkDist - 18) * 6.0;
+    }
+
+    // Penalizar si el botón tirador se fue fuera de la cancha
+    if (tr.exitedButtons && tr.exitedButtons.has(sim.shooter.id)) {
+      score -= 85;
+    }
+
+    // Evaluación 2-ply: ¿Qué tan peligrosa queda la mesa para el HUMANO en el próximo turno?
+    if (cfg.defensiveLookahead > 0) {
+      const humanThreat = evaluateBoardThreat(sim.simButtons, ball.x, ball.y, humanTeam, st.teamSides);
+      score -= humanThreat * 3.8 * cfg.defensiveLookahead * aw.defense;
+
+      // ¿Qué tan bien parada queda la IA para rematar/atacar en su siguiente turno?
+      const aiNextThreat = evaluateBoardThreat(sim.simButtons, ball.x, ball.y, aiTeam, st.teamSides);
+      score += aiNextThreat * 2.1 * aw.aggression;
+    }
+
+    // Premio extra si un tiro al arco pasó rozando el poste (ayuda a que el refinamiento encuentre el ángulo ganador!)
+    if (canScoreNow && tr.ballMoved) {
+      const nearGoalX = side === -1 ? (ball.x > C.PITCH_W - 22) : (ball.x < 22);
+      const nearMouthY = Math.abs(ball.y - C.CENTER_Y) < C.GOAL_W * 0.85;
+      if (nearGoalX && nearMouthY) {
+        score += 95;
+      }
+    }
+
+    return score;
+  }
+
+  // ==================== ACOMODAMIENTO TÁCTICO EN PELOTAS PARADAS ====================
+
+  function arrangeAiGoalKick(st, cfg) {
+    const aiTeam = st.aiTeam;
+    if (BG.Rules.applyNamedFormationOrCustom) {
+      BG.Rules.applyNamedFormationOrCustom(st, aiTeam, "4.3.3 Saque arco ofensivo", "4.3.3 Saque arco ofensivo");
+    } else {
+      BG.Rules.autoArrangeForCurrentPhase(st);
+    }
+    if (!st.setupContext) return;
+
+    const side = st.teamSides[aiTeam];
+    const fwdSign = side === -1 ? 1 : -1;
+    const topRivals = st.buttons.filter((b) => !b.expelled && b.team !== aiTeam && b.y < C.CENTER_Y).length;
+    const botRivals = st.buttons.filter((b) => !b.expelled && b.team !== aiTeam && b.y >= C.CENTER_Y).length;
+    const laneY = topRivals <= botRivals ? 34 : 66;
+    const ballX = side === -1 ? 16 : C.PITCH_W - 16;
+    st.ball.x = ballX;
+    st.ball.y = cfg.lvl >= 2 ? laneY : C.CENTER_Y;
+
+    const field = st.buttons.filter((b) => b.team === aiTeam && !b.expelled && !b.isGK);
+    let kicker = st.buttons.find((b) => b.team === aiTeam && b.isGK && !b.expelled);
+    if (cfg.lvl >= 2 && field.length > 0) {
+      field.sort(
+        (a, b) =>
+          (b.attrs.velocidad + b.attrs.tiro_distancia * 1.2 + b.attrs.pulido) -
+          (a.attrs.velocidad + a.attrs.tiro_distancia * 1.2 + a.attrs.pulido)
+      );
+      kicker = field[0];
+    }
+    if (kicker) {
+      const dist = kicker.r + C.BALL_R + 2.8;
+      kicker.x = side === -1
+        ? Math.max(kicker.r + 0.8, st.ball.x - dist)
+        : Math.min(C.PITCH_W - kicker.r - 0.8, st.ball.x + dist);
+      kicker.y = st.ball.y;
+      st.setupContext.takerId = kicker.id;
+      st._aiGoalKickTakerId = kicker.id;
+    }
+
+    // Despejar el pasillo de salida del saque de arco para que NINGÚN compañero bloquee la pelota
+    // ni provoque rebotes hacia atrás contra el propio arco / línea de fondo
+    const ownBtns = st.buttons.filter((b) => b.team === aiTeam && !b.expelled && (!kicker || b.id !== kicker.id));
+    for (const mate of ownBtns) {
+      if (mate.isGK) {
+        // Dejar al arquero seguro en el arco, nunca en la trayectoria del saque
+        mate.x = side === -1 ? 0.8 : C.PITCH_W - 0.8;
+        mate.y = C.CENTER_Y;
+        continue;
+      }
+      const dxFromBall = (mate.x - st.ball.x) * fwdSign;
+      const dyFromBall = mate.y - st.ball.y;
+      const tooCloseToKick = hypot(mate.x - st.ball.x, mate.y - st.ball.y) < mate.r + 8.5;
+      const inFrontCorridor = dxFromBall > -5 && dxFromBall < 28 && Math.abs(dyFromBall) < mate.r + 7.5;
+      if (tooCloseToKick || inFrontCorridor) {
+        // Apartar al compañero hacia adelante y fuera de la línea directa de salida
+        const shiftDir = dyFromBall >= 0 ? 1 : -1;
+        mate.x = clamp(st.ball.x + fwdSign * Math.max(30, dxFromBall + 12), mate.r + 2, C.PITCH_W - mate.r - 2);
+        mate.y = clamp(st.ball.y + shiftDir * Math.max(12, Math.abs(dyFromBall) + 6), mate.r + 3, C.PITCH_H - mate.r - 3);
+      }
+    }
+    BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+  }
+
+  function arrangeAiKickoffTaker(st, cfg) {
+    if (!st.setupContext) return;
+    const aiTeam = st.aiTeam;
+    const side = st.teamSides[aiTeam];
+    const fwdSign = side === -1 ? 1 : -1;
+    const taker =
+      st.buttons.find((b) => b.id === st.setupContext.takerId && !b.expelled) ||
+      st.buttons.find((b) => b.team === aiTeam && !b.expelled && !b.isGK);
+    if (!taker) return;
+
+    const targetX = C.CENTER_X + fwdSign * 46;
+    const lanesY = [20, 32, 50, 68, 80];
+    let bestTarget = { x: targetX, y: 32, px: C.CENTER_X - fwdSign * (taker.r + 4.5), py: C.CENTER_Y };
+    let bestScore = -1e9;
+
+    for (const ty of lanesY) {
+      const dx = targetX - C.CENTER_X;
+      const dy = ty - C.CENTER_Y;
+      const d = hypot(dx, dy) || 1;
+      const ux = dx / d;
+      const uy = dy / d;
+      const dist = taker.r + C.BALL_R + 3.8;
+      const px = clamp(C.CENTER_X - ux * dist, taker.r + 1, C.PITCH_W - taker.r - 1);
+      const py = clamp(C.CENTER_Y - uy * dist, taker.r + 1, C.PITCH_H - taker.r - 1);
+
+      const hitsMatePath = pathHitsOwnTeammate(st.buttons, aiTeam, taker.id, px, py, targetX, ty, taker.r * 0.85);
+      const hitsRivalPath = pathHitsRival(st.buttons, aiTeam, px, py, C.CENTER_X, C.CENTER_Y, taker.r, 1.2, 1.5);
+      const ballObs = analyzeBallLineObstacles(st.buttons, aiTeam, C.CENTER_X, C.CENTER_Y, targetX, ty).count;
+      const mateBallObs = pathHitsOwnTeammate(st.buttons, aiTeam, taker.id, C.CENTER_X, C.CENTER_Y, targetX, ty, C.BALL_R + 1.0);
+      const wingBonus = Math.abs(ty - C.CENTER_Y) >= 12 ? 20 : 0;
+      const score = wingBonus - (hitsMatePath ? 260 : 0) - (mateBallObs ? 220 : 0) - (hitsRivalPath ? 300 : 0) - ballObs * 45 + Math.random() * 3;
+      if (score > bestScore) {
+        bestScore = score;
+        bestTarget = { x: targetX, y: ty, px, py };
+      }
+    }
+
+    taker.x = bestTarget.px;
+    taker.y = bestTarget.py;
+    st.setupContext.takerId = taker.id;
+    st._aiPlannedTarget = { type: "kickoff", x: bestTarget.x, y: bestTarget.y };
+  }
+
+  function arrangeAiThrowInTaker(st, cfg) {
+    if (!st.setupContext) return;
+    const aiTeam = st.aiTeam;
+    const side = st.teamSides[aiTeam];
+    const fwdSign = side === -1 ? 1 : -1;
+    const fromTop = st.setupContext.sideEdge === "top";
+    const inSign = fromTop ? 1 : -1;
+
+    const taker =
+      st.buttons.find((b) => b.id === st.setupContext.takerId && !b.expelled) ||
+      st.buttons.find((b) => b.team === aiTeam && !b.expelled && !b.isGK);
+    if (!taker) return;
+
+    const candidates = [];
+    const mates = st.buttons.filter((m) => !m.expelled && m.team === aiTeam && !m.isGK && m.id !== taker.id);
+    for (const m of mates) {
+      const ahead = (m.x - st.ball.x) * fwdSign;
+      const inward = Math.abs(m.y - st.ball.y);
+      if (ahead > 10 && inward > 10) {
+        candidates.push({ x: clamp(m.x + fwdSign * 5, 14, C.PITCH_W - 14), y: clamp(m.y, 14, C.PITCH_H - 14), bonus: 42 });
+      }
+    }
+    const diagSpecs = [
+      { fwd: 46, inw: 28, bonus: 30 },
+      { fwd: 34, inw: 38, bonus: 26 },
+      { fwd: 58, inw: 22, bonus: 25 },
+      { fwd: 24, inw: 44, bonus: 16 },
+    ];
+    for (const sp of diagSpecs) {
+      const tx = clamp(st.ball.x + fwdSign * sp.fwd, 14, C.PITCH_W - 14);
+      const ty = clamp(st.ball.y + inSign * sp.inw, 16, C.PITCH_H - 16);
+      candidates.push({ x: tx, y: ty, bonus: sp.bonus });
+    }
+
+    let best = null;
+    let bestScore = -1e9;
+    const dist = taker.r + C.BALL_R + 4.4;
+
+    for (const c of candidates) {
+      const dx = c.x - st.ball.x;
+      const dy = c.y - st.ball.y;
+      const d = hypot(dx, dy) || 1;
+      const ux = dx / d;
+      const uy = dy / d;
+
+      const rawPx = st.ball.x - ux * dist;
+      const rawPy = st.ball.y - uy * dist;
+      const px = clamp(rawPx, -C.MARGIN_X + taker.r + 0.5, C.PITCH_W + C.MARGIN_X - taker.r - 0.5);
+      const py = clamp(rawPy, -C.MARGIN_Y + taker.r + 0.5, C.PITCH_H + C.MARGIN_Y - taker.r - 0.5);
+
+      const clampErr = hypot(px - rawPx, py - rawPy);
+      const obs = analyzeBallLineObstacles(st.buttons, aiTeam, st.ball.x, st.ball.y, c.x, c.y).count;
+      const hitsRival = pathHitsRival(st.buttons, aiTeam, px, py, st.ball.x, st.ball.y, taker.r, 0.8, 0);
+      const fwdProgress = (c.x - st.ball.x) * fwdSign;
+
+      const score = c.bonus + fwdProgress * 0.7 - obs * 34 - (hitsRival ? 280 : 0) - clampErr * 18;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x: c.x, y: c.y, px, py };
+      }
+    }
+
+    if (best) {
+      taker.x = best.px;
+      taker.y = best.py;
+      st.setupContext.takerId = taker.id;
+      st._aiPlannedTarget = { type: "throwin", x: best.x, y: best.y };
+    }
+  }
+
+  /**
+   * Elige el mejor especialista y ángulo exacto para Penal o Tiro Libre en campo rival.
+   */
+  function arrangeAiPenaltyOrFreeKickShooter(st, cfg) {
+    if (!st.setupContext) return;
+    const isShootout = st.phase === "SHOOTOUT_SHOOTER_PLACE";
+    if (!isShootout && cfg.lvl <= 1) return;
+    const aiTeam = st.aiTeam;
+    const defSide = -st.teamSides[aiTeam];
+    const candidates = isShootout && BG.Rules.getEligibleShootoutShooters
+      ? BG.Rules.getEligibleShootoutShooters(st, aiTeam).slice()
+      : st.buttons.filter((b) => b.team === aiTeam && !b.expelled && !b.isGK);
+    if (candidates.length === 0) return;
+
+    const isPen = st.phase === "PENALTY_SHOOTER_PLACE" || isShootout;
+    candidates.sort((a, b) => {
+      // Para penal y tiros libres directos, priorizar precisión (limado), potencia y elevación controlable (6..13)
+      const scoreBtn = (btn) => {
+        const elevIdeal = isPen
+          ? (btn.attrs.elevacion_tiro >= 2 && btn.attrs.elevacion_tiro <= 11 ? 14 : 4)
+          : (btn.attrs.elevacion_tiro >= 7 && btn.attrs.elevacion_tiro <= 14 ? 16 : 6);
+        return btn.attrs.tiro_distancia * 1.4 + btn.attrs.limado * 1.6 + btn.attrs.velocidad * 1.0 + elevIdeal;
+      };
+      return scoreBtn(b) - scoreBtn(a);
+    });
+    const best = candidates[0];
+
+    const goalX = defSide === -1 ? 0 : C.PITCH_W;
+    // En niveles 4-5, apuntar el posicionamiento hacia el rincón menos cubierto (o palo más exitoso en memoria)
+    let aimGoalY = C.CENTER_Y;
+    if (cfg.lvl >= 3) {
+      const aw = getActiveWeights(cfg);
+      if (isPen && aw.mem && aw.adapt > 0.05) {
+        const topR = aw.mem.aiTactics.penTop.goals / Math.max(1, aw.mem.aiTactics.penTop.tries);
+        const botR = aw.mem.aiTactics.penBot.goals / Math.max(1, aw.mem.aiTactics.penBot.tries);
+        aimGoalY = topR >= botR ? (C.GOAL_Y1 + 3.2) : (C.GOAL_Y2 - 3.2);
+      } else {
+        const oppGK = st.buttons.find((b) => b.team !== aiTeam && b.isGK && !b.expelled);
+        if (oppGK) {
+          aimGoalY = oppGK.y >= C.CENTER_Y ? (C.GOAL_Y1 + 3.4) : (C.GOAL_Y2 - 3.4);
+        }
+      }
+    }
+
+    const dx = goalX - st.ball.x;
+    const dy = aimGoalY - st.ball.y;
+    const d = hypot(dx, dy) || 1;
+    const dist = best.r + C.BALL_R + 2.4;
+    if (isShootout && BG.Rules.selectShootoutShooter) {
+      BG.Rules.selectShootoutShooter(st, best);
+    }
+    best.x = clamp(st.ball.x - (dx / d) * dist, -C.MARGIN_X + best.r + 0.5, C.PITCH_W + C.MARGIN_X - best.r - 0.5);
+    best.y = clamp(st.ball.y - (dy / d) * dist, -C.MARGIN_Y + best.r + 0.5, C.PITCH_H + C.MARGIN_Y - best.r - 0.5);
+    st.setupContext.shooterId = best.id;
+  }
+
+  /**
+   * Defensa inteligente en Tiros Libres (Niveles 3-5):
+   * Barrera con los 4 botones MÁS ALTOS tapando exactamente el palo cercano + golero cubriendo el palo lejano
+   * (ajustado con la Memoria Táctica de a qué palo suele rematar el humano).
+   */
+  function arrangeAiSmartFreeKickDefense(st, cfg) {
+    BG.Rules.autoArrangeForCurrentPhase(st);
+    if (cfg.lvl < 3) return;
+    const aiTeam = st.aiTeam;
+    const side = st.teamSides[aiTeam];
+    const goalX = side === -1 ? 0 : C.PITCH_W;
+    const gk = st.buttons.find((b) => b.team === aiTeam && b.isGK && !b.expelled);
+    const field = st.buttons.filter((b) => b.team === aiTeam && !b.isGK && !b.expelled);
+
+    const aw = getActiveWeights(cfg);
+    // Leer preferencia de palo del humano desde memoria
+    let postBias = 0;
+    if (aw.mem && aw.adapt > 0.05) {
+      const t = aw.mem.humanTargetPosts.top || 1;
+      const b = aw.mem.humanTargetPosts.bottom || 1;
+      postBias = clamp(((b - t) / (b + t)) * 3.8 * aw.adapt, -3.2, 3.2);
+    }
+
+    const nearPostY = st.ball.y < C.CENTER_Y ? C.GOAL_Y1 + 2.8 : C.GOAL_Y2 - 2.8;
+    const farPostY = st.ball.y < C.CENTER_Y ? C.GOAL_Y2 - 4.2 : C.GOAL_Y1 + 4.2;
+
+    if (gk) {
+      gk.x = side === -1 ? 0.2 : C.PITCH_W - 0.2;
+      gk.y = clamp(farPostY + postBias * 0.65, C.GOAL_Y1 + gk.r + 0.4, C.GOAL_Y2 - gk.r - 0.4);
+    }
+
+    // Barrera compacta de 4 botones altos tapando el palo cercano + centro
+    const dx = goalX - st.ball.x;
+    const dy = (nearPostY * 0.65 + C.CENTER_Y * 0.35) - st.ball.y;
+    const d = hypot(dx, dy) || 1;
+    const ux = dx / d;
+    const uy = dy / d;
+    const px = -uy;
+    const py = ux;
+    const wallDist = clamp(d * 0.34, 11.5, 17.5);
+
+    const sortedTall = field.slice().sort((a, b) => (b.phys.heightZ * 2 + b.r) - (a.phys.heightZ * 2 + a.r));
+    const wallCount = Math.min(cfg.lvl >= 4 ? 4 : 3, sortedTall.length);
+    for (let i = 0; i < wallCount; i++) {
+      const offset = (i - (wallCount - 1) / 2) * (sortedTall[i].r * 2.02);
+      sortedTall[i].x = clamp(st.ball.x + ux * wallDist + px * offset, sortedTall[i].r + 0.8, C.PITCH_W - sortedTall[i].r - 0.8);
+      sortedTall[i].y = clamp(st.ball.y + uy * wallDist + py * offset, sortedTall[i].r + 0.8, C.PITCH_H - sortedTall[i].r - 0.8);
+    }
+    BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+  }
+
+  /**
+   * Defensa táctica de Córner (4 capas según el vértice desde donde patea el rival):
+   * 1. Golero cubriendo centro / segundo palo.
+   * 2. Escudo de boca de arco con los botones MÁS ALTOS y ANCHOS (1er palo, 2do palo y eje del área chica).
+   * 3. Barrera diagonal compacta cortando la línea directa córner -> arco/punto penal (a distancia reglamentaria >= 4 dedos).
+   * 4. Cierre de borde de área, marca de córner corto y 1-2 salidas de contragolpe.
+   */
+  function arrangeAiSmartCornerDefense(st, cfg) {
+    const aiTeam = st.aiTeam;
+    const side = st.teamSides[aiTeam];
+    const inSign = side === -1 ? 1 : -1;
+    const goalX = side === -1 ? 0 : C.PITCH_W;
+    const fromTop = st.ball.y < C.CENTER_Y;
+    const nearSign = fromTop ? -1 : 1; // -1 arriba (y=0), +1 abajo (y=100)
+    const nearPostY = fromTop ? C.GOAL_Y1 : C.GOAL_Y2;
+    const farPostY = fromTop ? C.GOAL_Y2 : C.GOAL_Y1;
+    const allowInBox = !!(st.setupContext && st.setupContext.allowAttackersInBox);
+
+    const gk = st.buttons.find((b) => b.team === aiTeam && b.isGK && !b.expelled);
+    const field = st.buttons.filter((b) => b.team === aiTeam && !b.isGK && !b.expelled);
+
+    // Ordenar defensores por envergadura física (altura + radio) para blindar primero el arco y la barrera
+    const sorted = field.slice().sort((a, b) => (b.phys.heightZ * 2.2 + b.r) - (a.phys.heightZ * 2.2 + a.r));
+
+    const placeBtn = (btn, x, y) => {
+      if (!btn) return;
+      btn.x = clamp(x, btn.r + 0.8, C.PITCH_W - btn.r - 0.8);
+      btn.y = clamp(y, btn.r + 0.8, C.PITCH_H - btn.r - 0.8);
+    };
+
+    // Capa 1: Golero sobre la línea cubriendo centro / 2do palo (el 1er palo queda sellado por el defensor #1)
+    if (gk) {
+      gk.x = side === -1 ? 0.25 : C.PITCH_W - 0.25;
+      gk.y = clamp(C.CENTER_Y - nearSign * (cfg.lvl >= 3 ? 2.2 : 1.0), C.GOAL_Y1 + gk.r + 0.4, C.GOAL_Y2 - gk.r - 0.4);
+    }
+
+    // Capa 2: Escudo de boca de arco (3 botones más altos)
+    let idx = 0;
+    if (sorted[idx]) {
+      // Defensor en el PRIMER PALO (corta gol olímpico y centro raso cerrado)
+      const b = sorted[idx++];
+      placeBtn(b, goalX + inSign * (b.r + 1.3), nearPostY - nearSign * (b.r + 0.35));
+    }
+    if (sorted[idx]) {
+      // Defensor en el SEGUNDO PALO (cierra remate cruzado y rebote largo)
+      const b = sorted[idx++];
+      placeBtn(b, goalX + inSign * (b.r + 1.8), farPostY + nearSign * (b.r + 0.55));
+    }
+    if (sorted[idx]) {
+      // Central del área chica bloqueando el eje frontal hacia el arco
+      const b = sorted[idx++];
+      placeBtn(b, goalX + inSign * 8.4, C.CENTER_Y + nearSign * 1.4);
+    }
+
+    // Capa 3: Barrera diagonal compacta (2-3 botones altos) interceptando la trayectoria córner -> primer palo / punto penal
+    const wallCount = Math.min(cfg.lvl >= 4 ? 3 : 2, sorted.length - idx);
+    const targetX = goalX + inSign * 18;
+    const targetY = nearPostY - nearSign * 4.5;
+    const dx = targetX - st.ball.x;
+    const dy = targetY - st.ball.y;
+    const d = hypot(dx, dy) || 1;
+    const ux = dx / d;
+    const uy = dy / d;
+    const px = -uy;
+    const py = ux;
+    const wallDist = cfg.lvl >= 3 ? 16.5 : 19.5; // > 4 dedos (7.2cm) con margen seguro y los 3 botones sin recorte en línea de fondo
+
+    for (let w = 0; w < wallCount; w++) {
+      const b = sorted[idx++];
+      const offset = (w - (wallCount - 1) / 2) * (b.r * 2.18);
+      placeBtn(b, st.ball.x + ux * wallDist + px * offset, st.ball.y + uy * wallDist + py * offset);
+    }
+
+    // Capa 4: Cobertura de punto penal / borde del área, córner corto y contragolpe
+    const zoneSpots = allowInBox
+      ? [
+          { x: goalX + inSign * 15.5, y: C.CENTER_Y - nearSign * 7.5 }, // Segundo palo interior
+          { x: goalX + inSign * 22.0, y: C.CENTER_Y + nearSign * 6.5 }, // Eje área grande
+          { x: goalX + inSign * 25.5, y: C.CENTER_Y - nearSign * 11.0 }, // Rebote borde área lejano
+          { x: goalX + inSign * 15.0, y: fromTop ? 15.5 : C.PITCH_H - 15.5 }, // Marca córner corto
+          { x: C.CENTER_X - inSign * 18, y: fromTop ? 68 : 32 }, // Contragolpe
+        ]
+      : [
+          { x: goalX + inSign * 18.5, y: C.CENTER_Y + nearSign * 9.0 }, // Línea primer palo -> borde área
+          { x: goalX + inSign * 21.5, y: C.CENTER_Y - nearSign * 6.0 }, // Frontal al borde del área
+          { x: goalX + inSign * 25.0, y: C.CENTER_Y - nearSign * 16.0 }, // Rebote lejano
+          { x: goalX + inSign * 15.5, y: fromTop ? 15.0 : C.PITCH_H - 15.0 }, // Marca córner corto
+          { x: C.CENTER_X - inSign * 16, y: fromTop ? 68 : 32 }, // Contragolpe
+        ];
+
+    for (let z = 0; idx < sorted.length; z++, idx++) {
+      const sp = zoneSpots[z] || {
+        x: C.CENTER_X - inSign * (10 + z * 4),
+        y: clamp(25 + z * 14, 15, C.PITCH_H - 15),
+      };
+      placeBtn(sorted[idx], sp.x, sp.y);
+    }
+
+    // Garantizar distancia reglamentaria >= 4 dedos de la pelota de córner y sin superposiciones
+    const minCornerClear = 4 * C.DEDO_CM + C.BALL_R + 0.6;
+    for (const b of sorted) {
+      const cdx = b.x - st.ball.x;
+      const cdy = b.y - st.ball.y;
+      const cd = hypot(cdx, cdy);
+      const need = minCornerClear + b.r;
+      if (cd < need) {
+        const ang = cd > 1e-4 ? Math.atan2(cdy, cdx) : Math.atan2(C.CENTER_Y - st.ball.y, C.CENTER_X - st.ball.x);
+        b.x = st.ball.x + Math.cos(ang) * need;
+        b.y = st.ball.y + Math.sin(ang) * need;
+      }
+    }
+    BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+  }
+
+  /**
+   * Posiciona al Golero de la IA en un Penal usando lectura táctica + memoria de penales del humano.
+   */
+  function arrangeAiPenaltyGk(st, cfg) {
+    BG.Rules.autoArrangeForCurrentPhase(st);
+    const gk = st.buttons.find((b) => b.id === st.setupContext.gkId);
+    if (!gk) return;
+    gk.x = st.setupContext.defSide === -1 ? 0.15 : C.PITCH_W - 0.15;
+
+    const aw = getActiveWeights(cfg);
+    let targetY = C.CENTER_Y;
+    if (cfg.lvl >= 4 && aw.mem && aw.adapt > 0.05) {
+      const topH = aw.mem.humanPenaltyPosts.top || 1;
+      const botH = aw.mem.humanPenaltyPosts.bottom || 1;
+      const cenH = aw.mem.humanPenaltyPosts.center || 1;
+      const total = topH + botH + cenH;
+      // Desplazarse hacia el sector que el humano elige con mayor frecuencia en penales
+      const bias = ((botH - topH) / total) * 7.5 * aw.adapt;
+      targetY = C.CENTER_Y + bias + (Math.random() - 0.5) * 3.2;
+    } else {
+      const spread = cfg.lvl >= 4 ? 4.8 : 8.5;
+      targetY = C.CENTER_Y + (Math.random() - 0.5) * spread;
+    }
+    gk.y = clamp(targetY, C.GOAL_Y1 + gk.r + 0.5, C.GOAL_Y2 - gk.r - 0.5);
+  }
+
+  function performAiStep(st) {
+    if (!isAiTurn(st)) return false;
+    const aiTeam = st.aiTeam;
+    const cfg = getLevelCfg(st);
+
+    // 1. Sorteo
+    if (st.phase === "TOSS") {
+      if (st.toss.step === "winner_choose") {
+        BG.Rules.handleTossChoice(st, "kickoff", true);
+      } else if (st.toss.winnerPicked === "side") {
+        BG.Rules.handleTossChoice(st, "kickoff", true);
+      } else {
+        BG.Rules.handleTossChoice(st, "side", 1);
+      }
+      return true;
+    }
+
+    // 2. Fases de acomodamiento
+    if (BG.Rules.isSetupPhase(st.phase)) {
+      if ((st.phase === "PENALTY_GK_PLACE" || st.phase === "SHOOTOUT_GK_PLACE") && st.setupContext) {
+        arrangeAiPenaltyGk(st, cfg);
+      } else if (st.phase === "PENALTY_ATT_PLACE" && st.setupContext) {
+        BG.Rules.autoArrangeForCurrentPhase(st);
+      } else if (st.phase === "PENALTY_SHOOTER_PLACE" || st.phase === "SHOOTOUT_SHOOTER_PLACE" || st.phase === "FK_RIVAL_SHOOTER") {
+        arrangeAiPenaltyOrFreeKickShooter(st, cfg);
+      } else if (st.phase === "FK_RIVAL_DEF_PLACE") {
+        arrangeAiSmartFreeKickDefense(st, cfg);
+      } else if (st.phase === "CORNER_DEF_PLACE") {
+        arrangeAiSmartCornerDefense(st, cfg);
+      } else if (st.phase === "GOAL_KICK_DEF_PLACE") {
+        arrangeAiGoalKick(st, cfg);
+      } else if (st.phase === "GOAL_KICK_OPP_PLACE") {
+        if (BG.Rules.applyNamedFormationOrCustom) {
+          BG.Rules.applyNamedFormationOrCustom(st, aiTeam, "4.3.3 Saque arco defensivo", "4.3.3 Saque arco defensivo");
+        } else {
+          BG.Rules.autoArrangeForCurrentPhase(st);
+        }
+      } else if (st.phase === "KICKOFF_PICK_TAKER") {
+        arrangeAiKickoffTaker(st, cfg);
+      } else if (st.phase === "THROW_IN_PICK") {
+        arrangeAiThrowInTaker(st, cfg);
+      } else {
+        BG.Rules.autoArrangeForCurrentPhase(st);
+      }
+      BG.Rules.confirmCurrentSetupPhase(st);
+      return true;
+    }
+
+    // 3. Turno de disparo (PLAYING)
+    if (st.phase === "PLAYING" && st.currentTurn === aiTeam) {
+      if (cfg.useSim) {
+        return executeSimulatedAiShot(st, cfg);
+      }
+      return executeHeuristicAiShot(st, cfg);
+    }
+
+    return false;
+  }
+
+  // ==================== MOTOR PREDICTIVO CON SIMULACIÓN FÍSICA (NIVELES 3, 4 Y 5) ====================
+
+  function executeSimulatedAiShot(st, cfg) {
+    const aiTeam = st.aiTeam;
+    const humanTeam = 1 - aiTeam;
+    const side = st.teamSides[aiTeam];
+    const oppGoalX = side === -1 ? C.PITCH_W : 0;
+    const ownGoalX = side === -1 ? 0 : C.PITCH_W;
+    const isGoalKick = st.currentShotType === "goalkick";
+    const isPenalty = st.currentShotType === "penalty" || st.currentShotType === "shootout_penalty";
+    const isKickoff = st.currentShotType === "kickoff";
+    const isThrowIn = st.currentShotType === "throwin";
+    const canScore = isPenalty || BG.Rules.isInOpponentHalf(st.ball.x, aiTeam, st.teamSides);
+    const aw = getActiveWeights(cfg);
+
+    const eligible = st.buttons.filter((b) => BG.Rules.canSelectButtonToShoot(st, b));
+    if (eligible.length === 0) return false;
+
+    const tStart = performance.now();
+    const candidates = [];
+
+    // 1. Seleccionar los botones más relevantes para evaluar (priorizando cercanos a la pelota + mejor alineados)
+    let rankedBtns;
+    if (eligible.length <= 4) {
+      rankedBtns = eligible.slice();
+    } else {
+      rankedBtns = eligible
+        .slice()
+        .sort((a, b) => {
+          const da = hypot(a.x - st.ball.x, a.y - st.ball.y) + (a.isGK && hypot(st.ball.x - ownGoalX, st.ball.y - C.CENTER_Y) > 32 ? 45 : 0);
+          const db = hypot(b.x - st.ball.x, b.y - st.ball.y) + (b.isGK && hypot(st.ball.x - ownGoalX, st.ball.y - C.CENTER_Y) > 32 ? 45 : 0);
+          return da - db;
+        })
+        .slice(0, cfg.lvl >= 5 ? 5 : cfg.lvl === 4 ? 4 : 3);
+    }
+
+    // Helper para generar ángulo de impacto botón -> punto de golpe sobre la pelota hacia objetivo (tx, ty)
+    const pushAimCandidate = (btn, tx, ty, powers, isPos) => {
+      let dirX, dirY;
+      if (isPos) {
+        dirX = tx - btn.x;
+        dirY = ty - btn.y;
+      } else {
+        const bdx = tx - st.ball.x;
+        const bdy = ty - st.ball.y;
+        const bd = hypot(bdx, bdy) || 1;
+        const aimX = st.ball.x - (bdx / bd) * (btn.r + C.BALL_R * 0.80);
+        const aimY = st.ball.y - (bdy / bd) * (btn.r + C.BALL_R * 0.80);
+        dirX = aimX - btn.x;
+        dirY = aimY - btn.y;
+        if (hypot(dirX, dirY) < 0.6) {
+          dirX = st.ball.x - btn.x;
+          dirY = st.ball.y - btn.y;
+        }
+      }
+      if (hypot(dirX, dirY) < 0.2) return;
+      const baseAng = Math.atan2(dirY, dirX);
+      for (const p of powers) {
+        candidates.push({ btnId: btn.id, angle: baseAng, power: clamp(p, 0.16, 1.0), isPos: !!isPos });
+      }
+    };
+
+    // 2. Generar abanico inteligente de objetivos según la situación real
+    if (isPenalty) {
+      const b = rankedBtns[0];
+      const goalYs = [
+        C.GOAL_Y1 + 2.4,
+        C.GOAL_Y1 + 4.8,
+        C.GOAL_Y1 + 7.2,
+        C.CENTER_Y,
+        C.GOAL_Y2 - 7.2,
+        C.GOAL_Y2 - 4.8,
+        C.GOAL_Y2 - 2.4,
+      ];
+      const pows = b.attrs.elevacion_tiro >= 12 ? [0.58, 0.72, 0.84, 0.94] : [0.68, 0.82, 0.94, 1.0];
+      for (const gy of goalYs) {
+        pushAimCandidate(b, oppGoalX, gy, pows, false);
+      }
+    } else if (isKickoff || isThrowIn) {
+      const b = rankedBtns[0];
+      if (st._aiPlannedTarget) {
+        pushAimCandidate(b, st._aiPlannedTarget.x, st._aiPlannedTarget.y, [0.55, 0.68, 0.80], false);
+        st._aiPlannedTarget = null;
+      }
+      const fwdSign = side === -1 ? 1 : -1;
+      for (const ty of [18, 32, 50, 68, 82]) {
+        const tx = clamp(st.ball.x + fwdSign * 46, 12, C.PITCH_W - 12);
+        pushAimCandidate(b, tx, ty, [0.58, 0.74, 0.88], false);
+      }
+      // Pases a compañeros adelantados
+      const mates = st.buttons.filter((m) => !m.expelled && m.team === aiTeam && !m.isGK && m.id !== b.id);
+      for (const m of mates.slice(0, 4)) {
+        if ((m.x - st.ball.x) * fwdSign > 8) {
+          pushAimCandidate(b, clamp(m.x + fwdSign * 5, 10, C.PITCH_W - 10), m.y, [0.60, 0.76], false);
+        }
+      }
+    } else if (isGoalKick) {
+      const fwdSign = side === -1 ? 1 : -1;
+      // Elegir EXCLUSIVAMENTE botones ubicados DETRÁS de la pelota (hacia el arco propio) para patear hacia ADELANTE
+      const behindBtns = eligible
+        .filter((b) => (st.ball.x - b.x) * fwdSign > 0.4)
+        .sort((a, b) => {
+          const aPref = st._aiGoalKickTakerId && a.id === st._aiGoalKickTakerId ? -30 : 0;
+          const bPref = st._aiGoalKickTakerId && b.id === st._aiGoalKickTakerId ? -30 : 0;
+          return (hypot(a.x - st.ball.x, a.y - st.ball.y) + aPref) - (hypot(b.x - st.ball.x, b.y - st.ball.y) + bPref);
+        });
+      const gkPool = behindBtns.length > 0 ? behindBtns.slice(0, 3) : rankedBtns.slice(0, 2);
+      st._aiGoalKickTakerId = null;
+
+      const txLong = side === -1 ? C.CENTER_X + 38 : C.CENTER_X - 38;
+      const txMid = side === -1 ? C.CENTER_X + 6 : C.CENTER_X - 6;
+      const forwardMates = st.buttons
+        .filter((m) => !m.expelled && m.team === aiTeam && !m.isGK && (m.x - st.ball.x) * fwdSign > 16)
+        .sort((a, b) => hypot(a.x - st.ball.x, a.y - st.ball.y) - hypot(b.x - st.ball.x, b.y - st.ball.y))
+        .slice(0, 4);
+
+      for (let ki = 0; ki < gkPool.length; ki++) {
+        const b = gkPool[ki];
+        const pushForwardGoalKick = (tx, ty, pows) => {
+          const bdx = tx - st.ball.x;
+          const bdy = ty - st.ball.y;
+          const bd = hypot(bdx, bdy) || 1;
+          const aimX = st.ball.x - (bdx / bd) * (b.r + C.BALL_R * 0.80);
+          const aimY = st.ball.y - (bdy / bd) * (b.r + C.BALL_R * 0.80);
+          let dirX = aimX - b.x;
+          let dirY = aimY - b.y;
+          if (hypot(dirX, dirY) < 0.6) {
+            dirX = st.ball.x - b.x;
+            dirY = st.ball.y - b.y;
+          }
+          const dLen = hypot(dirX, dirY);
+          // Jamás permitir un disparo hacia el propio arco/línea de fondo en un saque de arco
+          if (dLen < 0.2 || (dirX / dLen) * fwdSign <= 0.15) return;
+          const ang = Math.atan2(dirY, dirX);
+          for (const p of pows) {
+            candidates.push({ btnId: b.id, angle: ang, power: clamp(p, 0.35, 1.0), isPos: false });
+          }
+        };
+
+        // 1. Saques largos a los 5 carriles
+        for (const ty of [16, 32, 50, 68, 84]) {
+          pushForwardGoalKick(txLong, ty, ki === 0 ? [0.68, 0.82, 0.94] : [0.78, 0.92]);
+        }
+        // 2. Salida a media cancha abierta
+        for (const ty of [20, 50, 80]) {
+          pushForwardGoalKick(txMid, ty, [0.52, 0.68]);
+        }
+        // 3. Pases seguros a compañeros libres adelantados
+        for (const m of forwardMates) {
+          if (m.id === b.id) continue;
+          pushForwardGoalKick(clamp(m.x + fwdSign * 4, 14, C.PITCH_W - 14), m.y, [0.54, 0.72]);
+        }
+        // 4. Disparo recto sobre el centro de la pelota si el pateador está claramente detrás
+        if ((st.ball.x - b.x) * fwdSign > 1.0) {
+          const directAng = Math.atan2(st.ball.y - b.y, st.ball.x - b.x);
+          if (Math.cos(directAng) * fwdSign > 0.25) {
+            candidates.push({ btnId: b.id, angle: directAng, power: 0.78, isPos: false });
+            candidates.push({ btnId: b.id, angle: directAng, power: 0.92, isPos: false });
+          }
+        }
+      }
+    } else {
+      // JUEGO ABIERTO / TIRO LIBRE / CÓRNER
+      const oppGK = st.buttons.find((b) => b.team !== aiTeam && b.isGK && !b.expelled);
+      const goalTargets = [];
+      if (canScore) {
+        const n = cfg.goalSamples;
+        for (let i = 0; i < n; i++) {
+          const t = n === 1 ? 0.5 : i / (n - 1);
+          const gy = C.GOAL_Y1 + 2.2 + t * (C.GOAL_W - 4.4);
+          const awayFromGk = oppGK ? Math.abs(gy - oppGK.y) : 5;
+          goalTargets.push({ x: oppGoalX, y: gy, sort: awayFromGk });
+        }
+        goalTargets.sort((a, b) => b.sort - a.sort);
+      }
+
+      // Compañeros bien ubicados en ataque para pases filtrados
+      const forwardMates = st.buttons
+        .filter((m) => !m.expelled && m.team === aiTeam && !m.isGK && (side === -1 ? m.x > C.CENTER_X - 8 : m.x < C.CENTER_X + 8))
+        .sort((a, b) => (side === -1 ? b.x - a.x : a.x - b.x))
+        .slice(0, 3);
+
+      const fwdSign = side === -1 ? 1 : -1;
+      const advTargets = [
+        { x: clamp(st.ball.x + fwdSign * 58, 12, C.PITCH_W - 12), y: 22 },
+        { x: clamp(st.ball.x + fwdSign * 58, 12, C.PITCH_W - 12), y: 50 },
+        { x: clamp(st.ball.x + fwdSign * 58, 12, C.PITCH_W - 12), y: 78 },
+      ];
+
+      for (let bi = 0; bi < rankedBtns.length; bi++) {
+        const b = rankedBtns[bi];
+        const dBall = hypot(st.ball.x - b.x, st.ball.y - b.y);
+        const directBallAng = Math.atan2(st.ball.y - b.y, st.ball.x - b.x);
+
+        // A) Tiros al arco (con varias potencias para encontrar tanto tiros rasos como globos por encima de barrera/golero)
+        if (canScore) {
+          const gPow = bi === 0
+            ? (b.attrs.elevacion_tiro >= 12 ? [0.54, 0.68, 0.80, 0.92] : [0.64, 0.78, 0.92, 1.0])
+            : [0.72, 0.88];
+          const maxG = bi === 0 ? goalTargets.length : Math.min(3, goalTargets.length);
+          for (let gi = 0; gi < maxG; gi++) {
+            pushAimCandidate(b, goalTargets[gi].x, goalTargets[gi].y, gPow, false);
+          }
+          // También probar tiro directo sobre el centro de la pelota (ideal cuando ya está perfectamente alineado)
+          candidates.push({ btnId: b.id, angle: directBallAng, power: 0.78, isPos: false });
+          candidates.push({ btnId: b.id, angle: directBallAng, power: 0.94, isPos: false });
+        }
+
+        // B) Pases filtrados a compañeros adelantados (dejándoles la pelota perfilada al arco!)
+        for (const m of forwardMates) {
+          if (m.id === b.id) continue;
+          const passX = clamp(m.x + fwdSign * 6.5, 10, C.PITCH_W - 10);
+          const passDist = hypot(passX - st.ball.x, m.y - st.ball.y);
+          const estPow = clamp(0.38 + dBall * 0.004 + passDist * 0.0055, 0.42, 0.88);
+          pushAimCandidate(b, passX, m.y, [estPow, clamp(estPow + 0.14, 0.45, 0.94)], false);
+        }
+
+        // C) Avances / despejes a carriles abiertos
+        if (bi < 2) {
+          for (const at of advTargets) {
+            pushAimCandidate(b, at.x, at.y, [0.68, 0.88], false);
+          }
+        }
+
+        // D) Jugadas tácticas de posicionamiento (acomodar botón detrás de pelota o BLOQUEAR carril de gol del humano)
+        if (bi < 2) {
+          // 1. Perfilarse detrás de la pelota hacia el arco rival
+          const gdx = oppGoalX - st.ball.x;
+          const gdy = C.CENTER_Y - st.ball.y;
+          const gd = hypot(gdx, gdy) || 1;
+          const setupX = clamp(st.ball.x - (gdx / gd) * (b.r + 7.5), b.r + 2, C.PITCH_W - b.r - 2);
+          const setupY = clamp(st.ball.y - (gdy / gd) * (b.r + 7.5), b.r + 2, C.PITCH_H - b.r - 2);
+          const sDist = hypot(setupX - b.x, setupY - b.y);
+          if (sDist > 3 && sDist < 48) {
+            pushAimCandidate(b, setupX, setupY, [clamp(sDist / 66, 0.22, 0.56)], true);
+          }
+        }
+      }
+
+      // E) Bloqueo defensivo inteligente: si la pelota está en campo propio de la IA (peligro real!),
+      //    probar deslizar un defensor libre directamente sobre la línea entre la pelota y el arco propio!
+      const ballInOwnHalf = !BG.Rules.isInOpponentHalf(st.ball.x, aiTeam, st.teamSides);
+      if (ballInOwnHalf && cfg.lvl >= 4) {
+        const blockX = st.ball.x * 0.55 + ownGoalX * 0.45;
+        const blockY = st.ball.y * 0.6 + C.CENTER_Y * 0.4;
+        const defenders = eligible
+          .filter((b) => !b.isGK)
+          .sort((a, b) => hypot(a.x - blockX, a.y - blockY) - hypot(b.x - blockX, b.y - blockY))
+          .slice(0, 2);
+        for (const def of defenders) {
+          const dBlk = hypot(blockX - def.x, blockY - def.y);
+          if (dBlk > 3 && dBlk < 55) {
+            pushAimCandidate(def, blockX, blockY, [clamp(dBlk / 64, 0.24, 0.60)], true);
+          }
+        }
+      }
+    }
+
+    // 3. Ejecutar simulaciones físicas respetando el presupuesto de tiempo (cero lag ni ventilador!)
+    let bestCand = null;
+    let bestScore = -1e9;
+    let foundVerifiedGoal = false;
+    const limit = Math.min(candidates.length, cfg.maxCandidates);
+    const scoredList = [];
+
+    for (let i = 0; i < limit; i++) {
+      if (i > 12 && (i & 3) === 0 && performance.now() - tStart > cfg.budgetMs * 0.68) break;
+      const cand = candidates[i];
+      const sim = simulateCandidateShot(st, cand.btnId, cand.angle, cand.power, cfg.simDt);
+      if (!sim) continue;
+      const sc = scoreSimulatedOutcome(st, sim, cfg, aw, cand.isPos);
+      scoredList.push({ cand, sc });
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestCand = cand;
+        if (sc >= 4800) foundVerifiedGoal = true;
+      }
+      // En Nivel 3-4, si ya encontró un gol limpio sin contacto rival, acelerar respuesta
+      if (cfg.lvl <= 4 && sc >= 5380) break;
+    }
+
+    // 4. Micro-refinamiento local (Niveles 4 y 5): explorar pequeños ajustes de ángulo (±3°) y potencia (±7%)
+    //    alrededor de las mejores jugadas para meter goles imposibles por el ángulo o sobre el golero!
+    if (cfg.refineSteps > 0 && scoredList.length > 0 && performance.now() - tStart < cfg.budgetMs * 0.88) {
+      scoredList.sort((a, b) => b.sc - a.sc);
+      const seeds = scoredList.filter((x) => x.sc > -100).slice(0, foundVerifiedGoal ? 1 : 2);
+      const refineOffsets = cfg.lvl >= 5
+        ? [
+            { da: -0.048, dp: 0 }, { da: 0.048, dp: 0 },
+            { da: -0.024, dp: 0 }, { da: 0.024, dp: 0 },
+            { da: -0.012, dp: 0 }, { da: 0.012, dp: 0 },
+            { da: 0, dp: -0.08 }, { da: 0, dp: 0.08 },
+            { da: -0.022, dp: -0.06 }, { da: 0.022, dp: -0.06 },
+            { da: -0.022, dp: 0.06 }, { da: 0.022, dp: 0.06 },
+            { da: -0.008, dp: -0.04 }, { da: 0.008, dp: 0.04 },
+          ]
+        : [
+            { da: -0.04, dp: 0 }, { da: 0.04, dp: 0 },
+            { da: -0.018, dp: 0 }, { da: 0.018, dp: 0 },
+            { da: 0, dp: -0.08 }, { da: 0, dp: 0.08 },
+            { da: -0.02, dp: 0.05 }, { da: 0.02, dp: 0.05 },
+          ];
+
+      let refinedCount = 0;
+      const refineDt = cfg.lvl >= 5 ? 1 / 120 : cfg.simDt;
+      for (const s of seeds) {
+        for (const off of refineOffsets) {
+          if (refinedCount >= cfg.refineSteps || performance.now() - tStart > cfg.budgetMs * 0.90) break;
+          refinedCount++;
+          const rCand = {
+            btnId: s.cand.btnId,
+            angle: s.cand.angle + off.da,
+            power: clamp(s.cand.power + off.dp, 0.16, 1.0),
+            isPos: s.cand.isPos,
+          };
+          const sim = simulateCandidateShot(st, rCand.btnId, rCand.angle, rCand.power, refineDt);
+          if (!sim) continue;
+          const sc = scoreSimulatedOutcome(st, sim, cfg, aw, rCand.isPos);
+          scoredList.push({ cand: rCand, sc });
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestCand = rCand;
+          }
+        }
+      }
+    }
+
+    // 5. Filtro estricto de disciplina (verificación de 3 rayos: ángulo central y ±dispersión de limado):
+    //    Garantiza que la IA no regale expulsiones por tiros temerarios cerca de rivales.
+    scoredList.sort((a, b) => b.sc - a.sc);
+    let chosenCand = null;
+    const checkLimit = Math.min(scoredList.length, 10);
+    for (let i = 0; i < checkLimit; i++) {
+      const item = scoredList[i];
+      if (item.sc <= -1200) break;
+      if (isCandidateDisciplineSafe(st, item.cand, cfg)) {
+        chosenCand = item.cand;
+        break;
+      }
+    }
+
+    // Si todos los remates directos pasaban demasiado cerca de rivales (riesgo alto de falta/roja),
+    // realizar un movimiento táctico 100% seguro en vez de embestir al rival!
+    if (!chosenCand) {
+      chosenCand = findGuaranteedSafeMove(st, eligible, cfg) || bestCand;
+    }
+
+    if (!chosenCand) {
+      return executeHeuristicAiShot(st, cfg);
+    }
+
+    const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
+    const finalAng = chosenCand.angle + jitter;
+    return BG.Rules.executeShot(st, chosenCand.btnId, Math.cos(finalAng), Math.sin(finalAng), chosenCand.power, 0);
+  }
+
+  // ==================== MOTOR HEURÍSTICO CLÁSICO (NIVELES 1 Y 2) ====================
+
+  function executeHeuristicAiShot(st, cfg) {
+    const aiTeam = st.aiTeam;
+    const side = st.teamSides[aiTeam];
+    const oppGoalX = side === -1 ? C.PITCH_W : 0;
+    const ownGoalX = side === -1 ? 0 : C.PITCH_W;
+    const isGoalKick = st.currentShotType === "goalkick";
+    const isPenalty = st.currentShotType === "penalty" || st.currentShotType === "shootout_penalty";
+    const isKickoff = st.currentShotType === "kickoff";
+    const isThrowIn = st.currentShotType === "throwin";
+    const canScore = isPenalty || BG.Rules.isInOpponentHalf(st.ball.x, aiTeam, st.teamSides);
+
+    const eligible = st.buttons.filter((b) => BG.Rules.canSelectButtonToShoot(st, b));
+    if (eligible.length === 0) return false;
+
+    if ((isKickoff || isThrowIn) && st._aiPlannedTarget) {
+      const plan = st._aiPlannedTarget;
+      st._aiPlannedTarget = null;
+      const taker = eligible[0];
+      const bdx = plan.x - st.ball.x;
+      const bdy = plan.y - st.ball.y;
+      const bd = hypot(bdx, bdy) || 1;
+      const aimX = st.ball.x - (bdx / bd) * (taker.r + C.BALL_R * 0.72);
+      const aimY = st.ball.y - (bdy / bd) * (taker.r + C.BALL_R * 0.72);
+      let dirX = aimX - taker.x;
+      let dirY = aimY - taker.y;
+      if (hypot(dirX, dirY) < 0.6) {
+        dirX = st.ball.x - taker.x;
+        dirY = st.ball.y - taker.y;
+      }
+      const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
+      const ang = Math.atan2(dirY, dirX) + jitter;
+      const pow = isKickoff ? clamp(0.54 + bd * 0.0045, 0.56, 0.78) : clamp(0.56 + bd * 0.0052, 0.58, 0.84);
+      return BG.Rules.executeShot(st, taker.id, Math.cos(ang), Math.sin(ang), pow, 0);
+    }
+
+    if (isGoalKick) {
+      const fwdSign = side === -1 ? 1 : -1;
+      const behindEligible = eligible.filter((b) => (st.ball.x - b.x) * fwdSign > 0.4);
+      const gkPool = behindEligible.length > 0 ? behindEligible : eligible;
+      let bestGK = gkPool[0];
+      let bestDist = 1e9;
+      for (const b of gkPool) {
+        const pref = st._aiGoalKickTakerId && b.id === st._aiGoalKickTakerId ? -25 : 0;
+        const d = hypot(b.x - st.ball.x, b.y - st.ball.y) + pref;
+        if (d < bestDist) { bestDist = d; bestGK = b; }
+      }
+      st._aiGoalKickTakerId = null;
+      const targetX = side === -1 ? C.CENTER_X + 32 : C.CENTER_X - 32;
+      const topObs = analyzeBallLineObstacles(st.buttons, aiTeam, st.ball.x, st.ball.y, targetX, 24).count;
+      const midObs = analyzeBallLineObstacles(st.buttons, aiTeam, st.ball.x, st.ball.y, targetX, 50).count;
+      const botObs = analyzeBallLineObstacles(st.buttons, aiTeam, st.ball.x, st.ball.y, targetX, 76).count;
+      let targetY = 50;
+      if (cfg.lvl >= 2) {
+        const minO = Math.min(topObs, midObs, botObs);
+        targetY = minO === topObs ? 24 : minO === botObs ? 76 : 50;
+      }
+      const bdx = targetX - st.ball.x;
+      const bdy = targetY - st.ball.y;
+      const bd = hypot(bdx, bdy) || 1;
+      const aimX = st.ball.x - (bdx / bd) * (bestGK.r + C.BALL_R * 0.75);
+      const aimY = st.ball.y - (bdy / bd) * (bestGK.r + C.BALL_R * 0.75);
+      let dirX = aimX - bestGK.x;
+      let dirY = aimY - bestGK.y;
+      if (hypot(dirX, dirY) < 0.7 || dirX * fwdSign <= 0) {
+        dirX = st.ball.x - bestGK.x;
+        dirY = st.ball.y - bestGK.y;
+      }
+      if (dirX * fwdSign <= 0) {
+        dirX = fwdSign;
+        dirY = 0;
+      }
+      const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
+      const ang = Math.atan2(dirY, dirX) + jitter;
+      return BG.Rules.executeShot(st, bestGK.id, Math.cos(ang), Math.sin(ang), cfg.gkClearPower, 0);
+    }
+
+    const targets = [];
+    const oppGK = st.buttons.find((b) => b.team !== aiTeam && b.isGK && !b.expelled);
+
+    if (canScore) {
+      const n = cfg.goalSamples;
+      for (let i = 0; i < n; i++) {
+        const t = n === 1 ? 0.5 : i / (n - 1);
+        const gy = C.GOAL_Y1 + 2.6 + t * (C.GOAL_W - 5.2);
+        const distFromGK = oppGK ? Math.abs(gy - oppGK.y) : 5;
+        targets.push({ x: oppGoalX, y: gy, kind: "goal", priority: 100 + distFromGK * 4.5 });
+      }
+    } else {
+      const advX = side === -1 ? Math.min(C.PITCH_W - 22, st.ball.x + 56) : Math.max(22, st.ball.x - 56);
+      targets.push({ x: advX, y: clamp(st.ball.y, 18, 82), kind: "advance", priority: 40 });
+      if (cfg.lvl >= 2) {
+        targets.push({ x: advX, y: 24, kind: "advance", priority: 38 });
+        targets.push({ x: advX, y: 76, kind: "advance", priority: 38 });
+      }
+      if (cfg.smartPass) {
+        const forwardMates = st.buttons.filter(
+          (m) => !m.expelled && m.team === aiTeam && !m.isGK && (side === -1 ? m.x > C.CENTER_X + 4 : m.x < C.CENTER_X - 4)
+        );
+        for (const m of forwardMates) {
+          targets.push({ x: clamp(m.x + (side === -1 ? 4 : -4), 12, C.PITCH_W - 12), y: m.y, kind: "pass", priority: 52 });
+        }
+      }
+    }
+
+    let bestPlan = null;
+    let bestScore = -1e9;
+    for (const b of eligible) {
+      const distToBall = hypot(st.ball.x - b.x, st.ball.y - b.y);
+      const gkFarPenalty = b.isGK && hypot(st.ball.x - ownGoalX, st.ball.y - C.CENTER_Y) > 25 ? 110 : 0;
+      for (const tgt of targets) {
+        const bdx = tgt.x - st.ball.x;
+        const bdy = tgt.y - st.ball.y;
+        const bd = hypot(bdx, bdy) || 1;
+        const bnx = bdx / bd;
+        const bny = bdy / bd;
+        const aimX = st.ball.x - bnx * (b.r + C.BALL_R * 0.78);
+        const aimY = st.ball.y - bny * (b.r + C.BALL_R * 0.78);
+        const align = ((st.ball.x - b.x) * bnx + (st.ball.y - b.y) * bny) / (distToBall || 1);
+        const hitsRival = pathHitsRival(st.buttons, aiTeam, b.x, b.y, st.ball.x, st.ball.y, b.r, cfg.foulMargin + 0.8, 3.0);
+        const hitsMate = pathHitsOwnTeammate(st.buttons, aiTeam, b.id, b.x, b.y, st.ball.x, st.ball.y, b.r);
+        const obs = analyzeBallLineObstacles(st.buttons, aiTeam, st.ball.x, st.ball.y, tgt.x, tgt.y);
+        const canLoftOver = b.attrs.elevacion_tiro > 1 && b.phys.maxLoftFactor >= 0.35;
+        const obsPenalty = obs.count === 0 ? 0 : canLoftOver ? obs.count * 12 : obs.count * 45;
+        const cardMult = (b.yellowCards || 0) >= 1 ? 1.8 : 1.0;
+
+        let score = tgt.priority + align * 70 - distToBall * 1.05 - (hitsRival ? cfg.foulPenalty * cardMult : 0) - (hitsMate ? 45 : 0) - obsPenalty - gkFarPenalty;
+        if (tgt.kind === "goal") {
+          const elevBonus = obs.count > 0
+            ? (b.attrs.elevacion_tiro >= 6 && b.attrs.elevacion_tiro <= 15 ? b.attrs.elevacion_tiro * 1.1 : -8)
+            : (b.attrs.elevacion_tiro <= 13 ? 8 : -10);
+          score += b.attrs.tiro_distancia * 0.9 + b.attrs.limado * 0.7 + elevBonus;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestPlan = { btn: b, tgt, aimX, aimY, align, distToBall, hitsRival };
+        }
+      }
+    }
+
+    if (!bestPlan) return false;
+    const b = bestPlan.btn;
+    let dirX, dirY, power;
+    const isDirectClean = bestPlan.align > (cfg.lvl >= 2 ? 0.32 : 0.20) && !bestPlan.hitsRival;
+    if (isDirectClean) {
+      dirX = bestPlan.aimX - b.x;
+      dirY = bestPlan.aimY - b.y;
+      if (hypot(dirX, dirY) < 0.7) { dirX = st.ball.x - b.x; dirY = st.ball.y - b.y; }
+      if (bestPlan.tgt.kind === "goal") {
+        const distGoal = hypot(bestPlan.tgt.x - st.ball.x, bestPlan.tgt.y - st.ball.y);
+        const maxPow = b.attrs.elevacion_tiro >= 14 ? 0.76 : 0.92;
+        power = clamp(0.54 + bestPlan.distToBall * 0.0055 + distGoal * 0.0042, 0.52, maxPow);
+      } else {
+        power = clamp(0.50 + bestPlan.distToBall * 0.007, 0.45, b.attrs.elevacion_tiro >= 15 ? 0.68 : 0.85);
+      }
+    } else {
+      const bdx = oppGoalX - st.ball.x;
+      const bdy = C.CENTER_Y - st.ball.y;
+      const bd = hypot(bdx, bdy) || 1;
+      const safeX = clamp(st.ball.x - (bdx / bd) * (b.r + 7.5), b.r + 2, C.PITCH_W - b.r - 2);
+      const safeY = clamp(st.ball.y - (bdy / bd) * (b.r + 7.5), b.r + 2, C.PITCH_H - b.r - 2);
+      let mover = b;
+      let tx = safeX;
+      let ty = safeY;
+      if (cfg.lvl >= 2 && pathHitsRival(st.buttons, aiTeam, b.x, b.y, safeX, safeY, b.r, cfg.foulMargin, 2)) {
+        const cleanMover = eligible.find(
+          (cand) => !cand.isGK && !pathHitsRival(st.buttons, aiTeam, cand.x, cand.y, safeX, safeY, cand.r, cfg.foulMargin, 2)
+        );
+        if (cleanMover) {
+          mover = cleanMover;
+        } else {
+          tx = clamp(b.x + (side === -1 ? 8 : -8), b.r + 2, C.PITCH_W - b.r - 2);
+          ty = clamp(b.y + (b.y > C.CENTER_Y ? -10 : 10), b.r + 2, C.PITCH_H - b.r - 2);
+        }
+      }
+      dirX = tx - mover.x;
+      dirY = ty - mover.y;
+      power = clamp(hypot(dirX, dirY) / 72, 0.20, 0.52);
+      const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
+      const ang = Math.atan2(dirY, dirX) + jitter;
+      return BG.Rules.executeShot(st, mover.id, Math.cos(ang), Math.sin(ang), power, 0);
+    }
+
+    const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
+    const ang = Math.atan2(dirY, dirX) + jitter;
+    return BG.Rules.executeShot(st, b.id, Math.cos(ang), Math.sin(ang), power, 0);
+  }
+
+  BG.AI = {
+    LEVEL_CONFIG,
+    isAiTurn,
+    performAiStep,
+    recordShotOutcome,
+    recordMatchFinished,
+    getMemorySummary,
+    resetMemory,
+  };
+})(window.BotonGame);
