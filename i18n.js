@@ -125,6 +125,8 @@
       inst_other_1: "1. Abrí el menú de tu navegador (⋮ o ⋯).",
       inst_other_2: "2. Elegí \"Instalar aplicación\" o \"Agregar a pantalla de inicio\".",
       inst_ok: "Entendido",
+      upd_msg: "✨ Hay una nueva versión lista",
+      upd_btn: "🔄 Actualizar ahora",
     },
 
     pt: {
@@ -243,6 +245,8 @@
       inst_other_1: "1. Abra o menu do navegador (⋮ ou ⋯).",
       inst_other_2: "2. Escolha \"Instalar aplicativo\" ou \"Adicionar à tela inicial\".",
       inst_ok: "Entendi",
+      upd_msg: "✨ Nova versão disponível",
+      upd_btn: "🔄 Atualizar agora",
     },
 
     en: {
@@ -361,6 +365,8 @@
       inst_other_1: "1. Open your browser menu (⋮ or ⋯).",
       inst_other_2: "2. Choose \"Install app\" or \"Add to Home Screen\".",
       inst_ok: "Got it",
+      upd_msg: "✨ New version available",
+      upd_btn: "🔄 Update now",
     },
   };
 

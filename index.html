@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.1.5">
+  <link rel="stylesheet" href="style.css?v=1.1.6">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D</h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.6</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -523,6 +523,13 @@
     </div>
   </dialog>
 
+  <!-- Aviso flotante de nueva versión disponible (1 toque para actualizar PWA) -->
+  <div id="pwaUpdateBanner" class="pwa-update-banner hidden">
+    <span data-i18n="upd_msg">✨ Hay una nueva versión lista</span>
+    <button type="button" class="btn btn-success btn-xs" data-i18n="upd_btn" onclick="StandaloneApp.applyPendingUpdate()">🔄 Actualizar ahora</button>
+    <button type="button" class="btn btn-outline btn-xs" onclick="this.parentElement.classList.add('hidden')">✕</button>
+  </div>
+
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
@@ -536,8 +543,8 @@
   <script src="game/renderer.js?v=1.1.0"></script>
   <script src="game/renderer3d.js?v=1.1.1"></script>
   <script src="game/game_ui.js?v=1.1.0"></script>
-  <script src="i18n.js?v=1.1.3"></script>
+  <script src="i18n.js?v=1.1.6"></script>
   <script src="sound.js?v=1.1.0"></script>
-  <script src="standalone_adapter.js?v=1.1.4"></script>
+  <script src="standalone_adapter.js?v=1.1.6"></script>
 </body>
 </html>

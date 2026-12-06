@@ -1,13 +1,13 @@
-const CACHE_NAME = "botonfutbol-3d-v1.1.5";
+const CACHE_NAME = "botonfutbol-3d-v1.1.6";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=1.1.5",
+  "./style.css?v=1.1.6",
   "./manifest.json",
   "./data/clubs.json",
-  "./i18n.js?v=1.1.3",
+  "./i18n.js?v=1.1.6",
   "./sound.js?v=1.1.0",
-  "./standalone_adapter.js?v=1.1.4",
+  "./standalone_adapter.js?v=1.1.6",
   "./game/vendor/three.min.js?v=1.1.0",
   "./game/attributes.js?v=1.1.2",
   "./game/physics.js?v=1.1.0",
@@ -25,8 +25,14 @@ const CORE_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {
@@ -43,6 +49,24 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Para index.html / navegación: intentar red primero (toma actualizaciones rápido) con respaldo offline en caché
+  const isNav = req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+  if (isNav) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((c) => c || caches.match("./index.html")))
+    );
+    return;
+  }
+
+  // Para JS/CSS/imágenes versionados: caché primero con actualización en segundo plano
   event.respondWith(
     caches.match(req).then((cached) => {
       const netFetch = fetch(req)

@@ -1428,3 +1428,37 @@ body {
     margin-bottom: 0.3rem;
   }
 }
+
+/* Insignia de versión y banner flotante de actualización PWA (1 toque) */
+.app-version-pill {
+  font-size: 0.65rem;
+  font-weight: 800;
+  vertical-align: middle;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+  -webkit-text-fill-color: #7dd3fc;
+  letter-spacing: 0.02em;
+}
+.pwa-update-banner {
+  position: fixed;
+  bottom: 0.9rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12500;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1.5px solid rgba(52, 211, 153, 0.72);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 94vw;
+}

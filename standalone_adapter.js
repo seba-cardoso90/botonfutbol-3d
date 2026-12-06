@@ -15,6 +15,8 @@
   let editingCustomIdx = -1;
   let pendingCrestDataUrl = "";
   let deferredInstallPrompt = null;
+  let waitingServiceWorker = null;
+  let swReloading = false;
 
   // Estado global mínimo esperado por BotonGame.UI
   window.state = {
@@ -484,12 +486,53 @@
     }
   }
 
+  function showUpdateBanner(worker) {
+    waitingServiceWorker = worker || waitingServiceWorker;
+    const banner = document.getElementById("pwaUpdateBanner");
+    if (banner) banner.classList.remove("hidden");
+  }
+
+  function applyPendingUpdate() {
+    if (waitingServiceWorker) {
+      waitingServiceWorker.postMessage({ type: "SKIP_WAITING" });
+    } else {
+      window.location.reload();
+    }
+  }
+
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
     if (window.location.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
       return;
     }
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (swReloading) return;
+      swReloading = true;
+      window.location.reload();
+    });
+
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showUpdateBanner(reg.waiting);
+        }
+        reg.addEventListener("updatefound", () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener("statechange", () => {
+            if (nw.state === "installed" && navigator.serviceWorker.controller) {
+              showUpdateBanner(nw);
+            }
+          });
+        });
+        // Comprobar si hay nueva versión cada vez que el usuario vuelve a abrir la app instalada
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
   }
 
   async function init() {
@@ -538,6 +581,7 @@
     promptInstallPwa,
     closeInstallModal,
     toggleArenaControls,
+    applyPendingUpdate,
   };
 
   document.addEventListener("DOMContentLoaded", init);
