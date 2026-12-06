@@ -1,13 +1,13 @@
-const CACHE_NAME = "botonfutbol-3d-v1.1.3";
+const CACHE_NAME = "botonfutbol-3d-v1.1.4";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=1.1.0",
+  "./style.css?v=1.1.4",
   "./manifest.json",
   "./data/clubs.json",
   "./i18n.js?v=1.1.3",
   "./sound.js?v=1.1.0",
-  "./standalone_adapter.js?v=1.1.3",
+  "./standalone_adapter.js?v=1.1.4",
   "./game/vendor/three.min.js?v=1.1.0",
   "./game/attributes.js?v=1.1.2",
   "./game/physics.js?v=1.1.0",

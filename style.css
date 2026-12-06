@@ -1169,44 +1169,100 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
+.game-clock-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+.arena-controls-toggle {
+  display: none;
+}
 .game-controls-strip {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   gap: 0.28rem;
   justify-content: center;
   flex-wrap: wrap;
-  margin-top: 0.3rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.game-phase-info {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.game-setpiece-bar {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+}
+.game-form-quick-bar {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.55);
+  padding: 0.2rem 0.35rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.game-quick-form-sel {
+  padding: 0.18rem 0.35rem;
+  font-size: 0.76rem;
+  min-width: 120px;
+  max-width: 175px;
+  height: auto;
 }
 
-/* Teléfonos y tablets pequeñas: barra de controles en fila deslizable + botones cómodos para el dedo */
-@media (max-width: 920px) {
+/* Teléfonos y tablets: marcador siempre 100% dentro de pantalla y tira de controles deslizable sin desborde */
+@media (max-width: 960px) {
   .game-scoreboard {
-    padding: 0.42rem 0.55rem;
-    gap: 0.35rem;
-    margin-bottom: 0.45rem;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+    padding: 0.38rem 0.5rem;
+    gap: 0.3rem 0.4rem;
+    margin-bottom: 0.4rem;
+    overflow: hidden;
   }
   .game-team-box {
-    padding: 0.22rem 0.4rem;
-    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.18rem 0.32rem;
+    gap: 0.3rem;
+    justify-content: flex-start !important;
+  }
+  #gameTeamBox1 {
+    justify-content: flex-end !important;
   }
   .game-team-name {
-    font-size: 0.84rem;
-    max-width: 115px;
+    font-size: 0.82rem;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .game-team-score {
-    font-size: 1.3rem;
+    font-size: 1.25rem;
+    min-width: 1.1rem;
+  }
+  .game-clock-box {
+    padding: 0 0.2rem;
   }
   .game-clock-val {
-    font-size: 1rem;
+    font-size: 0.94rem;
+    white-space: nowrap;
   }
   .game-controls-strip {
     flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 0.18rem;
+    padding: 0.28rem 0.05rem 0.12rem;
     scrollbar-width: none;
   }
   .game-controls-strip::-webkit-scrollbar {
@@ -1214,61 +1270,126 @@ body {
   }
   .game-controls-strip .btn {
     flex: 0 0 auto;
-    min-height: 32px;
-    padding: 0.28rem 0.58rem;
-    font-size: 0.74rem;
+    min-height: 29px;
+    padding: 0.22rem 0.48rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
   }
   .game-phase-banner {
-    padding: 0.42rem 0.65rem;
-    margin-bottom: 0.45rem;
+    padding: 0.34rem 0.55rem;
+    margin-bottom: 0.4rem;
+    gap: 0.35rem;
   }
   .game-phase-title {
-    font-size: 0.86rem;
+    font-size: 0.82rem;
   }
   .game-phase-sub {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
   }
   #btnGameConfirmPhase,
   #btnGameAutoArrange,
   #btnChampSaveResult {
-    min-height: 36px;
-    padding: 0.42rem 0.85rem;
+    min-height: 30px;
+    padding: 0.24rem 0.6rem;
+    font-size: 0.75rem;
   }
 }
 
-/* Celular en horizontal (landscape): priorizar 100% la mesa y compactar header/paneles inferiores */
+/* Pantalla Completa: compactar al máximo marcador y barra de formaciones para que la mesa sea enorme */
+#gameArenaWrap.game-fullscreen {
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0.25rem 0.4rem;
+  gap: 0.22rem;
+}
+#gameArenaWrap.game-fullscreen .game-scoreboard {
+  padding: 0.22rem 0.5rem;
+  gap: 0.2rem 0.35rem;
+}
+#gameArenaWrap.game-fullscreen .game-phase-banner {
+  padding: 0.22rem 0.5rem;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#gameArenaWrap.game-fullscreen .game-phase-banner::-webkit-scrollbar {
+  display: none;
+}
+#gameArenaWrap.game-fullscreen .game-phase-title {
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#gameArenaWrap.game-fullscreen .game-phase-sub {
+  display: none;
+}
+#gameArenaWrap.game-fullscreen .game-setpiece-bar {
+  flex-wrap: nowrap;
+  gap: 0.28rem;
+}
+#gameArenaWrap.game-fullscreen .game-form-quick-bar {
+  padding: 0.14rem 0.26rem;
+  gap: 0.2rem;
+}
+#gameArenaWrap.game-fullscreen .game-quick-form-sel {
+  min-width: 100px;
+  max-width: 135px;
+  padding: 0.14rem 0.28rem;
+  font-size: 0.71rem;
+}
+#gameArenaWrap.game-fullscreen #btnGameConfirmPhase,
+#gameArenaWrap.game-fullscreen #btnGameAutoArrange,
+#gameArenaWrap.game-fullscreen #btnChampSaveResult {
+  min-height: 26px;
+  padding: 0.18rem 0.52rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+/* En celular / pantalla baja en Pantalla Completa: ocultar tira de 11 botones detrás del icono ⚙️ para dar >82% de altura a la mesa */
+@media (max-width: 960px), (max-height: 580px) {
+  #gameArenaWrap.game-fullscreen .arena-controls-toggle {
+    display: inline-flex;
+    padding: 0.16rem 0.4rem;
+    min-height: 24px;
+    font-size: 0.72rem;
+  }
+  #gameArenaWrap.game-fullscreen .game-controls-strip {
+    display: none;
+  }
+  #gameArenaWrap.game-fullscreen.controls-open .game-controls-strip {
+    display: flex;
+  }
+  #gameArenaWrap.game-fullscreen .game-bottom-grid {
+    display: none;
+  }
+}
+
+/* Celular en horizontal (landscape) normal: compactar header y priorizar la mesa */
 @media (max-height: 540px) and (orientation: landscape) {
   .app-container {
     padding: 0.25rem 0.4rem 0.5rem;
   }
   .main-header {
-    padding: 0.35rem 0.65rem;
-    margin-bottom: 0.35rem;
+    padding: 0.32rem 0.6rem;
+    margin-bottom: 0.3rem;
   }
   .brand-icon {
-    width: 32px;
-    height: 32px;
-    font-size: 1.25rem;
+    width: 30px;
+    height: 30px;
+    font-size: 1.15rem;
   }
   .brand-title {
-    font-size: 1.02rem;
+    font-size: 0.98rem;
   }
   .brand-subtitle {
     display: none;
   }
-  .game-scoreboard {
-    grid-template-columns: auto 1fr auto;
-    padding: 0.28rem 0.5rem;
-    margin-bottom: 0.3rem;
-  }
-  .game-phase-banner {
-    padding: 0.28rem 0.55rem;
-    margin-bottom: 0.3rem;
-  }
   .game-table-shell {
-    margin-bottom: 0.35rem;
-  }
-  #gameArenaWrap.game-fullscreen .game-bottom-grid {
-    display: none;
+    margin-bottom: 0.3rem;
   }
 }

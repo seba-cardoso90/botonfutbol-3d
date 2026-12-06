@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.1.0">
+  <link rel="stylesheet" href="style.css?v=1.1.4">
 </head>
 <body>
   <div class="app-container">
@@ -253,23 +253,12 @@
             </div>
 
             <div class="game-clock-box">
-              <div style="display:flex;align-items:center;justify-content:center;gap:0.45rem;flex-wrap:wrap;">
+              <div class="game-clock-row">
                 <div id="gameMatchClock" class="game-clock-val">00:00</div>
-                <span id="gameAiLevelBadge" class="badge badge-outline hidden" style="font-size:0.72rem;padding:0.18rem 0.5rem;border-color:rgba(56,189,248,0.45);color:#7dd3fc;">🤖 IA Nv.3</span>
+                <span id="gameAiLevelBadge" class="badge badge-outline hidden" style="font-size:0.72rem;padding:0.15rem 0.45rem;border-color:rgba(56,189,248,0.45);color:#7dd3fc;">🤖 IA Nv.3</span>
                 <span id="gameOnlineBadge" class="badge badge-outline hidden"></span>
-              </div>
-              <div class="game-controls-strip">
-                <button type="button" id="btnCam_3d_table" class="btn btn-primary btn-xs" data-i18n="cam_table" onclick="BotonGame.UI.setCameraMode('3d_table')">📐 3D Mesa</button>
-                <button type="button" id="btnCam_3d_aim" class="btn btn-outline btn-xs" data-i18n="cam_aim" onclick="BotonGame.UI.setCameraMode('3d_aim')">👁️ 3D Púa</button>
-                <button type="button" id="btnCam_2d" class="btn btn-outline btn-xs" data-i18n="cam_2d" onclick="BotonGame.UI.setCameraMode('2d')">🗺️ 2.5D</button>
-                <button type="button" id="btnGameToggleSkin" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleButtonSkin()">🔘 Vista: Botón Real</button>
-                <button type="button" id="btnGameToggleArrow" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleAimArrow()">🏹 Flecha: ON</button>
-                <button type="button" id="btnGameSubs" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openSubsModal()">🔄 Cambios (0/5)</button>
-                <button type="button" id="btnGameReplay" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleReplayPanel()">🎬 Replays (0)</button>
-                <button type="button" id="btnArenaSound" class="btn btn-outline btn-xs" onclick="BotonSound.toggle()">🔊 Sonido: ON</button>
-                <button type="button" id="btnGameFullscreen" class="btn btn-primary btn-xs" data-i18n="btn_fullscreen" onclick="BotonGame.UI.toggleFullscreen()">⛶ Pantalla Completa</button>
-                <button type="button" id="btnGamePauseClock" class="btn btn-outline btn-xs" data-i18n="btn_pause" onclick="BotonGame.UI.togglePauseClock()">⏸ Pausar</button>
-                <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_exit" onclick="BotonGame.UI.backToSetup()">↩ Salir</button>
+                <button type="button" id="btnToggleArenaControls" class="btn btn-outline btn-xs arena-controls-toggle" onclick="StandaloneApp.toggleArenaControls()" title="Mostrar / ocultar opciones">⚙️</button>
+                <button type="button" class="btn btn-outline btn-xs arena-controls-toggle" onclick="BotonGame.UI.toggleFullscreen()" title="Pantalla Completa">⛶</button>
               </div>
             </div>
 
@@ -279,25 +268,39 @@
               <span class="game-team-name" id="gameScoreName1">Equipo 2</span>
               <span id="gameBadge1">🛡️</span>
             </div>
+
+            <div id="gameControlsStrip" class="game-controls-strip">
+              <button type="button" id="btnCam_3d_table" class="btn btn-primary btn-xs" data-i18n="cam_table" onclick="BotonGame.UI.setCameraMode('3d_table')">📐 3D Mesa</button>
+              <button type="button" id="btnCam_3d_aim" class="btn btn-outline btn-xs" data-i18n="cam_aim" onclick="BotonGame.UI.setCameraMode('3d_aim')">👁️ 3D Púa</button>
+              <button type="button" id="btnCam_2d" class="btn btn-outline btn-xs" data-i18n="cam_2d" onclick="BotonGame.UI.setCameraMode('2d')">🗺️ 2.5D</button>
+              <button type="button" id="btnGameToggleSkin" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleButtonSkin()">🔘 Vista: Botón Real</button>
+              <button type="button" id="btnGameToggleArrow" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleAimArrow()">🏹 Flecha: ON</button>
+              <button type="button" id="btnGameSubs" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openSubsModal()">🔄 Cambios (0/5)</button>
+              <button type="button" id="btnGameReplay" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleReplayPanel()">🎬 Replays (0)</button>
+              <button type="button" id="btnArenaSound" class="btn btn-outline btn-xs" onclick="BotonSound.toggle()">🔊 Sonido: ON</button>
+              <button type="button" id="btnGameFullscreen" class="btn btn-primary btn-xs" data-i18n="btn_fullscreen" onclick="BotonGame.UI.toggleFullscreen()">⛶ Pantalla Completa</button>
+              <button type="button" id="btnGamePauseClock" class="btn btn-outline btn-xs" data-i18n="btn_pause" onclick="BotonGame.UI.togglePauseClock()">⏸ Pausar</button>
+              <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_exit" onclick="BotonGame.UI.backToSetup()">↩ Salir</button>
+            </div>
           </div>
 
           <!-- Banner de Turno / Fase -->
           <div class="card game-phase-banner">
-            <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-              <span id="gameSetupTimerBadge" class="badge hidden" style="font-size:0.95rem;font-weight:900;padding:0.35rem 0.65rem;border-radius:8px;font-family:monospace;">⏳ 15s</span>
-              <div>
+            <div class="game-phase-info">
+              <span id="gameSetupTimerBadge" class="badge hidden" style="font-size:0.9rem;font-weight:900;padding:0.25rem 0.55rem;border-radius:8px;font-family:monospace;">⏳ 15s</span>
+              <div style="min-width:0;">
                 <div id="gamePhaseTitle" class="game-phase-title">Sorteo inicial</div>
                 <div id="gamePhaseSub" class="game-phase-sub"></div>
               </div>
             </div>
-            <div id="gameSetPieceBar" class="hidden" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-              <div id="gameFormationQuickBar" class="hidden" style="display:inline-flex;gap:0.3rem;align-items:center;background:rgba(15,23,42,0.55);padding:0.25rem 0.45rem;border-radius:8px;border:1px solid rgba(148,163,184,0.22);">
-                <select id="gameQuickFormationSelect" class="form-control" style="padding:0.22rem 0.45rem;font-size:0.78rem;min-width:130px;height:auto;"></select>
+            <div id="gameSetPieceBar" class="hidden game-setpiece-bar">
+              <div id="gameFormationQuickBar" class="hidden game-form-quick-bar">
+                <select id="gameQuickFormationSelect" class="form-control game-quick-form-sel"></select>
                 <button type="button" class="btn btn-primary btn-xs" onclick="BotonGame.UI.applySelectedQuickFormation()">⚡ Aplicar</button>
-                <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.saveCurrentQuickFormation()">💾 Guardar</button>
+                <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.saveCurrentQuickFormation()">💾</button>
                 <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.deleteSelectedQuickFormation()">🗑️</button>
               </div>
-              <button type="button" id="btnGameAutoArrange" class="btn btn-outline btn-sm hidden" onclick="BotonGame.UI.autoArrangeCurrentPhase()">✨ Auto-acomodar</button>
+              <button type="button" id="btnGameAutoArrange" class="btn btn-outline btn-sm hidden" onclick="BotonGame.UI.autoArrangeCurrentPhase()">✨ Auto</button>
               <button type="button" id="btnGameConfirmPhase" class="btn btn-success btn-sm" onclick="BotonGame.UI.confirmCurrentPhase()">✅ Confirmar</button>
             </div>
             <div id="gameChampPostBar" class="hidden" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
@@ -535,6 +538,6 @@
   <script src="game/game_ui.js?v=1.1.0"></script>
   <script src="i18n.js?v=1.1.3"></script>
   <script src="sound.js?v=1.1.0"></script>
-  <script src="standalone_adapter.js?v=1.1.3"></script>
+  <script src="standalone_adapter.js?v=1.1.4"></script>
 </body>
 </html>

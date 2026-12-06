@@ -475,6 +475,15 @@
     document.getElementById("modalInstallPwa")?.close();
   }
 
+  function toggleArenaControls() {
+    const wrap = document.getElementById("gameArenaWrap");
+    if (!wrap) return;
+    wrap.classList.toggle("controls-open");
+    if (window.BotonGame && window.BotonGame.Renderer3D && window.BotonGame.Renderer3D.markLayoutDirty) {
+      window.BotonGame.Renderer3D.markLayoutDirty();
+    }
+  }
+
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
     if (window.location.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
@@ -528,6 +537,7 @@
     copyFeedbackReport,
     promptInstallPwa,
     closeInstallModal,
+    toggleArenaControls,
   };
 
   document.addEventListener("DOMContentLoaded", init);
