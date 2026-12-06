@@ -117,6 +117,14 @@
       fb_close: "Cerrar",
       fb_copied: "✅ Reporte copiado al portapapeles. ¡Pegalo en WhatsApp o email para enviarlo!",
       fb_empty: "Escribí un breve comentario antes de copiar el reporte.",
+      inst_title: "📲 Instalar BotónFútbol 3D como App",
+      inst_sub: "Queda en tu pantalla de inicio a pantalla completa y funciona 100% sin internet.",
+      inst_ios_1: "1. Tocá el botón Compartir (icono ⬆️ dentro de un cuadrado) en la barra de Safari.",
+      inst_ios_2: "2. Deslizá hacia abajo y tocá \"Agregar a inicio\" (Add to Home Screen).",
+      inst_ios_3: "3. Tocá \"Agregar\" arriba a la derecha. ¡Listo!",
+      inst_other_1: "1. Abrí el menú de tu navegador (⋮ o ⋯).",
+      inst_other_2: "2. Elegí \"Instalar aplicación\" o \"Agregar a pantalla de inicio\".",
+      inst_ok: "Entendido",
     },
 
     pt: {
@@ -227,6 +235,14 @@
       fb_close: "Fechar",
       fb_copied: "✅ Relato copiado! Cole no WhatsApp ou email para enviar.",
       fb_empty: "Escreva um breve comentário antes de copiar o relato.",
+      inst_title: "📲 Instalar BotónFútbol 3D como App",
+      inst_sub: "Fica na sua tela inicial em tela cheia e funciona 100% sem internet.",
+      inst_ios_1: "1. Toque no botão Compartilhar (ícone ⬆️ dentro de um quadrado) na barra do Safari.",
+      inst_ios_2: "2. Role para baixo e toque em \"Adicionar à Tela de Início\".",
+      inst_ios_3: "3. Toque em \"Adicionar\" no canto superior direito. Pronto!",
+      inst_other_1: "1. Abra o menu do navegador (⋮ ou ⋯).",
+      inst_other_2: "2. Escolha \"Instalar aplicativo\" ou \"Adicionar à tela inicial\".",
+      inst_ok: "Entendi",
     },
 
     en: {
@@ -337,6 +353,14 @@
       fb_close: "Close",
       fb_copied: "✅ Report copied to clipboard! Paste it in WhatsApp or email to send.",
       fb_empty: "Please write a short note before copying the report.",
+      inst_title: "📲 Install BotónFútbol 3D as an App",
+      inst_sub: "Adds a full-screen icon to your home screen and works 100% offline.",
+      inst_ios_1: "1. Tap the Share button (⬆️ square icon) in Safari's toolbar.",
+      inst_ios_2: "2. Scroll down and tap \"Add to Home Screen\".",
+      inst_ios_3: "3. Tap \"Add\" in the top-right corner. Done!",
+      inst_other_1: "1. Open your browser menu (⋮ or ⋯).",
+      inst_other_2: "2. Choose \"Install app\" or \"Add to Home Screen\".",
+      inst_ok: "Got it",
     },
   };
 

@@ -37,7 +37,7 @@
         <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
         <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
         <button type="button" id="btnHeaderSound" class="btn btn-outline btn-sm" onclick="BotonSound.toggle()">🔊 Sonido: ON</button>
-        <button type="button" id="btnPwaInstall" class="btn btn-success btn-sm hidden" data-i18n="btn_install" onclick="StandaloneApp.promptInstallPwa()">📲 Instalar App</button>
+        <button type="button" id="btnPwaInstall" class="btn btn-success btn-sm" data-i18n="btn_install" onclick="StandaloneApp.promptInstallPwa()">📲 Instalar App</button>
       </div>
     </header>
 
@@ -495,6 +495,31 @@
     </div>
   </dialog>
 
+  <!-- Modal Guía de Instalación PWA (iPhone/iPad Safari y otros navegadores) -->
+  <dialog id="modalInstallPwa" class="app-dialog" style="max-width:460px;width:92vw;">
+    <div class="dialog-content" style="padding:1.15rem 1.35rem;">
+      <div class="dialog-header">
+        <div>
+          <h3 data-i18n="inst_title" style="margin:0;">📲 Instalar BotónFútbol 3D como App</h3>
+          <div data-i18n="inst_sub" style="font-size:0.78rem;color:#94a3b8;margin-top:0.15rem;">Queda en tu pantalla de inicio a pantalla completa y funciona 100% sin internet.</div>
+        </div>
+        <button type="button" class="btn-close-dialog" onclick="StandaloneApp.closeInstallModal()">✕</button>
+      </div>
+      <div id="installStepsIos" style="display:flex;flex-direction:column;gap:0.55rem;margin-top:0.85rem;font-size:0.86rem;color:#e2e8f0;">
+        <div class="tutorial-card" data-i18n="inst_ios_1">1. Tocá el botón Compartir (icono ⬆️ dentro de un cuadrado) en la barra de Safari.</div>
+        <div class="tutorial-card" data-i18n="inst_ios_2">2. Deslizá hacia abajo y tocá "Agregar a inicio" (Add to Home Screen).</div>
+        <div class="tutorial-card" data-i18n="inst_ios_3">3. Tocá "Agregar" arriba a la derecha. ¡Listo!</div>
+      </div>
+      <div id="installStepsOther" class="hidden" style="display:flex;flex-direction:column;gap:0.55rem;margin-top:0.85rem;font-size:0.86rem;color:#e2e8f0;">
+        <div class="tutorial-card" data-i18n="inst_other_1">1. Abrí el menú de tu navegador (⋮ o ⋯).</div>
+        <div class="tutorial-card" data-i18n="inst_other_2">2. Elegí "Instalar aplicación" o "Agregar a pantalla de inicio".</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:0.9rem;">
+        <button type="button" class="btn btn-primary btn-sm" data-i18n="inst_ok" onclick="StandaloneApp.closeInstallModal()">Entendido</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
@@ -508,8 +533,8 @@
   <script src="game/renderer.js?v=1.1.0"></script>
   <script src="game/renderer3d.js?v=1.1.1"></script>
   <script src="game/game_ui.js?v=1.1.0"></script>
-  <script src="i18n.js?v=1.1.0"></script>
+  <script src="i18n.js?v=1.1.3"></script>
   <script src="sound.js?v=1.1.0"></script>
-  <script src="standalone_adapter.js?v=1.1.0"></script>
+  <script src="standalone_adapter.js?v=1.1.3"></script>
 </body>
 </html>

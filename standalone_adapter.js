@@ -421,11 +421,29 @@
   }
 
   // ==================== PWA INSTALL + SERVICE WORKER ====================
+  function isRunningStandalone() {
+    return (
+      window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+    );
+  }
+
+  function isIosDevice() {
+    const ua = navigator.userAgent || "";
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function syncInstallButtonVisibility() {
+    const btn = document.getElementById("btnPwaInstall");
+    if (!btn) return;
+    // Mostrar siempre que no esté ya abierta como app instalada (en iOS Safari no existe beforeinstallprompt)
+    btn.classList.toggle("hidden", isRunningStandalone());
+  }
+
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    const btn = document.getElementById("btnPwaInstall");
-    if (btn) btn.classList.remove("hidden");
+    syncInstallButtonVisibility();
   });
 
   window.addEventListener("appinstalled", () => {
@@ -436,15 +454,25 @@
   });
 
   async function promptInstallPwa() {
-    if (!deferredInstallPrompt) {
-      window.showToast("Usá el menú de tu navegador → 'Instalar aplicación' o 'Agregar a pantalla de inicio'.", "info");
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch (_) {}
+      deferredInstallPrompt = null;
       return;
     }
-    deferredInstallPrompt.prompt();
-    try {
-      await deferredInstallPrompt.userChoice;
-    } catch (_) {}
-    deferredInstallPrompt = null;
+    // En iOS Safari u otros navegadores sin prompt nativo, abrir guía visual de 3 pasos
+    const iosBox = document.getElementById("installStepsIos");
+    const otherBox = document.getElementById("installStepsOther");
+    const ios = isIosDevice();
+    if (iosBox) iosBox.classList.toggle("hidden", !ios);
+    if (otherBox) otherBox.classList.toggle("hidden", ios);
+    document.getElementById("modalInstallPwa")?.showModal();
+  }
+
+  function closeInstallModal() {
+    document.getElementById("modalInstallPwa")?.close();
   }
 
   function registerServiceWorker() {
@@ -471,6 +499,7 @@
     rebuildClubIndex();
     refreshGameSelectors();
     registerServiceWorker();
+    syncInstallButtonVisibility();
 
     // Mostrar tip de tutorial solo la primera vez que entra un tester nuevo
     try {
@@ -498,6 +527,7 @@
     closeFeedbackModal,
     copyFeedbackReport,
     promptInstallPwa,
+    closeInstallModal,
   };
 
   document.addEventListener("DOMContentLoaded", init);
