@@ -1391,7 +1391,8 @@ window.BotonGame = window.BotonGame || {};
     st.forcedShooterId = null;
     st.currentShotType = "goalkick";
     st.currentShotIsThrowIn = false;
-    st.throwInLockedBtnId[defTeam] = null;
+    // Al haber saque de arco (pelota fuera por fondo y reacomodamiento), ambos equipos quedan habilitados sin bloqueo de lateral
+    st.throwInLockedBtnId = [null, null];
 
     // Ningún jugador del equipo que saca puede estar dentro del área rival
     evictTeamFromPenaltyArea(st.buttons, defTeam, -defSide);
