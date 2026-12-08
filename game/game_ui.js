@@ -471,6 +471,8 @@ window.BotonGame = window.BotonGame || {};
     if (autoAdvanced) {
       interaction.draggingButtonId = null;
       interaction.draggingBall = false;
+      interaction.aiming = false;
+      interaction.aimBtnId = null;
       syncHud();
     }
 
@@ -657,17 +659,23 @@ window.BotonGame = window.BotonGame || {};
   function updateSetupTimerDisplay(st) {
     const badge = el("gameSetupTimerBadge");
     if (!badge) return;
-    if (st.mode === "2p" && BG.Rules.isSetupPhase(st.phase) && st.setupTimerSec > 0) {
-      const sec = Math.ceil(st.setupTimerSec);
-      const key = `1|${sec}`;
+    const isMulti = st.mode === "2p" || st.mode === "online";
+    const showSetup = isMulti && BG.Rules.isSetupPhase(st.phase) && st.setupTimerSec > 0;
+    const showShot = isMulti && st.phase === "PLAYING" && st.shotTimerSec > 0 && !st.onlineOpponentDisconnected;
+
+    if (showSetup || showShot) {
+      const rawSec = showSetup ? st.setupTimerSec : st.shotTimerSec;
+      const sec = Math.ceil(rawSec);
+      const icon = showSetup ? "⏳" : "⏱️";
+      const key = `${showSetup ? "S" : "T"}|${sec}`;
       if (key === lastSetupTimerKey) return;
       lastSetupTimerKey = key;
       badge.classList.remove("hidden");
-      badge.textContent = `⏳ ${sec}s`;
+      badge.textContent = `${icon} ${sec}s`;
       if (sec <= 3) {
         badge.style.background = "#ef4444";
         badge.style.color = "#fff";
-      } else if (sec <= 6) {
+      } else if (sec <= 5) {
         badge.style.background = "#f59e0b";
         badge.style.color = "#0f172a";
       } else {
@@ -680,11 +688,24 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function updateOnlineDisconnectBanner(st) {
+    const box = el("gameOnlineDisconnectBanner");
+    if (!box) return;
+    if (st && st.mode === "online" && st.onlineOpponentDisconnected && st.phase !== "FULL_TIME") {
+      const rem = Math.max(0, Math.ceil(st.onlineForfeitCountdown !== null ? st.onlineForfeitCountdown : 15));
+      box.classList.remove("hidden");
+      box.textContent = `📡 Tu rival se desconectó — esperando reconexión (${rem}s)... Si no vuelve, ganás el partido.`;
+    } else {
+      box.classList.add("hidden");
+    }
+  }
+
   function isInputBlocked(st) {
     if (!st) return true;
     if (st.isPaused) return true;
     if (BG.Replays && BG.Replays.isPlaying()) return true;
     if (BG.AI.isAiTurn(st)) return true;
+    if (st.mode === "online" && st.onlineOpponentDisconnected) return true;
     if (st.mode === "online" && BG.Online && !BG.Online.isMyTurn(st)) return true;
     return false;
   }
@@ -932,6 +953,7 @@ window.BotonGame = window.BotonGame || {};
     }
 
     updateSetupTimerDisplay(st);
+    updateOnlineDisconnectBanner(st);
     renderSelectedButtonCard(st);
 
     const logEl = el("gameEventsLog");
@@ -1522,9 +1544,7 @@ window.BotonGame = window.BotonGame || {};
       BG.Online.startPolling({
         onMatchStart: (room, sess) => startOnlineMatchFromRoom(room, sess),
         onRemoteAction: (act) => handleRemoteOnlineAction(act),
-        onStatus: (st, msg) => {
-          if (st === "disconnected" && typeof window.showToast === "function") window.showToast(msg, "error");
-        },
+        onStatus: (statusKind, payloadVal) => handleOnlineStatusEvent(statusKind, payloadVal),
       });
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "🌐 Crear Sala y Generar Código"; }
@@ -1549,9 +1569,7 @@ window.BotonGame = window.BotonGame || {};
       await startOnlineMatchFromRoom(res.room, sess);
       BG.Online.startPolling({
         onRemoteAction: (act) => handleRemoteOnlineAction(act),
-        onStatus: (st, msg) => {
-          if (st === "disconnected" && typeof window.showToast === "function") window.showToast(msg, "error");
-        },
+        onStatus: (statusKind, payloadVal) => handleOnlineStatusEvent(statusKind, payloadVal),
       });
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "⚽ Unirse al Partido"; }
@@ -1601,6 +1619,30 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function handleOnlineStatusEvent(statusKind, payloadVal) {
+    if (statusKind === "disconnected") {
+      if (typeof window.showToast === "function") window.showToast(payloadVal || "Sala desconectada", "error");
+      return;
+    }
+    if (!matchState || matchState.mode !== "online") return;
+    if (statusKind === "opponent_disconnected") {
+      const wasDisc = !!matchState.onlineOpponentDisconnected;
+      matchState.onlineOpponentDisconnected = true;
+      matchState.onlineForfeitCountdown = typeof payloadVal === "number" ? payloadVal : 15;
+      updateOnlineDisconnectBanner(matchState);
+      if (!wasDisc && typeof window.showToast === "function") {
+        window.showToast("📡 Tu rival se desconectó. Si no vuelve en 15s, ganás el partido.", "info");
+      }
+    } else if (statusKind === "opponent_reconnected") {
+      matchState.onlineOpponentDisconnected = false;
+      matchState.onlineForfeitCountdown = null;
+      updateOnlineDisconnectBanner(matchState);
+      if (typeof window.showToast === "function") {
+        window.showToast("✅ Tu rival se reconectó. ¡Sigue el partido!", "success");
+      }
+    }
+  }
+
   function handleRemoteOnlineAction(act) {
     if (!matchState || !act) return;
     const st = matchState;
@@ -1616,11 +1658,21 @@ window.BotonGame = window.BotonGame || {};
       if (BG.Online && p.snapshotBefore) BG.Online.applyPositionsSnapshot(st, p.snapshotBefore);
       BG.Rules.executeShot(st, p.btnId, p.dirX, p.dirY, p.power01, 0);
       syncHud();
+    } else if (act.type === "turn_timeout") {
+      if (BG.Online && p.snapshot) BG.Online.applyPositionsSnapshot(st, p.snapshot);
+      if (BG.Rules.handleShotTimeout) BG.Rules.handleShotTimeout(st);
+      syncHud();
     } else if (act.type === "substitution") {
       BG.Rules.makeSubstitution(st, p.teamIdx, p.outBtnId, -1, p.incomingPlayer);
       syncHud();
-    } else if (act.type === "player_left") {
-      if (typeof window.showToast === "function") window.showToast("⚠️ Tu rival salió de la sala online.", "info");
+    } else if (act.type === "player_left" || act.type === "player_disconnected") {
+      handleOnlineStatusEvent("opponent_disconnected", p.graceSec || 15);
+    } else if (act.type === "player_reconnected") {
+      handleOnlineStatusEvent("opponent_reconnected", 0);
+    } else if (act.type === "forfeit_disconnect") {
+      const loserSeat = typeof p.loserSeat === "number" ? p.loserSeat : (1 - (st.onlineRoom ? st.onlineRoom.seat : 0));
+      if (BG.Rules.finishMatchByDisconnect) BG.Rules.finishMatchByDisconnect(st, loserSeat);
+      syncHud();
     }
   }
 

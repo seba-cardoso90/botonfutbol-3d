@@ -1,7 +1,8 @@
 /**
  * BotonGame - Cliente Multijugador Online (Salas con Código 1 vs 1 en Tiempo Real)
- * Sincroniza sorteo, acomodamiento de botones, cambios y disparos deterministas con el servidor Python
- * (funciona tanto en el mismo origen en BotonApp como desde BotónFútbol 3D vía Render con CORS).
+ * Sincroniza sorteo, acomodamiento de botones, cambios, tiempo límite de tiro y disparos deterministas
+ * con el servidor Python (funciona en BotonApp y en BotónFútbol 3D vía Render con CORS).
+ * Incluye latido de presencia y detección de desconexión con aviso + margen de 15s antes de victoria por abandono.
  */
 window.BotonGame = window.BotonGame || {};
 
@@ -9,6 +10,7 @@ window.BotonGame = window.BotonGame || {};
   "use strict";
 
   let session = null; // { code, seat, playerToken, lastSeq, status, pollTimer, onMatchStart, onRemoteAction, onStatus }
+  let unloadBound = false;
 
   function getApiBase() {
     const base = typeof window.BOTON_ONLINE_API_BASE === "string" ? window.BOTON_ONLINE_API_BASE.trim() : "";
@@ -17,6 +19,23 @@ window.BotonGame = window.BotonGame || {};
 
   function apiUrl(path) {
     return `${getApiBase()}${path}`;
+  }
+
+  function bindUnloadBeaconOnce() {
+    if (unloadBound || typeof window === "undefined") return;
+    unloadBound = true;
+    const notifyLeave = () => {
+      if (!session || !session.code || !session.playerToken) return;
+      try {
+        const body = JSON.stringify({ code: session.code, playerToken: session.playerToken });
+        if (navigator.sendBeacon) {
+          const blob = new Blob([body], { type: "application/json" });
+          navigator.sendBeacon(apiUrl("/api/game/rooms/leave"), blob);
+        }
+      } catch (_) {}
+    };
+    window.addEventListener("pagehide", notifyLeave);
+    window.addEventListener("beforeunload", notifyLeave);
   }
 
   async function apiPost(path, body) {
@@ -52,6 +71,7 @@ window.BotonGame = window.BotonGame || {};
 
   async function createRoom({ team, formation, showAimArrow, label, lineup, matchDurationMin }) {
     stopPolling();
+    bindUnloadBeaconOnce();
     const res = await apiPost("/api/game/rooms/create", { team, formation, showAimArrow, label, lineup, matchDurationMin });
     if (!res.success) return res;
     session = {
@@ -61,6 +81,7 @@ window.BotonGame = window.BotonGame || {};
       lastSeq: 0,
       status: "waiting",
       room: res.room,
+      oppDisconnected: false,
       pollTimer: null,
       pollingBusy: false,
       onMatchStart: null,
@@ -72,6 +93,7 @@ window.BotonGame = window.BotonGame || {};
 
   async function joinRoom({ code, team, formation, label, lineup }) {
     stopPolling();
+    bindUnloadBeaconOnce();
     const res = await apiPost("/api/game/rooms/join", { code, team, formation, label, lineup });
     if (!res.success) return res;
     session = {
@@ -81,6 +103,7 @@ window.BotonGame = window.BotonGame || {};
       lastSeq: 0,
       status: res.room.status || "playing",
       room: res.room,
+      oppDisconnected: false,
       pollTimer: null,
       pollingBusy: false,
       onMatchStart: null,
@@ -101,7 +124,9 @@ window.BotonGame = window.BotonGame || {};
       if (!session || session.pollingBusy) return;
       session.pollingBusy = true;
       try {
-        const res = await apiGet(`/api/game/rooms/state?code=${encodeURIComponent(session.code)}&since=${session.lastSeq}`);
+        const res = await apiGet(
+          `/api/game/rooms/state?code=${encodeURIComponent(session.code)}&since=${session.lastSeq}&token=${encodeURIComponent(session.playerToken || "")}`
+        );
         if (!res.success || !res.room) {
           if (session && session.onStatus && res.error && res.error.includes("encontrada")) {
             session.onStatus("disconnected", res.error || "Sala desconectada");
@@ -110,20 +135,36 @@ window.BotonGame = window.BotonGame || {};
         }
         const room = res.room;
         const prevStatus = session.status;
+        const prevOppDisc = !!session.oppDisconnected;
         session.room = room;
         session.status = room.status;
+        session.oppDisconnected = !!room.opponentDisconnected;
 
         if (prevStatus === "waiting" && room.status === "playing" && session.onMatchStart) {
           session.onMatchStart(room, session);
         }
 
+        if (session.onStatus) {
+          if (room.opponentDisconnected) {
+            session.onStatus("opponent_disconnected", room.opponentForfeitInSec);
+          } else if (prevOppDisc && !room.opponentDisconnected && room.forfeitLoser === null) {
+            session.onStatus("opponent_reconnected", 0);
+          }
+        }
+
         if (Array.isArray(room.actions) && room.actions.length > 0) {
           for (const act of room.actions) {
             if (act.seq > session.lastSeq) session.lastSeq = act.seq;
-            if (act.seat !== session.seat && session.onRemoteAction) {
+            if (act.type === "forfeit_disconnect" && session.onRemoteAction) {
+              session.onRemoteAction(act);
+            } else if (act.seat !== session.seat && session.onRemoteAction) {
               session.onRemoteAction(act);
             }
           }
+        }
+
+        if (room.forfeitLoser !== null && room.forfeitLoser !== undefined) {
+          stopPolling();
         }
       } catch (_) {
         // Silencioso en microcortes de red
@@ -229,6 +270,13 @@ window.BotonGame = window.BotonGame || {};
     });
   }
 
+  function sendTurnTimeout(st) {
+    return sendAction("turn_timeout", {
+      team: st.currentTurn,
+      snapshot: snapshotPositions(st),
+    });
+  }
+
   function sendSubstitution(teamIdx, outBtnId, incomingPlayer) {
     return sendAction("substitution", {
       teamIdx,
@@ -257,6 +305,7 @@ window.BotonGame = window.BotonGame || {};
     sendTossChoice,
     sendConfirmPhase,
     sendShot,
+    sendTurnTimeout,
     sendSubstitution,
     applyPositionsSnapshot,
     isMyTurn,

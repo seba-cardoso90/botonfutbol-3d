@@ -26,6 +26,7 @@ window.BotonGame = window.BotonGame || {};
   const ALLOWED_DURATIONS_MIN = [5, 10, 15];
   const MATCH_DURATION_SEC = 15 * 60; // 15 minutos corridos por defecto
   const SETUP_TIMER_SEC = 15.0;       // 15 segundos para acomodar en modo 1 vs 1
+  const SHOT_TIMER_SEC = 10.0;        // 10 segundos límite por tiro en modo multijugador (1 vs 1 local u online)
   const MAX_SUBS_PER_MATCH = 5;       // Máximo de cambios permitidos por equipo
 
   function normalizeDurationMin(val) {
@@ -169,6 +170,9 @@ window.BotonGame = window.BotonGame || {};
       phaseTeam: tossWinner,
       setupContext: null,
       setupTimerSec: 0,
+      shotTimerSec: 0,
+      onlineOpponentDisconnected: false,
+      onlineForfeitCountdown: null,
 
       throwInLockedBtnId: [null, null],
       currentShotIsThrowIn: false,
@@ -206,8 +210,17 @@ window.BotonGame = window.BotonGame || {};
   function resetSetupTimer(st) {
     if ((st.mode === "2p" || st.mode === "online") && isSetupPhase(st.phase)) {
       st.setupTimerSec = SETUP_TIMER_SEC;
+      st.shotTimerSec = 0;
     } else {
       st.setupTimerSec = 0;
+    }
+  }
+
+  function resetShotTimer(st) {
+    if ((st.mode === "2p" || st.mode === "online") && st.phase === "PLAYING") {
+      st.shotTimerSec = SHOT_TIMER_SEC;
+    } else {
+      st.shotTimerSec = 0;
     }
   }
 
@@ -505,6 +518,7 @@ window.BotonGame = window.BotonGame || {};
       st.clockRunning = true;
       st.setupContext = null;
       st.setupTimerSec = 0;
+      resetShotTimer(st);
       addLog(st, "⚽", `¡Pitazo! Saca ${st.teams[koTeam].name}.`);
       updateTurnBanner(st);
     }
@@ -588,6 +602,7 @@ window.BotonGame = window.BotonGame || {};
     st.selectedButtonId = btn.id;
     st.forcedShooterId = null;
     st.setupTimerSec = 0;
+    st.shotTimerSec = 0;
     return true;
   }
 
@@ -884,6 +899,7 @@ window.BotonGame = window.BotonGame || {};
     st.phaseTeam = rivalTeam;
     st.selectedButtonId = null;
     st.setupTimerSec = 0;
+    resetShotTimer(st);
     updateTurnBanner(st);
   }
 
@@ -1110,6 +1126,7 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = ctx.shooterId;
       st.setupContext = null;
       st.setupTimerSec = 0;
+      resetShotTimer(st);
       st.bannerText = `🎯 ¡EJECUTA EL PENAL — ${st.teams[ctx.attTeam].name}!`;
       st.bannerSubtext = "Disparo directo desde el punto central con gol habilitado.";
     }
@@ -1242,6 +1259,7 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = ctx.shooterId;
       st.setupContext = null;
       st.setupTimerSec = 0;
+      resetShotTimer(st);
       st.bannerText = `Tiro Libre — ¡Dispara ${st.teams[ctx.attTeam].name}!`;
       st.bannerSubtext = "🎯 Campo rival: ¡Gol habilitado! Ajustá dirección y potencia (la elevación surge de la inclinación del botón).";
     } else if (st.phase === "FK_OWN_SELECT") {
@@ -1260,6 +1278,7 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = ctx.shooterId;
       st.setupContext = null;
       st.setupTimerSec = 0;
+      resetShotTimer(st);
       st.bannerText = `Tiro Libre — Ejecuta ${st.teams[ctx.attTeam].name}`;
       st.bannerSubtext = "📍 Campo propio (no vale gol directo). Ejecutá el pase o despeje.";
     }
@@ -1354,6 +1373,7 @@ window.BotonGame = window.BotonGame || {};
       st.currentTurn = ctx.attTeam;
       st.setupContext = null;
       st.setupTimerSec = 0;
+      resetShotTimer(st);
       st.bannerText = `Córner — ¡Ejecuta ${st.teams[ctx.attTeam].name}!`;
       st.bannerSubtext = "Apuntá dirección y fuerza para enviar el centro o buscar el gol olímpico.";
     }
@@ -1475,6 +1495,7 @@ window.BotonGame = window.BotonGame || {};
       st.currentTurn = ctx.defTeam;
       st.setupContext = null;
       st.setupTimerSec = 0;
+      resetShotTimer(st);
       st.bannerText = `Saque de Arco — Ejecuta ${st.teams[ctx.defTeam].name}`;
       st.bannerSubtext = "Elegí cualquiera de tus botones para ejecutar el saque de arco.";
     }
@@ -1550,6 +1571,7 @@ window.BotonGame = window.BotonGame || {};
     st.currentShotIsThrowIn = true;
     st.setupContext = null;
     st.setupTimerSec = 0;
+    resetShotTimer(st);
     st.bannerText = `Saque de Banda — Ejecuta ${st.teams[ctx.team].name}`;
     st.bannerSubtext = "Sin mano si cae sobre un botón • Este lanzador no podrá tirar en el próximo turno.";
   }
@@ -2099,6 +2121,8 @@ window.BotonGame = window.BotonGame || {};
     }
 
     if (st.phase === "TOSS" || st.phase === "FULL_TIME" || st.isPaused) return false;
+    // Si el rival está desconectado en modo online, pausar los relojes durante los 15s de espera de reconexión
+    if (st.mode === "online" && st.onlineOpponentDisconnected) return false;
 
     if (st.clockRunning && !(st.shootout && st.shootout.active)) {
       const limitSec = st.matchDurationSec || MATCH_DURATION_SEC;
@@ -2132,7 +2156,65 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
+    // Cronómetro límite de 10 segundos por tiro en modo multijugador (2p local y online)
+    if ((st.mode === "2p" || st.mode === "online") && st.phase === "PLAYING" && st.shotTimerSec > 0) {
+      st.shotTimerSec = Math.max(0, st.shotTimerSec - dt);
+      const isActiveShooterClient = st.mode === "2p" || (st.mode === "online" && st.onlineRoom && st.onlineRoom.seat === st.currentTurn);
+      if (st.shotTimerSec <= 0 && isActiveShooterClient) {
+        if (st.mode === "online" && BG.Online && BG.Online.sendTurnTimeout) {
+          BG.Online.sendTurnTimeout(st);
+        }
+        handleShotTimeout(st);
+        phaseAutoChanged = true;
+      }
+    }
+
     return phaseAutoChanged;
+  }
+
+  function handleShotTimeout(st) {
+    if (!st || st.phase !== "PLAYING") return;
+    const timedOutTeam = st.currentTurn;
+    const nextTeam = 1 - timedOutTeam;
+    const loserName = st.teams[timedOutTeam].name;
+    const nextName = st.teams[nextTeam].name;
+
+    // En tanda de penales, agotar los 10s cuenta como penal errado
+    if (st.currentShotType === "shootout_penalty" && st.shootout && st.shootout.active) {
+      const so = st.shootout;
+      const shBtn = st.buttons.find((b) => b.id === st.forcedShooterId) || null;
+      if (shBtn && !so.usedShooters[timedOutTeam].includes(shBtn.id)) {
+        so.usedShooters[timedOutTeam].push(shBtn.id);
+      }
+      so.history[timedOutTeam].push("X");
+      st.shotTimerSec = 0;
+      st.forcedShooterId = null;
+      st.selectedButtonId = null;
+      addLog(st, "⏱️", `¡TIEMPO AGOTADO (10s)! Penal perdido por ${loserName} — Penales: ${so.scores[0]} - ${so.scores[1]}.`);
+      showToastBanner(st, "⏱️ TIEMPO DE TIRO AGOTADO", `${loserName} superó los 10s (penal errado).`);
+      const winner = checkShootoutWinner(so);
+      if (winner !== null) {
+        finishMatchByShootout(st, winner);
+        return;
+      }
+      so.currentAttTeam = nextTeam;
+      if (so.history[0].length === so.history[1].length) so.round++;
+      prepareShootoutKick(st);
+      return;
+    }
+
+    // En juego normal o pelota parada, agotar los 10s hace perder el turno
+    st.forcedShooterId = null;
+    st.currentShotIsThrowIn = false;
+    st.currentShotType = "open";
+    st.selectedButtonId = null;
+    st.currentTurn = nextTeam;
+    st.phaseTeam = nextTeam;
+    st.setupTimerSec = 0;
+    resetShotTimer(st);
+    addLog(st, "⏱️", `Tiempo límite de tiro (10s) cumplido para ${loserName} — pierde el turno. Juega ${nextName}.`);
+    showToastBanner(st, "⏱️ TIEMPO DE TIRO AGOTADO (10s)", `${loserName} perdió el turno • Juega ${nextName}`);
+    updateTurnBanner(st);
   }
 
   function showToastBanner(st, title, sub) {
@@ -2309,6 +2391,7 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = ctx.shooterId;
       st.setupContext = null;
       st.setupTimerSec = 0;
+      resetShotTimer(st);
       const sh = st.buttons.find((b) => b.id === ctx.shooterId);
       const shLabel = sh ? `#${sh.number} ${sh.shortName}` : st.teams[ctx.attTeam].name;
       st.bannerText = `🎯 ¡PATEA ${shLabel} (${st.teams[ctx.attTeam].name})! • Penales ${so.scores[0]}-${so.scores[1]}`;
@@ -2440,12 +2523,39 @@ window.BotonGame = window.BotonGame || {};
     st.clockRunning = false;
     st.phase = "FULL_TIME";
     st.setupTimerSec = 0;
+    st.shotTimerSec = 0;
     const loserName = st.teams[losingTeamIdx].name;
     const winnerName = st.teams[winIdx].name;
     addLog(st, "🟥", `¡5 EXPULSADOS en ${loserName}! Partido terminado por inferioridad numérica. Gana ${winnerName} (${st.teams[0].score} - ${st.teams[1].score}).`);
     st.bannerText = `🏁 FINAL POR EXPULSIONES: ${st.teams[0].name} ${st.teams[0].score} - ${st.teams[1].score} ${st.teams[1].name}`;
     st.bannerSubtext = `${loserName} alcanzó 5 expulsados y pierde el partido automáticamente.`;
     showToastBanner(st, "🟥 FIN POR 5 EXPULSADOS", `${loserName} pierde el partido • Ganador: ${winnerName}`);
+  }
+
+  function finishMatchByDisconnect(st, losingTeamIdx) {
+    if (!st || st.phase === "FULL_TIME") return;
+    const winIdx = 1 - losingTeamIdx;
+    // Si el ganador no iba ganando por 3+ goles de diferencia, se otorga 3-0 reglamentario por abandono
+    const diff = st.teams[winIdx].score - st.teams[losingTeamIdx].score;
+    if (diff < 3) {
+      st.teams[winIdx].score = Math.max(3, st.teams[winIdx].score);
+      if (st.teams[winIdx].score - st.teams[losingTeamIdx].score < 3) {
+        st.teams[losingTeamIdx].score = 0;
+        st.teams[winIdx].score = 3;
+      }
+    }
+    st.clockRunning = false;
+    st.phase = "FULL_TIME";
+    st.setupTimerSec = 0;
+    st.shotTimerSec = 0;
+    st.onlineOpponentDisconnected = false;
+    st.onlineForfeitCountdown = null;
+    const loserName = st.teams[losingTeamIdx].name;
+    const winnerName = st.teams[winIdx].name;
+    addLog(st, "📡", `¡DESCONEXIÓN! ${loserName} no se reconectó en 15s. Victoria para ${winnerName} (${st.teams[0].score} - ${st.teams[1].score}).`);
+    st.bannerText = `🏁 FINAL POR DESCONEXIÓN: ${st.teams[0].name} ${st.teams[0].score} - ${st.teams[1].score} ${st.teams[1].name}`;
+    st.bannerSubtext = `${loserName} se desconectó por más de 15 segundos • Ganó ${winnerName}.`;
+    showToastBanner(st, "🏆 VICTORIA POR DESCONEXIÓN", `${loserName} no volvió en 15s • Ganó ${winnerName}`);
   }
 
   // ==================== FORMACIONES GUARDADAS (LOCALSTORAGE) ====================
@@ -2731,8 +2841,11 @@ window.BotonGame = window.BotonGame || {};
     formatDurationLabel,
     MATCH_DURATION_SEC,
     SETUP_TIMER_SEC,
+    SHOT_TIMER_SEC,
     MAX_SUBS_PER_MATCH,
     createMatchState,
+    handleShotTimeout,
+    finishMatchByDisconnect,
     isSetupPhase,
     handleTossChoice,
     applyFormation,
