@@ -691,7 +691,7 @@ window.BotonGame = window.BotonGame || {};
           return lastAi ? (isGkShot ? -3800 : -2400) : 120;
         } else {
           // Fondo rival: si rebotó en rival -> córner a favor de la IA; si la tiró afuera la IA -> saque de arco rival
-          let s = lastAi ? -240 : 280;
+          let s = lastAi ? (st.currentShotType === "throwin" ? -950 : -240) : 280;
           if (tr.overCrossbar) s -= 140;
           return s;
         }
@@ -699,7 +699,11 @@ window.BotonGame = window.BotonGame || {};
         // Banda lateral
         const lastAi = tr.lastTouchTeam === aiTeam;
         const prog = (ball.x - tr.ballStartX) * (side === -1 ? 1 : -1);
-        return lastAi ? (-170 + prog * 0.6) : (160 + prog * 0.9);
+        if (st.currentShotType === "throwin" && lastAi) {
+          // Jamás regalar un lateral rival tirando la pelota directo afuera en un saque de banda propio
+          return -1650;
+        }
+        return lastAi ? (-220 + prog * 0.6) : (160 + prog * 0.9);
       }
     }
 
@@ -886,25 +890,61 @@ window.BotonGame = window.BotonGame || {};
       st.buttons.find((b) => b.team === aiTeam && !b.expelled && !b.isGK);
     if (!taker) return;
 
+    const oppGoalX = side === -1 ? C.PITCH_W : 0;
+    const distToOppEnd = Math.abs(oppGoalX - st.ball.x);
+    const nearOppGoal = distToOppEnd < 52;
+
     const candidates = [];
     const mates = st.buttons.filter((m) => !m.expelled && m.team === aiTeam && !m.isGK && m.id !== taker.id);
     for (const m of mates) {
       const ahead = (m.x - st.ball.x) * fwdSign;
-      const inward = Math.abs(m.y - st.ball.y);
-      if (ahead > 10 && inward > 10) {
-        candidates.push({ x: clamp(m.x + fwdSign * 5, 14, C.PITCH_W - 14), y: clamp(m.y, 14, C.PITCH_H - 14), bonus: 42 });
+      const inward = (m.y - st.ball.y) * inSign;
+      if (nearOppGoal) {
+        // Cerca del arco rival: buscar compañeros dentro o al borde del área (incluso levemente atrás) y bien adentro de la cancha
+        if (ahead > -24 && ahead < distToOppEnd - 4 && inward > 12) {
+          candidates.push({
+            x: clamp(m.x + fwdSign * 2.5, 14, C.PITCH_W - 14),
+            y: clamp(m.y, 18, C.PITCH_H - 18),
+            bonus: 56,
+          });
+        }
+      } else if (ahead > 10 && inward > 10) {
+        candidates.push({
+          x: clamp(m.x + fwdSign * 5, 14, C.PITCH_W - 14),
+          y: clamp(m.y, 18, C.PITCH_H - 18),
+          bonus: 42,
+        });
       }
     }
-    const diagSpecs = [
-      { fwd: 46, inw: 28, bonus: 30 },
-      { fwd: 34, inw: 38, bonus: 26 },
-      { fwd: 58, inw: 22, bonus: 25 },
-      { fwd: 24, inw: 44, bonus: 16 },
-    ];
-    for (const sp of diagSpecs) {
-      const tx = clamp(st.ball.x + fwdSign * sp.fwd, 14, C.PITCH_W - 14);
-      const ty = clamp(st.ball.y + inSign * sp.inw, 16, C.PITCH_H - 16);
-      candidates.push({ x: tx, y: ty, bonus: sp.bonus });
+
+    if (nearOppGoal) {
+      // Objetivos controlados hacia adentro del área / media luna para NO regalar lateral ni saque de arco rival
+      const boxSpecs = [
+        { x: oppGoalX - fwdSign * Math.min(24, Math.max(14, distToOppEnd * 0.72)), y: st.ball.y + inSign * 28, bonus: 44 },
+        { x: oppGoalX - fwdSign * Math.min(30, Math.max(18, distToOppEnd * 0.88)), y: st.ball.y + inSign * 40, bonus: 42 },
+        { x: oppGoalX - fwdSign * 34, y: C.CENTER_Y, bonus: 38 },
+        { x: st.ball.x - fwdSign * 8, y: st.ball.y + inSign * 26, bonus: 32 },
+        { x: oppGoalX - fwdSign * 16, y: st.ball.y + inSign * 34, bonus: 34 },
+      ];
+      for (const sp of boxSpecs) {
+        candidates.push({
+          x: clamp(sp.x, 14, C.PITCH_W - 14),
+          y: clamp(sp.y, 20, C.PITCH_H - 20),
+          bonus: sp.bonus,
+        });
+      }
+    } else {
+      const diagSpecs = [
+        { fwd: 42, inw: 28, bonus: 30 },
+        { fwd: 32, inw: 38, bonus: 28 },
+        { fwd: 50, inw: 24, bonus: 24 },
+        { fwd: 22, inw: 44, bonus: 18 },
+      ];
+      for (const sp of diagSpecs) {
+        const tx = clamp(st.ball.x + fwdSign * sp.fwd, 16, C.PITCH_W - 16);
+        const ty = clamp(st.ball.y + inSign * sp.inw, 18, C.PITCH_H - 18);
+        candidates.push({ x: tx, y: ty, bonus: sp.bonus });
+      }
     }
 
     let best = null;
@@ -927,8 +967,14 @@ window.BotonGame = window.BotonGame || {};
       const obs = analyzeBallLineObstacles(st.buttons, aiTeam, st.ball.x, st.ball.y, c.x, c.y).count;
       const hitsRival = pathHitsRival(st.buttons, aiTeam, px, py, st.ball.x, st.ball.y, taker.r, 0.8, 0);
       const fwdProgress = (c.x - st.ball.x) * fwdSign;
+      const edgeSafe = Math.min(c.y, C.PITCH_H - c.y, c.x, C.PITCH_W - c.x);
 
-      const score = c.bonus + fwdProgress * 0.7 - obs * 34 - (hitsRival ? 280 : 0) - clampErr * 18;
+      const score =
+        c.bonus +
+        (nearOppGoal ? Math.min(fwdProgress, 18) * 0.25 + Math.min(edgeSafe, 26) * 0.9 : fwdProgress * 0.65) -
+        obs * 34 -
+        (hitsRival ? 280 : 0) -
+        clampErr * 18;
       if (score > bestScore) {
         bestScore = score;
         best = { x: c.x, y: c.y, px, py };
@@ -1038,7 +1084,7 @@ window.BotonGame = window.BotonGame || {};
     const uy = dy / d;
     const px = -uy;
     const py = ux;
-    const wallDist = clamp(d * 0.34, 11.5, 17.5);
+    const wallDist = Math.max(4 * C.DEDO_CM + 3.4 + C.BALL_R + 0.6, clamp(d * 0.34, 12.2, 18.0));
 
     const sortedTall = field.slice().sort((a, b) => (b.phys.heightZ * 2 + b.r) - (a.phys.heightZ * 2 + a.r));
     const wallCount = Math.min(cfg.lvl >= 4 ? 4 : 3, sortedTall.length);
@@ -1046,6 +1092,20 @@ window.BotonGame = window.BotonGame || {};
       const offset = (i - (wallCount - 1) / 2) * (sortedTall[i].r * 2.02);
       sortedTall[i].x = clamp(st.ball.x + ux * wallDist + px * offset, sortedTall[i].r + 0.8, C.PITCH_W - sortedTall[i].r - 0.8);
       sortedTall[i].y = clamp(st.ball.y + uy * wallDist + py * offset, sortedTall[i].r + 0.8, C.PITCH_H - sortedTall[i].r - 0.8);
+    }
+    // Garantizar estrictamente >= 4 dedos de distancia a la pelota para todos los defensores en tiro libre
+    for (const b of st.buttons) {
+      if (b.expelled || b.team !== aiTeam) continue;
+      const minD = 4 * C.DEDO_CM + b.r + C.BALL_R + 0.4;
+      const bx = b.x - st.ball.x;
+      const by = b.y - st.ball.y;
+      const bd = hypot(bx, by);
+      if (bd < minD) {
+        const pushX = bd > 0.05 ? bx / bd : ux;
+        const pushY = bd > 0.05 ? by / bd : uy;
+        b.x = clamp(st.ball.x + pushX * (minD + 0.3), b.r + 0.8, C.PITCH_W - b.r - 0.8);
+        b.y = clamp(st.ball.y + pushY * (minD + 0.3), b.r + 0.8, C.PITCH_H - b.r - 0.8);
+      }
     }
     BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
   }
@@ -1270,10 +1330,58 @@ window.BotonGame = window.BotonGame || {};
     const tStart = performance.now();
     const candidates = [];
 
-    // 1. Seleccionar los botones más relevantes para evaluar (priorizando cercanos a la pelota + mejor alineados)
+    // 1. Seleccionar los botones más relevantes para evaluar:
+    //    Cuando hay opción de gol (canScore), priorizar alineación real hacia el arco rival + trayectoria limpia
+    //    para que un botón bien perfilado (aunque esté lejos, cerca del área propia) gane sobre un puntero paralelo sin ángulo.
+    const gdxAll = oppGoalX - st.ball.x;
+    const gdyAll = C.CENTER_Y - st.ball.y;
+    const gdAll = hypot(gdxAll, gdyAll) || 1;
+    const gnxAll = gdxAll / gdAll;
+    const gnyAll = gdyAll / gdAll;
+
+    const btnGoalAlign = new Map();
+    const btnShootRank = new Map();
+    for (const b of eligible) {
+      const dBall = hypot(st.ball.x - b.x, st.ball.y - b.y);
+      const align = ((st.ball.x - b.x) * gnxAll + (st.ball.y - b.y) * gnyAll) / (dBall || 1);
+      btnGoalAlign.set(b.id, align);
+      const gkPen = b.isGK && hypot(st.ball.x - ownGoalX, st.ball.y - C.CENTER_Y) > 32 ? 185 : 0;
+      const hitsRival = pathHitsRival(st.buttons, aiTeam, b.x, b.y, st.ball.x, st.ball.y, b.r, cfg.foulMargin + 0.6, 2.5);
+      const hitsMate = pathHitsOwnTeammate(st.buttons, aiTeam, b.id, b.x, b.y, st.ball.x, st.ball.y, b.r);
+      const alignTier = align >= 0.72 ? 58 : align >= 0.45 ? 16 : align < 0.25 ? -75 : -20;
+      const rank =
+        align * 165 +
+        alignTier -
+        dBall * 0.46 +
+        b.attrs.tiro_distancia * 1.6 -
+        (hitsRival ? 130 : 0) -
+        (hitsMate ? 90 : 0) -
+        gkPen;
+      btnShootRank.set(b.id, rank);
+    }
+
     let rankedBtns;
     if (eligible.length <= 4) {
-      rankedBtns = eligible.slice();
+      rankedBtns = canScore
+        ? eligible.slice().sort((a, b) => (btnShootRank.get(b.id) || 0) - (btnShootRank.get(a.id) || 0))
+        : eligible.slice();
+    } else if (canScore && !isPenalty && !isKickoff && !isThrowIn && !isGoalKick) {
+      const maxBtns = cfg.lvl >= 5 ? 6 : cfg.lvl === 4 ? 5 : 4;
+      const byShoot = eligible.slice().sort((a, b) => (btnShootRank.get(b.id) || 0) - (btnShootRank.get(a.id) || 0));
+      const byDist = eligible.slice().sort((a, b) => {
+        const da = hypot(a.x - st.ball.x, a.y - st.ball.y) + (a.isGK && hypot(st.ball.x - ownGoalX, st.ball.y - C.CENTER_Y) > 32 ? 45 : 0);
+        const db = hypot(b.x - st.ball.x, b.y - st.ball.y) + (b.isGK && hypot(st.ball.x - ownGoalX, st.ball.y - C.CENTER_Y) > 32 ? 45 : 0);
+        return da - db;
+      });
+      rankedBtns = [];
+      const seen = new Set();
+      for (const b of byShoot.slice(0, 3)) {
+        if (!seen.has(b.id)) { rankedBtns.push(b); seen.add(b.id); }
+      }
+      for (const b of byDist) {
+        if (rankedBtns.length >= maxBtns) break;
+        if (!seen.has(b.id)) { rankedBtns.push(b); seen.add(b.id); }
+      }
     } else {
       rankedBtns = eligible
         .slice()
@@ -1327,7 +1435,7 @@ window.BotonGame = window.BotonGame || {};
       for (const gy of goalYs) {
         pushAimCandidate(b, oppGoalX, gy, pows, false);
       }
-    } else if (isKickoff || isThrowIn) {
+    } else if (isKickoff) {
       const b = rankedBtns[0];
       if (st._aiPlannedTarget) {
         pushAimCandidate(b, st._aiPlannedTarget.x, st._aiPlannedTarget.y, [0.55, 0.68, 0.80], false);
@@ -1338,12 +1446,68 @@ window.BotonGame = window.BotonGame || {};
         const tx = clamp(st.ball.x + fwdSign * 46, 12, C.PITCH_W - 12);
         pushAimCandidate(b, tx, ty, [0.58, 0.74, 0.88], false);
       }
-      // Pases a compañeros adelantados
       const mates = st.buttons.filter((m) => !m.expelled && m.team === aiTeam && !m.isGK && m.id !== b.id);
       for (const m of mates.slice(0, 4)) {
         if ((m.x - st.ball.x) * fwdSign > 8) {
           pushAimCandidate(b, clamp(m.x + fwdSign * 5, 10, C.PITCH_W - 10), m.y, [0.60, 0.76], false);
         }
+      }
+    } else if (isThrowIn) {
+      const b = rankedBtns[0];
+      const fwdSign = side === -1 ? 1 : -1;
+      const fromTop = st.ball.y < C.CENTER_Y;
+      const inSign = fromTop ? 1 : -1;
+      const distToOppEnd = Math.abs(oppGoalX - st.ball.x);
+      const nearOppGoal = distToOppEnd < 55;
+
+      // Potencia controlada y proporcional a la distancia del objetivo para NO cruzar la cancha y regalar lateral
+      const throwPowers = (tx, ty) => {
+        const dTgt = hypot(tx - st.ball.x, ty - st.ball.y);
+        const base = clamp(0.22 + dTgt * 0.0048, 0.24, nearOppGoal ? 0.54 : 0.62);
+        return [clamp(base - 0.07, 0.18, 0.50), base, clamp(base + 0.09, 0.28, nearOppGoal ? 0.62 : 0.70)];
+      };
+
+      if (st._aiPlannedTarget) {
+        const pt = st._aiPlannedTarget;
+        st._aiPlannedTarget = null;
+        pushAimCandidate(b, pt.x, pt.y, throwPowers(pt.x, pt.y), false);
+      }
+
+      if (nearOppGoal) {
+        // Cerca del arco rival: centros controlados al área / media luna o pase atrás a un compañero bien ubicado
+        const boxTargets = [
+          { x: clamp(oppGoalX - fwdSign * 20, 14, C.PITCH_W - 14), y: clamp(st.ball.y + inSign * 26, 20, C.PITCH_H - 20) },
+          { x: clamp(oppGoalX - fwdSign * 28, 14, C.PITCH_W - 14), y: clamp(st.ball.y + inSign * 38, 22, C.PITCH_H - 22) },
+          { x: clamp(oppGoalX - fwdSign * 34, 14, C.PITCH_W - 14), y: C.CENTER_Y },
+          { x: clamp(st.ball.x - fwdSign * 10, 14, C.PITCH_W - 14), y: clamp(st.ball.y + inSign * 24, 20, C.PITCH_H - 20) },
+          { x: clamp(oppGoalX - fwdSign * 16, 14, C.PITCH_W - 14), y: clamp(st.ball.y + inSign * 34, 20, C.PITCH_H - 20) },
+        ];
+        for (const bt of boxTargets) {
+          pushAimCandidate(b, bt.x, bt.y, throwPowers(bt.x, bt.y), false);
+        }
+      } else {
+        for (const inw of [22, 36, 50]) {
+          for (const fwd of [22, 38]) {
+            const tx = clamp(st.ball.x + fwdSign * fwd, 14, C.PITCH_W - 14);
+            const ty = clamp(st.ball.y + inSign * inw, 18, C.PITCH_H - 18);
+            pushAimCandidate(b, tx, ty, throwPowers(tx, ty), false);
+          }
+        }
+      }
+
+      // Pases seguros a compañeros dentro del campo
+      const mates = st.buttons
+        .filter((m) => !m.expelled && m.team === aiTeam && !m.isGK && m.id !== b.id)
+        .filter((m) => {
+          const ahead = (m.x - st.ball.x) * fwdSign;
+          const inward = (m.y - st.ball.y) * inSign;
+          return inward > 10 && (nearOppGoal ? ahead > -26 : ahead > 6);
+        })
+        .sort((a, m2) => hypot(a.x - st.ball.x, a.y - st.ball.y) - hypot(m2.x - st.ball.x, m2.y - st.ball.y));
+      for (const m of mates.slice(0, 4)) {
+        const tx = clamp(m.x + fwdSign * (nearOppGoal ? 2 : 4), 14, C.PITCH_W - 14);
+        const ty = clamp(m.y, 18, C.PITCH_H - 18);
+        pushAimCandidate(b, tx, ty, throwPowers(tx, ty), false);
       }
     } else if (isGoalKick) {
       const fwdSign = side === -1 ? 1 : -1;
@@ -1438,24 +1602,44 @@ window.BotonGame = window.BotonGame || {};
         { x: clamp(st.ball.x + fwdSign * 58, 12, C.PITCH_W - 12), y: 78 },
       ];
 
-      for (let bi = 0; bi < rankedBtns.length; bi++) {
-        const b = rankedBtns[bi];
-        const dBall = hypot(st.ball.x - b.x, st.ball.y - b.y);
-        const directBallAng = Math.atan2(st.ball.y - b.y, st.ball.x - b.x);
+      // PASADA 1 (PRIORIDAD): Tiros al arco de botones realmente perfilados hacia el arco rival
+      // (evaluados PRIMERO dentro del presupuesto para que un rematador lejano alineado jamás quede afuera)
+      if (canScore) {
+        const hasAlignedShooter = rankedBtns.some((btn) => (btnGoalAlign.get(btn.id) || 0) >= 0.25);
+        for (let bi = 0; bi < rankedBtns.length; bi++) {
+          const b = rankedBtns[bi];
+          const align = btnGoalAlign.get(b.id) || 0;
+          // Saltear punteros paralelos / de espaldas cuando existen otros jugadores con ángulo real de gol
+          if (hasAlignedShooter && align < 0.22) continue;
 
-        // A) Tiros al arco (con varias potencias para encontrar tanto tiros rasos como globos por encima de barrera/golero)
-        if (canScore) {
-          const gPow = bi === 0
-            ? (b.attrs.elevacion_tiro >= 12 ? [0.54, 0.68, 0.80, 0.92] : [0.64, 0.78, 0.92, 1.0])
-            : [0.72, 0.88];
-          const maxG = bi === 0 ? goalTargets.length : Math.min(3, goalTargets.length);
+          const dBall = hypot(st.ball.x - b.x, st.ball.y - b.y);
+          const directBallAng = Math.atan2(st.ball.y - b.y, st.ball.x - b.x);
+          const isLongShot = dBall > 34 || gdAll > 62;
+
+          let gPow;
+          if (bi === 0 || align >= 0.62) {
+            if (isLongShot) {
+              gPow = b.attrs.elevacion_tiro >= 13 ? [0.68, 0.80, 0.90, 0.98] : [0.76, 0.88, 0.96, 1.0];
+            } else {
+              gPow = b.attrs.elevacion_tiro >= 12 ? [0.54, 0.68, 0.80, 0.92] : [0.64, 0.78, 0.92, 1.0];
+            }
+          } else {
+            gPow = isLongShot ? [0.80, 0.94] : [0.72, 0.88];
+          }
+          const maxG = (bi === 0 || align >= 0.62) ? goalTargets.length : Math.min(3, goalTargets.length);
           for (let gi = 0; gi < maxG; gi++) {
             pushAimCandidate(b, goalTargets[gi].x, goalTargets[gi].y, gPow, false);
           }
-          // También probar tiro directo sobre el centro de la pelota (ideal cuando ya está perfectamente alineado)
-          candidates.push({ btnId: b.id, angle: directBallAng, power: 0.78, isPos: false });
-          candidates.push({ btnId: b.id, angle: directBallAng, power: 0.94, isPos: false });
+          // También probar tiro directo sobre el centro de la pelota (ideal cuando está bien alineado, incluso de lejos)
+          candidates.push({ btnId: b.id, angle: directBallAng, power: isLongShot ? 0.88 : 0.78, isPos: false });
+          candidates.push({ btnId: b.id, angle: directBallAng, power: isLongShot ? 0.98 : 0.94, isPos: false });
         }
+      }
+
+      // PASADA 2: Pases filtrados, avances y jugadas de posicionamiento
+      for (let bi = 0; bi < rankedBtns.length; bi++) {
+        const b = rankedBtns[bi];
+        const dBall = hypot(st.ball.x - b.x, st.ball.y - b.y);
 
         // B) Pases filtrados a compañeros adelantados (dejándoles la pelota perfilada al arco!)
         for (const m of forwardMates) {
@@ -1638,7 +1822,9 @@ window.BotonGame = window.BotonGame || {};
       }
       const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
       const ang = Math.atan2(dirY, dirX) + jitter;
-      const pow = isKickoff ? clamp(0.54 + bd * 0.0045, 0.56, 0.78) : clamp(0.56 + bd * 0.0052, 0.58, 0.84);
+      const pow = isKickoff
+        ? clamp(0.54 + bd * 0.0045, 0.56, 0.78)
+        : clamp(0.24 + bd * 0.0048, 0.26, 0.58);
       return BG.Rules.executeShot(st, taker.id, Math.cos(ang), Math.sin(ang), pow, 0);
     }
 
@@ -1732,12 +1918,16 @@ window.BotonGame = window.BotonGame || {};
         const obsPenalty = obs.count === 0 ? 0 : canLoftOver ? obs.count * 12 : obs.count * 45;
         const cardMult = (b.yellowCards || 0) >= 1 ? 1.8 : 1.0;
 
-        let score = tgt.priority + align * 70 - distToBall * 1.05 - (hitsRival ? cfg.foulPenalty * cardMult : 0) - (hitsMate ? 45 : 0) - obsPenalty - gkFarPenalty;
+        const alignScore = tgt.kind === "goal"
+          ? align * 125 + (align < 0.30 ? -95 : align >= 0.72 ? 40 : 0)
+          : align * 70;
+        const distPenalty = distToBall * (tgt.kind === "goal" ? 0.50 : 0.90);
+        let score = tgt.priority + alignScore - distPenalty - (hitsRival ? cfg.foulPenalty * cardMult : 0) - (hitsMate ? 45 : 0) - obsPenalty - gkFarPenalty;
         if (tgt.kind === "goal") {
           const elevBonus = obs.count > 0
             ? (b.attrs.elevacion_tiro >= 6 && b.attrs.elevacion_tiro <= 15 ? b.attrs.elevacion_tiro * 1.1 : -8)
             : (b.attrs.elevacion_tiro <= 13 ? 8 : -10);
-          score += b.attrs.tiro_distancia * 0.9 + b.attrs.limado * 0.7 + elevBonus;
+          score += b.attrs.tiro_distancia * 1.1 + b.attrs.limado * 0.7 + elevBonus;
         }
         if (score > bestScore) {
           bestScore = score;
@@ -1756,8 +1946,8 @@ window.BotonGame = window.BotonGame || {};
       if (hypot(dirX, dirY) < 0.7) { dirX = st.ball.x - b.x; dirY = st.ball.y - b.y; }
       if (bestPlan.tgt.kind === "goal") {
         const distGoal = hypot(bestPlan.tgt.x - st.ball.x, bestPlan.tgt.y - st.ball.y);
-        const maxPow = b.attrs.elevacion_tiro >= 14 ? 0.76 : 0.92;
-        power = clamp(0.54 + bestPlan.distToBall * 0.0055 + distGoal * 0.0042, 0.52, maxPow);
+        const maxPow = b.attrs.elevacion_tiro >= 14 ? 0.80 : 0.98;
+        power = clamp(0.54 + bestPlan.distToBall * 0.0068 + distGoal * 0.0042, 0.54, maxPow);
       } else {
         power = clamp(0.50 + bestPlan.distToBall * 0.007, 0.45, b.attrs.elevacion_tiro >= 15 ? 0.68 : 0.85);
       }

@@ -805,7 +805,9 @@ window.BotonGame = window.BotonGame || {};
       const exitPt = tracker.buttonFirstExit && tracker.buttonFirstExit[b.id];
       const endX = exitPt && exitPt.lineX !== undefined ? exitPt.lineX : b.x;
       const endY = exitPt && exitPt.lineY !== undefined ? exitPt.lineY : b.y;
-      const disp = hypot(endX - start.x, endY - start.y);
+      const centerDisp = hypot(endX - start.x, endY - start.y);
+      // Criterio oficial de mesa: distancia libre entre el final del botón original y el comienzo del botón final
+      const disp = Math.max(0, centerDisp - 2 * b.r);
 
       if (disp > worstDisp) {
         worstDisp = disp;

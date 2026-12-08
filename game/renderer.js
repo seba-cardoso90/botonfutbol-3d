@@ -345,7 +345,7 @@ window.BotonGame = window.BotonGame || {};
       ctx.restore();
     }
 
-    if (st.phase === "FK_OWN_SELECT" || st.phase === "FK_OWN_DEF_ONE") {
+    if (st.phase === "FK_OWN_SELECT" || st.phase === "FK_OWN_DEF_ONE" || st.phase === "FK_RIVAL_DEF_PLACE") {
       drawFourDedosRing(ctx, vp, st.ball.x, st.ball.y);
     }
 

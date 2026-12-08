@@ -73,6 +73,7 @@ window.BotonGame = window.BotonGame || {};
     "GOAL_KICK_OPP_PLACE",
     "FK_OWN_SELECT",
     "FK_OWN_DEF_ONE",
+    "FK_RIVAL_DEF_PLACE",
     "CORNER_PICK_TAKER",
     "THROW_IN_PICK",
     "FK_RIVAL_SHOOTER",
@@ -895,7 +896,7 @@ window.BotonGame = window.BotonGame || {};
       ctx.setLineDash([]);
     }
 
-    if (st.phase === "FK_OWN_SELECT" || st.phase === "FK_OWN_DEF_ONE") {
+    if (st.phase === "FK_OWN_SELECT" || st.phase === "FK_OWN_DEF_ONE" || st.phase === "FK_RIVAL_DEF_PLACE") {
       ctx.setLineDash([8, 8]);
       ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
       ctx.lineWidth = 3;

@@ -337,7 +337,7 @@ window.BotonGame = window.BotonGame || {};
     } else if (st.phase === "GOAL_KICK_OPP_PLACE" && ctx) {
       evictTeamFromPenaltyArea(st.buttons, teamIdx, ctx.defSide);
       pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
-    } else if (st.phase === "CORNER_DEF_PLACE" && ctx) {
+    } else if ((st.phase === "CORNER_DEF_PLACE" || st.phase === "FK_RIVAL_DEF_PLACE") && ctx) {
       pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
     }
     BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
@@ -1121,6 +1121,8 @@ window.BotonGame = window.BotonGame || {};
 
     if (canShootAtGoal) {
       pushButtonsAwayFromBall(st.buttons, x, y, 0.8, null, st.teamSides);
+      // REGLA OFICIAL: En toda falta, los jugadores rivales deben mantenerse a mínimo 4 dedos de la pelota
+      pushTeamAwayFromBall(st.buttons, defTeam, x, y, 4 * C.DEDO_CM, st.teamSides);
       const shooter = pickNearestAvailableButton(st, attTeam, x, y);
       let shooterOrigPos = null;
       if (shooter) {
@@ -1210,8 +1212,9 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = null;
       resetSetupTimer(st);
       st.bannerText = `Tiro Libre — Acomoda ${st.teams[ctx.defTeam].name}`;
-      st.bannerSubtext = "Paso 2/3: Arrastrá tus botones (barrera, golero y marcas) y pulsá Confirmar.";
+      st.bannerSubtext = "Paso 2/3: Arrastrá tus botones (barrera, golero y marcas a ≥4 dedos de la pelota) y pulsá Confirmar.";
     } else if (st.phase === "FK_RIVAL_DEF_PLACE") {
+      pushTeamAwayFromBall(st.buttons, ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
       clampNonShooterButtonsInsidePitch(st, ctx.shooterId);
       st.phase = "FK_RIVAL_ATT_PLACE";
       st.phaseTeam = ctx.attTeam;
@@ -1220,6 +1223,7 @@ window.BotonGame = window.BotonGame || {};
       st.bannerText = `Tiro Libre — Acomoda ${st.teams[ctx.attTeam].name}`;
       st.bannerSubtext = "Paso 3/3: Acomodá el resto de tus jugadores y pulsá Confirmar para patear.";
     } else if (st.phase === "FK_RIVAL_ATT_PLACE") {
+      pushTeamAwayFromBall(st.buttons, ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
       clampNonShooterButtonsInsidePitch(st, ctx.shooterId);
       st.phase = "PLAYING";
       st.phaseTeam = ctx.attTeam;
@@ -1678,12 +1682,8 @@ window.BotonGame = window.BotonGame || {};
       const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.2 && targetY <= C.GOAL_Y2 - btn.r * 0.2;
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
-      if (st.phase === "CORNER_DEF_PLACE") {
-        // REGLA OFICIAL: Defensa en saque de esquina debe mantenerse a mínimo 4 dedos de la pelota
-        pushTeamAwayFromBall([btn], ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
-      } else {
-        keepButtonNotOverlappingBall(btn, st.ball);
-      }
+      // REGLA OFICIAL: Tanto en córner como en falta, ningún jugador rival puede ubicarse a menos de 4 dedos de la pelota
+      pushTeamAwayFromBall([btn], ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
       return true;
     }
 
@@ -1961,6 +1961,7 @@ window.BotonGame = window.BotonGame || {};
       sortedTall[i].x = side === -1 ? 18 + (i % 2) * 14 : C.PITCH_W - 18 - (i % 2) * 14;
       sortedTall[i].y = clamp(15 + frac * 70, sortedTall[i].r + 1, C.PITCH_H - sortedTall[i].r - 1);
     }
+    pushTeamAwayFromBall(st.buttons, defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
     clampNonShooterButtonsInsidePitch(st, st.setupContext && st.setupContext.shooterId);
   }
 
@@ -2546,7 +2547,7 @@ window.BotonGame = window.BotonGame || {};
         if (b.id === ctx.gkId || b.id === ctx.shooterId) return;
         enforceOutsidePenaltyCorridor(b, ctx.defSide, st.ball);
       });
-    } else if (st.phase === "CORNER_DEF_PLACE" && ctx) {
+    } else if ((st.phase === "CORNER_DEF_PLACE" || st.phase === "FK_RIVAL_DEF_PLACE") && ctx) {
       pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
     } else if (st.phase === "CORNER_ATT_PLACE" && ctx && !ctx.allowAttackersInBox) {
       evictTeamFromPenaltyArea(st.buttons, teamIdx, ctx.defSide);
