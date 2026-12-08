@@ -23,7 +23,7 @@
       <div class="header-brand">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.9</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.10</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -279,7 +279,7 @@
               <button type="button" id="btnGameReplay" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleReplayPanel()">🎬 Replays (0)</button>
               <button type="button" id="btnArenaSound" class="btn btn-outline btn-xs" onclick="BotonSound.toggle()">🔊 Sonido: ON</button>
               <button type="button" id="btnGameFullscreen" class="btn btn-primary btn-xs" data-i18n="btn_fullscreen" onclick="BotonGame.UI.toggleFullscreen()">⛶ Pantalla Completa</button>
-              <button type="button" id="btnGamePauseClock" class="btn btn-outline btn-xs" data-i18n="btn_pause" onclick="BotonGame.UI.togglePauseClock()">⏸ Pausar</button>
+              <button type="button" id="btnGamePauseClock" class="btn btn-outline btn-xs" onclick="BotonGame.UI.togglePauseClock()">⏸ Pausar</button>
               <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_exit" onclick="BotonGame.UI.backToSetup()">↩ Salir</button>
             </div>
           </div>
@@ -372,7 +372,7 @@
             <div class="game-subs-card">
               <div class="game-subs-header">
                 <div>
-                  <h3 style="margin:0;font-size:1.08rem;color:#f8fafc;">🔄 Cambios de Jugadores</h3>
+                  <h3 data-i18n="subs_title" style="margin:0;font-size:1.08rem;color:#f8fafc;">🔄 Cambios de Jugadores</h3>
                   <div id="gameSubsSubtitle" style="font-size:0.8rem;color:#94a3b8;margin-top:0.15rem;">Máximo 5 cambios por partido por equipo • Los expulsados no pueden sustituirse.</div>
                 </div>
                 <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.closeSubsModal()">✕</button>
@@ -542,9 +542,9 @@
   <script src="game/championship.js?v=1.1.0"></script>
   <script src="game/renderer.js?v=1.1.9"></script>
   <script src="game/renderer3d.js?v=1.1.9"></script>
-  <script src="game/game_ui.js?v=1.1.0"></script>
-  <script src="i18n.js?v=1.1.6"></script>
+  <script src="game/game_ui.js?v=1.1.10"></script>
+  <script src="i18n.js?v=1.1.10"></script>
   <script src="sound.js?v=1.1.0"></script>
-  <script src="standalone_adapter.js?v=1.1.6"></script>
+  <script src="standalone_adapter.js?v=1.1.10"></script>
 </body>
 </html>

@@ -418,7 +418,8 @@
       if (msgEl) msgEl.value = "";
       closeFeedbackModal();
     } catch (_) {
-      window.prompt("Copiá este reporte:", report);
+      const copyPrompt = window.BotonI18n ? window.BotonI18n.tr("Copiá este reporte:") : "Copiá este reporte:";
+      window.prompt(copyPrompt, report);
     }
   }
 

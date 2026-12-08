@@ -1,7 +1,9 @@
 /**
- * BotónFútbol 3D — Sistema de Idiomas (ES / PT / EN)
- * Detecta automáticamente el idioma del navegador la primera vez (ideal para Brasil y público internacional)
- * y recuerda la elección del usuario en localStorage.
+ * BotónFútbol 3D — Sistema Completo de Idiomas (ES / PT / EN)
+ * - Detecta automáticamente el idioma del navegador la primera vez y guarda la preferencia en localStorage.
+ * - Traduce tanto etiquetas estáticas ([data-i18n]) como toda la UI dinámica generada por el motor
+ *   (campeonatos, tablas, llaves, sorteos, pelotas paradas, relato, inspector, cambios, 11 inicial y alertas)
+ *   conservando el texto canónico original para permitir cambiar entre ES / PT / EN en vivo sin recargar.
  */
 (function () {
   "use strict";
@@ -81,6 +83,9 @@
       inspector_title: "🔎 Ficha Física del Botón",
       inspector_hint: "Elevación automática = Inclinación (1–20) + Fuerza",
       log_title: "📜 Relato de Jugadas",
+      subs_title: "🔄 Cambios de Jugadores",
+      subs_sub: "Máximo 5 cambios por partido por equipo • Los expulsados no pueden sustituirse.",
+      lineup_title: "👥 Elegir 11 Inicial",
       help_title: "📖 Cómo Jugar a BotónFútbol 3D",
       help_sub: "Guía rápida de controles (PC y celular) y reglamento oficial",
       help_1_t: "1. Apuntar y Disparar",
@@ -201,6 +206,9 @@
       inspector_title: "🔎 Ficha Física do Botão",
       inspector_hint: "Elevação automática = Inclinação (1–20) + Força",
       log_title: "📜 Lances da Partida",
+      subs_title: "🔄 Substituições",
+      subs_sub: "Máximo de 5 substituições por partida por time • Expulsos não podem ser substituídos.",
+      lineup_title: "👥 Escolher 11 Iniciais",
       help_title: "📖 Como Jogar BotónFútbol 3D",
       help_sub: "Guia rápido de controles (PC e celular) e regras oficiais",
       help_1_t: "1. Mirar e Chutar",
@@ -321,6 +329,9 @@
       inspector_title: "🔎 Button Physical Specs",
       inspector_hint: "Auto loft = Edge slope (1–20) + Power",
       log_title: "📜 Match Commentary",
+      subs_title: "🔄 Substitutions",
+      subs_sub: "Max 5 substitutions per team per match • Sent-off players cannot be replaced.",
+      lineup_title: "👥 Pick Starting 11",
       help_title: "📖 How to Play BotónFútbol 3D",
       help_sub: "Quick controls (Desktop & Mobile) and official tabletop rules",
       help_1_t: "1. Aim & Flick",
@@ -370,6 +381,527 @@
     },
   };
 
+  // ==================== TRADUCTOR DINÁMICO EXACTO (ES -> PT / EN) ====================
+  const EXACT_MAP = {
+    // Tablas de posiciones y estadísticas
+    "Equipo": { pt: "Time", en: "Team" },
+    "Equipo 1": { pt: "Time 1", en: "Team 1" },
+    "Equipo 2": { pt: "Time 2", en: "Team 2" },
+    "Pos / Equipo": { pt: "Pos / Time", en: "Pos / Team" },
+    "PJ": { pt: "J", en: "P" },
+    "G": { pt: "V", en: "W" },
+    "E": { pt: "E", en: "D" },
+    "P": { pt: "D", en: "L" },
+    "GF": { pt: "GP", en: "GF" },
+    "GC": { pt: "GC", en: "GA" },
+    "DG": { pt: "SG", en: "GD" },
+    "Pts": { pt: "Pts", en: "Pts" },
+    "Jugador": { pt: "Jogador", en: "Player" },
+    "Club": { pt: "Clube", en: "Club" },
+    "Goles": { pt: "Gols", en: "Goals" },
+    "Fechas Sanción": { pt: "Jogos Susp.", en: "Ban Matches" },
+    "Pendientes": { pt: "Pendentes", en: "Pending" },
+
+    // Posiciones, estados y chips
+    "Golero": { pt: "Goleiro", en: "Goalkeeper" },
+    "Def. Central": { pt: "Zagueiro", en: "Center Back" },
+    "Defensor": { pt: "Defensor", en: "Defender" },
+    "Lateral": { pt: "Lateral", en: "Full-Back" },
+    "Volante": { pt: "Meia", en: "Midfielder" },
+    "Enganche": { pt: "Armador", en: "Playmaker" },
+    "Delantero": { pt: "Atacante", en: "Forward" },
+    "Automático": { pt: "Automático", en: "Automatic" },
+    "Personalizado": { pt: "Personalizado", en: "Custom" },
+    "Personalizada": { pt: "Personalizada", en: "Custom" },
+    "Predeterminado": { pt: "Padrão", en: "Default" },
+    "Ficticio": { pt: "Fictício", en: "Generated" },
+    "Real": { pt: "Real", en: "Real" },
+    "Suplente": { pt: "Reserva", en: "Sub" },
+    "Titular": { pt: "Titular", en: "Starter" },
+    "(Vacío)": { pt: "(Vazio)", en: "(Empty)" },
+    "Elegí puesto": { pt: "Escolha posição", en: "Pick position" },
+    "Atributos Reales": { pt: "Atributos Reais", en: "Real Specs" },
+    "Parcial Real": { pt: "Parcial Real", en: "Partial Real" },
+    "Estimados (Sim)": { pt: "Estimados (Sim)", en: "Estimated (Sim)" },
+    "Diám": { pt: "Diâm", en: "Diam" },
+    "Alt": { pt: "Alt", en: "Hgt" },
+    "Peso": { pt: "Peso", en: "Wgt" },
+    "Pul": { pt: "Pol", en: "Pol" },
+    "Lim": { pt: "Lim", en: "Bev" },
+    "Elev": { pt: "Elev", en: "Loft" },
+    "Vel": { pt: "Vel", en: "Spd" },
+    "Dist": { pt: "Dist", en: "Pwr" },
+
+    // Formaciones por defecto
+    "4.3.3 Saque inicial (Por defecto)": { pt: "4.3.3 Saída inicial (Padrão)", en: "4.3.3 Kickoff (Default)" },
+    "4.3.3 Saque inicial": { pt: "4.3.3 Saída inicial", en: "4.3.3 Kickoff" },
+    "4.3.3 Saque arco ofensivo": { pt: "4.3.3 Tiro de meta ofensivo", en: "4.3.3 Attacking Goal Kick" },
+    "4.3.3 Saque arco defensivo": { pt: "4.3.3 Tiro de meta defensivo", en: "4.3.3 Defensive Goal Kick" },
+
+    // Controles de la arena y botones
+    "🔘 Vista: Botón Real": { pt: "🔘 Visual: Botão Real", en: "🔘 View: Real Button" },
+    "🧑 Vista: Retratos": { pt: "🧑 Visual: Retratos", en: "🧑 View: Portraits" },
+    "🏹 Flecha: ON": { pt: "🏹 Seta: ON", en: "🏹 Arrow: ON" },
+    "🏹 Flecha: OFF": { pt: "🏹 Seta: OFF", en: "🏹 Arrow: OFF" },
+    "🏹 Flecha: ON (Fija 1v1)": { pt: "🏹 Seta: ON (Fixa 1v1)", en: "🏹 Arrow: ON (Fixed 1v1)" },
+    "🏹 Flecha: OFF (Fija 1v1)": { pt: "🏹 Seta: OFF (Fixa 1v1)", en: "🏹 Arrow: OFF (Fixed 1v1)" },
+    "🎬 Viendo Replay": { pt: "🎬 Vendo Replay", en: "🎬 Watching Replay" },
+    "⚡ Aplicar": { pt: "⚡ Aplicar", en: "⚡ Apply" },
+    "✨ Auto": { pt: "✨ Auto", en: "✨ Auto" },
+    "✅ Confirmar": { pt: "✅ Confirmar", en: "✅ Confirm" },
+    "Cerrar": { pt: "Fechar", en: "Close" },
+    "Mostrar / ocultar opciones": { pt: "Mostrar / ocultar opções", en: "Show / hide options" },
+    "Pantalla Completa": { pt: "Tela Cheia", en: "Fullscreen" },
+    "▶ Reanudar": { pt: "▶ Retomar", en: "▶ Resume" },
+    "⏸ Pausar": { pt: "⏸ Pausar", en: "⏸ Pause" },
+
+    // Campeonatos
+    "👥 Elegir 11 inicial": { pt: "👥 Escolher 11 iniciais", en: "👥 Pick Starting 11" },
+    "👥 Elegir 11 Inicial": { pt: "👥 Escolher 11 Iniciais", en: "👥 Pick Starting 11" },
+    "🗑️ Nuevo Torneo": { pt: "🗑️ Novo Torneio", en: "🗑️ New Tournament" },
+    "📋 Todos los partidos": { pt: "📋 Todas as partidas", en: "📋 All matches" },
+    "🏆 Fase Eliminatoria": { pt: "🏆 Fase Mata-mata", en: "🏆 Knockout Stage" },
+    "📋 Tablas de Grupos": { pt: "📋 Tabelas dos Grupos", en: "📋 Group Tables" },
+    "Playoffs Eliminatorios": { pt: "Mata-mata", en: "Knockout Playoffs" },
+    "Torneo Finalizado": { pt: "Torneio Finalizado", en: "Tournament Finished" },
+    "🎉 ¡SALISTE CAMPEÓN!": { pt: "🎉 VOCÊ É CAMPEÃO!", en: "🎉 YOU ARE THE CHAMPION!" },
+    "⏭️ Simular Fecha Restante (Ya fuiste eliminado)": { pt: "⏭️ Simular Rodada Restante (Você foi eliminado)", en: "⏭️ Simulate Remaining Round (Eliminated)" },
+    "⏳ Preparando partido oficial...": { pt: "⏳ Preparando partida oficial...", en: "⏳ Setting up official match..." },
+    "El campeonato finalizó.": { pt: "O campeonato terminou.", en: "The tournament has finished." },
+    "Todavía no hay resultados pasados registrados en este campeonato.": { pt: "Ainda não há resultados registrados neste campeonato.", en: "No past results recorded in this tournament yet." },
+    "Todavía no se convirtieron goles en el campeonato.": { pt: "Ainda não foram marcados gols no campeonato.", en: "No goals scored in this tournament yet." },
+    "Sin tarjetas ni expulsiones registradas todavía.": { pt: "Nenhum cartão ou expulsão registrado ainda.", en: "No cards or red-card bans recorded yet." },
+    "Aún no comenzó la fase eliminatoria.": { pt: "A fase mata-mata ainda não começou.", en: "The knockout stage hasn't started yet." },
+    "🟢 Victoria": { pt: "🟢 Vitória", en: "🟢 Win" },
+    "🔴 Derrota": { pt: "🔴 Derrota", en: "🔴 Loss" },
+    "🟡 Empate": { pt: "🟡 Empate", en: "🟡 Draw" },
+    "Empate": { pt: "Empate", en: "Draw" },
+    "Dieciseisavos de Final": { pt: "16 avos de Final", en: "Round of 32" },
+    "Octavos de Final": { pt: "Oitavas de Final", en: "Round of 16" },
+    "Cuartos de Final": { pt: "Quartas de Final", en: "Quarter-Finals" },
+    "Semifinales": { pt: "Semifinais", en: "Semi-Finals" },
+    "Final": { pt: "Final", en: "Final" },
+    "⭐ Tu Club": { pt: "⭐ Seu Clube", en: "⭐ Your Club" },
+
+    // Botones de confirmación de fases
+    "✅ Confirmar Formación": { pt: "✅ Confirmar Formação", en: "✅ Confirm Formation" },
+    "✅ Confirmar Sacador e Iniciar": { pt: "✅ Confirmar Cobrador e Iniciar", en: "✅ Confirm Taker & Kick Off" },
+    "✅ Confirmar Pateador (1/3)": { pt: "✅ Confirmar Cobrador (1/3)", en: "✅ Confirm Taker (1/3)" },
+    "✅ Confirmar Golero y Defensa (2/3)": { pt: "✅ Confirmar Goleiro e Defesa (2/3)", en: "✅ Confirm Keeper & Defense (2/3)" },
+    "✅ Confirmar Atacantes y Patear (3/3)": { pt: "✅ Confirmar Atacantes e Chutar (3/3)", en: "✅ Confirm Attackers & Shoot (3/3)" },
+    "✅ Confirmar Pateador (1/2)": { pt: "✅ Confirmar Cobrador (1/2)", en: "✅ Confirm Taker (1/2)" },
+    "✅ Confirmar Golero y Patear (2/2)": { pt: "✅ Confirmar Goleiro e Chutar (2/2)", en: "✅ Confirm Keeper & Shoot (2/2)" },
+    "✅ Confirmar Pateador": { pt: "✅ Confirmar Cobrador", en: "✅ Confirm Taker" },
+    "✅ Confirmar Defensa": { pt: "✅ Confirmar Defesa", en: "✅ Confirm Defense" },
+    "✅ Confirmar Ataque y Patear": { pt: "✅ Confirmar Ataque e Chutar", en: "✅ Confirm Attack & Shoot" },
+    "✅ Confirmar y Ejecutar Tiro Libre": { pt: "✅ Confirmar e Cobrar Falta", en: "✅ Confirm & Take Free Kick" },
+    "✅ Confirmar Atacantes": { pt: "✅ Confirmar Atacantes", en: "✅ Confirm Attackers" },
+    "✅ Confirmar Lanzador y Ejecutar": { pt: "✅ Confirmar Cobrador e Bater", en: "✅ Confirm Taker & Take Kick" },
+    "✅ Confirmar Mis Botones": { pt: "✅ Confirmar Meus Botões", en: "✅ Confirm My Buttons" },
+    "✅ Confirmar Rival y Sacar": { pt: "✅ Confirmar Rival e Cobrar", en: "✅ Confirm Opponent & Kick" },
+    "✅ Confirmar Sacador de Banda": { pt: "✅ Confirmar Cobrador Lateral", en: "✅ Confirm Throw-In Taker" },
+    "🎯 Definir por Penales y Avanzar en el Campeonato": { pt: "🎯 Decidir nos Pênaltis e Avançar", en: "🎯 Go to Penalty Shootout & Advance" },
+    "🏆 Guardar Resultado, Simular Fecha y Volver al Campeonato": { pt: "🏆 Salvar Resultado, Simular Rodada e Voltar", en: "🏆 Save Result, Sim Round & Return" },
+    "🏆 Guardar Resultado y Simular Fecha": { pt: "🏆 Salvar Resultado e Simular Rodada", en: "🏆 Save Result & Simulate Round" },
+
+    // Sorteo inicial
+    "Sorteo inicial": { pt: "Sorteio inicial", en: "Coin Toss" },
+    "⬅️ Elegir Cancha Izquierda": { pt: "⬅️ Escolher Campo Esquerdo", en: "⬅️ Choose Left Side" },
+    "➡️ Elegir Cancha Derecha": { pt: "➡️ Escolher Campo Direito", en: "➡️ Choose Right Side" },
+    "⚽ Elegir Sacar Primero": { pt: "⚽ Escolher Saída de Bola", en: "⚽ Choose Kickoff First" },
+    "🛡️ Que saque el Rival": { pt: "🛡️ Deixar Rival Sair", en: "🛡️ Let Opponent Kick Off" },
+    "⚽ Sacar Primero": { pt: "⚽ Sair Primeiro", en: "⚽ Kick Off First" },
+    "⬅️ Cancha Izquierda": { pt: "⬅️ Campo Esquerdo", en: "⬅️ Left Side" },
+    "➡️ Cancha Derecha": { pt: "➡️ Campo Direito", en: "➡️ Right Side" },
+    "lado de cancha": { pt: "lado do campo", en: "pitch side" },
+    "quién saca": { pt: "quem dá a saída", en: "who kicks off" },
+
+    // Modales de 11 inicial, Cambios e Inspector
+    "✨ Ordenar por posición": { pt: "✨ Ordenar por posição", en: "✨ Sort by position" },
+    "↺ Auto (Mejores 11)": { pt: "↺ Auto (Melhores 11)", en: "↺ Auto (Best 11)" },
+    "🗑️ Quitar Predeterminado": { pt: "🗑️ Remover Padrão", en: "🗑️ Clear Default" },
+    "✅ Usar solo este partido": { pt: "✅ Usar só nesta partida", en: "✅ Use for this match only" },
+    "⭐ Guardar Predeterminado y Usar": { pt: "⭐ Salvar como Padrão e Usar", en: "⭐ Save as Default & Use" },
+    "Sin suplentes": { pt: "Sem reservas", en: "No substitutes" },
+    "Vacante — tocá y elegí un suplente": { pt: "Vago — toque e escolha um reserva", en: "Empty — tap and pick a sub" },
+    "✅ 11 puestos completos": { pt: "✅ 11 posições completas", en: "✅ All 11 spots filled" },
+    "⬇️ En Cancha (Elegí quién sale)": { pt: "⬇️ Em Campo (Escolha quem sai)", en: "⬇️ On Pitch (Pick who comes off)" },
+    "⬆️ Suplentes (Elegí quién entra)": { pt: "⬆️ Reservas (Escolha quem entra)", en: "⬆️ Bench (Pick who comes on)" },
+    "⬆️ Entra": { pt: "⬆️ Entra", en: "⬆️ Sub In" },
+    "🟥 Expulsado": { pt: "🟥 Expulso", en: "🟥 Sent Off" },
+    "No quedan suplentes disponibles.": { pt: "Não há mais reservas disponíveis.", en: "No substitutes remaining." },
+    "Seleccioná un jugador en cancha (izquierda) y un suplente (derecha).": { pt: "Selecione um jogador em campo (esquerda) e um reserva (direita).", en: "Select a player on the pitch (left) and a substitute (right)." },
+    "🔄 Confirmar Cambio": { pt: "🔄 Confirmar Substituição", en: "🔄 Confirm Substitution" },
+    "El partido está por comenzar...": { pt: "A partida está prestes a começar...", en: "Match is about to begin..." },
+    "Tocá o arrastrá cualquiera de tus botones para ver sus atributos físicos (diámetro, altura, pulido, limado e inclinación/elevación).": {
+      pt: "Toque ou arraste qualquer botão seu para ver seus atributos físicos (diâmetro, altura, polimento, limado e inclinação/elevação).",
+      en: "Tap or drag any of your buttons to inspect its physical specs (diameter, height, polish, bevel & loft slope).",
+    },
+    "Memoria Táctica IA:": { pt: "Memória Tática da IA:", en: "AI Tactical Memory:" },
+    "Lista para aprender tu estilo de juego (se activa en Niveles 4 y 5).": {
+      pt: "Pronta para aprender seu estilo de jogo (ativa nos Níveis 4 e 5).",
+      en: "Ready to learn your playing style (active on Levels 4 & 5).",
+    },
+    "Borrar aprendizaje acumulado de la IA": { pt: "Limpar aprendizado acumulado da IA", en: "Reset accumulated AI learning" },
+    "¿Reiniciar la memoria táctica aprendida por la IA?": { pt: "Reiniciar a memória tática aprendida pela IA?", en: "Reset the AI's learned tactical memory?" },
+    "Memoria táctica de la IA reiniciada": { pt: "Memória tática da IA reiniciada", en: "AI tactical memory reset" },
+    "¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?": {
+      pt: "Tem certeza que deseja encerrar o campeonato atual e criar um novo?",
+      en: "Are you sure you want to close the current tournament and start a new one?",
+    },
+    "Nombre para guardar esta formación (ej: Mi defensa córner, Saque ofensivo):": {
+      pt: "Nome para salvar esta formação (ex: Minha defesa escanteio, Tiro de meta ofensivo):",
+      en: "Name to save this formation (e.g. My corner defense, Attacking goal kick):",
+    },
+    "Copiá este reporte:": { pt: "Copie este relato:", en: "Copy this report:" },
+    "Todavía no hay disparos grabados para repetir": { pt: "Ainda não há chutes gravados para repetir", en: "No recorded shots to replay yet" },
+    "Elegí dos equipos para comenzar": { pt: "Escolha dois times para começar", en: "Choose two teams to start" },
+    "El partido ya finalizó.": { pt: "A partida já terminou.", en: "The match has already ended." },
+    "Esperá a que termine el movimiento actual para hacer cambios.": { pt: "Aguarde o lance atual terminar para fazer substituições.", en: "Wait for the current play to finish before making subs." },
+    "Esperá a que termine la jugada actual para realizar cambios.": { pt: "Aguarde a jogada atual terminar para fazer substituições.", en: "Wait for the current play to finish before making subs." },
+    "Ese jugador ya pateó en esta ronda de penales. Elegí otro disponible.": { pt: "Esse jogador já cobrou nesta série de pênaltis. Escolha outro disponível.", en: "That player already took a kick in this shootout round. Pick another." },
+    "Vista 3D no disponible en este navegador": { pt: "Modo 3D indisponível neste navegador", en: "3D view is unavailable in this browser" },
+    "Ingresá un nombre de club (mínimo 2 letras).": { pt: "Digite o nome do clube (mínimo 2 letras).", en: "Enter a club name (at least 2 letters)." },
+    "Escribí un breve comentario antes de copiar.": { pt: "Escreva um breve comentário antes de copiar.", en: "Write a short comment before copying." },
+    "📲 ¡BotónFútbol 3D instalado en tu dispositivo!": { pt: "📲 BotónFútbol 3D instalado no seu dispositivo!", en: "📲 BotónFútbol 3D installed on your device!" },
+    "👋 ¡Bienvenido! Tocá '📖 Cómo Jugar' arriba para ver los controles y reglas.": { pt: "👋 Bem-vindo! Toque em '📖 Como Jogar' acima para ver os controles e regras.", en: "👋 Welcome! Tap '📖 How to Play' above for controls & rules." },
+
+    // Mensajes de reglas / fases
+    "🎯 Pelota en campo rival — ¡Gol habilitado!": { pt: "🎯 Bola no campo adversário — Gol liberado!", en: "🎯 Ball in opponent's half — Goal enabled!" },
+    "Acomodá tus botones dentro de tu campo y fuera del círculo central.": { pt: "Posicione seus botões no seu campo e fora do círculo central.", en: "Place your buttons in your own half and outside the center circle." },
+    "Clic en otro botón tuyo para cambiar de sacador y ARRASTRALO alrededor de la pelota central para elegir ángulo y distancia.": {
+      pt: "Clique em outro botão seu para trocar o cobrador e ARRASTE-O em volta da bola central para escolher ângulo e distância.",
+      en: "Click another button to change the taker and DRAG it around the center ball to pick angle and distance.",
+    },
+    "Elegí cualquiera de tus botones para ejecutar el saque de arco.": { pt: "Escolha qualquer um dos seus botões para cobrar o tiro de meta.", en: "Choose any of your buttons to take the goal kick." },
+    "Paso 1/2: Arrastrá la pelota dentro de tu área y acomodá tus botones (sin entrar al área rival).": {
+      pt: "Passo 1/2: Arraste a bola dentro da sua área e posicione seus botões (sem entrar na área rival).",
+      en: "Step 1/2: Drag the ball inside your penalty box and arrange your buttons (stay out of the rival box).",
+    },
+    "Paso 2/2: Acomodá libremente tus botones (fuera del área rival y a ≥4 dedos; tu golero puede quedar 50% en su arco).": {
+      pt: "Passo 2/2: Posicione seus botões livremente (fora da área rival e a ≥4 dedos; seu goleiro pode ficar 50% no gol).",
+      en: "Step 2/2: Arrange your buttons freely (outside the rival box & ≥4 fingers away; keeper may be 50% in goal).",
+    },
+    "Clic en otro botón para cambiar de sacador (el anterior vuelve a su lugar) y ARRASTRALO alrededor de la pelota.": {
+      pt: "Clique em outro botão para trocar o cobrador (o anterior volta ao lugar) e ARRASTE-O em volta da bola.",
+      en: "Click another button to switch taker (previous returns) and DRAG it around the ball.",
+    },
+    "Sin mano si cae sobre un botón • Este lanzador no podrá tirar en el próximo turno.": {
+      pt: "Sem toque de mão se cair sobre um botão • Este cobrador não poderá jogar no próximo turno.",
+      en: "No handball if it lands on a button • This taker cannot shoot on the next turn.",
+    },
+    "Paso 1/3: Elegí y arrastrá tu pateador (podés sacarlo fuera de la línea si es cerca de la banda). Luego acomoda la defensa.": {
+      pt: "Passo 1/3: Escolha e arraste seu cobrador (pode sair da linha perto da lateral). Depois a defesa se posiciona.",
+      en: "Step 1/3: Pick and drag your taker (may cross the line near touchline). Defense sets up next.",
+    },
+    "Paso 1/2: Jugadores apartados a 4 dedos. Elegí y arrastrá tu pateador (podés acomodarlo fuera de la línea si es cerca de la banda).": {
+      pt: "Passo 1/2: Jogadores afastados a 4 dedos. Escolha e arraste seu cobrador (pode ficar fora da linha perto da lateral).",
+      en: "Step 1/2: Players spaced 4 fingers away. Pick and drag your taker (may sit outside near touchline).",
+    },
+    "Paso 2/3: Arrastrá tus botones (barrera, golero y marcas a ≥4 dedos de la pelota) y pulsá Confirmar.": {
+      pt: "Passo 2/3: Arraste seus botões (barreira, goleiro e marcação a ≥4 dedos da bola) e clique em Confirmar.",
+      en: "Step 2/3: Drag your buttons (wall, keeper & markers ≥4 fingers from the ball) and press Confirm.",
+    },
+    "Paso 3/3: Acomodá el resto de tus jugadores y pulsá Confirmar para patear.": {
+      pt: "Passo 3/3: Posicione o restante dos seus jogadores e clique em Confirmar para chutar.",
+      en: "Step 3/3: Position your remaining players and press Confirm to shoot.",
+    },
+    "🎯 Campo rival: ¡Gol habilitado! Ajustá dirección y potencia (la elevación surge de la inclinación del botón).": {
+      pt: "🎯 Campo adversário: Gol liberado! Ajuste direção e força (a elevação vem da inclinação do botão).",
+      en: "🎯 Opponent half: Goal enabled! Aim direction and power (loft comes from the button's edge slope).",
+    },
+    "Paso 2/2: Podés mover 1 botón a elección a cualquier punto de la cancha (a ≥4 dedos) y Confirmar.": {
+      pt: "Passo 2/2: Você pode mover 1 botão à escolha para qualquer ponto do campo (a ≥4 dedos) e Confirmar.",
+      en: "Step 2/2: You may move 1 button anywhere on the pitch (≥4 fingers away) and Confirm.",
+    },
+    "📍 Campo propio (no vale gol directo). Ejecutá el pase o despeje.": {
+      pt: "📍 Campo próprio (não vale gol direto). Faça o passe ou afastamento.",
+      en: "📍 Own half (no direct goal). Execute a pass or clearance.",
+    },
+    "Paso 2/3: Acomodá tus atacantes libremente (¡podés meterlos dentro del área rival!) y Confirmá.": {
+      pt: "Passo 2/3: Posicione seus atacantes livremente (você pode colocá-los na área rival!) e Confirme.",
+      en: "Step 2/3: Position your attackers freely (you CAN place them inside the rival box!) and Confirm.",
+    },
+    "Paso 2/3: Acomodá tus atacantes (TODOS deben quedar FUERA del área rival) y Confirmá.": {
+      pt: "Passo 2/3: Posicione seus atacantes (TODOS devem ficar FORA da área rival) e Confirme.",
+      en: "Step 2/3: Position your attackers (ALL must stay OUTSIDE the rival box) and Confirm.",
+    },
+    "Paso 3/3: Clic en un botón tuyo para elegirlo (el anterior vuelve a su lugar) y ARRASTRALO alrededor de la pelota.": {
+      pt: "Passo 3/3: Clique em um botão seu para escolhê-lo (o anterior volta) e ARRASTE-O em volta da bola.",
+      en: "Step 3/3: Click one of your buttons to select it (previous returns) and DRAG it around the ball.",
+    },
+    "Apuntá dirección y fuerza para enviar el centro o buscar el gol olímpico.": {
+      pt: "Mire direção e força para cruzar ou tentar o gol olímpico.",
+      en: "Aim direction and power to cross or go for an Olympic goal.",
+    },
+    "Paso 2/3: Arrastrá al golero en el arco y acomodá al resto de tu equipo fuera del pasillo amarillo por si hay rebote.": {
+      pt: "Passo 2/3: Arraste o goleiro no gol e posicione o resto do time fora do corredor amarelo caso haja rebote.",
+      en: "Step 2/3: Drag your goalkeeper on the goal line and place teammates outside the yellow lane for rebounds.",
+    },
+    "Paso 3/3: Acomodá al resto de tu equipo fuera del pasillo amarillo por si el penal es errado y la jugada continúa.": {
+      pt: "Passo 3/3: Posicione o resto do time fora do corredor amarelo caso o pênalti seja perdido e o lance siga.",
+      en: "Step 3/3: Place your teammates outside the yellow lane in case the penalty misses and play continues.",
+    },
+    "Paso 1/2: Elegí un pateador disponible (sin repetir) y acomodalo junto al punto central.": {
+      pt: "Passo 1/2: Escolha um cobrador disponível (sem repetir) e posicione-o no ponto central.",
+      en: "Step 1/2: Pick an available kicker (no repeats) and place them at the center spot.",
+    },
+    "⚽ ¡GOL EN CONTRA!": { pt: "⚽ GOL CONTRA!", en: "⚽ OWN GOAL!" },
+    "⬆️ POR ARRIBA DEL TRAVESAÑO": { pt: "⬆️ POR CIMA DO TRAVESSÃO", en: "⬆️ OVER THE CROSSBAR" },
+    "🚩 CÓRNER (TRAVESAÑO PROPIO)": { pt: "🚩 ESCANTEIO (TRAVESSÃO PRÓPRIO)", en: "🚩 CORNER (OWN CROSSBAR)" },
+    "🚩 FALTA": { pt: "🚩 FALTA", en: "🚩 FOUL" },
+    "🟥 EXPULSIÓN Y FALTA": { pt: "🟥 EXPULSÃO E FALTA", en: "🟥 RED CARD & FOUL" },
+    "🟨 FALTA Y AMARILLA": { pt: "🟨 FALTA E AMARELO", en: "🟨 FOUL & YELLOW CARD" },
+    "🟨🟥 SEGUNDA AMARILLA": { pt: "🟨🟥 SEGUNDO AMARELO", en: "🟨🟥 SECOND YELLOW" },
+    "🚫 SIN VALIDEZ DE GOL": { pt: "🚫 GOL ANULADO", en: "🚫 GOAL DISALLOWED" },
+    "Falta dentro del área": { pt: "Falta dentro da área", en: "Foul inside the box" },
+    "Falta": { pt: "Falta", en: "Foul" },
+    "Saque lateral al arco (no vale gol)": { pt: "Lateral direto ao gol (não vale gol)", en: "Throw-in into goal (not a goal)" },
+  };
+
+  // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
+  const REGEX_RULES = {
+    pt: [
+      [/👥 11 Inicial y Posiciones — /g, "👥 11 Iniciais e Posições — "],
+      [/⭐ Predeterminado/g, "⭐ Padrão"],
+      [/Cambios realizados: (\d+)\/(\d+) \((\d+) disponibles?\) • Los expulsados no pueden ser sustituidos\./g, "Substituições feitas: $1/$2 ($3 disponível/eis) • Expulsos não podem ser substituídos."],
+      [/\bALARGUE\b/g, "PRORR."],
+      [/\bTu turno\b/g, "Sua vez"],
+      [/\bTurno rival\b/g, "Vez do rival"],
+      [/\bFinalizado\b/g, "Encerrado"],
+      [/\bSin replays\b/g, "Sem replays"],
+      [/Mundial Clásico \((\d+) equipos\)/g, "Copa do Mundo ($1 times)"],
+      [/Copa Continental \((\d+) equipos\)/g, "Copa Continental ($1 times)"],
+      [/Copa Eliminación Directa \((\d+) equipos\)/g, "Copa Mata-mata ($1 times)"],
+      [/Liga Todos contra Todos \((\d+) equipos\)/g, "Liga Pontos Corridos ($1 times)"],
+      [/Ronda \((\d+) equipos\)/g, "Rodada ($1 times)"],
+      [/\bTu club:/g, "Seu clube:"],
+      [/\bGrupos \(Fecha (\d+)\)/g, "Grupos (Rodada $1)"],
+      [/\bLiga \(Fecha (\d+)\)/g, "Liga (Rodada $1)"],
+      [/\bFase de Grupos • Fecha (\d+)/g, "Fase de Grupos • Rodada $1"],
+      [/\bLiga • Fecha (\d+)/g, "Liga • Rodada $1"],
+      [/\bJugar vs /g, "Jogar vs "],
+      [/\bGrupo ([A-H]) • Fecha (\d+)/g, "Grupo $1 • Rodada $2"],
+      [/\bFecha (\d+) de (\d+)/g, "Rodada $1 de $2"],
+      [/\bFecha (\d+)/g, "Rodada $1"],
+      [/\bCampeón:/g, "Campeão:"],
+      [/⭐ Solo /g, "⭐ Apenas "],
+      [/(\d+) partido\(s\) jugado\(s\)/g, "$1 partida(s) jogada(s)"],
+      [/(\d+) fecha\(s\)/g, "$1 jogo(s)"],
+      [/(\d+) fechas\b/g, "$1 jogos"],
+      [/(\d+) fecha\b/g, "$1 jogo"],
+      [/Sancionados en ([^:]+):/g, "Suspensos em $1:"],
+      [/Sancionados esta fecha \(fuera del plantel hasta cumplir pena\):/g, "Suspensos nesta rodada (fora do elenco até cumprir pena):"],
+      [/Sancionados esta fecha \(vuelven al cumplir pena\):/g, "Suspensos nesta rodada (voltam ao cumprir pena):"],
+      [/🔄 Cambios \(([^)]+)\)/g, "🔄 Subst. ($1)"],
+      [/⚡ Fuerza (\d+)% • Raso 0% \(Inclinación ([^)]+)\)/g, "⚡ Força $1% • Rasteiro 0% (Inclinação $2)"],
+      [/⚡ Fuerza (\d+)% • 📐 Elev\. auto (\d+)% \(Inclinación ([^)]+)\)/g, "⚡ Força $1% • 📐 Elev. auto $2% (Inclinação $3)"],
+      [/a 75% fuerza → ~(\d+)% elev\./g, "a 75% força → ~$1% elev."],
+      [/pared vertical \(0% raso\)/g, "parede vertical (0% rasteiro)"],
+      [/Turno de (.+)/g, "Vez de $1"],
+      [/ganó el sorteo\. Elegí /g, "venceu o sorteio. Escolha "],
+      [/ O /g, " OU "],
+      [/para elegir la opción restante \(saque inicial\):/g, "para escolher a opção restante (saída inicial):"],
+      [/para elegir la opción restante \(lado de la cancha\):/g, "para escolher a opção restante (lado do campo):"],
+      [/Saque inicial — Acomoda /g, "Saída inicial — Posiciona "],
+      [/Reanudación — Acomoda /g, "Reinício — Posiciona "],
+      [/Saque Inicial — Acomoda sacador \(([^)]+)\)/g, "Saída Inicial — Posicione o cobrador ($1)"],
+      [/Saque de Arco — Acomoda /g, "Tiro de Meta — Posiciona "],
+      [/Saque de Arco — Ejecuta /g, "Tiro de Meta — Cobra "],
+      [/Saque de arco para /g, "Tiro de meta para "],
+      [/Saque de Banda — Acomoda lanzador \(([^)]+)\)/g, "Lateral — Posicione o cobrador ($1)"],
+      [/Saque de Banda — Ejecuta /g, "Lateral — Cobra "],
+      [/Saque de banda para /g, "Lateral para "],
+      [/Córner — Acomoda /g, "Escanteio — Posiciona "],
+      [/Córner — Acomodar lanzador \(([^)]+)\)/g, "Escanteio — Posicionar cobrador ($1)"],
+      [/Córner — ¡Ejecuta ([^!]+)!/g, "Escanteio — Cobra $1!"],
+      [/Córner provocado por defensa \(atacantes PUEDEN entrar al área\)/g, "Escanteio cedido pela defesa (atacantes PODEM entrar na área)"],
+      [/Córner provocado por ataque \(atacantes NO pueden entrar al área\)/g, "Escanteio pelo ataque (atacantes NÃO podem entrar na área)"],
+      [/Paso 1\/3: ([^.]+)\. Acomodá tu defensa \(a ≥4 dedos de la pelota\) y pulsá Confirmar\./g, "Passo 1/3: $1. Posicione sua defesa (a ≥4 dedos da bola) e clique em Confirmar."],
+      [/Córner para /g, "Escanteio para "],
+      [/Tiro Libre en campo rival \(([^)]+)\) — /g, "Falta no campo adversário ($1) — "],
+      [/Tiro Libre en campo propio \(([^)]+)\) — /g, "Falta no campo próprio ($1) — "],
+      [/Tiro Libre — Acomoda /g, "Falta — Posiciona "],
+      [/Tiro Libre — ¡Dispara ([^!]+)!/g, "Falta — Chuta $1!"],
+      [/Tiro Libre — Defensa \(([^)]+)\)/g, "Falta — Defesa ($1)"],
+      [/Tiro Libre — Ejecuta /g, "Falta — Cobra "],
+      [/¡PENAL! — Acomoda pateador \(([^)]+)\)/g, "PÊNALTI! — Posicione o cobrador ($1)"],
+      [/¡PENAL! — Acomoda Golero y Equipo \(([^)]+)\)/g, "PÊNALTI! — Posicione Goleiro e Time ($1)"],
+      [/¡PENAL! — Acomoda Atacantes \(([^)]+)\)/g, "PÊNALTI! — Posicione Atacantes ($1)"],
+      [/🎯 ¡EJECUTA EL PENAL — ([^!]+)!/g, "🎯 COBRA O PÊNALTI — $1!"],
+      [/🎯 PENALES \(([^)]+)\) — Acomoda Golero \(([^)]+)\)/g, "🎯 PÊNALTIS ($1) — Posicione o Goleiro ($2)"],
+      [/🎯 ¡PATEA ([^(]+)\(([^)]+)\)! • Penales /g, "🎯 CHUTA $1($2)! • Pênaltis "],
+      [/Paso 2\/2 \(Penal #(\d+)\): Ubicá a tu golero sobre el arco y Confirmá para el disparo\./g, "Passo 2/2 (Pênalti #$1): Posicione seu goleiro no gol e Confirme para o chute."],
+      [/MUERTE SÚBITA \(Penal #(\d+)\)/g, "MORTE SÚBITA (Pênalti #$1)"],
+      [/Penal (\d+)\/5/g, "Pênalti $1/5"],
+      [/Penales \(([^)]+)\)/g, "Pênaltis ($1)"],
+      [/🏆 Guardar Resultado \(([^)]+)\) y Avanzar en el Campeonato/g, "🏆 Salvar Resultado ($1) e Avançar"],
+      [/⚽ Titulares por Puesto \((\d+)\/11\)/g, "⚽ Titulares por Posição ($1/11)"],
+      [/Faltan (\d+) puesto\(s\)/g, "Faltam $1 posição(ões)"],
+      [/🪑 Suplentes \((\d+)\)/g, "🪑 Reservas ($1)"],
+      [/(\d+) reales/g, "$1 reais"],
+      [/\+ (\d+) ficticios/g, "+ $1 fictícios"],
+      [/(\d+) activos/g, "$1 ativos"],
+      [/⬅️ Arco propio/g, "⬅️ Próprio gol"],
+      [/Ataque ➡️/g, "Ataque ➡️"],
+      [/📋 Cambios realizados por ([^(]+)\(([^)]+)\):/g, "📋 Substituições feitas por $1($2):"],
+      [/⛔ ([^y]+) ya agotó sus (\d+) cambios\./g, "⛔ $1 já usou todas as $2 substituições."],
+      [/Plantel: (\d+) reais/g, "Elenco: $1 reais"],
+      [/Tocá o arrastrá jugadores en la cancha para definir exactamente dónde juega cada uno\./g, "Toque ou arraste jogadores no campo para definir exatamente onde cada um joga."],
+      [/✅ Cupo completo \((\d+) equipos listos para sortear\)\. Podés cambiar cualquiera haciendo clic\./g, "✅ Vagas completas ($1 times prontos para o sorteio). Você pode trocar clicando."],
+      [/Elegí (\d+) rival(?:es)? más o pulsá "Completar faltantes" \/ "Todos al azar" \(al iniciar también se completan automáticamente\)\./g, "Escolha mais $1 rival(is) ou clique em \"Completar faltantes\" / \"Todos aleatórios\"."],
+      [/🏆 ¡(.+) sorteado!/g, "🏆 $1 sorteado!"],
+      [/🏆 Ganó /g, "🏆 Venceu "],
+      [/🏆 ¡GANÓ ([^!]+)!/g, "🏆 VENCEU $1!"],
+      [/Ganó /g, "Venceu "],
+      [/¡Pitazo! Saca ([^.]+)\./g, "Apito inicial! Sai $1."],
+      [/¡GOOOOL(.*?) de ([^!]+)! Anotó ([^.]+)\./g, "GOOOOL$1 de $2! Marcou $3."],
+      [/⚽ ¡GOOOL DE ([^!]+)!/g, "⚽ GOOOL DE $1!"],
+      [/⚽ ¡GOL de ([^!]+)!/g, "⚽ GOL de $1!"],
+      [/¡ROJA DIRECTA! ([^(]+)\(([^)]+)\) desplazó ([\d.]+) dedos([^.]*) sin pelota\./g, "VERMELHO DIRETO! $1($2) deslocou $3 dedos$4 sem bola."],
+      [/Falta y Amarilla a ([^(]+)\(([^)]+)\) — ([\d.]+) dedos([^.]*) sin pelota\./g, "Falta e Amarelo para $1($2) — $3 dedos$4 sem bola."],
+      [/Falta de ([^(]+)\(([^)]+)\) — golpeó a un rival contra la pelota sin tocarla\./g, "Falta de $1($2) — empurrou um rival contra a bola sem tocá-la."],
+      [/empujó al rival contra la pelota \(debe tocarla el ejecutante\)\./g, "empurrou o rival contra a bola (o cobrador deve tocá-la)."],
+      [/desplazó ([\d.]+) dedos/g, "deslocou $1 dedos"],
+      [/ hasta la banda/g, " até a linha lateral"],
+      [/bloqueado \(sacó lateral\)/g, "bloqueado (cobrou lateral)"],
+      [/ÚLTIMA JUGADA \(termina con Gol o Saque de Arco\)/g, "ÚLTIMA JOGADA (termina com Gol ou Tiro de Meta)"],
+      [/Alargue (\S+) cumplido/g, "Prorrogação $1 encerrada"],
+      [/cumplidos —/g, "encerrados —"],
+      [/⏱️ ¡ALARGUE \(([^)]+)\)!/g, "⏱️ PRORROGAÇÃO ($1)!"],
+      [/\(de Penal\)/g, "(de Pênalti)"],
+      [/\(Tras Alargue\)/g, "(Após Prorrogação)"],
+      [/Salió de la cancha y volvió contra la banda de salida:/g, "Saiu do campo e voltou na linha de saída:"],
+      [/✅ Club "([^"]+)" guardado y listo para jugar\./g, "✅ Clube \"$1\" salvo e pronto para jogar."],
+      [/🗑️ Club "([^"]+)" eliminado\./g, "🗑️ Clube \"$1\" excluído."],
+      [/⭐ 11 inicial y posiciones de (.+) guardados como predeterminados/g, "⭐ 11 iniciais e posições de $1 salvos como padrão"],
+      [/✅ 11 inicial y posiciones de (.+) aplicados para este partido/g, "✅ 11 iniciais e posições de $1 aplicados nesta partida"],
+    ],
+    en: [
+      [/👥 11 Inicial y Posiciones — /g, "👥 Starting 11 & Positions — "],
+      [/⭐ Predeterminado/g, "⭐ Default"],
+      [/Cambios realizados: (\d+)\/(\d+) \((\d+) disponibles?\) • Los expulsados no pueden ser sustituidos\./g, "Substitutions used: $1/$2 ($3 remaining) • Sent-off players cannot be replaced."],
+      [/\+ ÚLT\./g, "+ FINAL"],
+      [/\bALARGUE\b/g, "ET"],
+      [/\bTu turno\b/g, "Your turn"],
+      [/\bTurno rival\b/g, "Opponent's turn"],
+      [/\bFinalizado\b/g, "Finished"],
+      [/\bSin replays\b/g, "No replays"],
+      [/Mundial Clásico \((\d+) equipos\)/g, "World Cup ($1 teams)"],
+      [/Copa Continental \((\d+) equipos\)/g, "Continental Cup ($1 teams)"],
+      [/Copa Eliminación Directa \((\d+) equipos\)/g, "Knockout Cup ($1 teams)"],
+      [/Liga Todos contra Todos \((\d+) equipos\)/g, "Round-Robin League ($1 teams)"],
+      [/Ronda \((\d+) equipos\)/g, "Round of $1"],
+      [/\bTu club:/g, "Your club:"],
+      [/\bIA Nv\.(\d+)/g, "AI Lv.$1"],
+      [/\(Principiante\)/g, "(Beginner)"],
+      [/\(Competitivo\)/g, "(Competitive)"],
+      [/\(Profesional\)/g, "(Pro)"],
+      [/\(Maestro\)/g, "(Master)"],
+      [/\bGrupos \(Fecha (\d+)\)/g, "Groups (Matchday $1)"],
+      [/\bLiga \(Fecha (\d+)\)/g, "League (Matchday $1)"],
+      [/\bFase de Grupos • Fecha (\d+)/g, "Group Stage • Matchday $1"],
+      [/\bLiga • Fecha (\d+)/g, "League • Matchday $1"],
+      [/\bJugar vs /g, "Play vs "],
+      [/\bGrupo ([A-H]) • Fecha (\d+)/g, "Group $1 • Matchday $2"],
+      [/\bGrupo ([A-H])\b/g, "Group $1"],
+      [/\bFecha (\d+) de (\d+)/g, "Matchday $1 of $2"],
+      [/\bFecha (\d+)/g, "Matchday $1"],
+      [/\bCampeón:/g, "Champion:"],
+      [/⭐ Solo /g, "⭐ Only "],
+      [/(\d+) partido\(s\) jugado\(s\)/g, "$1 match(es) played"],
+      [/(\d+) fecha\(s\)/g, "$1 match(es)"],
+      [/(\d+) fechas\b/g, "$1 matches"],
+      [/(\d+) fecha\b/g, "$1 match"],
+      [/Sancionados en ([^:]+):/g, "Suspended for $1:"],
+      [/Sancionados esta fecha \(fuera del plantel hasta cumplir pena\):/g, "Suspended this match (unavailable until ban is served):"],
+      [/Sancionados esta fecha \(vuelven al cumplir pena\):/g, "Suspended this match (return after ban):"],
+      [/🔄 Cambios \(([^)]+)\)/g, "🔄 Subs ($1)"],
+      [/⚡ Fuerza (\d+)% • Raso 0% \(Inclinación ([^)]+)\)/g, "⚡ Power $1% • Flat 0% (Slope $2)"],
+      [/⚡ Fuerza (\d+)% • 📐 Elev\. auto (\d+)% \(Inclinación ([^)]+)\)/g, "⚡ Power $1% • 📐 Auto Loft $2% (Slope $3)"],
+      [/a 75% fuerza → ~(\d+)% elev\./g, "at 75% power → ~$1% loft"],
+      [/pared vertical \(0% raso\)/g, "vertical edge (0% flat)"],
+      [/Turno de (.+)/g, "$1's turn"],
+      [/ganó el sorteo\. Elegí /g, "won the coin toss. Choose "],
+      [/ O /g, " OR "],
+      [/para elegir la opción restante \(saque inicial\):/g, "to choose the remaining option (kickoff):"],
+      [/para elegir la opción restante \(lado de la cancha\):/g, "to choose the remaining option (pitch side):"],
+      [/Saque inicial — Acomoda /g, "Kickoff — Arrange "],
+      [/Reanudación — Acomoda /g, "Restart — Arrange "],
+      [/Saque Inicial — Acomoda sacador \(([^)]+)\)/g, "Kickoff — Place Taker ($1)"],
+      [/Saque de Arco — Acomoda /g, "Goal Kick — Arrange "],
+      [/Saque de Arco — Ejecuta /g, "Goal Kick — Taken by "],
+      [/Saque de arco para /g, "Goal kick for "],
+      [/Saque de Banda — Acomoda lanzador \(([^)]+)\)/g, "Throw-In — Place Taker ($1)"],
+      [/Saque de Banda — Ejecuta /g, "Throw-In — Taken by "],
+      [/Saque de banda para /g, "Throw-in for "],
+      [/Córner — Acomoda /g, "Corner — Arrange "],
+      [/Córner — Acomodar lanzador \(([^)]+)\)/g, "Corner — Place Taker ($1)"],
+      [/Córner — ¡Ejecuta ([^!]+)!/g, "Corner — Taken by $1!"],
+      [/Córner provocado por defensa \(atacantes PUEDEN entrar al área\)/g, "Corner conceded by defense (attackers MAY enter the box)"],
+      [/Córner provocado por ataque \(atacantes NO pueden entrar al área\)/g, "Corner via attack (attackers must stay OUTSIDE the box)"],
+      [/Paso 1\/3: ([^.]+)\. Acomodá tu defensa \(a ≥4 dedos de la pelota\) y pulsá Confirmar\./g, "Step 1/3: $1. Arrange your defense (≥4 fingers from ball) and press Confirm."],
+      [/Córner para /g, "Corner for "],
+      [/Tiro Libre en campo rival \(([^)]+)\) — /g, "Free Kick in opponent half ($1) — "],
+      [/Tiro Libre en campo propio \(([^)]+)\) — /g, "Free Kick in own half ($1) — "],
+      [/Tiro Libre — Acomoda /g, "Free Kick — Arrange "],
+      [/Tiro Libre — ¡Dispara ([^!]+)!/g, "Free Kick — $1 shoots!"],
+      [/Tiro Libre — Defensa \(([^)]+)\)/g, "Free Kick — Defense ($1)"],
+      [/Tiro Libre — Ejecuta /g, "Free Kick — Taken by "],
+      [/¡PENAL! — Acomoda pateador \(([^)]+)\)/g, "PENALTY! — Place Taker ($1)"],
+      [/¡PENAL! — Acomoda Golero y Equipo \(([^)]+)\)/g, "PENALTY! — Place Keeper & Team ($1)"],
+      [/¡PENAL! — Acomoda Atacantes \(([^)]+)\)/g, "PENALTY! — Place Attackers ($1)"],
+      [/🎯 ¡EJECUTA EL PENAL — ([^!]+)!/g, "🎯 PENALTY KICK — $1!"],
+      [/🎯 PENALES \(([^)]+)\) — Acomoda Golero \(([^)]+)\)/g, "🎯 SHOOTOUT ($1) — Place Keeper ($2)"],
+      [/🎯 ¡PATEA ([^(]+)\(([^)]+)\)! • Penales /g, "🎯 $1($2) TO SHOOT! • Shootout "],
+      [/Paso 2\/2 \(Penal #(\d+)\): Ubicá a tu golero sobre el arco y Confirmá para el disparo\./g, "Step 2/2 (Kick #$1): Place your goalkeeper on the line and Confirm for the shot."],
+      [/MUERTE SÚBITA \(Penal #(\d+)\)/g, "SUDDEN DEATH (Kick #$1)"],
+      [/Penal (\d+)\/5/g, "Kick $1/5"],
+      [/Penales \(([^)]+)\)/g, "Penalties ($1)"],
+      [/🏆 Guardar Resultado \(([^)]+)\) y Avanzar en el Campeonato/g, "🏆 Save Result ($1) & Advance"],
+      [/⚽ Titulares por Puesto \((\d+)\/11\)/g, "⚽ Starters by Position ($1/11)"],
+      [/Faltan (\d+) puesto\(s\)/g, "$1 spot(s) remaining"],
+      [/🪑 Suplentes \((\d+)\)/g, "🪑 Bench ($1)"],
+      [/(\d+) reales/g, "$1 real"],
+      [/\+ (\d+) ficticios/g, "+ $1 generated"],
+      [/(\d+) activos/g, "$1 active"],
+      [/⬅️ Arco propio/g, "⬅️ Own goal"],
+      [/Ataque ➡️/g, "Attack ➡️"],
+      [/📋 Cambios realizados por ([^(]+)\(([^)]+)\):/g, "📋 Substitutions made by $1($2):"],
+      [/⛔ ([^y]+) ya agotó sus (\d+) cambios\./g, "⛔ $1 has used all $2 substitutions."],
+      [/Plantel: (\d+) real/g, "Squad: $1 real"],
+      [/Tocá o arrastrá jugadores en la cancha para definir exactamente dónde juega cada uno\./g, "Tap or drag players on the pitch to set exactly where each one plays."],
+      [/✅ Cupo completo \((\d+) equipos listos para sortear\)\. Podés cambiar cualquiera haciendo clic\./g, "✅ Roster full ($1 teams ready to draw). Click any club to swap."],
+      [/Elegí (\d+) rival(?:es)? más o pulsá "Completar faltantes" \/ "Todos al azar" \(al iniciar también se completan automáticamente\)\./g, "Pick $1 more opponent(s) or click \"Fill remaining\" / \"Randomize all\"."],
+      [/🏆 ¡(.+) sorteado!/g, "🏆 $1 draw complete!"],
+      [/🏆 Ganó /g, "🏆 Winner: "],
+      [/🏆 ¡GANÓ ([^!]+)!/g, "🏆 $1 WINS!"],
+      [/Ganó /g, "Winner: "],
+      [/¡Pitazo! Saca ([^.]+)\./g, "Whistle! $1 kicks off."],
+      [/¡GOOOOL(.*?) de ([^!]+)! Anotó ([^.]+)\./g, "GOOOAL$1 for $2! Scored by $3."],
+      [/⚽ ¡GOOOL DE ([^!]+)!/g, "⚽ GOAL FOR $1!"],
+      [/⚽ ¡GOL de ([^!]+)!/g, "⚽ GOAL by $1!"],
+      [/¡ROJA DIRECTA! ([^(]+)\(([^)]+)\) desplazó ([\d.]+) dedos([^.]*) sin pelota\./g, "STRAIGHT RED! $1($2) pushed rival $3 fingers$4 without touching ball."],
+      [/Falta y Amarilla a ([^(]+)\(([^)]+)\) — ([\d.]+) dedos([^.]*) sin pelota\./g, "Foul & Yellow to $1($2) — $3 fingers$4 without ball."],
+      [/Falta de ([^(]+)\(([^)]+)\) — golpeó a un rival contra la pelota sin tocarla\./g, "Foul by $1($2) — pushed a rival button into the ball without touching it."],
+      [/empujó al rival contra la pelota \(debe tocarla el ejecutante\)\./g, "pushed rival into the ball (the shooter must touch the ball)."],
+      [/desplazó ([\d.]+) dedos/g, "pushed rival $1 fingers"],
+      [/ hasta la banda/g, " to the touchline"],
+      [/bloqueado \(sacó lateral\)/g, "locked (took throw-in)"],
+      [/ÚLTIMA JUGADA \(termina con Gol o Saque de Arco\)/g, "FINAL PLAY (ends on Goal or Goal Kick)"],
+      [/Alargue (\S+) cumplido/g, "Extra time $1 elapsed"],
+      [/cumplidos —/g, "elapsed —"],
+      [/⏱️ ¡ALARGUE \(([^)]+)\)!/g, "⏱️ EXTRA TIME ($1)!"],
+      [/\(de Penal\)/g, "(Penalty)"],
+      [/\(Tras Alargue\)/g, "(After Extra Time)"],
+      [/Salió de la cancha y volvió contra la banda de salida:/g, "Exited pitch and returned to touchline:"],
+      [/✅ Club "([^"]+)" guardado y listo para jugar\./g, "✅ Club \"$1\" saved and ready to play."],
+      [/🗑️ Club "([^"]+)" eliminado\./g, "🗑️ Club \"$1\" deleted."],
+      [/⭐ 11 inicial y posiciones de (.+) guardados como predeterminados/g, "⭐ Starting 11 & positions for $1 saved as default"],
+      [/✅ 11 inicial y posiciones de (.+) aplicados para este partido/g, "✅ Starting 11 & positions for $1 applied for this match"],
+    ],
+  };
+
   function detectInitialLang() {
     try {
       const saved = localStorage.getItem(LANG_KEY);
@@ -382,26 +914,161 @@
   }
 
   let currentLang = detectInitialLang();
+  let observer = null;
+  let isApplying = false;
 
   function t(key) {
     const pack = DICT[currentLang] || DICT.es;
     return pack[key] !== undefined ? pack[key] : (DICT.es[key] || key);
   }
 
+  function tr(rawStr) {
+    if (typeof rawStr !== "string" || !rawStr) return rawStr;
+    if (currentLang === "es") return rawStr;
+    const trimmed = rawStr.trim();
+    if (!trimmed) return rawStr;
+
+    const lead = rawStr.slice(0, rawStr.indexOf(trimmed));
+    const trail = rawStr.slice(rawStr.indexOf(trimmed) + trimmed.length);
+
+    const exact = EXACT_MAP[trimmed];
+    if (exact && exact[currentLang] !== undefined) {
+      return lead + exact[currentLang] + trail;
+    }
+
+    let out = trimmed;
+    const rules = REGEX_RULES[currentLang];
+    if (rules) {
+      for (let i = 0; i < rules.length; i++) {
+        out = out.replace(rules[i][0], rules[i][1]);
+      }
+    }
+    return lead + out + trail;
+  }
+
+  function shouldSkipElement(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = el.tagName;
+    if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || tag === "CODE") return true;
+    if (el.hasAttribute && el.hasAttribute("data-i18n")) return true;
+    if (el.id === "langSelect") return true;
+    return false;
+  }
+
+  function translateTextNode(node) {
+    if (!node || node.nodeType !== 3) return;
+    const parent = node.parentElement;
+    if (parent && shouldSkipElement(parent)) return;
+    const cur = node.nodeValue;
+    if (!cur || !cur.trim()) return;
+
+    // Si el texto fue modificado por el código JS del juego, actualizar el texto canónico en español
+    if (node._i18nOrig === undefined || (node._i18nOut !== undefined && cur !== node._i18nOut)) {
+      node._i18nOrig = cur;
+    }
+
+    const desired = currentLang === "es" ? node._i18nOrig : tr(node._i18nOrig);
+    node._i18nOut = desired;
+    if (cur !== desired) {
+      node.nodeValue = desired;
+    }
+  }
+
+  function translateElementAttrs(el) {
+    if (!el || el.nodeType !== 1 || shouldSkipElement(el)) return;
+    if (el.hasAttribute("title")) {
+      const cur = el.getAttribute("title");
+      if (el._i18nTitleOrig === undefined || (el._i18nTitleOut !== undefined && cur !== el._i18nTitleOut)) {
+        el._i18nTitleOrig = cur;
+      }
+      const desired = currentLang === "es" ? el._i18nTitleOrig : tr(el._i18nTitleOrig);
+      el._i18nTitleOut = desired;
+      if (cur !== desired) el.setAttribute("title", desired);
+    }
+  }
+
+  function translateSubtree(root) {
+    if (!root) return;
+    isApplying = true;
+    try {
+      if (root.nodeType === 3) {
+        translateTextNode(root);
+        return;
+      }
+      if (root.nodeType === 1) {
+        if (shouldSkipElement(root)) return;
+        translateElementAttrs(root);
+      }
+      const walker = document.createTreeWalker(
+        root,
+        NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+        {
+          acceptNode: (n) => {
+            if (n.nodeType === 1 && shouldSkipElement(n)) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          },
+        }
+      );
+      let n;
+      while ((n = walker.nextNode())) {
+        if (n.nodeType === 3) translateTextNode(n);
+        else if (n.nodeType === 1) translateElementAttrs(n);
+      }
+    } finally {
+      isApplying = false;
+    }
+  }
+
+  function ensureObserver() {
+    if (observer || typeof MutationObserver === "undefined" || !document.body) return;
+    observer = new MutationObserver((mutations) => {
+      if (isApplying || currentLang === "es") return;
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        if (m.type === "characterData") {
+          isApplying = true;
+          try {
+            translateTextNode(m.target);
+          } finally {
+            isApplying = false;
+          }
+        } else if (m.type === "childList" && m.addedNodes && m.addedNodes.length > 0) {
+          for (let j = 0; j < m.addedNodes.length; j++) {
+            translateSubtree(m.addedNodes[j]);
+          }
+        }
+      }
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  }
+
   function applyTranslations() {
     document.documentElement.lang = currentLang;
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      const key = el.getAttribute("data-i18n");
-      if (key) el.textContent = t(key);
-    });
-    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-      const key = el.getAttribute("data-i18n-placeholder");
-      if (key) el.setAttribute("placeholder", t(key));
-    });
-    const sel = document.getElementById("langSelect");
-    if (sel && sel.value !== currentLang) sel.value = currentLang;
-    if (window.BotonSound && typeof window.BotonSound.syncLabels === "function") {
-      window.BotonSound.syncLabels();
+    isApplying = true;
+    try {
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (key) el.textContent = t(key);
+      });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-placeholder");
+        if (key) el.setAttribute("placeholder", t(key));
+      });
+      const sel = document.getElementById("langSelect");
+      if (sel && sel.value !== currentLang) sel.value = currentLang;
+      if (window.BotonSound && typeof window.BotonSound.syncLabels === "function") {
+        window.BotonSound.syncLabels();
+      }
+    } finally {
+      isApplying = false;
+    }
+    if (document.body) {
+      translateSubtree(document.body);
+      ensureObserver();
     }
   }
 
@@ -416,6 +1083,7 @@
 
   window.BotonI18n = {
     t,
+    tr,
     setLang,
     getLang: () => currentLang,
     applyTranslations,

@@ -1265,7 +1265,8 @@ window.BotonGame = window.BotonGame || {};
 
   function saveCurrentQuickFormation() {
     if (!matchState || isInputBlocked(matchState)) return;
-    const name = window.prompt("Nombre para guardar esta formación (ej: Mi defensa córner, Saque ofensivo):", "");
+    const promptTxt = window.BotonI18n ? window.BotonI18n.tr("Nombre para guardar esta formación (ej: Mi defensa córner, Saque ofensivo):") : "Nombre para guardar esta formación (ej: Mi defensa córner, Saque ofensivo):";
+    const name = window.prompt(promptTxt, "");
     if (!name || !name.trim()) return;
     const ok = BG.Rules.saveTeamFormation(matchState, matchState.phaseTeam, name.trim());
     if (ok) {
@@ -1347,7 +1348,8 @@ window.BotonGame = window.BotonGame || {};
 
   function resetAiMemory() {
     if (!BG.AI || !BG.AI.resetMemory) return;
-    if (!window.confirm("¿Reiniciar la memoria táctica aprendida por la IA?")) return;
+    const confirmMem = window.BotonI18n ? window.BotonI18n.tr("¿Reiniciar la memoria táctica aprendida por la IA?") : "¿Reiniciar la memoria táctica aprendida por la IA?";
+    if (!window.confirm(confirmMem)) return;
     BG.AI.resetMemory();
     renderAiMemoryBanner();
     if (typeof window.showToast === "function") window.showToast("Memoria táctica de la IA reiniciada", "info");
@@ -1781,7 +1783,8 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function resetChampionship() {
-    if (activeChamp && !window.confirm("¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?")) return;
+    const confirmNewChamp = window.BotonI18n ? window.BotonI18n.tr("¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?") : "¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?";
+    if (activeChamp && !window.confirm(confirmNewChamp)) return;
     activeChamp = null;
     if (BG.Championship) BG.Championship.save(null);
     renderChampionshipHub();
