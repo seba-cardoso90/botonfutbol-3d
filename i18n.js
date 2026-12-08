@@ -439,6 +439,7 @@
     "4.3.3 Saque arco defensivo": { pt: "4.3.3 Tiro de meta defensivo", en: "4.3.3 Defensive Goal Kick" },
 
     // Controles de la arena y botones
+    "🔘 Vista: Uniforme": { pt: "🔘 Visual: Uniforme", en: "🔘 View: Uniform" },
     "🔘 Vista: Botón Real": { pt: "🔘 Visual: Botão Real", en: "🔘 View: Real Button" },
     "🧑 Vista: Retratos": { pt: "🧑 Visual: Retratos", en: "🧑 View: Portraits" },
     "🏹 Flecha: ON": { pt: "🏹 Seta: ON", en: "🏹 Arrow: ON" },
@@ -452,6 +453,11 @@
     "Cerrar": { pt: "Fechar", en: "Close" },
     "Mostrar / ocultar opciones": { pt: "Mostrar / ocultar opções", en: "Show / hide options" },
     "Pantalla Completa": { pt: "Tela Cheia", en: "Fullscreen" },
+    "⛶ Pantalla Completa": { pt: "⛶ Tela Cheia", en: "⛶ Fullscreen" },
+    "🗗 Salir Completa": { pt: "🗗 Sair Tela Cheia", en: "🗗 Exit Fullscreen" },
+    "⚽ Saltar a la Mesa": { pt: "⚽ Ir para a Mesa", en: "⚽ Kick Off" },
+    "⏳ Cargando planteles...": { pt: "⏳ Carregando elencos...", en: "⏳ Loading squads..." },
+    "⏳ Preparando mesa...": { pt: "⏳ Preparando mesa...", en: "⏳ Setting up table..." },
     "▶ Reanudar": { pt: "▶ Retomar", en: "▶ Resume" },
     "⏸ Pausar": { pt: "⏸ Pausar", en: "⏸ Pause" },
 
@@ -946,19 +952,19 @@
     return lead + out + trail;
   }
 
-  function shouldSkipElement(el) {
+  function shouldSkipElement(el, skipDataI18n) {
     if (!el || el.nodeType !== 1) return false;
     const tag = el.tagName;
     if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || tag === "CODE") return true;
-    if (el.hasAttribute && el.hasAttribute("data-i18n")) return true;
+    if (skipDataI18n && el.hasAttribute && el.hasAttribute("data-i18n")) return true;
     if (el.id === "langSelect") return true;
     return false;
   }
 
-  function translateTextNode(node) {
+  function translateTextNode(node, skipDataI18n) {
     if (!node || node.nodeType !== 3) return;
     const parent = node.parentElement;
-    if (parent && shouldSkipElement(parent)) return;
+    if (parent && shouldSkipElement(parent, skipDataI18n)) return;
     const cur = node.nodeValue;
     if (!cur || !cur.trim()) return;
 
@@ -974,8 +980,8 @@
     }
   }
 
-  function translateElementAttrs(el) {
-    if (!el || el.nodeType !== 1 || shouldSkipElement(el)) return;
+  function translateElementAttrs(el, skipDataI18n) {
+    if (!el || el.nodeType !== 1 || shouldSkipElement(el, skipDataI18n)) return;
     if (el.hasAttribute("title")) {
       const cur = el.getAttribute("title");
       if (el._i18nTitleOrig === undefined || (el._i18nTitleOut !== undefined && cur !== el._i18nTitleOut)) {
@@ -987,32 +993,32 @@
     }
   }
 
-  function translateSubtree(root) {
+  function translateSubtree(root, skipDataI18n) {
     if (!root) return;
     isApplying = true;
     try {
       if (root.nodeType === 3) {
-        translateTextNode(root);
+        translateTextNode(root, skipDataI18n);
         return;
       }
       if (root.nodeType === 1) {
-        if (shouldSkipElement(root)) return;
-        translateElementAttrs(root);
+        if (shouldSkipElement(root, skipDataI18n)) return;
+        translateElementAttrs(root, skipDataI18n);
       }
       const walker = document.createTreeWalker(
         root,
         NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
         {
           acceptNode: (n) => {
-            if (n.nodeType === 1 && shouldSkipElement(n)) return NodeFilter.FILTER_REJECT;
+            if (n.nodeType === 1 && shouldSkipElement(n, skipDataI18n)) return NodeFilter.FILTER_REJECT;
             return NodeFilter.FILTER_ACCEPT;
           },
         }
       );
       let n;
       while ((n = walker.nextNode())) {
-        if (n.nodeType === 3) translateTextNode(n);
-        else if (n.nodeType === 1) translateElementAttrs(n);
+        if (n.nodeType === 3) translateTextNode(n, skipDataI18n);
+        else if (n.nodeType === 1) translateElementAttrs(n, skipDataI18n);
       }
     } finally {
       isApplying = false;
@@ -1028,13 +1034,14 @@
         if (m.type === "characterData") {
           isApplying = true;
           try {
-            translateTextNode(m.target);
+            // En mutaciones dinámicas hechas por el juego, traducir incluso si el elemento tenía data-i18n
+            translateTextNode(m.target, false);
           } finally {
             isApplying = false;
           }
         } else if (m.type === "childList" && m.addedNodes && m.addedNodes.length > 0) {
           for (let j = 0; j < m.addedNodes.length; j++) {
-            translateSubtree(m.addedNodes[j]);
+            translateSubtree(m.addedNodes[j], false);
           }
         }
       }
@@ -1067,7 +1074,7 @@
       isApplying = false;
     }
     if (document.body) {
-      translateSubtree(document.body);
+      translateSubtree(document.body, true);
       ensureObserver();
     }
   }

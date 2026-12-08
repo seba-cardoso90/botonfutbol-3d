@@ -102,11 +102,16 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function createMatchState(config) {
+    const [gkPal0, gkPal1] = BG.Attributes && BG.Attributes.getContrastingGkPalettes && config.teams.length >= 2
+      ? BG.Attributes.getContrastingGkPalettes(config.teams[0].palette, config.teams[1].palette)
+      : [null, null];
+
     const teams = config.teams.map((t, idx) => ({
       idx,
       name: t.name,
       badge: t.badge || "",
       palette: t.palette,
+      gkPalette: (idx === 0 ? gkPal0 : gkPal1) || (t.palette && t.palette.gkPalette) || null,
       formation: t.formation || "4-4-2",
       score: 0,
       yellows: 0,
@@ -143,7 +148,7 @@ window.BotonGame = window.BotonGame || {};
       championshipCtx: config.championshipCtx || null,
       showAimArrow: config.showAimArrow !== false,
       aimArrowLocked: mode === "2p" || mode === "online",
-      buttonSkin: config.buttonSkin || "physical", // 'physical' (botón real) | 'portrait' (retrato jugador)
+      buttonSkin: config.buttonSkin || "uniform", // 'uniform' (tapa uniforme del equipo) | 'portrait' (retrato jugador)
       cameraMode: config.cameraMode || "3d_table", // '3d_table' | '3d_aim' | '2d'
       teams,
       buttons,

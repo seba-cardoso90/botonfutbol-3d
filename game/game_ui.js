@@ -244,7 +244,7 @@ window.BotonGame = window.BotonGame || {};
       onlineRoom: opts.onlineRoom || null,
       championshipCtx: opts.championshipCtx || null,
       showAimArrow,
-      buttonSkin: "physical",
+      buttonSkin: "uniform",
       cameraMode: defaultCam,
       teams: [
         { name: team1Name, badge: getBadgeUrl(team1Name), palette: pal1, squad11: roster1.starters, bench: roster1.bench, suspended: opts.suspendedTeam1 || [], formation: form1 },
@@ -792,7 +792,7 @@ window.BotonGame = window.BotonGame || {};
     // Botón de aspecto de botones (Botón físico real vs Retrato)
     const skinBtn = el("btnGameToggleSkin");
     if (skinBtn) {
-      skinBtn.textContent = st.buttonSkin === "physical" ? "🔘 Vista: Botón Real" : "🧑 Vista: Retratos";
+      skinBtn.textContent = st.buttonSkin === "portrait" ? "🧑 Vista: Retratos" : "🔘 Vista: Uniforme";
     }
 
     // Botón de flecha de puntería
@@ -1251,7 +1251,7 @@ window.BotonGame = window.BotonGame || {};
 
   function toggleButtonSkin() {
     if (!matchState) return;
-    matchState.buttonSkin = matchState.buttonSkin === "physical" ? "portrait" : "physical";
+    matchState.buttonSkin = matchState.buttonSkin === "portrait" ? "uniform" : "portrait";
     syncHud();
   }
 

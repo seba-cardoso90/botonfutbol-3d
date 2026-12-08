@@ -423,7 +423,10 @@ window.BotonGame = window.BotonGame || {};
     ctx.restore();
   }
 
-  function getGkColors(pal) {
+  function getGkColors(team) {
+    if (team && team.gkPalette) return team.gkPalette;
+    if (team && team.palette && team.palette.gkPalette) return team.palette.gkPalette;
+    const pal = team && team.palette;
     const grp = pal && pal.group;
     const useCyan = grp === "yellow" || grp === "orange";
     return useCyan
@@ -439,14 +442,17 @@ window.BotonGame = window.BotonGame || {};
     const r = btn.r * s;
     const team = st.teams[btn.team];
     const pal = team.palette;
-    const gkCol = btn.isGK ? getGkColors(pal) : null;
+    const gkCol = btn.isGK ? getGkColors(team) : null;
     const isSelected = st.selectedButtonId === btn.id;
     const isHovered = interaction && interaction.hoverButtonId === btn.id;
     const isLocked = !st.forcedShooterId && st.throwInLockedBtnId[btn.team] === btn.id && st.currentTurn === btn.team && st.phase === "PLAYING";
     const isMovableSetup = canDragInCurrentPhase(st, btn);
 
-    // Extrusión 2.5D proporcional a la ALTURA física del botón (permite distinguir botones bajos vs altos/abombados)
-    const heightPx = Math.max(1.5, (btn.phys.heightZ * 0.95) * s);
+    // Extrusión 2.5D proporcional a la ALTURA física del botón y ángulo del bisel (elevacion_tiro 1..20)
+    const heightPx = Math.max(1.8, (btn.phys.heightZ * 1.05) * s);
+    const elevScore = Number(btn.attrs && btn.attrs.elevacion_tiro) || 1;
+    const slope01 = Math.max(0, Math.min(1, (elevScore - 1) / 19));
+    const capR = r * (0.93 - slope01 * 0.20);
     const cx = baseX;
     const cy = baseY - heightPx;
 
@@ -458,7 +464,7 @@ window.BotonGame = window.BotonGame || {};
     ctx.ellipse(baseX + heightPx * 0.55, baseY + heightPx * 0.45, r * 1.03, r * 0.98, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 1b. Aro permanente en la base del botón (doble aro distintivo para el golero: halo GK brillante + color de club)
+    // 1b. Aro permanente en la base del botón (doble aro distintivo para el golero: halo GK + color del club)
     if (btn.isGK) {
       ctx.strokeStyle = pal.accent || pal.primary;
       ctx.lineWidth = Math.max(2.0, 0.42 * s);
@@ -479,12 +485,27 @@ window.BotonGame = window.BotonGame || {};
       ctx.stroke();
     }
 
-    // 2. Canto lateral 2.5D (dorado/cian metálico para el golero, color del club para jugadores de campo)
+    // 2. Canto lateral y falda biselada 2.5D (muestra el ángulo del borde que eleva la pelota)
     ctx.fillStyle = btn.isGK ? gkCol.dark : (pal.dark || pal.primary);
     ctx.beginPath();
     ctx.arc(baseX, baseY, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(baseX - r, cy, r * 2, heightPx);
+
+    // Falda cónica inclinada entre la base (r) y la tapa superior (capR)
+    const bevelGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    bevelGrad.addColorStop(0, btn.isGK ? gkCol.bright : pal.accent);
+    bevelGrad.addColorStop(0.55, btn.isGK ? gkCol.main : pal.primary);
+    bevelGrad.addColorStop(1, btn.isGK ? gkCol.dark : (pal.dark || "#0f172a"));
+    ctx.fillStyle = bevelGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy + heightPx * 0.35, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.55)";
+    ctx.lineWidth = Math.max(1.0, 0.16 * s);
+    ctx.beginPath();
+    ctx.arc(cx, cy + heightPx * 0.35, r, 0, Math.PI * 2);
+    ctx.stroke();
 
     // 3. Anillo de selección / hover / movible
     if (isSelected) {
@@ -501,92 +522,75 @@ window.BotonGame = window.BotonGame || {};
       ctx.stroke();
     }
 
-    // 4. Tapa superior del botón (soporta textura física real con aro de equipo, color uniforme de club o retrato)
-    const realBtnImg = btn.buttonTexture ? getCachedImage(btn.buttonTexture) : null;
+    // 4. Tapa superior uniforme del equipo (o retrato si el usuario activa Vista: Retratos)
     const photoImg = btn.foto ? getCachedImage(btn.foto) : null;
     const badgeImg = team.badge ? getCachedImage(team.badge) : null;
-    const usePhysical = (st.buttonSkin || "physical") === "physical";
+    const isPortraitMode = st.buttonSkin === "portrait";
 
-    if (usePhysical && realBtnImg) {
-      // Base del color del club (o aro ancho dorado/cian para golero) + foto real del botón físico en el centro
-      ctx.fillStyle = btn.isGK ? gkCol.main : pal.primary;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-
-      const photoR = r * (btn.isGK ? 0.74 : 0.85);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, photoR, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(realBtnImg, cx - photoR, cy - photoR, photoR * 2, photoR * 2);
-      ctx.restore();
-      ctx.strokeStyle = btn.isGK ? "#0f172a" : pal.secondary;
-      ctx.lineWidth = Math.max(1.2, (btn.isGK ? 0.28 : 0.22) * s);
-      ctx.beginPath();
-      ctx.arc(cx, cy, photoR, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (!usePhysical && photoImg) {
-      const bodyGrad = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.32, r * 0.1, cx, cy, r);
+    if (isPortraitMode && photoImg) {
+      const bodyGrad = ctx.createRadialGradient(cx - capR * 0.32, cy - capR * 0.32, capR * 0.1, cx, cy, capR);
       bodyGrad.addColorStop(0, btn.isGK ? gkCol.bright : pal.accent);
       bodyGrad.addColorStop(0.65, btn.isGK ? gkCol.main : pal.primary);
       bodyGrad.addColorStop(1, btn.isGK ? gkCol.dark : (pal.dark || "#0f172a"));
       ctx.fillStyle = bodyGrad;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, capR, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = btn.isGK ? "#0f172a" : pal.secondary;
-      ctx.lineWidth = Math.max(1.4, (btn.isGK ? 0.34 : 0.25) * s);
+      ctx.lineWidth = Math.max(1.3, (btn.isGK ? 0.30 : 0.22) * s);
       ctx.stroke();
 
-      const innerR = r * (btn.isGK ? 0.72 : 0.78);
+      const innerR = capR * (btn.isGK ? 0.76 : 0.82);
       ctx.save();
       ctx.beginPath(); ctx.arc(cx, cy, innerR, 0, Math.PI * 2); ctx.clip();
       ctx.drawImage(photoImg, cx - innerR, cy - innerR, innerR * 2, innerR * 2);
       ctx.restore();
 
-      const numY = cy + r * 0.62;
-      const numFont = Math.max(8, Math.round(r * 0.56));
+      const numY = cy + capR * 0.62;
+      const numFont = Math.max(8, Math.round(capR * 0.58));
       ctx.font = `800 ${numFont}px Outfit, Inter, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const pillW = Math.max(12, numFont * 1.45);
       const pillH = Math.max(10, numFont * 1.15);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
       ctx.beginPath(); ctx.roundRect(cx - pillW / 2, numY - pillH / 2, pillW, pillH, 4); ctx.fill();
       ctx.fillStyle = btn.isGK ? gkCol.bright : "#f8fafc";
       ctx.fillText(btn.number || "?", cx, numY + 0.5);
     } else {
-      // Botón con color uniforme del equipo (y cuerpo distintivo dorado/cian para el golero)
-      const bodyGrad = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.32, r * 0.1, cx, cy, r);
+      // Tapa superior 100% UNIFORME para los 10 jugadores de campo del mismo equipo (y uniforme distintiva para el golero)
+      const bodyGrad = ctx.createRadialGradient(cx - capR * 0.34, cy - capR * 0.34, capR * 0.08, cx, cy, capR);
       bodyGrad.addColorStop(0, btn.isGK ? gkCol.bright : pal.accent);
       bodyGrad.addColorStop(0.62, btn.isGK ? gkCol.main : pal.primary);
       bodyGrad.addColorStop(1, btn.isGK ? gkCol.dark : (pal.dark || "#0f172a"));
       ctx.fillStyle = bodyGrad;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, capR, 0, Math.PI * 2); ctx.fill();
 
-      ctx.strokeStyle = btn.isGK ? "#0f172a" : pal.secondary;
-      ctx.lineWidth = Math.max(1.6, (btn.isGK ? 0.38 : 0.24) * s);
+      // Arista luminosa del bisel donde termina la rampa inclinada y empieza la tapa plana
+      ctx.strokeStyle = btn.isGK ? "#0f172a" : (pal.secondary || "rgba(255,255,255,0.85)");
+      ctx.lineWidth = Math.max(1.4, (btn.isGK ? 0.34 : 0.24) * s);
       ctx.stroke();
 
-      const innerR = r * 0.62;
       if (badgeImg) {
+        const bR = capR * 0.44;
+        const bY = cy - capR * 0.20;
         ctx.save();
-        ctx.beginPath(); ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(cx, bY, bR, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.fill(); ctx.clip();
-        const pad = innerR * 0.16;
-        ctx.drawImage(badgeImg, cx - innerR + pad, cy - innerR + pad, (innerR - pad) * 2, (innerR - pad) * 2);
+        const pad = bR * 0.14;
+        ctx.drawImage(badgeImg, cx - bR + pad, bY - bR + pad, (bR - pad) * 2, (bR - pad) * 2);
         ctx.restore();
       }
 
-      const numFont = Math.max(8, Math.round(r * 0.62));
-      ctx.font = `800 ${numFont}px Outfit, Inter, sans-serif`;
+      const numFont = Math.max(8, Math.round(capR * 0.64));
+      ctx.font = `900 ${numFont}px Outfit, Inter, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const pillW = Math.max(12, numFont * 1.45);
+      const pillW = Math.max(13, numFont * 1.5);
       const pillH = Math.max(10, numFont * 1.15);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
-      ctx.beginPath(); ctx.roundRect(cx - pillW / 2, cy - pillH / 2 + r * 0.32, pillW, pillH, 4); ctx.fill();
+      const pillY = cy + capR * 0.44;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath(); ctx.roundRect(cx - pillW / 2, pillY - pillH / 2, pillW, pillH, 4); ctx.fill();
       ctx.fillStyle = btn.isGK ? gkCol.bright : "#f8fafc";
-      ctx.fillText(btn.number || "?", cx, cy + r * 0.32 + 0.5);
+      ctx.fillText(btn.number || "?", cx, pillY + 0.5);
     }
 
     // Distintivo inequívoco de GOLERO (borde segmentado de alto contraste + pastilla "GK" siempre legible en pantalla chica)
@@ -595,25 +599,25 @@ window.BotonGame = window.BotonGame || {};
       ctx.strokeStyle = gkCol.bright;
       ctx.lineWidth = Math.max(1.8, 0.34 * s);
       ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.94, 0, Math.PI * 2);
+      ctx.arc(cx, cy, capR * 0.96, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.setLineDash([Math.max(3, r * 0.34), Math.max(2.5, r * 0.26)]);
+      ctx.setLineDash([Math.max(3, capR * 0.34), Math.max(2.5, capR * 0.26)]);
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = Math.max(1.5, 0.26 * s);
       ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.94, 0, Math.PI * 2);
+      ctx.arc(cx, cy, capR * 0.96, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
 
       // Pastilla "GK" en el borde superior del botón
-      const gkFont = Math.max(7, Math.round(r * 0.50));
+      const gkFont = Math.max(7, Math.round(capR * 0.50));
       ctx.font = `900 ${gkFont}px Outfit, Inter, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const gkW = Math.max(16, gkFont * 2.15);
       const gkH = Math.max(9.5, gkFont * 1.18);
-      const gkY = cy - r * 0.72;
+      const gkY = cy - capR * 0.74;
       ctx.fillStyle = "#0f172a";
       ctx.strokeStyle = gkCol.bright;
       ctx.lineWidth = Math.max(1.2, 0.18 * s);
@@ -626,12 +630,12 @@ window.BotonGame = window.BotonGame || {};
       ctx.restore();
     }
 
-    // Reflejo de resina
-    const gloss = ctx.createLinearGradient(cx, cy - r, cx, cy + r * 0.3);
+    // Reflejo de resina sobre la tapa plana
+    const gloss = ctx.createLinearGradient(cx, cy - capR, cx, cy + capR * 0.35);
     gloss.addColorStop(0, "rgba(255,255,255,0.28)");
     gloss.addColorStop(0.55, "rgba(255,255,255,0.0)");
     ctx.fillStyle = gloss;
-    ctx.beginPath(); ctx.arc(cx, cy, r * 0.94, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, capR * 0.96, 0, Math.PI * 2); ctx.fill();
 
     // Tarjeta amarilla
     if (btn.yellowCards > 0) {

@@ -798,17 +798,39 @@ window.BotonGame = window.BotonGame || {};
     { name: "Fucsia",   group: "pink",   primary: "#db2777", secondary: "#fdf2f8", accent: "#f472b6", dark: "#831843" },
   ];
 
-  // Grupos visualmente parecidos que no deben enfrentarse entre sí
+  // Paletas de alto contraste para goleros (regla de 4 colores distintos: 10 propios, GK propio, 10 rivales, GK rival)
+  const GK_PALETTES = [
+    { name: "Dorado",  group: "yellow", main: "#eab308", bright: "#fde047", dark: "#a16207", hex: 0xeab308, brightHex: 0xfde047 },
+    { name: "Cian",    group: "cyan",   main: "#06b6d4", bright: "#22d3ee", dark: "#0e7490", hex: 0x06b6d4, brightHex: 0x22d3ee },
+    { name: "Magenta", group: "pink",   main: "#ec4899", bright: "#f472b6", dark: "#9d174d", hex: 0xec4899, brightHex: 0xf472b6 },
+    { name: "Violeta", group: "purple", main: "#a855f7", bright: "#c084fc", dark: "#6b21a8", hex: 0xa855f7, brightHex: 0xc084fc },
+    { name: "Blanco",  group: "white",  main: "#e2e8f0", bright: "#ffffff", dark: "#64748b", hex: 0xe2e8f0, brightHex: 0xffffff },
+    { name: "Naranja", group: "orange", main: "#f97316", bright: "#fb923c", dark: "#9a3412", hex: 0xf97316, brightHex: 0xfb923c },
+    { name: "Negro",   group: "dark",   main: "#334155", bright: "#cbd5e1", dark: "#0f172a", hex: 0x334155, brightHex: 0xcbd5e1 },
+    { name: "Rojo",    group: "red",    main: "#ef4444", bright: "#f87171", dark: "#991b1b", hex: 0xef4444, brightHex: 0xf87171 },
+    { name: "Azul",    group: "blue",   main: "#2563eb", bright: "#60a5fa", dark: "#1e3a8a", hex: 0x2563eb, brightHex: 0x60a5fa },
+  ];
+
+  // Grupos visualmente parecidos que no deben enfrentarse entre sí (ni entre los 4 conjuntos del partido)
   const CLASH_GROUPS = {
     red: ["red", "orange", "pink"],
     orange: ["orange", "red", "yellow"],
     pink: ["pink", "red", "purple"],
-    purple: ["purple", "pink", "blue", "dark"],
-    blue: ["blue", "purple", "dark"],
-    dark: ["dark", "blue", "purple"],
-    yellow: ["yellow", "white", "orange"],
-    white: ["white", "yellow"],
+    purple: ["purple", "pink", "blue"],
+    blue: ["blue", "cyan", "purple"],
+    cyan: ["cyan", "blue"],
+    dark: ["dark"],
+    yellow: ["yellow", "orange"],
+    white: ["white"],
   };
+
+  function groupsClash(g1, g2) {
+    if (!g1 || !g2) return false;
+    if (g1 === g2) return true;
+    const c1 = CLASH_GROUPS[g1] || [g1];
+    const c2 = CLASH_GROUPS[g2] || [g2];
+    return c1.includes(g2) || c2.includes(g1);
+  }
 
   function getTeamPalette(teamName, fallbackIndex) {
     const h = hashStr(teamName || "club");
@@ -816,15 +838,31 @@ window.BotonGame = window.BotonGame || {};
     return { ...pal };
   }
 
+  function getContrastingGkPalettes(pal1, pal2) {
+    const g1 = pal1 && pal1.group;
+    const g2 = pal2 && pal2.group;
+    const gk1 =
+      GK_PALETTES.find((p) => !groupsClash(p.group, g1) && !groupsClash(p.group, g2)) ||
+      GK_PALETTES.find((p) => p.group !== g1 && p.group !== g2) ||
+      GK_PALETTES[0];
+    const gk2 =
+      GK_PALETTES.find((p) => !groupsClash(p.group, g1) && !groupsClash(p.group, g2) && !groupsClash(p.group, gk1.group)) ||
+      GK_PALETTES.find((p) => p.group !== g1 && p.group !== g2 && p.group !== gk1.group) ||
+      GK_PALETTES[1];
+    return [{ ...gk1 }, { ...gk2 }];
+  }
+
   function getContrastingTeamPalettes(team1Name, team2Name) {
     const pal1 = getTeamPalette(team1Name, 0);
-    const forbidden = new Set(CLASH_GROUPS[pal1.group] || [pal1.group]);
     let pal2 = getTeamPalette(team2Name, 3);
-    if (forbidden.has(pal2.group)) {
+    if (groupsClash(pal1.group, pal2.group)) {
       const h2 = hashStr(team2Name || "rival");
-      const candidates = TEAM_PALETTES.filter((p) => !forbidden.has(p.group));
+      const candidates = TEAM_PALETTES.filter((p) => !groupsClash(pal1.group, p.group));
       pal2 = { ...(candidates[h2 % candidates.length] || TEAM_PALETTES[1]) };
     }
+    const [gk1, gk2] = getContrastingGkPalettes(pal1, pal2);
+    pal1.gkPalette = gk1;
+    pal2.gkPalette = gk2;
     return [pal1, pal2];
   }
 
@@ -841,6 +879,7 @@ window.BotonGame = window.BotonGame || {};
     FORMATIONS,
     getTeamPalette,
     getContrastingTeamPalettes,
+    getContrastingGkPalettes,
     normalizePos,
   };
 })(window.BotonGame);
