@@ -1421,6 +1421,27 @@ window.BotonGame = window.BotonGame || {};
         activeChamp = BG.Championship.loadSaved();
       }
       renderChampionshipHub();
+    } else if (view === "online") {
+      checkOnlineServerStatus();
+    }
+  }
+
+  async function checkOnlineServerStatus() {
+    const badge = el("gameOnlineServerStatus");
+    if (!BG.Online || typeof BG.Online.pingServer !== "function") return;
+    if (badge) {
+      badge.textContent = "⏳ Conectando con servidor online...";
+      badge.style.color = "#fbbf24";
+    }
+    const ok = await BG.Online.pingServer();
+    if (badge) {
+      if (ok) {
+        badge.textContent = "🟢 Servidor online listo para jugar 1 vs 1";
+        badge.style.color = "#34d399";
+      } else {
+        badge.textContent = "🟡 Servidor despertando (reintentá en unos segundos al crear/unirte)";
+        badge.style.color = "#fbbf24";
+      }
     }
   }
 
@@ -1542,6 +1563,16 @@ window.BotonGame = window.BotonGame || {};
     if (code && navigator.clipboard) {
       navigator.clipboard.writeText(code).catch(() => {});
       if (typeof window.showToast === "function") window.showToast(`Código ${code} copiado al portapapeles`, "success");
+    }
+  }
+
+  function copyOnlineInviteLink() {
+    const code = (el("gameOnlineCodeDisplay")?.textContent || "").trim();
+    if (!code || code === "------") return;
+    const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(code)}`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).catch(() => {});
+      if (typeof window.showToast === "function") window.showToast(`Enlace de invitación copiado (${code})`, "success");
     }
   }
 
@@ -2863,6 +2894,7 @@ window.BotonGame = window.BotonGame || {};
     createOnlineRoom,
     joinOnlineRoom,
     copyOnlineCode,
+    copyOnlineInviteLink,
     cancelOnlineRoom,
     createChampionship,
     resetChampionship,

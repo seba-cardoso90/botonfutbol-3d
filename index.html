@@ -23,7 +23,7 @@
       <div class="header-brand">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.11</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.12</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -58,6 +58,7 @@
 
           <div class="game-mode-tabs">
             <button type="button" id="btnGameSub_quick" class="btn btn-primary btn-sm" data-i18n="tab_quick" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Partido Rápido</button>
+            <button type="button" id="btnGameSub_online" class="btn btn-outline btn-sm" data-i18n="tab_online" onclick="BotonGame.UI.switchSetupView('online')">🌐 Multijugador Online</button>
             <button type="button" id="btnGameSub_champ" class="btn btn-outline btn-sm" data-i18n="tab_champ" onclick="BotonGame.UI.switchSetupView('champ')">🏆 Campeonatos (1 Jugador)</button>
             <button type="button" class="btn btn-outline btn-sm" data-i18n="tab_editor" onclick="StandaloneApp.openClubEditor()">🛠️ Crear / Editar Mi Club</button>
           </div>
@@ -143,6 +144,95 @@
               <button type="button" id="btnStartGameMatch" class="btn btn-primary" data-i18n="btn_start_match" style="padding:0.75rem 2.2rem;font-size:1rem;font-weight:800;" onclick="BotonGame.UI.startNewMatch()">
                 ⚽ Saltar a la Mesa
               </button>
+            </div>
+          </div>
+
+          <!-- SUB-VISTA B: MULTIJUGADOR ONLINE (SALAS CON CÓDIGO 1v1) -->
+          <div id="gameSubView_online" class="hidden" style="margin-top:0.75rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;padding:0.45rem 0.75rem;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.22);">
+              <span id="gameOnlineServerStatus" style="font-size:0.8rem;font-weight:700;color:#fbbf24;">⏳ Conectando con servidor online...</span>
+              <span data-i18n="online_beta_tag" style="font-size:0.74rem;color:#94a3b8;">1 vs 1 por código en tiempo real</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:1rem;">
+              <div class="card" style="padding:1rem;border:1px solid rgba(56,189,248,0.3);background:rgba(15,23,42,0.5);">
+                <h3 data-i18n="online_create_title" style="margin:0 0 0.45rem 0;font-size:1rem;color:#38bdf8;">🏠 Crear Sala Online</h3>
+                <p data-i18n="online_create_desc" style="font-size:0.8rem;color:var(--text-muted);margin:0 0 0.75rem 0;">Generá un código de 6 letras y pasáselo a tu rival por WhatsApp para jugar 1 vs 1 a distancia.</p>
+                <div class="form-group">
+                  <label for="gameOnlineHostTeam" data-i18n="lbl_your_team">Tu Equipo</label>
+                  <select id="gameOnlineHostTeam" class="form-control select-team"></select>
+                </div>
+                <div class="form-group" style="margin-top:0.5rem;">
+                  <label for="gameOnlineHostForm" data-i18n="lbl_form">Formación inicial</label>
+                  <select id="gameOnlineHostForm" class="form-control">
+                    <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
+                    <option value="4-4-2">4-4-2</option>
+                    <option value="4-3-3">4-3-3</option>
+                    <option value="3-5-2">3-5-2</option>
+                    <option value="5-3-2">5-3-2</option>
+                  </select>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;margin-top:0.45rem;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('onlineHost')">👥 Elegir 11 inicial</button>
+                    <span id="gameLineupBadge_onlineHost" class="game-lineup-pill">Automático</span>
+                  </div>
+                </div>
+                <div class="form-group" style="margin-top:0.5rem;">
+                  <label for="gameOnlineDuration" data-i18n="lbl_duration">Tiempo de Juego</label>
+                  <select id="gameOnlineDuration" class="form-control">
+                    <option value="5" data-i18n="opt_dur_5">⏱️ 5 minutos</option>
+                    <option value="10" data-i18n="opt_dur_10">⏱️ 10 minutos</option>
+                    <option value="15" selected data-i18n="opt_dur_15">⏱️ 15 minutos (Oficial)</option>
+                  </select>
+                </div>
+                <label style="display:flex;align-items:center;gap:0.5rem;margin:0.65rem 0;font-size:0.82rem;color:#e2e8f0;cursor:pointer;">
+                  <input type="checkbox" id="gameOnlineArrow" checked style="width:16px;height:16px;accent-color:#38bdf8;">
+                  <span data-i18n="online_arrow_lbl">🏹 Habilitar flecha guía (fija para ambos jugadores)</span>
+                </label>
+                <button type="button" id="btnOnlineCreateRoom" class="btn btn-primary" style="width:100%;font-weight:700;" onclick="BotonGame.UI.createOnlineRoom()">
+                  🌐 Crear Sala y Generar Código
+                </button>
+              </div>
+
+              <div class="card" style="padding:1rem;border:1px solid rgba(16,185,129,0.3);background:rgba(15,23,42,0.5);">
+                <h3 data-i18n="online_join_title" style="margin:0 0 0.45rem 0;font-size:1rem;color:#34d399;">🚀 Unirse a una Sala</h3>
+                <p data-i18n="online_join_desc" style="font-size:0.8rem;color:var(--text-muted);margin:0 0 0.75rem 0;">Ingresá el código que te compartió el anfitrión, elegí tu club y saltá a la mesa.</p>
+                <div class="form-group">
+                  <label for="gameOnlineJoinCode" data-i18n="online_code_lbl">Código de Sala (6 caracteres)</label>
+                  <input type="text" id="gameOnlineJoinCode" class="form-control" maxlength="8" placeholder="Ej: B4K9M2" style="text-transform:uppercase;font-family:monospace;font-size:1.1rem;font-weight:800;letter-spacing:0.15em;text-align:center;">
+                </div>
+                <div class="form-group" style="margin-top:0.5rem;">
+                  <label for="gameOnlineGuestTeam" data-i18n="lbl_your_team">Tu Equipo</label>
+                  <select id="gameOnlineGuestTeam" class="form-control select-team"></select>
+                </div>
+                <div class="form-group" style="margin-top:0.5rem;">
+                  <label for="gameOnlineGuestForm" data-i18n="lbl_form">Formación inicial</label>
+                  <select id="gameOnlineGuestForm" class="form-control">
+                    <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
+                    <option value="4-4-2">4-4-2</option>
+                    <option value="4-3-3">4-3-3</option>
+                    <option value="3-5-2">3-5-2</option>
+                    <option value="5-3-2">5-3-2</option>
+                  </select>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;margin-top:0.45rem;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('onlineGuest')">👥 Elegir 11 inicial</button>
+                    <span id="gameLineupBadge_onlineGuest" class="game-lineup-pill">Automático</span>
+                  </div>
+                </div>
+                <button type="button" id="btnOnlineJoinRoom" class="btn btn-success" style="width:100%;margin-top:0.75rem;font-weight:700;" onclick="BotonGame.UI.joinOnlineRoom()">
+                  ⚽ Unirse al Partido
+                </button>
+              </div>
+            </div>
+
+            <!-- Lobby de espera del Anfitrión -->
+            <div id="gameOnlineLobbyBox" class="hidden" style="margin-top:1rem;padding:1.1rem;border-radius:12px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.45);text-align:center;">
+              <div data-i18n="online_lobby_title" style="font-size:0.88rem;color:#cbd5e1;">Sala creada — Compartí este código con tu rival:</div>
+              <div id="gameOnlineCodeDisplay" style="font-family:monospace;font-size:2rem;font-weight:900;letter-spacing:0.22em;color:#facc15;margin:0.35rem 0;">------</div>
+              <div data-i18n="online_lobby_wait" style="font-size:0.82rem;color:#7dd3fc;margin-bottom:0.75rem;">⏳ Esperando que tu rival se conecte a la sala...</div>
+              <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" data-i18n="online_copy_code" onclick="BotonGame.UI.copyOnlineCode()">📋 Copiar Código</button>
+                <button type="button" class="btn btn-success btn-sm" data-i18n="online_copy_link" onclick="BotonGame.UI.copyOnlineInviteLink()">🔗 Copiar Enlace</button>
+                <button type="button" class="btn btn-outline btn-sm" data-i18n="online_cancel" onclick="BotonGame.UI.cancelOnlineRoom()">✕ Cancelar Sala</button>
+              </div>
             </div>
           </div>
 
@@ -539,12 +629,13 @@
   <script src="game/rules.js?v=1.1.11"></script>
   <script src="game/ai.js?v=1.1.9"></script>
   <script src="game/replays.js?v=1.1.0"></script>
+  <script src="game/online.js?v=1.1.12"></script>
   <script src="game/championship.js?v=1.1.0"></script>
   <script src="game/renderer.js?v=1.1.11"></script>
   <script src="game/renderer3d.js?v=1.1.11"></script>
-  <script src="game/game_ui.js?v=1.1.11"></script>
-  <script src="i18n.js?v=1.1.11"></script>
+  <script src="game/game_ui.js?v=1.1.12"></script>
+  <script src="i18n.js?v=1.1.12"></script>
   <script src="sound.js?v=1.1.0"></script>
-  <script src="standalone_adapter.js?v=1.1.10"></script>
+  <script src="standalone_adapter.js?v=1.1.12"></script>
 </body>
 </html>

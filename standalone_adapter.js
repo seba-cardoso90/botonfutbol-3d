@@ -9,6 +9,8 @@
   "use strict";
 
   const CUSTOM_CLUBS_KEY = "botonfutbol_custom_clubs_v1";
+  // Servidor público de salas online 1v1 en tiempo real (Render, sin tocar datos privados)
+  window.BOTON_ONLINE_API_BASE = window.BOTON_ONLINE_API_BASE || "https://botonapp.onrender.com";
   let baseClubs = [];
   let customClubs = [];
   let clubByLowerName = new Map();
@@ -127,7 +129,7 @@
 
   function refreshGameSelectors() {
     const prevVals = {};
-    const ids = ["gameTeam1", "gameTeam2", "gameChampTeam"];
+    const ids = ["gameTeam1", "gameTeam2", "gameChampTeam", "gameOnlineHostTeam", "gameOnlineGuestTeam"];
     ids.forEach((id) => {
       const sel = document.getElementById(id);
       if (sel) prevVals[id] = sel.value;
@@ -151,9 +153,9 @@
         sel.innerHTML = optsHtml;
         if (prevVals[id] && equipos.some((e) => e.nombre === prevVals[id])) {
           sel.value = prevVals[id];
-        } else if (idx === 0 && equipos.some((e) => e.nombre === "Mostar Velez")) {
+        } else if ((idx === 0 || idx === 3) && equipos.some((e) => e.nombre === "Mostar Velez")) {
           sel.value = "Mostar Velez";
-        } else if (idx === 1 && equipos.some((e) => e.nombre === "World BC")) {
+        } else if ((idx === 1 || idx === 4) && equipos.some((e) => e.nombre === "World BC")) {
           sel.value = "World BC";
         } else if (equipos[idx]) {
           sel.value = equipos[idx].nombre;
@@ -553,6 +555,19 @@
     refreshGameSelectors();
     registerServiceWorker();
     syncInstallButtonVisibility();
+
+    // Si alguien abre un enlace de invitación (?room=B4K9M2), abrir directo la pestaña Online con el código cargado
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const roomCode = (params.get("room") || "").trim().toUpperCase();
+      if (roomCode && window.BotonGame && window.BotonGame.UI) {
+        const inp = document.getElementById("gameOnlineJoinCode");
+        if (inp) inp.value = roomCode;
+        if (typeof window.BotonGame.UI.switchSetupView === "function") {
+          window.BotonGame.UI.switchSetupView("online");
+        }
+      }
+    } catch (_) {}
 
     // Mostrar tip de tutorial solo la primera vez que entra un tester nuevo
     try {
