@@ -272,6 +272,14 @@ window.BotonGame = window.BotonGame || {};
     return g;
   }
 
+  function getGkColors3D(pal) {
+    const grp = pal && pal.group;
+    const useCyan = grp === "yellow" || grp === "orange";
+    return useCyan
+      ? { main: "#06b6d4", bright: "#22d3ee", dark: "#0e7490", hex: 0x06b6d4, brightHex: 0x22d3ee }
+      : { main: "#eab308", bright: "#fde047", dark: "#a16207", hex: 0xeab308, brightHex: 0xfde047 };
+  }
+
   /**
    * Genera una textura 256x256 para la tapa superior de cada botón
    * (usa foto física real si existe, o material único procedural + escudo/dorsal, o retrato del jugador).
@@ -291,13 +299,14 @@ window.BotonGame = window.BotonGame || {};
     const portraitImg = btn.foto ? loadImageCached(btn.foto) : null;
     const badgeImg = team.badge ? loadImageCached(team.badge) : null;
     const pal = team.palette;
+    const gkCol = btn.isGK ? getGkColors3D(pal) : null;
 
     if (skinMode === "physical" && realBtnImg) {
-      // Textura REAL recortada del botón físico + aro exterior del color del equipo para identificación instantánea
-      ctx.fillStyle = pal.primary;
+      // Textura REAL recortada del botón físico + aro exterior de equipo (o bisel ancho dorado/cian para golero)
+      ctx.fillStyle = btn.isGK ? gkCol.main : pal.primary;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
-      const photoR = r * 0.85;
+      const photoR = r * (btn.isGK ? 0.72 : 0.85);
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, photoR, 0, Math.PI * 2);
@@ -305,59 +314,60 @@ window.BotonGame = window.BotonGame || {};
       ctx.drawImage(realBtnImg, cx - photoR, cy - photoR, photoR * 2, photoR * 2);
       ctx.restore();
 
-      // Aro fino interior blanco/claro que separa el borde del club de la foto real
-      ctx.strokeStyle = btn.isGK ? "#facc15" : pal.secondary;
-      ctx.lineWidth = 4;
+      // Aro interior que separa el borde del club/golero de la foto real
+      ctx.strokeStyle = btn.isGK ? "#0f172a" : pal.secondary;
+      ctx.lineWidth = btn.isGK ? 6 : 4;
       ctx.beginPath(); ctx.arc(cx, cy, photoR, 0, Math.PI * 2); ctx.stroke();
     } else if (skinMode === "portrait" && portraitImg) {
-      // Vista retrato del jugador con marco uniforme del equipo
+      // Vista retrato del jugador con marco uniforme del equipo (o marco brillante de golero)
       const grad = ctx.createRadialGradient(cx - 35, cy - 35, 10, cx, cy, r);
-      grad.addColorStop(0, pal.accent);
-      grad.addColorStop(1, pal.primary);
+      grad.addColorStop(0, btn.isGK ? gkCol.bright : pal.accent);
+      grad.addColorStop(1, btn.isGK ? gkCol.main : pal.primary);
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
+      const pR = r * (btn.isGK ? 0.71 : 0.78);
       ctx.save();
-      ctx.beginPath(); ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(portraitImg, cx - r * 0.78, cy - r * 0.78, r * 1.56, r * 1.56);
+      ctx.beginPath(); ctx.arc(cx, cy, pR, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(portraitImg, cx - pR, cy - pR, pR * 2, pR * 2);
       ctx.restore();
 
       if (btn.isGK) {
-        ctx.strokeStyle = "#facc15";
-        ctx.lineWidth = 7;
-        ctx.beginPath(); ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(cx, cy, pR, 0, Math.PI * 2); ctx.stroke();
       }
 
       // Pastilla dorsal
-      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
       ctx.beginPath(); ctx.roundRect(cx - 34, cy + 52, 68, 36, 10); ctx.fill();
-      ctx.fillStyle = "#f8fafc";
+      ctx.fillStyle = btn.isGK ? gkCol.bright : "#f8fafc";
       ctx.font = "800 28px Outfit, Inter, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(btn.number || "?", cx, cy + 71);
     } else {
-      // Botón físico uniforme del equipo (color único por club para lectura instantánea en el campo)
+      // Botón físico uniforme del equipo (y cuerpo dorado/cian inconfundible para el golero)
       const grad = ctx.createRadialGradient(cx - 38, cy - 38, 12, cx, cy, r);
-      grad.addColorStop(0, pal.accent);
-      grad.addColorStop(0.62, pal.primary);
-      grad.addColorStop(1, pal.dark || "#0f172a");
+      grad.addColorStop(0, btn.isGK ? gkCol.bright : pal.accent);
+      grad.addColorStop(0.62, btn.isGK ? gkCol.main : pal.primary);
+      grad.addColorStop(1, btn.isGK ? gkCol.dark : (pal.dark || "#0f172a"));
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
-      // Anillo exterior limpio de resina (dorado para el golero, color secundario para el resto)
-      ctx.strokeStyle = btn.isGK ? "#facc15" : pal.secondary;
+      // Anillo exterior limpio de resina
+      ctx.strokeStyle = btn.isGK ? "#0f172a" : pal.secondary;
       ctx.lineWidth = btn.isGK ? 12 : 8;
       ctx.beginPath(); ctx.arc(cx, cy, r - 6, 0, Math.PI * 2); ctx.stroke();
 
       // Etiqueta blanca clásica pegada (como en botones reales)
       ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
-      ctx.beginPath(); ctx.roundRect(cx - 72, cy - 46, 144, 34, 6); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(cx - 72, cy - 42, 144, 34, 6); ctx.fill();
       ctx.fillStyle = "#0f172a";
       ctx.font = "800 20px Inter, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText((btn.shortName || "").slice(0, 11), cx, cy - 29);
+      ctx.fillText((btn.shortName || "").slice(0, 11), cx, cy - 25);
 
       if (badgeImg) {
         ctx.save();
@@ -368,9 +378,35 @@ window.BotonGame = window.BotonGame || {};
 
       ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
       ctx.beginPath(); ctx.roundRect(cx - 28, cy + 16, 56, 36, 8); ctx.fill();
-      ctx.fillStyle = btn.isGK ? "#fde047" : "#f8fafc";
+      ctx.fillStyle = btn.isGK ? gkCol.bright : "#f8fafc";
       ctx.font = "900 28px Outfit, Inter, sans-serif";
       ctx.fillText(btn.number || "?", cx, cy + 35);
+    }
+
+    // Sello visual de GOLERO (aro segmentado de alto contraste + pastilla "GK" legible a cualquier escala)
+    if (btn.isGK) {
+      ctx.save();
+      ctx.strokeStyle = gkCol.bright;
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.arc(cx, cy, r - 7, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.setLineDash([24, 18]);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(cx, cy, r - 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pastilla "GK" en la parte superior del botón
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = gkCol.bright;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.roundRect(cx - 46, cy - 108, 92, 42, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = gkCol.bright;
+      ctx.font = "900 30px Outfit, Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("GK", cx, cy - 86);
+      ctx.restore();
     }
 
     // Brillo suave superior de resina
@@ -538,29 +574,45 @@ window.BotonGame = window.BotonGame || {};
         const r = btn.r;
         const group = new THREE.Group();
 
+        const gkCol3D = btn.isGK ? getGkColors3D(team.palette) : null;
         const sideGeo = new THREE.CylinderGeometry(r * 0.90, r, hVis, 36, 1, false);
         const sideMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(team.palette.primary),
-          roughness: 0.28,
-          metalness: 0.08,
+          color: new THREE.Color(btn.isGK ? gkCol3D.hex : team.palette.primary),
+          roughness: btn.isGK ? 0.18 : 0.28,
+          metalness: btn.isGK ? 0.34 : 0.08,
         });
         const sideMesh = new THREE.Mesh(sideGeo, sideMat);
         sideMesh.position.y = hVis / 2;
         sideMesh.castShadow = true;
         sideMesh.receiveShadow = true;
 
-        // Aro permanente del color del equipo en la base del botón (distinción instantánea entre clubes)
+        // Aro permanente en la base del botón (para el golero: halo GK interior luminoso + aro del club por fuera)
         const teamRingMesh = new THREE.Mesh(
-          new THREE.RingGeometry(r * 0.96, r + 0.56, 36),
+          new THREE.RingGeometry(btn.isGK ? r + 0.34 : r * 0.96, btn.isGK ? r + 0.80 : r + 0.56, 36),
           new THREE.MeshBasicMaterial({
             color: new THREE.Color(team.palette.accent || team.palette.primary),
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.88,
+            opacity: 0.90,
           })
         );
         teamRingMesh.rotation.x = -Math.PI / 2;
         teamRingMesh.position.y = 0.06;
+
+        if (btn.isGK) {
+          const gkHaloMesh = new THREE.Mesh(
+            new THREE.RingGeometry(r * 0.96, r + 0.38, 36),
+            new THREE.MeshBasicMaterial({
+              color: gkCol3D.brightHex,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.98,
+            })
+          );
+          gkHaloMesh.rotation.x = -Math.PI / 2;
+          gkHaloMesh.position.y = 0.075;
+          group.add(gkHaloMesh);
+        }
 
         const capTex = buildButtonTopCanvasTexture(btn, team, st.buttonSkin, 256);
         const capMesh = new THREE.Mesh(
@@ -571,7 +623,7 @@ window.BotonGame = window.BotonGame || {};
         capMesh.position.y = hVis + 0.02;
 
         const ringMesh = new THREE.Mesh(
-          new THREE.RingGeometry(r + 0.62, r + 1.25, 36),
+          new THREE.RingGeometry(r + (btn.isGK ? 0.84 : 0.62), r + (btn.isGK ? 1.44 : 1.25), 36),
           new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
         );
         ringMesh.rotation.x = -Math.PI / 2;

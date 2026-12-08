@@ -93,6 +93,9 @@ window.BotonGame = window.BotonGame || {};
       ballStartY: ball.y,
       shooterTouchedBall: false,
       shooterTouchedRivalBeforeBall: false,
+      rivalTouchedBallBeforeShooter: false,
+      rivalBallButtonId: null,
+      rivalBallContactPos: null,
       directRivalIds: new Set(),
       rivalContactPos: {}, // { [rivalBtnId]: { x, y } } punto exacto del primer contacto entre botones
       firstRivalContactPos: null, // fallback si la víctima con mayor desplazamiento fue movida en cadena
@@ -442,6 +445,13 @@ window.BotonGame = window.BotonGame || {};
         const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
         if (!tracker.rivalContactPos[a.id]) tracker.rivalContactPos[a.id] = cPos;
         if (!tracker.firstRivalContactPos) tracker.firstRivalContactPos = cPos;
+      } else if (!tracker.shooterTouchedBall && a.team !== b.team) {
+        // Contacto en cadena (ej. tirador -> compañero -> rival): guardar punto de contacto por si el rival golpea la pelota
+        const rivalBtn = a.team !== tracker.shooterTeam ? a : b;
+        const ratio = a.r / (a.r + b.r);
+        const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
+        if (!tracker.rivalContactPos[rivalBtn.id]) tracker.rivalContactPos[rivalBtn.id] = cPos;
+        if (!tracker.firstRivalContactPos) tracker.firstRivalContactPos = cPos;
       }
     }
 
@@ -583,6 +593,13 @@ window.BotonGame = window.BotonGame || {};
     if (!tracker) return;
     if (btn.id === tracker.shooterId) {
       tracker.shooterTouchedBall = true;
+    } else if (btn.team !== tracker.shooterTeam && !tracker.shooterTouchedBall) {
+      // Un botón rival fue empujado contra la pelota antes de que el ejecutante la tocara -> falta antirreglamentaria
+      tracker.rivalTouchedBallBeforeShooter = true;
+      if (!tracker.rivalBallButtonId) {
+        tracker.rivalBallButtonId = btn.id;
+        tracker.rivalBallContactPos = { x: btn.x, y: btn.y };
+      }
     }
     tracker.lastTouchTeam = btn.team;
     tracker.lastTouchButtonId = btn.id;
@@ -789,7 +806,8 @@ window.BotonGame = window.BotonGame || {};
    * - Calcula 'suspensionMatches' (cada 4 dedos = 1 fecha de suspensión acumulativa).
    */
   function evaluateFoul(buttons, tracker) {
-    if (!tracker || !tracker.shooterTouchedRivalBeforeBall || tracker.shooterTouchedBall) {
+    const rivalForcedIntoBall = !!(tracker && tracker.rivalTouchedBallBeforeShooter);
+    if (!tracker || (!rivalForcedIntoBall && (!tracker.shooterTouchedRivalBeforeBall || tracker.shooterTouchedBall))) {
       return { foul: false };
     }
     let worstDisp = 0;
@@ -817,18 +835,26 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
+    if (!worstRival && rivalForcedIntoBall && tracker.rivalBallButtonId) {
+      worstRival = buttons.find((b) => b.id === tracker.rivalBallButtonId) || null;
+      worstStart = (worstRival && tracker.startPos[worstRival.id]) || tracker.rivalBallContactPos || null;
+    }
+
     const dedos = worstDisp / CONST.DEDO_CM;
     const roundedDedos = Math.round(dedos * 10) / 10;
     const suspensionMatches = dedos > 4.0 ? Math.max(1, Math.floor(dedos / 4.0)) : 0;
     const contactPos =
       (worstRival && tracker.rivalContactPos && tracker.rivalContactPos[worstRival.id]) ||
       tracker.firstRivalContactPos ||
+      tracker.rivalBallContactPos ||
       worstStart;
+    const reason = rivalForcedIntoBall ? "rival_hit_ball" : "displacement";
 
     if (dedos > 4.0) {
       return {
         foul: true,
         card: "red",
+        reason,
         dedos: roundedDedos,
         suspensionMatches,
         exitedPitch: worstExitedPitch,
@@ -841,6 +867,20 @@ window.BotonGame = window.BotonGame || {};
       return {
         foul: true,
         card: "yellow",
+        reason,
+        dedos: roundedDedos,
+        suspensionMatches: 0,
+        exitedPitch: worstExitedPitch,
+        victim: worstRival,
+        victimStart: worstStart,
+        contactPos,
+      };
+    }
+    if (rivalForcedIntoBall) {
+      return {
+        foul: true,
+        card: "none",
+        reason: "rival_hit_ball",
         dedos: roundedDedos,
         suspensionMatches: 0,
         exitedPitch: worstExitedPitch,

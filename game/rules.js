@@ -644,7 +644,7 @@ window.BotonGame = window.BotonGame || {};
         st.lastShotOutcome = { kind: "red", important: true, title: `🟥 Roja a ${shooterBtn.shortName} (${foulRes.dedos} dedos)` };
         addLog(st, "🟥", `¡ROJA DIRECTA! ${shooterBtn.shortName} (${st.teams[shooterTeam].name}) desplazó ${foulRes.dedos} dedos${exitNote} sin pelota.${suspNote} Expulsado.`);
         showToastBanner(st, "🟥 EXPULSIÓN Y FALTA", `${shooterBtn.shortName} desplazó ${foulRes.dedos} dedos${exitNote} (>4).${suspNote}`);
-      } else {
+      } else if (foulRes.card === "yellow") {
         shooterBtn.yellowCards++;
         st.teams[shooterTeam].yellows++;
         const exitNote = foulRes.exitedPitch ? " hasta la banda" : "";
@@ -677,6 +677,11 @@ window.BotonGame = window.BotonGame || {};
           addLog(st, "🟨", `Falta y Amarilla a ${shooterBtn.shortName} (${st.teams[shooterTeam].name}) — ${foulRes.dedos} dedos${exitNote} sin pelota.`);
           showToastBanner(st, "🟨 FALTA Y AMARILLA", `${shooterBtn.shortName} desplazó ${foulRes.dedos} dedos${exitNote}.`);
         }
+      } else {
+        // Falta reglamentaria sin tarjeta: golpeó a un rival provocando que el rival tocara la pelota (sin que el ejecutante la toque)
+        st.lastShotOutcome = { kind: "foul", important: false, title: `🚩 Falta de ${shooterBtn.shortName}` };
+        addLog(st, "🚩", `Falta de ${shooterBtn.shortName} (${st.teams[shooterTeam].name}) — golpeó a un rival contra la pelota sin tocarla.`);
+        showToastBanner(st, "🚩 FALTA", `${shooterBtn.shortName} empujó al rival contra la pelota (debe tocarla el ejecutante).`);
       }
 
       // Regla FIFA: 5 expulsados en un equipo => partido finalizado y perdido automáticamente
@@ -1387,7 +1392,9 @@ window.BotonGame = window.BotonGame || {};
 
     const attTeam = 1 - defTeam;
     const defSide = st.teamSides[defTeam];
-    const bx = defSide === -1 ? 10 : C.PITCH_W - 10;
+    // Posición por defecto de la pelota en saque de arco: entre el punto penal (19 cm) y la línea superior/frontal del área grande (28 cm)
+    const defaultGoalKickX = (19 + C.PEN_W) * 0.5; // 23.5 cm
+    const bx = defSide === -1 ? defaultGoalKickX : C.PITCH_W - defaultGoalKickX;
     const by = C.CENTER_Y;
 
     st.ball = BG.Physics.createBall(bx, by);
@@ -1404,11 +1411,23 @@ window.BotonGame = window.BotonGame || {};
     evictTeamFromPenaltyArea(st.buttons, attTeam, defSide);
     pushTeamAwayFromBall(st.buttons, attTeam, bx, by, 4 * C.DEDO_CM, st.teamSides);
 
-    const gk = st.buttons.find((b) => b.team === defTeam && b.isGK && !b.expelled) ||
-      pickNearestAvailableButton(st, defTeam, bx, by);
+    const gk = st.buttons.find((b) => b.team === defTeam && b.isGK && !b.expelled);
     if (gk) {
+      gk.x = defSide === -1 ? 0.5 : C.PITCH_W - 0.5;
+      gk.y = by;
+    }
+    const taker = pickNearestAvailableButton(st, defTeam, bx, by) || gk;
+    if (taker && taker !== gk) {
+      taker.x = defSide === -1
+        ? Math.max(taker.r + 0.5, bx - taker.r - C.BALL_R - 1.4)
+        : Math.min(C.PITCH_W - taker.r - 0.5, bx + taker.r + C.BALL_R + 1.4);
+      taker.y = by;
+    } else if (gk && taker === gk) {
       gk.x = defSide === -1 ? Math.max(gk.r + 0.5, bx - gk.r - C.BALL_R - 1.2) : Math.min(C.PITCH_W - gk.r - 0.5, bx + gk.r + C.BALL_R + 1.2);
       gk.y = by;
+    }
+    for (const b of st.buttons) {
+      if (!b.expelled) keepButtonNotOverlappingBall(b, st.ball);
     }
 
     st.setupContext = {
@@ -1416,11 +1435,11 @@ window.BotonGame = window.BotonGame || {};
       defTeam,
       attTeam,
       defSide,
-      takerId: gk ? gk.id : null,
+      takerId: taker ? taker.id : null,
     };
     st.phase = "GOAL_KICK_DEF_PLACE";
     st.phaseTeam = defTeam;
-    st.selectedButtonId = gk ? gk.id : null;
+    st.selectedButtonId = taker ? taker.id : null;
     resetSetupTimer(st);
     addLog(st, "🥅", `Saque de arco para ${st.teams[defTeam].name}. Ambos equipos pueden reacomodarse.`);
     st.bannerText = `Saque de Arco — Acomoda ${st.teams[defTeam].name}`;

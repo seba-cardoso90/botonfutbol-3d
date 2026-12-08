@@ -619,8 +619,8 @@ window.BotonGame = window.BotonGame || {};
     if (foul && foul.foul) {
       const cPos = foul.contactPos || foul.victimStart || { x: tr.ballStartX, y: tr.ballStartY };
       const inOwnBox = BG.Rules.isInsidePenaltyArea(cPos.x, cPos.y, side, 0.5);
-      const isRedOutcome = foul.card === "red" || alreadyYellow;
-      let pen = isRedOutcome ? -7800 : -3900;
+      const isRedOutcome = foul.card === "red" || (foul.card === "yellow" && alreadyYellow);
+      let pen = isRedOutcome ? -7800 : foul.card === "yellow" ? -3900 : -2600;
       if (inOwnBox) pen -= 4500; // ¡Jamás regalar un penal!
       return pen * discMult;
     }
@@ -786,7 +786,8 @@ window.BotonGame = window.BotonGame || {};
     const topRivals = st.buttons.filter((b) => !b.expelled && b.team !== aiTeam && b.y < C.CENTER_Y).length;
     const botRivals = st.buttons.filter((b) => !b.expelled && b.team !== aiTeam && b.y >= C.CENTER_Y).length;
     const laneY = topRivals <= botRivals ? 34 : 66;
-    const ballX = side === -1 ? 16 : C.PITCH_W - 16;
+    const defaultGoalKickX = (19 + C.PEN_W) * 0.5; // 23.5 cm (entre punto penal y borde superior del área grande)
+    const ballX = side === -1 ? defaultGoalKickX : C.PITCH_W - defaultGoalKickX;
     st.ball.x = ballX;
     st.ball.y = cfg.lvl >= 2 ? laneY : C.CENTER_Y;
 
