@@ -1104,11 +1104,26 @@ window.BotonGame = window.BotonGame || {};
       if (bd < minD) {
         const pushX = bd > 0.05 ? bx / bd : ux;
         const pushY = bd > 0.05 ? by / bd : uy;
-        b.x = clamp(st.ball.x + pushX * (minD + 0.3), b.r + 0.8, C.PITCH_W - b.r - 0.8);
-        b.y = clamp(st.ball.y + pushY * (minD + 0.3), b.r + 0.8, C.PITCH_H - b.r - 0.8);
+        let nx = clamp(st.ball.x + pushX * (minD + 0.3), b.r + 0.8, C.PITCH_W - b.r - 0.8);
+        let ny = clamp(st.ball.y + pushY * (minD + 0.3), b.r + 0.8, C.PITCH_H - b.r - 0.8);
+        if (hypot(nx - st.ball.x, ny - st.ball.y) < minD) {
+          const toCenter = Math.atan2(C.CENTER_Y - st.ball.y, C.CENTER_X - st.ball.x);
+          nx = clamp(st.ball.x + Math.cos(toCenter) * (minD + 0.5), b.r + 0.8, C.PITCH_W - b.r - 0.8);
+          ny = clamp(st.ball.y + Math.sin(toCenter) * (minD + 0.5), b.r + 0.8, C.PITCH_H - b.r - 0.8);
+        }
+        b.x = nx;
+        b.y = ny;
       }
     }
+    // Preservar lanzador rival (puede estar fuera de la línea en tiros libres pegados a la banda)
+    const fkShooterId = st.setupContext && st.setupContext.shooterId;
+    const fkShooter = fkShooterId ? st.buttons.find((b) => b.id === fkShooterId) : null;
+    const savedFkShooter = fkShooter ? { x: fkShooter.x, y: fkShooter.y } : null;
     BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+    if (fkShooter && savedFkShooter) {
+      fkShooter.x = savedFkShooter.x;
+      fkShooter.y = savedFkShooter.y;
+    }
   }
 
   /**
@@ -1222,7 +1237,14 @@ window.BotonGame = window.BotonGame || {};
         b.y = st.ball.y + Math.sin(ang) * need;
       }
     }
+    const cornerTakerId = st.setupContext && st.setupContext.takerId;
+    const cornerTaker = cornerTakerId ? st.buttons.find((b) => b.id === cornerTakerId) : null;
+    const savedCornerTaker = cornerTaker ? { x: cornerTaker.x, y: cornerTaker.y } : null;
     BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+    if (cornerTaker && savedCornerTaker) {
+      cornerTaker.x = savedCornerTaker.x;
+      cornerTaker.y = savedCornerTaker.y;
+    }
   }
 
   /**

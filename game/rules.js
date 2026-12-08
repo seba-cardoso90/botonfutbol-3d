@@ -892,7 +892,10 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // 6. Turno normal alternado
+    // 6. Turno normal alternado (garantizar que ningún botón quede superpuesto sobre la pelota)
+    for (const b of st.buttons) {
+      if (!b.expelled) keepButtonNotOverlappingBall(b, st.ball);
+    }
     st.tracker = null;
     st.currentTurn = rivalTeam;
     st.phase = "PLAYING";
@@ -1241,7 +1244,7 @@ window.BotonGame = window.BotonGame || {};
       st.bannerText = `Tiro Libre — Acomoda ${st.teams[ctx.defTeam].name}`;
       st.bannerSubtext = "Paso 2/3: Arrastrá tus botones (barrera, golero y marcas a ≥4 dedos de la pelota) y pulsá Confirmar.";
     } else if (st.phase === "FK_RIVAL_DEF_PLACE") {
-      pushTeamAwayFromBall(st.buttons, ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      pushTeamAwayFromBall(st.buttons, ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, ctx.shooterId);
       clampNonShooterButtonsInsidePitch(st, ctx.shooterId);
       st.phase = "FK_RIVAL_ATT_PLACE";
       st.phaseTeam = ctx.attTeam;
@@ -1250,8 +1253,13 @@ window.BotonGame = window.BotonGame || {};
       st.bannerText = `Tiro Libre — Acomoda ${st.teams[ctx.attTeam].name}`;
       st.bannerSubtext = "Paso 3/3: Acomodá el resto de tus jugadores y pulsá Confirmar para patear.";
     } else if (st.phase === "FK_RIVAL_ATT_PLACE") {
-      pushTeamAwayFromBall(st.buttons, ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      pushTeamAwayFromBall(st.buttons, ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, ctx.shooterId);
       clampNonShooterButtonsInsidePitch(st, ctx.shooterId);
+      const fkShooter = st.buttons.find((b) => b.id === ctx.shooterId);
+      if (fkShooter) keepButtonNotOverlappingBallFree(fkShooter, st.ball);
+      for (const b of st.buttons) {
+        if (!b.expelled && b.id !== ctx.shooterId) keepButtonNotOverlappingBall(b, st.ball);
+      }
       st.phase = "PLAYING";
       st.phaseTeam = ctx.attTeam;
       st.currentTurn = ctx.attTeam;
@@ -1271,6 +1279,8 @@ window.BotonGame = window.BotonGame || {};
       st.bannerSubtext = "Paso 2/2: Podés mover 1 botón a elección a cualquier punto de la cancha (a ≥4 dedos) y Confirmar.";
     } else if (st.phase === "FK_OWN_DEF_ONE") {
       pushButtonsAwayFromBall(st.buttons, st.ball.x, st.ball.y, 4 * C.DEDO_CM, ctx.shooterId, st.teamSides);
+      const fkOwnShooter = st.buttons.find((b) => b.id === ctx.shooterId);
+      if (fkOwnShooter) keepButtonNotOverlappingBallFree(fkOwnShooter, st.ball);
       st.phase = "PLAYING";
       st.phaseTeam = ctx.attTeam;
       st.currentTurn = ctx.attTeam;
@@ -1893,10 +1903,45 @@ window.BotonGame = window.BotonGame || {};
     const dx = goalX - bx;
     const dy = C.CENTER_Y - by;
     const d = hypot(dx, dy) || 1;
-    const dist = btn.r + C.BALL_R + 2.2;
-    // Permitir margen exterior si la falta es pegada a la banda/fondo
+    const dist = btn.r + C.BALL_R + 2.4;
+    // Permitir margen exterior si la falta es pegada a la banda/fondo, y garantizar separación real de la pelota
     btn.x = clamp(bx - (dx / d) * dist, -C.MARGIN_X + btn.r + 0.4, C.PITCH_W + C.MARGIN_X - btn.r - 0.4);
     btn.y = clamp(by - (dy / d) * dist, -C.MARGIN_Y + btn.r + 0.4, C.PITCH_H + C.MARGIN_Y - btn.r - 0.4);
+    keepButtonNotOverlappingBallFree(btn, { x: bx, y: by, r: C.BALL_R });
+  }
+
+  function pushButtonAwaySafelyInsidePitch(b, bx, by, need) {
+    const dx = b.x - bx;
+    const dy = b.y - by;
+    const d = hypot(dx, dy);
+    if (d >= need) return;
+    // Si alejar en su dirección original choca contra la banda/córner y el clamp lo devuelve sobre la pelota,
+    // empujarlo hacia el interior del campo para garantizar >= need y permanecer adentro
+    const toCenterAng = Math.atan2(C.CENTER_Y - by, C.CENTER_X - bx);
+    const candAngles = [
+      d > 1e-4 ? Math.atan2(dy, dx) : toCenterAng,
+      toCenterAng,
+      toCenterAng + 0.55,
+      toCenterAng - 0.55,
+      toCenterAng + 1.05,
+      toCenterAng - 1.05,
+    ];
+    let bestX = b.x;
+    let bestY = b.y;
+    let bestDist = -1;
+    for (const ang of candAngles) {
+      const cx = clamp(bx + Math.cos(ang) * (need + 0.35), b.r + 0.4, C.PITCH_W - b.r - 0.4);
+      const cy = clamp(by + Math.sin(ang) * (need + 0.35), b.r + 0.4, C.PITCH_H - b.r - 0.4);
+      const cd = hypot(cx - bx, cy - by);
+      if (cd > bestDist) {
+        bestDist = cd;
+        bestX = cx;
+        bestY = cy;
+      }
+      if (cd >= need) break;
+    }
+    b.x = bestX;
+    b.y = bestY;
   }
 
   function pushButtonsAwayFromBall(buttons, bx, by, minClearance, excludeId, teamSides) {
@@ -1904,15 +1949,8 @@ window.BotonGame = window.BotonGame || {};
     const saved = excluded ? { x: excluded.x, y: excluded.y } : null;
     for (const b of buttons) {
       if (b.expelled || b.id === excludeId) continue;
-      const dx = b.x - bx;
-      const dy = b.y - by;
       const need = minClearance + b.r + C.BALL_R;
-      const d = hypot(dx, dy);
-      if (d < need) {
-        const ang = d > 1e-4 ? Math.atan2(dy, dx) : Math.atan2(C.CENTER_Y - by, C.CENTER_X - bx);
-        b.x = bx + Math.cos(ang) * need;
-        b.y = by + Math.sin(ang) * need;
-      }
+      pushButtonAwaySafelyInsidePitch(b, bx, by, need);
     }
     BG.Physics.clampButtonsInsidePitch(buttons, teamSides);
     if (excluded && saved) {
@@ -1921,20 +1959,25 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  function pushTeamAwayFromBall(buttons, teamIdx, bx, by, minClearance, teamSides) {
+  function pushTeamAwayFromBall(buttons, teamIdx, bx, by, minClearance, teamSides, excludeId) {
+    // Preservar posiciones del otro equipo y del lanzador excluido para NUNCA meter al pateador de tiro libre/córner sobre la pelota
+    const preserved = [];
     for (const b of buttons) {
-      if (b.expelled || b.team !== teamIdx) continue;
-      const dx = b.x - bx;
-      const dy = b.y - by;
-      const need = minClearance + b.r + C.BALL_R;
-      const d = hypot(dx, dy);
-      if (d < need) {
-        const ang = d > 1e-4 ? Math.atan2(dy, dx) : (bx < C.CENTER_X ? 0 : Math.PI);
-        b.x = bx + Math.cos(ang) * need;
-        b.y = by + Math.sin(ang) * need;
+      if (b.expelled) continue;
+      if (b.team !== teamIdx || (excludeId && b.id === excludeId)) {
+        preserved.push({ b, x: b.x, y: b.y });
       }
     }
+    for (const b of buttons) {
+      if (b.expelled || b.team !== teamIdx || (excludeId && b.id === excludeId)) continue;
+      const need = minClearance + b.r + C.BALL_R;
+      pushButtonAwaySafelyInsidePitch(b, bx, by, need);
+    }
     BG.Physics.clampButtonsInsidePitch(buttons, teamSides);
+    for (const p of preserved) {
+      p.b.x = p.x;
+      p.b.y = p.y;
+    }
   }
 
   function evictTeamFromPenaltyArea(buttons, teamIdx, defSide) {

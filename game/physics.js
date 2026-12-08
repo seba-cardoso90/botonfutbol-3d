@@ -97,6 +97,7 @@ window.BotonGame = window.BotonGame || {};
       rivalBallButtonId: null,
       rivalBallContactPos: null,
       directRivalIds: new Set(),
+      hitRivalIds: new Set(),
       rivalContactPos: {}, // { [rivalBtnId]: { x, y } } punto exacto del primer contacto entre botones
       firstRivalContactPos: null, // fallback si la víctima con mayor desplazamiento fue movida en cadena
       lastTouchTeam: null,
@@ -434,6 +435,7 @@ window.BotonGame = window.BotonGame || {};
       if (a.id === tracker.shooterId && b.team !== a.team && !tracker.shooterTouchedBall) {
         tracker.shooterTouchedRivalBeforeBall = true;
         tracker.directRivalIds.add(b.id);
+        tracker.hitRivalIds.add(b.id);
         const ratio = a.r / (a.r + b.r);
         const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
         if (!tracker.rivalContactPos[b.id]) tracker.rivalContactPos[b.id] = cPos;
@@ -441,17 +443,29 @@ window.BotonGame = window.BotonGame || {};
       } else if (b.id === tracker.shooterId && a.team !== b.team && !tracker.shooterTouchedBall) {
         tracker.shooterTouchedRivalBeforeBall = true;
         tracker.directRivalIds.add(a.id);
+        tracker.hitRivalIds.add(a.id);
         const ratio = a.r / (a.r + b.r);
         const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
         if (!tracker.rivalContactPos[a.id]) tracker.rivalContactPos[a.id] = cPos;
         if (!tracker.firstRivalContactPos) tracker.firstRivalContactPos = cPos;
-      } else if (!tracker.shooterTouchedBall && a.team !== b.team) {
-        // Contacto en cadena (ej. tirador -> compañero -> rival): guardar punto de contacto por si el rival golpea la pelota
-        const rivalBtn = a.team !== tracker.shooterTeam ? a : b;
-        const ratio = a.r / (a.r + b.r);
-        const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
-        if (!tracker.rivalContactPos[rivalBtn.id]) tracker.rivalContactPos[rivalBtn.id] = cPos;
-        if (!tracker.firstRivalContactPos) tracker.firstRivalContactPos = cPos;
+      } else if (!tracker.shooterTouchedBall) {
+        // Contacto en cadena (tirador -> compañero -> rival, o rival empujado -> otro rival)
+        const aIsAttOrHit = a.team === tracker.shooterTeam || tracker.hitRivalIds.has(a.id);
+        const bIsAttOrHit = b.team === tracker.shooterTeam || tracker.hitRivalIds.has(b.id);
+        if (b.team !== tracker.shooterTeam && aIsAttOrHit) {
+          tracker.hitRivalIds.add(b.id);
+          const ratio = a.r / (a.r + b.r);
+          const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
+          if (!tracker.rivalContactPos[b.id]) tracker.rivalContactPos[b.id] = cPos;
+          if (!tracker.firstRivalContactPos) tracker.firstRivalContactPos = cPos;
+        }
+        if (a.team !== tracker.shooterTeam && bIsAttOrHit) {
+          tracker.hitRivalIds.add(a.id);
+          const ratio = a.r / (a.r + b.r);
+          const cPos = { x: a.x + dx * ratio, y: a.y + dy * ratio };
+          if (!tracker.rivalContactPos[a.id]) tracker.rivalContactPos[a.id] = cPos;
+          if (!tracker.firstRivalContactPos) tracker.firstRivalContactPos = cPos;
+        }
       }
     }
 
@@ -593,8 +607,13 @@ window.BotonGame = window.BotonGame || {};
     if (!tracker) return;
     if (btn.id === tracker.shooterId) {
       tracker.shooterTouchedBall = true;
-    } else if (btn.team !== tracker.shooterTeam && !tracker.shooterTouchedBall) {
-      // Un botón rival fue empujado contra la pelota antes de que el ejecutante la tocara -> falta antirreglamentaria
+    } else if (
+      btn.team !== tracker.shooterTeam &&
+      !tracker.shooterTouchedBall &&
+      tracker.hitRivalIds &&
+      tracker.hitRivalIds.has(btn.id)
+    ) {
+      // Solo es falta si ese botón rival fue realmente golpeado/empujado durante este tiro y tocó la pelota antes que el ejecutante
       tracker.rivalTouchedBallBeforeShooter = true;
       if (!tracker.rivalBallButtonId) {
         tracker.rivalBallButtonId = btn.id;
