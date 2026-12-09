@@ -895,19 +895,8 @@ window.BotonGame = window.BotonGame || {};
         contactPos,
       };
     }
-    if (rivalForcedIntoBall) {
-      return {
-        foul: true,
-        card: "none",
-        reason: "rival_hit_ball",
-        dedos: roundedDedos,
-        suspensionMatches: 0,
-        exitedPitch: worstExitedPitch,
-        victim: worstRival,
-        victimStart: worstStart,
-        contactPos,
-      };
-    }
+    // Si el desplazamiento borde-a-borde fue menor a 2 dedos, NO es falta ni penal
+    // (incluso si el botón rival tocó o empujó la pelota tras el contacto leve)
     return { foul: false, dedos: roundedDedos };
   }
 
