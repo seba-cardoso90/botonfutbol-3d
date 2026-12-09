@@ -334,8 +334,10 @@ window.BotonGame = window.BotonGame || {};
       gk.y = clamp(s0.fy * C.PITCH_H, gk.r + 0.5, C.PITCH_H - gk.r - 0.5);
     }
 
+    const lockedShooterId = ctx && (ctx.shooterId || ctx.takerId);
     const fieldSlots = def.slots.slice(1);
     field.forEach((b, idx) => {
+      if (lockedShooterId && b.id === lockedShooterId) return;
       const s = fieldSlots[idx] || { fx: 0.35, fy: 0.5 };
       if (def.fullPitch) {
         b.x = side === -1 ? s.fx * C.PITCH_W : C.PITCH_W - s.fx * C.PITCH_W;
@@ -354,11 +356,11 @@ window.BotonGame = window.BotonGame || {};
       evictTeamFromPenaltyArea(st.buttons, teamIdx, -ctx.defSide);
     } else if (st.phase === "GOAL_KICK_OPP_PLACE" && ctx) {
       evictTeamFromPenaltyArea(st.buttons, teamIdx, ctx.defSide);
-      pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, lockedShooterId);
     } else if ((st.phase === "CORNER_DEF_PLACE" || st.phase === "FK_RIVAL_DEF_PLACE") && ctx) {
-      pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, lockedShooterId);
     }
-    BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+    clampNonShooterButtonsInsidePitch(st, lockedShooterId);
     return true;
   }
 
@@ -2050,8 +2052,9 @@ window.BotonGame = window.BotonGame || {};
       sortedTall[i].x = side === -1 ? 18 + (i % 2) * 14 : C.PITCH_W - 18 - (i % 2) * 14;
       sortedTall[i].y = clamp(15 + frac * 70, sortedTall[i].r + 1, C.PITCH_H - sortedTall[i].r - 1);
     }
-    pushTeamAwayFromBall(st.buttons, defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
-    clampNonShooterButtonsInsidePitch(st, st.setupContext && st.setupContext.shooterId);
+    const fkShId = st.setupContext && st.setupContext.shooterId;
+    pushTeamAwayFromBall(st.buttons, defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, fkShId);
+    clampNonShooterButtonsInsidePitch(st, fkShId);
   }
 
   function autoBuildFreeKickAttack(st, attTeam, shooterId) {
@@ -2106,8 +2109,9 @@ window.BotonGame = window.BotonGame || {};
       b.x = clamp(sp.x, b.r + 0.8, C.PITCH_W - b.r - 0.8);
       b.y = clamp(sp.y, b.r + 0.8, C.PITCH_H - b.r - 0.8);
     });
-    pushTeamAwayFromBall(st.buttons, defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
-    BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+    const cornerExcludeId = st.setupContext && (st.setupContext.takerId || st.setupContext.shooterId);
+    pushTeamAwayFromBall(st.buttons, defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, cornerExcludeId);
+    clampNonShooterButtonsInsidePitch(st, cornerExcludeId);
   }
 
   function autoBuildCornerAttack(st, attTeam, allowInBox, defSide) {
@@ -2125,7 +2129,8 @@ window.BotonGame = window.BotonGame || {};
       }
     });
     if (!allowInBox) evictTeamFromPenaltyArea(st.buttons, attTeam, defSide);
-    BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+    const cornerAttExcl = st.setupContext && (st.setupContext.takerId || st.setupContext.shooterId);
+    clampNonShooterButtonsInsidePitch(st, cornerAttExcl);
   }
 
   /**
