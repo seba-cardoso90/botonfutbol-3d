@@ -9,8 +9,9 @@ window.BotonGame = window.BotonGame || {};
 (function (BG) {
   "use strict";
 
-  let session = null; // { code, seat, playerToken, lastSeq, status, pollTimer, onMatchStart, onRemoteAction, onStatus }
+  let session = null; // { code, seat, playerToken, lastSeq, status, pollTimer, pollActive, onMatchStart, onRemoteAction, onStatus }
   let unloadBound = false;
+  let lastMyTurnFlag = false;
 
   function getApiBase() {
     const base = typeof window.BOTON_ONLINE_API_BASE === "string" ? window.BOTON_ONLINE_API_BASE.trim() : "";
@@ -83,11 +84,13 @@ window.BotonGame = window.BotonGame || {};
       room: res.room,
       oppDisconnected: false,
       pollTimer: null,
+      pollActive: false,
       pollingBusy: false,
       onMatchStart: null,
       onRemoteAction: null,
       onStatus: null,
     };
+    lastMyTurnFlag = false;
     return res;
   }
 
@@ -105,28 +108,56 @@ window.BotonGame = window.BotonGame || {};
       room: res.room,
       oppDisconnected: false,
       pollTimer: null,
+      pollActive: false,
       pollingBusy: false,
       onMatchStart: null,
       onRemoteAction: null,
       onStatus: null,
     };
+    lastMyTurnFlag = false;
     return res;
+  }
+
+  function getAdaptivePollDelayMs() {
+    if (!session) return 1500;
+    if (typeof document !== "undefined" && document.hidden) return 2500;
+    if (session.status === "waiting") return 1500;
+    if (session.oppDisconnected) return 1000;
+    // Durante nuestro turno activo solo necesitamos latido de presencia y detectar cambios/desconexión
+    if (lastMyTurnFlag) return 1400;
+    // Esperando acción del rival: alta responsividad con menor carga de red
+    return 550;
   }
 
   function startPolling(callbacks) {
     if (!session) return;
     stopPolling();
+    session.pollActive = true;
     session.onMatchStart = callbacks && callbacks.onMatchStart;
     session.onRemoteAction = callbacks && callbacks.onRemoteAction;
     session.onStatus = callbacks && callbacks.onStatus;
 
+    const scheduleNext = (delayMs) => {
+      if (!session || !session.pollActive) return;
+      if (session.pollTimer) {
+        clearTimeout(session.pollTimer);
+        session.pollTimer = null;
+      }
+      session.pollTimer = setTimeout(tick, Math.max(250, delayMs));
+    };
+
     const tick = async () => {
-      if (!session || session.pollingBusy) return;
+      if (!session || !session.pollActive) return;
+      if (session.pollingBusy) {
+        scheduleNext(getAdaptivePollDelayMs());
+        return;
+      }
       session.pollingBusy = true;
       try {
         const res = await apiGet(
           `/api/game/rooms/state?code=${encodeURIComponent(session.code)}&since=${session.lastSeq}&token=${encodeURIComponent(session.playerToken || "")}`
         );
+        if (!session || !session.pollActive) return;
         if (!res.success || !res.room) {
           if (session && session.onStatus && res.error && res.error.includes("encontrada")) {
             session.onStatus("disconnected", res.error || "Sala desconectada");
@@ -169,18 +200,25 @@ window.BotonGame = window.BotonGame || {};
       } catch (_) {
         // Silencioso en microcortes de red
       } finally {
-        if (session) session.pollingBusy = false;
+        if (session) {
+          session.pollingBusy = false;
+          if (session.pollActive) {
+            scheduleNext(getAdaptivePollDelayMs());
+          }
+        }
       }
     };
 
-    session.pollTimer = setInterval(tick, 450);
     tick();
   }
 
   function stopPolling() {
-    if (session && session.pollTimer) {
-      clearInterval(session.pollTimer);
-      session.pollTimer = null;
+    if (session) {
+      session.pollActive = false;
+      if (session.pollTimer) {
+        clearTimeout(session.pollTimer);
+        session.pollTimer = null;
+      }
     }
   }
 
@@ -237,6 +275,9 @@ window.BotonGame = window.BotonGame || {};
 
   async function sendAction(type, payload) {
     if (!session || !session.code || !session.playerToken) return false;
+    if (type === "shot" || type === "confirm_phase" || type === "turn_timeout" || type === "toss_choice") {
+      lastMyTurnFlag = false;
+    }
     const res = await apiPost("/api/game/rooms/action", {
       code: session.code,
       playerToken: session.playerToken,
@@ -287,8 +328,13 @@ window.BotonGame = window.BotonGame || {};
 
   function isMyTurn(st) {
     if (!st || st.mode !== "online" || !st.onlineRoom) return true;
-    if (st.phase === "FULL_TIME" || st.phase === "RESOLVING") return false;
-    return st.phaseTeam === st.onlineRoom.seat;
+    if (st.phase === "FULL_TIME" || st.phase === "RESOLVING") {
+      lastMyTurnFlag = false;
+      return false;
+    }
+    const mine = st.phaseTeam === st.onlineRoom.seat;
+    lastMyTurnFlag = mine;
+    return mine;
   }
 
   function getSession() {
