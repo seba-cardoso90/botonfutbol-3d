@@ -1796,6 +1796,63 @@ body.match-active .game-controls-strip {
   gap: 0.45rem;
   overflow: hidden;
 }
+/* En Pantalla Completa: cancha al 100% de ancho arriba y Ficha Física + Relato en fila fija compacta abajo (como antes) */
+#gameArenaWrap.game-fullscreen .game-stage-grid {
+  grid-template-columns: 1.15fr 1fr;
+  grid-template-rows: minmax(0, 1fr) 106px;
+  gap: 0.35rem 0.5rem;
+}
+#gameArenaWrap.game-fullscreen .game-stage-grid .game-table-shell {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  border-radius: 10px;
+}
+#gameArenaWrap.game-fullscreen .game-side-specs {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 0.38rem 0.6rem;
+}
+#gameArenaWrap.game-fullscreen .game-side-log {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 0.38rem 0.6rem;
+}
+#gameArenaWrap.game-fullscreen .game-side-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.18rem;
+  margin-bottom: 0.22rem;
+}
+#gameArenaWrap.game-fullscreen .game-side-title {
+  font-size: 0.78rem;
+}
+#gameArenaWrap.game-fullscreen .game-side-hint {
+  font-size: 0.68rem;
+}
+#gameArenaWrap.game-fullscreen .game-specs-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.24rem;
+}
+#gameArenaWrap.game-fullscreen .game-specs-avatar {
+  width: 28px;
+  height: 28px;
+}
+#gameArenaWrap.game-fullscreen .game-specs-name {
+  font-size: 0.8rem;
+}
+#gameArenaWrap.game-fullscreen .game-specs-elev-note {
+  display: none;
+}
+#gameArenaWrap.game-fullscreen .game-specs-grid {
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.22rem;
+  font-size: 0.69rem;
+}
 #gameArenaWrap.game-fullscreen .game-bottom-grid {
   height: 108px;
   min-height: 108px;
@@ -1880,8 +1937,8 @@ body.match-active .game-controls-strip {
   min-width: 64px;
 }
 
-/* En celular / pantalla muy baja en Pantalla Completa: ocultar tira de 11 botones detrás del icono ⚙️ */
-@media (max-width: 960px), (max-height: 540px) {
+/* En celular / pantalla baja en Pantalla Completa: ocultar tira de 11 botones y cuadros inferiores para dar >82% de altura a la mesa */
+@media (max-width: 960px), (max-height: 580px) {
   #gameArenaWrap.game-fullscreen .arena-controls-toggle {
     display: inline-flex;
     padding: 0.16rem 0.4rem;
@@ -1894,8 +1951,6 @@ body.match-active .game-controls-strip {
   #gameArenaWrap.game-fullscreen.controls-open .game-controls-strip {
     display: flex;
   }
-}
-@media (max-width: 760px) and (max-height: 500px) {
   #gameArenaWrap.game-fullscreen .game-stage-grid {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 1fr);
