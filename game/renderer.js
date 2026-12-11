@@ -40,11 +40,12 @@ window.BotonGame = window.BotonGame || {};
     const totalH = C.PITCH_H + C.MARGIN_Y * 2;
     const shell = canvas.parentElement;
     const isFs = !!(shell && shell.closest && shell.closest(".game-fullscreen"));
+    const fitToShell = !!(shell && (isFs || document.body.classList.contains("match-active")) && shell.clientHeight > 140);
     let cssW, cssH;
 
-    if (isFs && shell) {
+    if (fitToShell && shell) {
       const availW = Math.max(320, shell.clientWidth);
-      const availH = Math.max(220, shell.clientHeight);
+      const availH = Math.max(200, shell.clientHeight);
       const fit = Math.min(availW / totalW, availH / totalH);
       cssW = Math.floor(totalW * fit);
       cssH = Math.floor(totalH * fit);

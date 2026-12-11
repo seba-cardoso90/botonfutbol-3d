@@ -1022,8 +1022,8 @@ window.BotonGame = window.BotonGame || {};
     }
     const halfW = C.PITCH_W * 0.5 + C.MARGIN_X;
     const halfH = C.PITCH_H * 0.5 + C.MARGIN_Y;
-    const benchTopZ = -halfH - 13.5; // Incluye visualmente los bancos de suplentes detrás de la banda superior
-    const targetZ = 0.0;
+    const benchTopZ = -halfH - 12.0; // Incluye visualmente los bancos de suplentes detrás de la banda superior
+    const targetZ = 5.5; // Equilibra la perspectiva superior e inferior para maximizar el tamaño de la cancha en el canvas
     const tiltRad = (58 * Math.PI) / 180;
     const sinT = Math.sin(tiltRad);
     const cosT = Math.cos(tiltRad);
@@ -1226,15 +1226,16 @@ window.BotonGame = window.BotonGame || {};
     const totalH = C.PITCH_H + C.MARGIN_Y * 2;
     const shell = canvas.parentElement;
     const isFs = !!(shell && shell.parentElement && shell.parentElement.classList.contains("game-fullscreen"));
+    const fitToShell = !!(shell && (isFs || document.body.classList.contains("match-active")) && shell.clientHeight > 140);
     const nowTs = performance.now();
-    if (layoutDirty || isFs !== lastShellFs || lastCanvasW === 0 || nowTs - lastLayoutCheckTs > 600) {
+    if (layoutDirty || fitToShell !== lastShellFs || lastCanvasW === 0 || nowTs - lastLayoutCheckTs > 600) {
       layoutDirty = false;
-      lastShellFs = isFs;
+      lastShellFs = fitToShell;
       lastLayoutCheckTs = nowTs;
       let cssW, cssH;
-      if (isFs && shell) {
+      if (fitToShell && shell) {
         cssW = Math.max(320, Math.floor(shell.clientWidth));
-        cssH = Math.max(240, Math.floor(shell.clientHeight));
+        cssH = Math.max(200, Math.floor(shell.clientHeight));
         if (canvas.style.width !== cssW + "px") canvas.style.width = cssW + "px";
         if (canvas.style.height !== cssH + "px") canvas.style.height = cssH + "px";
       } else {

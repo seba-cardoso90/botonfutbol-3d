@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.1.6">
+  <link rel="stylesheet" href="style.css?v=1.1.19">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.18</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.19</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -374,65 +374,68 @@
             </div>
           </div>
 
-          <!-- Banner de Turno / Fase -->
+          <!-- Banner de Turno / Fase (Altura y columnas fijas: nunca salta ni cambia de sector) -->
           <div class="card game-phase-banner">
             <div class="game-phase-info">
-              <span id="gameSetupTimerBadge" class="badge hidden" style="font-size:0.9rem;font-weight:900;padding:0.25rem 0.55rem;border-radius:8px;font-family:monospace;">⏳ 15s</span>
-              <div style="min-width:0;">
+              <span id="gameSetupTimerBadge" class="badge hidden game-setup-timer-badge">⏳ 15s</span>
+              <div class="game-phase-text">
                 <div id="gamePhaseTitle" class="game-phase-title">Sorteo inicial</div>
                 <div id="gamePhaseSub" class="game-phase-sub"></div>
               </div>
             </div>
-            <div id="gameSetPieceBar" class="hidden game-setpiece-bar">
-              <div id="gameFormationQuickBar" class="hidden game-form-quick-bar">
-                <select id="gameQuickFormationSelect" class="form-control game-quick-form-sel"></select>
-                <button type="button" class="btn btn-primary btn-xs" onclick="BotonGame.UI.applySelectedQuickFormation()">⚡ Aplicar</button>
-                <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.saveCurrentQuickFormation()">💾</button>
-                <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.deleteSelectedQuickFormation()">🗑️</button>
+            <div class="game-phase-actions">
+              <div id="gameSetPieceBar" class="hidden game-setpiece-bar">
+                <div id="gameFormationQuickBar" class="hidden game-form-quick-bar">
+                  <select id="gameQuickFormationSelect" class="form-control game-quick-form-sel"></select>
+                  <button type="button" class="btn btn-primary btn-xs" onclick="BotonGame.UI.applySelectedQuickFormation()">⚡ Aplicar</button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.saveCurrentQuickFormation()" title="Guardar formación">💾</button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.deleteSelectedQuickFormation()" title="Eliminar formación">🗑️</button>
+                </div>
+                <button type="button" id="btnGameAutoArrange" class="btn btn-outline btn-sm hidden" onclick="BotonGame.UI.autoArrangeCurrentPhase()">✨ Auto</button>
+                <button type="button" id="btnGameConfirmPhase" class="btn btn-success btn-sm" onclick="BotonGame.UI.confirmCurrentPhase()">✅ Confirmar</button>
               </div>
-              <button type="button" id="btnGameAutoArrange" class="btn btn-outline btn-sm hidden" onclick="BotonGame.UI.autoArrangeCurrentPhase()">✨ Auto</button>
-              <button type="button" id="btnGameConfirmPhase" class="btn btn-success btn-sm" onclick="BotonGame.UI.confirmCurrentPhase()">✅ Confirmar</button>
-            </div>
-            <div id="gameChampPostBar" class="hidden" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-              <button type="button" id="btnChampSaveResult" class="btn btn-success btn-sm" style="font-weight:800;" onclick="BotonGame.UI.finishChampionshipMatch()">
-                🏆 Guardar Resultado y Simular Fecha
-              </button>
+              <div id="gameChampPostBar" class="hidden game-champ-post-bar">
+                <button type="button" id="btnChampSaveResult" class="btn btn-success btn-sm" style="font-weight:800;" onclick="BotonGame.UI.finishChampionshipMatch()">
+                  🏆 Guardar Resultado y Simular Fecha
+                </button>
+              </div>
             </div>
           </div>
 
-          <!-- Aviso de desconexión del rival en modo Online (15s para reconectar) -->
-          <div id="gameOnlineDisconnectBanner" class="card hidden" style="padding:0.5rem 0.85rem;margin-bottom:0.45rem;border:1px solid rgba(248,113,113,0.75);background:rgba(127,29,29,0.88);color:#fef2f2;font-size:0.84rem;font-weight:800;text-align:center;"></div>
-
-          <!-- Barra de Tanda de Penales -->
-          <div id="gameShootoutBar" class="card game-shootout-bar hidden"></div>
-
-          <!-- Barra Flotante de Replay -->
-          <div id="gameReplayBar" class="card hidden" style="padding:0.45rem 0.75rem;margin-bottom:0.45rem;border:1px solid rgba(250,204,21,0.55);background:rgba(15,23,42,0.92);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
-            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-              <span style="color:#facc15;font-weight:800;font-size:0.82rem;">🎬 REPLAY</span>
-              <select id="gameReplaySelect" class="form-control" style="padding:0.2rem 0.45rem;font-size:0.78rem;height:auto;max-width:260px;" onchange="BotonGame.UI.playSelectedReplay(this.value)"></select>
-              <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setReplaySpeed(0.35)">0.35×</button>
-              <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setReplaySpeed(0.6)">0.6×</button>
-              <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setReplaySpeed(1.0)">1.0×</button>
-              <button type="button" id="btnReplayPause" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleReplayPause()">⏸</button>
-            </div>
-            <div style="display:flex;align-items:center;gap:0.5rem;flex:1;min-width:140px;max-width:280px;">
-              <input type="range" id="gameReplayScrub" min="0" max="100" value="0" style="width:100%;accent-color:#facc15;" oninput="BotonGame.UI.seekReplay(this.value)">
-              <button type="button" class="btn btn-primary btn-xs" onclick="BotonGame.UI.closeReplay()">✕</button>
-            </div>
-          </div>
-
-          <!-- Panel de Sorteo Inicial -->
-          <div id="gameTossPanel" class="card game-toss-panel hidden">
-            <div id="gameTossPrompt" style="font-size:0.95rem;margin-bottom:0.65rem;"></div>
-            <div id="gameTossActions" style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;"></div>
-          </div>
-
-          <!-- Mesa Canvas (3D WebGL + 2.5D Fallback/Toggle) -->
+          <!-- Mesa Canvas (3D WebGL + 2.5D Fallback/Toggle) con overlays estandarizados que nunca desplazan la cancha -->
           <div class="game-table-shell" style="position:relative;">
             <canvas id="gameCanvas3D" class="game-canvas"></canvas>
             <canvas id="gameCanvas" class="game-canvas hidden"></canvas>
-            <div id="gameAimHud3D" class="hidden" style="position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.9);border:1px solid rgba(56,189,248,0.65);border-radius:999px;padding:0.28rem 0.85rem;font-size:0.82rem;font-weight:700;color:#f8fafc;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,0.45);white-space:nowrap;"></div>
+
+            <!-- Aviso flotante de desconexión del rival en modo Online (15s para reconectar) -->
+            <div id="gameOnlineDisconnectBanner" class="card hidden game-overlay-disconnect"></div>
+
+            <!-- Barra flotante de Tanda de Penales -->
+            <div id="gameShootoutBar" class="card game-shootout-bar game-overlay-shootout hidden"></div>
+
+            <!-- Barra Flotante de Replay -->
+            <div id="gameReplayBar" class="card hidden game-overlay-replay">
+              <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:nowrap;">
+                <span style="color:#facc15;font-weight:800;font-size:0.78rem;white-space:nowrap;">🎬 REPLAY</span>
+                <select id="gameReplaySelect" class="form-control" style="padding:0.16rem 0.4rem;font-size:0.76rem;height:auto;max-width:230px;" onchange="BotonGame.UI.playSelectedReplay(this.value)"></select>
+                <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setReplaySpeed(0.35)">0.35×</button>
+                <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setReplaySpeed(0.6)">0.6×</button>
+                <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setReplaySpeed(1.0)">1.0×</button>
+                <button type="button" id="btnReplayPause" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleReplayPause()">⏸</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.45rem;flex:1;min-width:120px;max-width:240px;">
+                <input type="range" id="gameReplayScrub" min="0" max="100" value="0" style="width:100%;accent-color:#facc15;" oninput="BotonGame.UI.seekReplay(this.value)">
+                <button type="button" class="btn btn-primary btn-xs" onclick="BotonGame.UI.closeReplay()">✕</button>
+              </div>
+            </div>
+
+            <!-- Panel flotante estandarizado de Sorteo Inicial (centrado sobre la mesa) -->
+            <div id="gameTossPanel" class="card game-toss-panel hidden">
+              <div id="gameTossPrompt" style="font-size:0.95rem;margin-bottom:0.75rem;"></div>
+              <div id="gameTossActions" style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;"></div>
+            </div>
+
+            <div id="gameAimHud3D" class="hidden" style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.9);border:1px solid rgba(56,189,248,0.65);border-radius:999px;padding:0.26rem 0.85rem;font-size:0.8rem;font-weight:700;color:#f8fafc;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,0.45);white-space:nowrap;z-index:20;"></div>
             <div id="gameHudToast3D" class="hidden" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,0.92);border:2px solid #38bdf8;border-radius:14px;padding:0.9rem 1.5rem;text-align:center;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,0.55);max-width:85%;">
               <div id="gameHudToastTitle" style="font-family:var(--font-heading,Outfit,sans-serif);font-size:1.25rem;font-weight:900;color:#f8fafc;"></div>
               <div id="gameHudToastSub" style="font-size:0.86rem;color:#cbd5e1;margin-top:0.2rem;"></div>
@@ -634,9 +637,9 @@
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.1.18"></script>
   <script src="game/championship.js?v=1.1.0"></script>
-  <script src="game/renderer.js?v=1.1.11"></script>
-  <script src="game/renderer3d.js?v=1.1.11"></script>
-  <script src="game/game_ui.js?v=1.1.13"></script>
+  <script src="game/renderer.js?v=1.1.19"></script>
+  <script src="game/renderer3d.js?v=1.1.19"></script>
+  <script src="game/game_ui.js?v=1.1.19"></script>
   <script src="i18n.js?v=1.1.13"></script>
   <script src="sound.js?v=1.1.0"></script>
   <script src="standalone_adapter.js?v=1.1.12"></script>

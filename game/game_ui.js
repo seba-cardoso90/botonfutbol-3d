@@ -263,6 +263,7 @@ window.BotonGame = window.BotonGame || {};
     el("gameSetupCard")?.classList.add("hidden");
     el("gameArenaWrap")?.classList.remove("hidden");
     el("gameReplayBar")?.classList.add("hidden");
+    document.body.classList.add("match-active");
 
     BG.Rules.applyFormation(matchState, 0, form1);
     BG.Rules.applyFormation(matchState, 1, form2);
@@ -271,6 +272,11 @@ window.BotonGame = window.BotonGame || {};
     bindCanvasEventsOnce();
     syncCanvasVisibility();
     syncHud();
+    if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
+    requestAnimationFrame(() => {
+      if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
+      forceRenderNextFrame = true;
+    });
     startLoop();
   }
 
@@ -351,6 +357,7 @@ window.BotonGame = window.BotonGame || {};
     if (BG.Replays && BG.Replays.isPlaying()) BG.Replays.stopPlayback(matchState);
     if (wasOnline && BG.Online) BG.Online.leaveRoom();
     setFullscreen(false);
+    document.body.classList.remove("match-active");
     stopLoop();
     matchState = null;
     el("gameArenaWrap")?.classList.add("hidden");
@@ -798,8 +805,16 @@ window.BotonGame = window.BotonGame || {};
     el("gameTeamBox0")?.classList.toggle("active-turn", st.phaseTeam === 0 && st.phase !== "FULL_TIME");
     el("gameTeamBox1")?.classList.toggle("active-turn", st.phaseTeam === 1 && st.phase !== "FULL_TIME");
 
-    if (el("gamePhaseTitle")) el("gamePhaseTitle").textContent = st.bannerText || "";
-    if (el("gamePhaseSub")) el("gamePhaseSub").textContent = st.bannerSubtext || "";
+    const phaseTitleEl = el("gamePhaseTitle");
+    if (phaseTitleEl) {
+      phaseTitleEl.textContent = st.bannerText || "";
+      phaseTitleEl.title = st.bannerText || "";
+    }
+    const phaseSubEl = el("gamePhaseSub");
+    if (phaseSubEl) {
+      phaseSubEl.textContent = st.bannerSubtext || "";
+      phaseSubEl.title = st.bannerSubtext || "";
+    }
 
     // Botones de cámara (3D Mesa / 3D Púa / 2.5D)
     ["3d_table", "3d_aim", "2d"].forEach((cm) => {
@@ -1412,6 +1427,20 @@ window.BotonGame = window.BotonGame || {};
           setFullscreen(false);
         }
       });
+      window.addEventListener("resize", () => {
+        if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
+        forceRenderNextFrame = true;
+      });
+      if (typeof ResizeObserver !== "undefined") {
+        const shellEl = document.querySelector("#gameArenaWrap .game-table-shell");
+        if (shellEl) {
+          const ro = new ResizeObserver(() => {
+            if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
+            forceRenderNextFrame = true;
+          });
+          ro.observe(shellEl);
+        }
+      }
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           if (subsEditor.open) {
