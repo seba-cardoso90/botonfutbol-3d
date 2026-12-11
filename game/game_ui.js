@@ -1013,17 +1013,21 @@ window.BotonGame = window.BotonGame || {};
       ? "pared vertical (0% raso)"
       : `a 75% fuerza → ~${elevAt75}% elev.`;
     card.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.35rem;">
-        <div style="display:flex;align-items:center;gap:0.5rem;">
-          ${thumbUrl ? `<img src="${thumbUrl}" alt="" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #38bdf8;">` : `<div style="width:30px;height:30px;border-radius:50%;background:${st.teams[btn.team].palette.primary};display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;">#${btn.number}</div>`}
-          <div>
-            <div style="font-weight:700;color:#f8fafc;font-size:0.85rem;">#${escapeHtml(btn.number)} ${escapeHtml(btn.name)} ${btn.isGK ? "🧤" : ""}</div>
-            <div style="font-size:0.72rem;color:#94a3b8;">${escapeHtml(st.teams[btn.team].name)} • ${btn.pos} • Alt ${btn.phys.heightZ.toFixed(2)}cm • Ø${(btn.r * 2).toFixed(1)}cm • ${elevHint}</div>
+      <div class="game-specs-head">
+        <div class="game-specs-player">
+          ${thumbUrl ? `<img src="${thumbUrl}" alt="" class="game-specs-avatar">` : `<div class="game-specs-avatar game-specs-avatar-num" style="background:${st.teams[btn.team].palette.primary};">#${btn.number}</div>`}
+          <div class="game-specs-identity">
+            <div class="game-specs-name">#${escapeHtml(btn.number)} ${escapeHtml(btn.name)} ${btn.isGK ? "🧤" : ""}</div>
+            <div class="game-specs-meta">${escapeHtml(st.teams[btn.team].name)} • ${btn.pos}</div>
           </div>
         </div>
-        ${sourceBadge}
+        <div class="game-specs-subrow">
+          <span class="game-specs-dims">Alt ${btn.phys.heightZ.toFixed(2)}cm • Ø${(btn.r * 2).toFixed(1)}cm</span>
+          ${sourceBadge}
+        </div>
+        <div class="game-specs-elev-note">${elevHint}</div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:0.25rem;font-size:0.7rem;">
+      <div class="game-specs-grid">
         <div class="game-stat-chip">Diám <strong>${a.diametro}</strong></div>
         <div class="game-stat-chip">Alt <strong>${a.altura}</strong></div>
         <div class="game-stat-chip">Peso <strong>${a.peso}</strong></div>

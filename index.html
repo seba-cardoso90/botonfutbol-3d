@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.1.19">
+  <link rel="stylesheet" href="style.css?v=1.1.20">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.19</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.1.20</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -402,8 +402,19 @@
             </div>
           </div>
 
-          <!-- Mesa Canvas (3D WebGL + 2.5D Fallback/Toggle) con overlays estandarizados que nunca desplazan la cancha -->
-          <div class="game-table-shell" style="position:relative;">
+          <!-- Área principal de partido: Ficha Física (izq) | Mesa 3D/2.5D (centro) | Relato (der) -->
+          <div class="game-stage-grid">
+            <!-- Panel Izquierdo: Ficha Física del Botón -->
+            <aside class="card game-side-panel game-side-specs">
+              <div class="game-side-header">
+                <span data-i18n="inspector_title" class="game-side-title">🔎 Ficha Física del Botón</span>
+                <span data-i18n="inspector_hint" class="game-side-hint">Elevación automática = Inclinación (1–20) + Fuerza</span>
+              </div>
+              <div id="gameSelectedBtnInfo"></div>
+            </aside>
+
+            <!-- Centro: Mesa Canvas (3D WebGL + 2.5D Fallback/Toggle) con overlays estandarizados que nunca desplazan la cancha -->
+            <div class="game-table-shell" style="position:relative;">
             <canvas id="gameCanvas3D" class="game-canvas"></canvas>
             <canvas id="gameCanvas" class="game-canvas hidden"></canvas>
 
@@ -445,22 +456,15 @@
               <div data-i18n="pause_desc" style="font-size:0.9rem;color:#cbd5e1;max-width:380px;">El tiempo está detenido. No se pueden mover botones ni realizar disparos hasta reanudar.</div>
               <button type="button" class="btn btn-success" data-i18n="pause_resume" style="padding:0.65rem 1.6rem;font-size:0.98rem;font-weight:800;" onclick="BotonGame.UI.togglePauseClock()">▶ Reanudar Partido</button>
             </div>
-          </div>
+            </div>
 
-          <!-- Inspector Físico + Relato -->
-          <div class="game-bottom-grid">
-            <div class="card" style="padding:0.85rem;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.35rem;">
-                <span data-i18n="inspector_title" style="font-weight:700;font-size:0.84rem;color:#cbd5e1;">🔎 Ficha Física del Botón</span>
-                <span data-i18n="inspector_hint" style="font-size:0.72rem;color:#94a3b8;">Elevación automática = Inclinación (1–20) + Fuerza</span>
+            <!-- Panel Derecho: Relato de Jugadas -->
+            <aside class="card game-side-panel game-side-log">
+              <div class="game-side-header">
+                <span data-i18n="log_title" class="game-side-title">📜 Relato de Jugadas</span>
               </div>
-              <div id="gameSelectedBtnInfo"></div>
-            </div>
-
-            <div class="card" style="padding:0.85rem;">
-              <div data-i18n="log_title" style="font-weight:700;font-size:0.84rem;color:#cbd5e1;margin-bottom:0.35rem;">📜 Relato de Jugadas</div>
-              <div id="gameEventsLog" style="max-height:115px;overflow-y:auto;"></div>
-            </div>
+              <div id="gameEventsLog"></div>
+            </aside>
           </div>
 
           <!-- Overlay de Cambios en Vivo -->
@@ -638,8 +642,8 @@
   <script src="game/online.js?v=1.1.18"></script>
   <script src="game/championship.js?v=1.1.0"></script>
   <script src="game/renderer.js?v=1.1.19"></script>
-  <script src="game/renderer3d.js?v=1.1.19"></script>
-  <script src="game/game_ui.js?v=1.1.19"></script>
+  <script src="game/renderer3d.js?v=1.1.20"></script>
+  <script src="game/game_ui.js?v=1.1.20"></script>
   <script src="i18n.js?v=1.1.13"></script>
   <script src="sound.js?v=1.1.0"></script>
   <script src="standalone_adapter.js?v=1.1.12"></script>

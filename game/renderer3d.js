@@ -1225,7 +1225,7 @@ window.BotonGame = window.BotonGame || {};
     const totalW = C.PITCH_W + C.MARGIN_X * 2;
     const totalH = C.PITCH_H + C.MARGIN_Y * 2;
     const shell = canvas.parentElement;
-    const isFs = !!(shell && shell.parentElement && shell.parentElement.classList.contains("game-fullscreen"));
+    const isFs = !!(shell && shell.closest && shell.closest(".game-fullscreen"));
     const fitToShell = !!(shell && (isFs || document.body.classList.contains("match-active")) && shell.clientHeight > 140);
     const nowTs = performance.now();
     if (layoutDirty || fitToShell !== lastShellFs || lastCanvasW === 0 || nowTs - lastLayoutCheckTs > 600) {
