@@ -757,6 +757,16 @@
     "Descensos": { pt: "Rebaixamentos", en: "Relegations" },
     "📜 Historial de Temporadas": { pt: "📜 Histórico de Temporadas", en: "📜 Season History" },
     "⚽ Goleadores Históricos de la Carrera": { pt: "⚽ Artilheiros Históricos da Carreira", en: "⚽ All-Time Career Top Scorers" },
+    "Temporada Actual": { pt: "Temporada Atual", en: "Current Season" },
+    "Ascensos / Descensos": { pt: "Acessos / Rebaixamentos", en: "Promotions / Relegations" },
+    "Goles Favor / Contra": { pt: "Gols Pró / Contra", en: "Goals For / Against" },
+    "Mejor Puesto": { pt: "Melhor Colocação", en: "Best Finish" },
+    "📈 Mi Evolución y Mis Goleadores": { pt: "📈 Minha Evolução e Meus Artilheiros", en: "📈 My Evolution & Club Scorers" },
+    "🏆 Palmarés Histórico de Clubes (Todas las Ligas)": { pt: "🏆 Galeria de Campeões (Todas as Ligas)", en: "🏆 All-Time Club Winners (All Leagues)" },
+    "📜 Campeones Temporada a Temporada": { pt: "📜 Campeões Temporada a Temporada", en: "📜 Season-by-Season Champions" },
+    "⚽ Goleadores Históricos de la Carrera (36 clubes)": { pt: "⚽ Artilheiros Históricos da Carreira (36 clubes)", en: "⚽ All-Time Career Top Scorers (36 clubs)" },
+    "⏳ En curso": { pt: "⏳ Em andamento", en: "⏳ In progress" },
+    "✅ Permanencia": { pt: "✅ Permanência", en: "✅ Stayed" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================

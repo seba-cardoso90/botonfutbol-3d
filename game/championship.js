@@ -779,8 +779,12 @@ window.BotonGame = window.BotonGame || {};
     const userDiv = getUserDivision(champ) || "C";
     const userTable = userDiv === "A" ? tA : userDiv === "B" ? tB : tC;
     const userIdx = userTable.findIndex((r) => r.team === champ.userTeam);
+    const userRow = userIdx >= 0 ? userTable[userIdx] : null;
     const userPos = userIdx >= 0 ? userIdx + 1 : 0;
-    const userPts = userIdx >= 0 ? userTable[userIdx].pts : 0;
+    const userPts = userRow ? userRow.pts : 0;
+    const userRecord = userRow
+      ? { pj: userRow.pj, g: userRow.g, e: userRow.e, p: userRow.p, gf: userRow.gf, gc: userRow.gc, dg: userRow.dg, pts: userRow.pts }
+      : { pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: 0 };
 
     let userOutcome = "stayed";
     let userNextDiv = userDiv;
@@ -827,6 +831,7 @@ window.BotonGame = window.BotonGame || {};
       userNextDivision: userNextDiv,
       userPos,
       userPts,
+      userRecord,
       userOutcome,
       topScorer: topSeason ? { player: topSeason.player, team: topSeason.team, goals: topSeason.goals } : null,
     };
@@ -882,6 +887,130 @@ window.BotonGame = window.BotonGame || {};
 
     save(champ);
     return champ;
+  }
+
+  /**
+   * Devuelve goleadores históricos acumulados (temporadas finalizadas + goles en curso de la temporada actual).
+   * Si se pasa teamFilter, devuelve únicamente los jugadores de ese club (ej. goles acumulados de tu equipo).
+   */
+  function getCareerAllTimeScorers(champ, limit, teamFilter) {
+    if (!champ) return [];
+    const map = {};
+    const past = (champ.careerStats && champ.careerStats.allTimeScorers) || {};
+    for (const [k, sc] of Object.entries(past)) {
+      if (teamFilter && sc.team !== teamFilter) continue;
+      map[k] = { team: sc.team, player: sc.player, pastGoals: sc.goals || 0, seasonGoals: 0, goals: sc.goals || 0 };
+    }
+    // Sumar la temporada actual SOLO si aún no fue volcada a allTimeScorers (es decir, si phase !== 'season_end')
+    if (champ.phase !== "season_end") {
+      for (const [k, sc] of Object.entries(champ.scorers || {})) {
+        if (teamFilter && sc.team !== teamFilter) continue;
+        if (!map[k]) {
+          map[k] = { team: sc.team, player: sc.player, pastGoals: 0, seasonGoals: 0, goals: 0 };
+        }
+        map[k].seasonGoals += sc.goals || 0;
+        map[k].goals = map[k].pastGoals + map[k].seasonGoals;
+      }
+    } else {
+      // En season_end, la temporada recién cerrada ya está sumada en pastGoals; mostrar sus goles de esta temporada como referencia
+      for (const [k, sc] of Object.entries(champ.scorers || {})) {
+        if (teamFilter && sc.team !== teamFilter) continue;
+        if (map[k]) map[k].seasonGoals = sc.goals || 0;
+      }
+    }
+    return Object.values(map)
+      .filter((x) => x.goals > 0)
+      .sort((a, b) => b.goals - a.goals || b.seasonGoals - a.seasonGoals || a.player.localeCompare(b.player))
+      .slice(0, limit || 25);
+  }
+
+  /**
+   * Palmarés histórico de ganadores de Liga A, Liga B y Liga C (todos los clubes, más allá de tus títulos).
+   */
+  function getCareerLeagueWinners(champ) {
+    const hist = Array.isArray(champ && champ.seasonHistory) ? champ.seasonHistory : [];
+    const clubMap = {};
+    const addTitle = (team, divKey) => {
+      if (!team) return;
+      if (!clubMap[team]) clubMap[team] = { team, A: 0, B: 0, C: 0, total: 0 };
+      clubMap[team][divKey]++;
+      clubMap[team].total++;
+    };
+    for (const h of hist) {
+      addTitle(h.championA, "A");
+      addTitle(h.championB, "B");
+      addTitle(h.championC, "C");
+    }
+    return Object.values(clubMap).sort(
+      (a, b) => (b.A - a.A) || (b.B - a.B) || (b.C - a.C) || (b.total - a.total) || a.team.localeCompare(b.team)
+    );
+  }
+
+  /**
+   * Resumen acumulado y evolución temporada a temporada del club del usuario (incluyendo la temporada en curso).
+   */
+  function getUserCareerEvolution(champ) {
+    if (!champ || champ.kind !== "career_leagues") return null;
+    const hist = Array.isArray(champ.seasonHistory) ? champ.seasonHistory : [];
+    const seasons = [];
+    const totals = { pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0 };
+    let bestTier = 99;
+    let bestPos = 99;
+    let bestLabel = "—";
+    const tierOrder = { A: 1, B: 2, C: 3 };
+
+    const updateBest = (divKey, pos) => {
+      const t = tierOrder[divKey] || 9;
+      if (pos > 0 && (t < bestTier || (t === bestTier && pos < bestPos))) {
+        bestTier = t;
+        bestPos = pos;
+        bestLabel = `${pos}° Liga ${divKey}`;
+      }
+    };
+
+    // Temporada en curso (si no está ya cerrada en seasonHistory)
+    if (champ.phase !== "season_end" && champ.divisions) {
+      const uDiv = getUserDivision(champ) || "C";
+      const tbl = getDivisionTable(champ, uDiv);
+      const idx = tbl.findIndex((r) => r.team === champ.userTeam);
+      const row = idx >= 0 ? tbl[idx] : { pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: 0 };
+      const pos = idx >= 0 ? idx + 1 : 0;
+      if (row.pj > 0) updateBest(uDiv, pos);
+      totals.pj += row.pj; totals.g += row.g; totals.e += row.e; totals.p += row.p;
+      totals.gf += row.gf; totals.gc += row.gc; totals.pts += row.pts;
+      seasons.push({
+        season: champ.seasonNumber || 1,
+        inProgress: true,
+        division: uDiv,
+        pos,
+        record: row,
+        outcome: "in_progress",
+      });
+    }
+
+    for (const h of hist) {
+      const rec = h.userRecord || { pj: 22, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: h.userPts || 0 };
+      totals.pj += rec.pj || 0;
+      totals.g += rec.g || 0;
+      totals.e += rec.e || 0;
+      totals.p += rec.p || 0;
+      totals.gf += rec.gf || 0;
+      totals.gc += rec.gc || 0;
+      totals.pts += rec.pts || h.userPts || 0;
+      updateBest(h.userDivision, h.userPos);
+      seasons.push({
+        season: h.season,
+        inProgress: false,
+        division: h.userDivision,
+        pos: h.userPos,
+        record: rec,
+        outcome: h.userOutcome,
+        nextDivision: h.userNextDivision,
+      });
+    }
+
+    const effPct = totals.pj > 0 ? Math.round((totals.pts / (totals.pj * 3)) * 100) : 0;
+    return { totals, effPct, bestLabel, seasons };
   }
 
   function getTopScorers(champ, limit) {
@@ -1000,6 +1129,9 @@ window.BotonGame = window.BotonGame || {};
     simulateCurrentRoundAll,
     simulatePenaltyShootout,
     getTopScorers,
+    getCareerAllTimeScorers,
+    getCareerLeagueWinners,
+    getUserCareerEvolution,
     getDisciplineTable,
   };
 })(window.BotonGame);

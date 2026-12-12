@@ -28,6 +28,7 @@ window.BotonGame = window.BotonGame || {};
   let activeChamp = null;
   let activeChampTab = "standings";
   let activeCareerDivView = "MINE"; // 'MINE' | 'A' | 'B' | 'C' | 'ALL' | 'HISTORY'
+  let activeCareerHistSub = "evolution"; // 'evolution' | 'winners' | 'scorers'
   let champResultsFilter = "all"; // 'all' | 'mine'
   let champSelectedRivals = new Set(); // Equipos rivales elegidos antes de iniciar un campeonato
   let champPickerInitialized = false;
@@ -1922,6 +1923,11 @@ window.BotonGame = window.BotonGame || {};
     renderChampionshipHub();
   }
 
+  function setCareerHistSub(sub) {
+    activeCareerHistSub = sub || "evolution";
+    renderChampionshipHub();
+  }
+
   function startNextCareerSeason() {
     if (!activeChamp || !BG.Championship || activeChamp.kind !== "career_leagues" || activeChamp.phase !== "season_end") return;
     BG.Championship.startNextCareerSeason(activeChamp);
@@ -2175,49 +2181,135 @@ window.BotonGame = window.BotonGame || {};
     const renderCareerHistoryView = () => {
       const cs = champ.careerStats || {};
       const hist = Array.isArray(champ.seasonHistory) ? champ.seasonHistory : [];
-      const allTimeSc = Object.values(cs.allTimeScorers || {})
-        .sort((a, b) => b.goals - a.goals || a.player.localeCompare(b.player))
-        .slice(0, 15);
+      const evo = BG.Championship.getUserCareerEvolution ? BG.Championship.getUserCareerEvolution(champ) : null;
+      const winners = BG.Championship.getCareerLeagueWinners ? BG.Championship.getCareerLeagueWinners(champ) : [];
+      const myScorers = BG.Championship.getCareerAllTimeScorers
+        ? BG.Championship.getCareerAllTimeScorers(champ, 20, champ.userTeam)
+        : [];
+      const allTimeSc = BG.Championship.getCareerAllTimeScorers
+        ? BG.Championship.getCareerAllTimeScorers(champ, 25, null)
+        : [];
 
+      const tot = evo ? evo.totals : { pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0 };
       const cards = `<div class="career-trophy-strip">
-        <div class="career-trophy-card"><div class="career-trophy-val">${cs.seasonsPlayed || 0}</div><div class="career-trophy-lbl">Temporadas Jugadas</div></div>
+        <div class="career-trophy-card"><div class="career-trophy-val">${champ.seasonNumber || 1}</div><div class="career-trophy-lbl">Temporada Actual</div></div>
         <div class="career-trophy-card" style="border-color:rgba(250,204,21,0.5);"><div class="career-trophy-val" style="color:#facc15;">🏆 ${cs.titlesA || 0}</div><div class="career-trophy-lbl">Títulos Liga A</div></div>
-        <div class="career-trophy-card"><div class="career-trophy-val" style="color:#7dd3fc;">🥈 ${cs.titlesB || 0}</div><div class="career-trophy-lbl">Títulos Liga B</div></div>
-        <div class="career-trophy-card"><div class="career-trophy-val" style="color:#fdba74;">🥉 ${cs.titlesC || 0}</div><div class="career-trophy-lbl">Títulos Liga C</div></div>
-        <div class="career-trophy-card"><div class="career-trophy-val" style="color:#34d399;">🔺 ${cs.promotions || 0}</div><div class="career-trophy-lbl">Ascensos</div></div>
-        <div class="career-trophy-card"><div class="career-trophy-val" style="color:#f87171;">🔻 ${cs.relegations || 0}</div><div class="career-trophy-lbl">Descensos</div></div>
+        <div class="career-trophy-card"><div class="career-trophy-val" style="color:#34d399;">🔺 ${cs.promotions || 0} / <span style="color:#f87171;">🔻 ${cs.relegations || 0}</span></div><div class="career-trophy-lbl">Ascensos / Descensos</div></div>
+        <div class="career-trophy-card"><div class="career-trophy-val" style="color:#38bdf8;">${tot.g}-${tot.e}-${tot.p}</div><div class="career-trophy-lbl">Historial (${tot.pj} PJ • ${evo ? evo.effPct : 0}%)</div></div>
+        <div class="career-trophy-card"><div class="career-trophy-val" style="color:#e2e8f0;">${tot.gf}:${tot.gc}</div><div class="career-trophy-lbl">Goles Favor / Contra</div></div>
+        <div class="career-trophy-card"><div class="career-trophy-val" style="color:#fde047;font-size:1.1rem;">${escapeHtml(evo ? evo.bestLabel : "—")}</div><div class="career-trophy-lbl">Mejor Puesto</div></div>
       </div>`;
 
-      const histTable = hist.length === 0
-        ? `<div class="text-muted" style="padding:0.75rem;">Todavía no finalizaste ninguna temporada. Al completar las 22 fechas verás aquí el historial de campeones, ascensos y descensos.</div>`
-        : `<div class="card" style="padding:0.75rem;overflow-x:auto;margin-bottom:0.75rem;">
-            <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.45rem;">📜 Historial de Temporadas</div>
-            <table class="champ-table">
-              <thead><tr><th>Temp.</th><th>🏆 Campeón Liga A</th><th>🥈 Campeón B</th><th>🥉 Campeón C</th><th>Tu Club</th><th>Goleador</th></tr></thead>
-              <tbody>
-                ${hist.map((h) => `<tr>
-                  <td><strong>T${h.season}</strong></td>
-                  <td style="font-weight:700;color:${h.championA === champ.userTeam ? "#facc15" : "#f8fafc"};">${escapeHtml(h.championA || "-")}</td>
-                  <td>${escapeHtml(h.championB || "-")}</td>
-                  <td>${escapeHtml(h.championC || "-")}</td>
-                  <td>Liga ${h.userDivision} (${h.userPos}° • ${h.userPts} pts)</td>
-                  <td>${h.topScorer ? `${escapeHtml(h.topScorer.player)} (${h.topScorer.goals})` : "—"}</td>
-                </tr>`).join("")}
-              </tbody>
-            </table>
-          </div>`;
-
-      const allTimeHtml = allTimeSc.length === 0 ? "" : `<div class="card" style="padding:0.75rem;overflow-x:auto;">
-        <div style="font-weight:800;font-size:0.86rem;color:#38bdf8;margin-bottom:0.45rem;">⚽ Goleadores Históricos de la Carrera</div>
-        <table class="champ-table">
-          <thead><tr><th>#</th><th>Jugador</th><th>Club</th><th>Goles Totales</th></tr></thead>
-          <tbody>${allTimeSc.map((s, i) => `<tr class="${s.team === champ.userTeam ? "champ-row-user" : ""}">
-            <td>${i + 1}</td><td style="text-align:left;">${escapeHtml(s.player)}</td><td style="text-align:left;">${escapeHtml(s.team)}</td><td><strong>⚽ ${s.goals}</strong></td>
-          </tr>`).join("")}</tbody>
-        </table>
+      const subNav = `<div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+        <button type="button" class="btn btn-xs ${activeCareerHistSub === "evolution" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerHistSub('evolution')">📈 Mi Evolución y Mis Goleadores</button>
+        <button type="button" class="btn btn-xs ${activeCareerHistSub === "winners" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerHistSub('winners')">🏆 Ganadores por Liga (${hist.length})</button>
+        <button type="button" class="btn btn-xs ${activeCareerHistSub === "scorers" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerHistSub('scorers')">⚽ Goleadores Históricos (${allTimeSc.length})</button>
       </div>`;
 
-      return cards + histTable + allTimeHtml;
+      const outcomeBadge = (row) => {
+        if (row.inProgress) return `<span style="color:#38bdf8;font-weight:700;">⏳ En curso</span>`;
+        if (row.outcome === "champion_a") return `<span style="color:#facc15;font-weight:800;">🏆 Campeón Liga A</span>`;
+        if (row.outcome === "champion_b_promoted" || row.outcome === "champion_c_promoted") return `<span style="color:#34d399;font-weight:800;">🏆🔺 Campeón y Ascenso</span>`;
+        if (row.outcome === "promoted") return `<span style="color:#34d399;font-weight:700;">🔺 Ascenso a ${row.nextDivision}</span>`;
+        if (row.outcome === "relegated") return `<span style="color:#f87171;font-weight:700;">🔻 Descenso a ${row.nextDivision}</span>`;
+        return `<span style="color:#94a3b8;">✅ Permanencia</span>`;
+      };
+
+      let subHtml = "";
+      if (activeCareerHistSub === "winners") {
+        const palmaresCard = winners.length === 0
+          ? `<div class="text-muted" style="padding:0.75rem;">Todavía no terminó ninguna temporada. Al completar la Fecha 22 verás aquí el palmarés de todos los clubes campeones de Liga A, B y C.</div>`
+          : `<div class="card" style="padding:0.75rem;overflow-x:auto;margin-bottom:0.75rem;">
+              <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.45rem;">🏆 Palmarés Histórico de Clubes (Todas las Ligas)</div>
+              <table class="champ-table">
+                <thead><tr><th>#</th><th>Club</th><th>🏆 Liga A</th><th>🥈 Liga B</th><th>🥉 Liga C</th><th>Total</th></tr></thead>
+                <tbody>
+                  ${winners.map((w, i) => `<tr class="${w.team === champ.userTeam ? "champ-row-user" : ""}">
+                    <td>${i + 1}</td>
+                    <td style="text-align:left;">${escapeHtml(w.team)}${getClubOvrPillHtml(w.team)}${w.team === champ.userTeam ? " ⭐" : ""}</td>
+                    <td style="color:#facc15;font-weight:800;">${w.A || "—"}</td>
+                    <td style="color:#7dd3fc;font-weight:700;">${w.B || "—"}</td>
+                    <td style="color:#fdba74;font-weight:700;">${w.C || "—"}</td>
+                    <td><strong>${w.total}</strong></td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>`;
+
+        const histTable = hist.length === 0
+          ? ""
+          : `<div class="card" style="padding:0.75rem;overflow-x:auto;">
+              <div style="font-weight:800;font-size:0.86rem;color:#38bdf8;margin-bottom:0.45rem;">📜 Campeones Temporada a Temporada</div>
+              <table class="champ-table">
+                <thead><tr><th>Temp.</th><th>🏆 Campeón Liga A</th><th>🥈 Campeón Liga B</th><th>🥉 Campeón Liga C</th><th>⚽ Goleador</th></tr></thead>
+                <tbody>
+                  ${hist.map((h) => `<tr>
+                    <td><strong>T${h.season}</strong></td>
+                    <td style="font-weight:700;color:${h.championA === champ.userTeam ? "#facc15" : "#f8fafc"};">${escapeHtml(h.championA || "-")}</td>
+                    <td style="color:${h.championB === champ.userTeam ? "#38bdf8" : "#cbd5e1"};">${escapeHtml(h.championB || "-")}</td>
+                    <td style="color:${h.championC === champ.userTeam ? "#38bdf8" : "#cbd5e1"};">${escapeHtml(h.championC || "-")}</td>
+                    <td>${h.topScorer ? `${escapeHtml(h.topScorer.player)} (${h.topScorer.goals})` : "—"}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>`;
+        subHtml = palmaresCard + histTable;
+      } else if (activeCareerHistSub === "scorers") {
+        subHtml = allTimeSc.length === 0
+          ? `<div class="text-muted" style="padding:0.75rem;">Todavía no se convirtieron goles en esta carrera.</div>`
+          : `<div class="card" style="padding:0.75rem;overflow-x:auto;">
+              <div style="font-weight:800;font-size:0.86rem;color:#38bdf8;margin-bottom:0.45rem;">⚽ Goleadores Históricos de la Carrera (36 clubes)</div>
+              <table class="champ-table">
+                <thead><tr><th>#</th><th>Jugador</th><th>Club</th><th>Esta Temp.</th><th>Total Carrera</th></tr></thead>
+                <tbody>${allTimeSc.map((s, i) => `<tr class="${s.team === champ.userTeam ? "champ-row-user" : ""}">
+                  <td>${i + 1}</td>
+                  <td style="text-align:left;">${escapeHtml(s.player)}</td>
+                  <td style="text-align:left;">${escapeHtml(s.team)}${s.team === champ.userTeam ? " ⭐" : ""}</td>
+                  <td style="color:#94a3b8;">${s.seasonGoals || 0}</td>
+                  <td><strong style="color:#34d399;">⚽ ${s.goals}</strong></td>
+                </tr>`).join("")}</tbody>
+              </table>
+            </div>`;
+      } else {
+        // 'evolution': Evolución de mi equipo temporada a temporada + Goleadores acumulados de mi club
+        const evoRows = evo ? evo.seasons : [];
+        const evoTable = `<div class="card" style="padding:0.75rem;overflow-x:auto;margin-bottom:0.75rem;">
+          <div style="font-weight:800;font-size:0.86rem;color:#38bdf8;margin-bottom:0.45rem;">📈 Evolución de ${escapeHtml(champ.userTeam)} por Temporada</div>
+          <table class="champ-table">
+            <thead><tr><th>Temp.</th><th>División</th><th>Pos.</th><th>PJ</th><th>G-E-P</th><th>GF-GC</th><th>Pts</th><th>Resultado</th></tr></thead>
+            <tbody>
+              ${evoRows.map((row) => `<tr class="${row.inProgress ? "champ-row-user" : ""}">
+                <td><strong>T${row.season}</strong></td>
+                <td>${divPillHtml(row.division)}</td>
+                <td><strong>${row.pos ? row.pos + "°" : "—"}</strong></td>
+                <td>${row.record.pj}</td>
+                <td>${row.record.g}-${row.record.e}-${row.record.p}</td>
+                <td>${row.record.gf}-${row.record.gc}</td>
+                <td><strong>${row.record.pts}</strong></td>
+                <td style="font-size:0.72rem;white-space:nowrap;">${outcomeBadge(row)}</td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+
+        const myScTable = myScorers.length === 0
+          ? `<div class="card" style="padding:0.75rem;"><div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.25rem;">⚽ Goleadores Acumulados de ${escapeHtml(champ.userTeam)}</div><div class="text-muted" style="font-size:0.8rem;">Tus jugadores aparecerán aquí apenas anoten su primer gol en la carrera.</div></div>`
+          : `<div class="card" style="padding:0.75rem;overflow-x:auto;">
+              <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.45rem;">⚽ Goleadores Acumulados de ${escapeHtml(champ.userTeam)}</div>
+              <table class="champ-table">
+                <thead><tr><th>#</th><th>Jugador</th><th>Temp. Actual</th><th>Total Carrera</th></tr></thead>
+                <tbody>${myScorers.map((s, i) => `<tr class="${i === 0 ? "champ-row-champ" : ""}">
+                  <td>${i + 1}</td>
+                  <td style="text-align:left;font-weight:${i === 0 ? "800" : "600"};">${escapeHtml(s.player)}${i === 0 ? " 👑" : ""}</td>
+                  <td style="color:#94a3b8;">${s.seasonGoals || 0}</td>
+                  <td><strong style="color:#facc15;">⚽ ${s.goals}</strong></td>
+                </tr>`).join("")}</tbody>
+              </table>
+            </div>`;
+        subHtml = evoTable + myScTable;
+      }
+
+      return cards + subNav + subHtml;
     };
 
     if (activeChampTab === "standings") {
@@ -3252,6 +3344,7 @@ window.BotonGame = window.BotonGame || {};
     resetChampionship,
     setChampTab,
     setCareerDivView,
+    setCareerHistSub,
     startNextCareerSeason,
     setChampResultsFilter,
     champRandomizeTeams,
