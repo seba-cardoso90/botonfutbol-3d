@@ -639,6 +639,7 @@ window.BotonGame = window.BotonGame || {};
       }
       if (tr.goalSide === oppGoalSide) {
         if (isThrowIn) return -420; // Gol directo de lateral no vale -> saque de arco rival
+        if (!tr.shooterCleanlyTouchedBall) return -420; // Si el ejecutante no tocó la pelota (empujó a otro jugador), NO vale gol
         if (!canScoreNow) return -320; // Gol desde campo propio no vale -> saque de arco rival
         // ¡GOL VÁLIDO VERIFICADO POR FÍSICA REAL!
         let goalScore = 5200;

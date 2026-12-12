@@ -770,6 +770,17 @@ window.BotonGame = window.BotonGame || {};
           enterKickoffSetup(st, goalDefTeam, false);
         }
         return;
+      } else if (!tr.shooterCleanlyTouchedBall) {
+        // REGLA OFICIAL: Si el ejecutante no tocó la pelota (golpeó a un compañero o rival y ese otro
+        // metió la pelota en el arco rival), NO se convalida el gol → Saque de arco para el defensor.
+        // (En cambio, si entra en el arco propio del ejecutante, arriba ya se convalidó como gol en contra).
+        const reason = "El ejecutante no tocó la pelota (no vale gol)";
+        st.lastShotOutcome = { kind: "miss", important: false, title: `🚫 Gol anulado (${reason})` };
+        addLog(st, "🚫", `${reason} — Saque de arco para ${st.teams[goalDefTeam].name}.`);
+        showToastBanner(st, "🚫 SIN VALIDEZ DE GOL", `${reason} → Saque de arco para ${st.teams[goalDefTeam].name}.`);
+        st.tracker = null;
+        startGoalKick(st, goalDefTeam);
+        return;
       } else if (validHalf) {
         st.teams[goalAttTeam].score++;
         const scorerName = shooterBtn ? `#${shooterBtn.number} ${shooterBtn.shortName}` : st.teams[goalAttTeam].name;
@@ -2497,7 +2508,7 @@ window.BotonGame = window.BotonGame || {};
       so.usedShooters[attTeam].push(shooterBtn.id);
     }
 
-    const scored = tr.goalSide === oppGoalSide && !(foulRes && foulRes.foul);
+    const scored = tr.goalSide === oppGoalSide && !(foulRes && foulRes.foul) && !!tr.shooterCleanlyTouchedBall;
     const shName = shooterBtn ? `#${shooterBtn.number} ${shooterBtn.shortName}` : st.teams[attTeam].name;
 
     if (scored) {

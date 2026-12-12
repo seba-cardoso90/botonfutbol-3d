@@ -723,6 +723,8 @@
     "Falta dentro del área": { pt: "Falta dentro da área", en: "Foul inside the box" },
     "Falta": { pt: "Falta", en: "Foul" },
     "Saque lateral al arco (no vale gol)": { pt: "Lateral direto ao gol (não vale gol)", en: "Throw-in into goal (not a goal)" },
+    "El ejecutante no tocó la pelota (no vale gol)": { pt: "O cobrador não tocou na bola (não vale gol)", en: "Shooter did not touch the ball (not a goal)" },
+    "Tiro desde campo propio (no vale gol)": { pt: "Chute do próprio campo (não vale gol)", en: "Shot from own half (not a goal)" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
