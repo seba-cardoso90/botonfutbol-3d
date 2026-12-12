@@ -621,7 +621,9 @@ window.BotonGame = window.BotonGame || {};
     const shooterBtn = st.buttons.find((b) => b.id === tr.shooterId);
 
     // 1. Si un botón SALIÓ de la cancha, vuelve contra la banda por donde salió inicialmente; si solo sobresale un poco, se ajusta adentro
-    const returnedOut = BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides, tr.buttonFirstExit);
+    //    Pasar st.ball (si no salió ni está encima de un botón) garantiza que ningún botón que vuelve de la banda tape la pelota sobre la línea!
+    const keepBallClear = (!tr.outSide && !tr.goalSide && !st.ball.restingOnButtonId) ? st.ball : null;
+    const returnedOut = BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides, tr.buttonFirstExit, keepBallClear);
     if (returnedOut.length > 0) {
       const names = returnedOut.map((b) => `#${b.number} ${b.shortName}`).join(", ");
       addLog(st, "↩️", `Salió de la cancha y volvió contra la banda de salida: ${names}.`);
@@ -906,10 +908,11 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // 6. Turno normal alternado (garantizar que ningún botón quede superpuesto sobre la pelota)
+    // 6. Turno normal alternado (garantizar que ningún botón quede superpuesto sobre la pelota ni encimado con otro)
     for (const b of st.buttons) {
       if (!b.expelled) keepButtonNotOverlappingBall(b, st.ball);
     }
+    BG.Physics.resolveStaticOverlaps(st.buttons, st.ball);
     st.tracker = null;
     st.currentTurn = rivalTeam;
     st.phase = "PLAYING";
@@ -1897,15 +1900,12 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function keepButtonNotOverlappingBall(btn, ball) {
-    const dx = btn.x - ball.x;
-    const dy = btn.y - ball.y;
-    const minD = btn.r + ball.r + 0.5;
-    const d = hypot(dx, dy);
-    if (d < minD) {
-      const ang = d > 1e-4 ? Math.atan2(dy, dx) : Math.PI;
-      btn.x = clamp(ball.x + Math.cos(ang) * minD, btn.r, C.PITCH_W - btn.r);
-      btn.y = clamp(ball.y + Math.sin(ang) * minD, btn.r, C.PITCH_H - btn.r);
+    if (!btn || !ball) return;
+    if (BG.Physics && BG.Physics.pushButtonClearOfBallInsidePitch) {
+      BG.Physics.pushButtonClearOfBallInsidePitch(btn, ball, 0.45);
+      return;
     }
+    pushButtonAwaySafelyInsidePitch(btn, ball.x, ball.y, btn.r + ball.r + 0.45);
   }
 
   function keepButtonNotOverlappingBallFree(btn, ball) {
@@ -1914,9 +1914,24 @@ window.BotonGame = window.BotonGame || {};
     const minD = btn.r + ball.r + 0.5;
     const d = hypot(dx, dy);
     if (d < minD) {
-      const ang = d > 1e-4 ? Math.atan2(dy, dx) : Math.PI;
-      btn.x = clamp(ball.x + Math.cos(ang) * minD, -C.MARGIN_X + btn.r + 0.3, C.PITCH_W + C.MARGIN_X - btn.r - 0.3);
-      btn.y = clamp(ball.y + Math.sin(ang) * minD, -C.MARGIN_Y + btn.r + 0.3, C.PITCH_H + C.MARGIN_Y - btn.r - 0.3);
+      const toCenterAng = Math.atan2(C.CENTER_Y - ball.y, C.CENTER_X - ball.x);
+      const baseAng = d > 1e-4 ? Math.atan2(dy, dx) : toCenterAng;
+      const minX = -C.MARGIN_X + btn.r + 0.3;
+      const maxX = C.PITCH_W + C.MARGIN_X - btn.r - 0.3;
+      const minY = -C.MARGIN_Y + btn.r + 0.3;
+      const maxY = C.PITCH_H + C.MARGIN_Y - btn.r - 0.3;
+      const angles = [baseAng, toCenterAng, toCenterAng + 0.6, toCenterAng - 0.6, toCenterAng + 1.2, toCenterAng - 1.2];
+      for (const ang of angles) {
+        const cx = clamp(ball.x + Math.cos(ang) * (minD + 0.1), minX, maxX);
+        const cy = clamp(ball.y + Math.sin(ang) * (minD + 0.1), minY, maxY);
+        if (hypot(cx - ball.x, cy - ball.y) >= minD) {
+          btn.x = cx;
+          btn.y = cy;
+          return;
+        }
+      }
+      btn.x = clamp(ball.x + Math.cos(toCenterAng) * (minD + 0.1), minX, maxX);
+      btn.y = clamp(ball.y + Math.sin(toCenterAng) * (minD + 0.1), minY, maxY);
     }
   }
 

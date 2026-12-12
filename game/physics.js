@@ -970,7 +970,7 @@ window.BotonGame = window.BotonGame || {};
    * 2. Si solo tiene una pequeña parte sobresaliendo de las líneas, se ajusta hacia adentro
    *    para que la totalidad quede dentro de la cancha (el golero puede quedar hasta 50% en su arco).
    */
-  function clampButtonsInsidePitch(buttons, teamSides, firstExitMap) {
+  function clampButtonsInsidePitch(buttons, teamSides, firstExitMap, keepClearBall) {
     const returnedOut = [];
 
     for (const b of buttons) {
@@ -1009,13 +1009,73 @@ window.BotonGame = window.BotonGame || {};
       collideCircleWithGoalStructure(b, false);
     }
 
-    resolveStaticOverlaps(buttons);
+    resolveStaticOverlaps(buttons, keepClearBall);
     return returnedOut;
   }
 
-  function resolveStaticOverlaps(buttons) {
+  /**
+   * Mueve un botón a la posición válida más cercana DENTRO de la cancha que garantice
+   * separación real (>= b.r + ball.r + pad) respecto de la pelota, incluso si la pelota está sobre la línea o un córner.
+   */
+  function pushButtonClearOfBallInsidePitch(b, ball, pad) {
+    if (!b || !ball || ball.restingOnButtonId === b.id) return false;
+    const need = b.r + (ball.r || CONST.BALL_R) + (pad !== undefined ? pad : 0.3);
+    const dx = b.x - ball.x;
+    const dy = b.y - ball.y;
+    const d = hypot(dx, dy);
+    if (d >= need) return false;
+
+    const origX = b.x;
+    const origY = b.y;
+    const toCenterAng = Math.atan2(CONST.CENTER_Y - ball.y, CONST.CENTER_X - ball.x);
+    const baseAng = d > 1e-4 ? Math.atan2(dy, dx) : toCenterAng;
+
+    let bestX = origX;
+    let bestY = origY;
+    let bestValidMove = 1e9;
+    let fallbackDist = d;
+    let fallbackX = origX;
+    let fallbackY = origY;
+
+    const offsets = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.85, -1.85, 2.35, -2.35, Math.PI];
+    const tryAngles = [baseAng, toCenterAng];
+    for (let k = 0; k < offsets.length; k++) {
+      tryAngles.push(toCenterAng + offsets[k]);
+    }
+
+    const rTarget = need + 0.12;
+    for (let k = 0; k < tryAngles.length; k++) {
+      const ang = tryAngles[k];
+      const cx = clamp(ball.x + Math.cos(ang) * rTarget, b.r + 0.05, CONST.PITCH_W - b.r - 0.05);
+      const cy = clamp(ball.y + Math.sin(ang) * rTarget, b.r + 0.05, CONST.PITCH_H - b.r - 0.05);
+      const cd = hypot(cx - ball.x, cy - ball.y);
+      if (cd >= need) {
+        const mv = hypot(cx - origX, cy - origY);
+        if (mv < bestValidMove) {
+          bestValidMove = mv;
+          bestX = cx;
+          bestY = cy;
+        }
+      } else if (cd > fallbackDist) {
+        fallbackDist = cd;
+        fallbackX = cx;
+        fallbackY = cy;
+      }
+    }
+
+    if (bestValidMove < 1e8) {
+      b.x = bestX;
+      b.y = bestY;
+    } else {
+      b.x = fallbackX;
+      b.y = fallbackY;
+    }
+    return b.x !== origX || b.y !== origY;
+  }
+
+  function resolveStaticOverlaps(buttons, keepClearBall) {
     const active = buttons.filter((b) => !b.expelled);
-    for (let iter = 0; iter < 6; iter++) {
+    for (let iter = 0; iter < 8; iter++) {
       let moved = false;
       for (let i = 0; i < active.length; i++) {
         const a = active[i];
@@ -1032,17 +1092,20 @@ window.BotonGame = window.BotonGame || {};
             const nx = d > 1e-5 ? dx / d : 1;
             const ny = d > 1e-5 ? dy / d : 0;
             const push = (minD - d) * 0.5;
-            a.x -= nx * push;
-            a.y -= ny * push;
-            b.x += nx * push;
-            b.y += ny * push;
+            a.x = clamp(a.x - nx * push, a.isGK ? 0 : a.r, a.isGK ? CONST.PITCH_W : CONST.PITCH_W - a.r);
+            a.y = clamp(a.y - ny * push, a.r, CONST.PITCH_H - a.r);
+            b.x = clamp(b.x + nx * push, b.isGK ? 0 : b.r, b.isGK ? CONST.PITCH_W : CONST.PITCH_W - b.r);
+            b.y = clamp(b.y + ny * push, b.r, CONST.PITCH_H - b.r);
             moved = true;
           }
         }
       }
-      // Nunca dejar que el reacomodo estático empuje a ningún botón (ni al golero) dentro de un palo del arco
+      // Nunca dejar que el reacomodo estático empuje a ningún botón dentro de un palo del arco ni encima de la pelota
       for (let i = 0; i < active.length; i++) {
         const b = active[i];
+        if (keepClearBall && !keepClearBall.restingOnButtonId) {
+          if (pushButtonClearOfBallInsidePitch(b, keepClearBall, 0.3)) moved = true;
+        }
         if (b.x < 10 || b.x > CONST.PITCH_W - 10) {
           const ox = b.x, oy = b.y;
           collideCircleWithGoalStructure(b, false);
@@ -1159,13 +1222,14 @@ window.BotonGame = window.BotonGame || {};
     ball.restingOnButtonId = null;
     ball.handballType = null;
     ball.z = 0;
-    clampButtonsInsidePitch([btn], teamSides);
+    clampButtonsInsidePitch([btn], teamSides, null, ball);
   }
 
   BG.Physics = {
     CONST,
     getButtonBlockHeight,
     collideCircleWithGoalStructure,
+    pushButtonClearOfBallInsidePitch,
     computeAutoElevation,
     createBall,
     createShotTracker,
