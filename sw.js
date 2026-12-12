@@ -5,7 +5,7 @@ const CORE_ASSETS = [
   "./style.css?v=1.2.2",
   "./manifest.json",
   "./data/clubs.json",
-  "./i18n.js?v=1.2.3",
+  "./i18n.js?v=1.2.5",
   "./sound.js?v=1.1.0",
   "./standalone_adapter.js?v=1.2.1",
   "./game/vendor/three.min.js?v=1.1.0",
