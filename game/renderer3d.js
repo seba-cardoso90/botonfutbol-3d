@@ -25,6 +25,12 @@ window.BotonGame = window.BotonGame || {};
   let ballDisc = null;
   let ballShadow = null;
   let ballHalo = null;
+  let ballHeightStem = null;
+  let ballTrailLine = null;
+  let ballGroundTrailLine = null;
+  const ballTrailPts = [];
+  const MAX_BALL_TRAIL = 26;
+  let lastTrailShotCount = -1;
   let aimGroup = null;
   let aimLine = null;
   let aimCone = null;
@@ -502,37 +508,77 @@ window.BotonGame = window.BotonGame || {};
     scene.add(buildGoal3D(-1));
     scene.add(buildGoal3D(1));
 
-    // Pelota-botón 3D lenticular
+    // Pelota-botón 3D lenticular de alto contraste (borde oscuro + tapa blanca nítida para máxima lectura en vuelo)
     ballGroup = new THREE.Group();
-    const discGeo = new THREE.CylinderGeometry(C.BALL_R * 0.94, C.BALL_R, 0.44, 28);
-    const discMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.05 });
+    const visBallR = C.BALL_R * 1.12;
+    const discGeo = new THREE.CylinderGeometry(visBallR * 0.94, visBallR, 0.48, 28);
+    const discMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x334155, emissiveIntensity: 0.22, roughness: 0.24, metalness: 0.04 });
     ballDisc = new THREE.Mesh(discGeo, discMat);
     ballDisc.castShadow = true;
+    const rimMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(visBallR * 0.97, 0.11, 10, 28),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
+    );
+    rimMesh.rotation.x = Math.PI / 2;
+    ballDisc.add(rimMesh);
     const coreMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(C.BALL_R * 0.36, C.BALL_R * 0.36, 0.47, 16),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+      new THREE.CylinderGeometry(visBallR * 0.38, visBallR * 0.38, 0.52, 16),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
     );
     ballDisc.add(coreMesh);
     ballGroup.add(ballDisc);
     scene.add(ballGroup);
 
     ballShadow = new THREE.Mesh(
-      new THREE.CircleGeometry(C.BALL_R * 1.05, 20),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false })
+      new THREE.CircleGeometry(visBallR * 1.15, 22),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.44, depthWrite: false })
     );
     ballShadow.rotation.x = -Math.PI / 2;
-    ballShadow.position.y = 0.04;
+    ballShadow.position.y = 0.05;
     scene.add(ballShadow);
 
-    // Aro sutil en el césped alrededor de la pelota para distinguirla al instante en vista 3D Púa
+    // Aro indicador en el césped debajo de la pelota (permite leer al instante posición y altura en vuelo)
     ballHalo = new THREE.Mesh(
-      new THREE.RingGeometry(C.BALL_R * 1.35, C.BALL_R * 2.15, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false })
+      new THREE.RingGeometry(visBallR * 1.25, visBallR * 1.85, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.45, depthWrite: false })
     );
     ballHalo.rotation.x = -Math.PI / 2;
     ballHalo.position.y = 0.07;
-    ballHalo.visible = false;
+    ballHalo.visible = true;
     scene.add(ballHalo);
+
+    // Línea vertical sutil desde la pelota hasta su sombra en el césped cuando está en el aire
+    const stemGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]);
+    ballHeightStem = new THREE.Line(
+      stemGeo,
+      new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.65, depthWrite: false })
+    );
+    ballHeightStem.visible = false;
+    scene.add(ballHeightStem);
+
+    // Estela 3D de trayectoria de la pelota (blanca/celeste raso, dorada media, naranja por encima del travesaño!)
+    const trailPosArr = new Float32Array(MAX_BALL_TRAIL * 3);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPosArr, 3));
+    trailGeo.setDrawRange(0, 0);
+    ballTrailLine = new THREE.Line(
+      trailGeo,
+      new THREE.LineBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    ballTrailLine.frustumCulled = false;
+    scene.add(ballTrailLine);
+
+    // Proyección de la estela sobre el césped para dar profundidad 3D real en tiros elevados
+    const gTrailPosArr = new Float32Array(MAX_BALL_TRAIL * 3);
+    const gTrailGeo = new THREE.BufferGeometry();
+    gTrailGeo.setAttribute("position", new THREE.BufferAttribute(gTrailPosArr, 3));
+    gTrailGeo.setDrawRange(0, 0);
+    ballGroundTrailLine = new THREE.Line(
+      gTrailGeo,
+      new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.32, depthWrite: false })
+    );
+    ballGroundTrailLine.frustumCulled = false;
+    scene.add(ballGroundTrailLine);
 
     // Grupo de puntería 3D a RAS DE PISO (sale desde la base del botón sin paralaje vertical)
     aimGroup = new THREE.Group();
@@ -1272,9 +1318,9 @@ window.BotonGame = window.BotonGame || {};
       ballDisc.rotation.set(0, st.ball.spinPhase * 0.5, 0);
     }
     ballShadow.position.set(bp.x, 0.05, bp.z);
-    const shScale = Math.max(0.6, 1.0 - st.ball.z * 0.03);
+    const shScale = Math.max(0.65, 1.0 - st.ball.z * 0.022);
     ballShadow.scale.set(shScale, shScale, 1);
-    ballShadow.material.opacity = Math.max(0.12, 0.36 - st.ball.z * 0.025);
+    ballShadow.material.opacity = Math.max(0.26, 0.46 - st.ball.z * 0.015);
 
     const ballShadowKey = `${Math.round(bp.x * 20)}|${Math.round(ballY * 20)}|${Math.round(bp.z * 20)}`;
     if (ballShadowKey !== lastBallShadowKey) {
@@ -1282,10 +1328,80 @@ window.BotonGame = window.BotonGame || {};
       shadowDirty = true;
     }
 
+    const ballSpeed = Math.hypot(st.ball.vx || 0, st.ball.vy || 0);
+    const isAirborne = st.ball.z > 0.55;
+    const isOverBarNow = st.ball.z > C.GOAL_CROSSBAR_Z || !!(st.tracker && st.tracker.overCrossbar);
+
     if (ballHalo) {
-      ballHalo.visible = st.cameraMode === "3d_aim";
-      if (ballHalo.visible) {
-        ballHalo.position.set(bp.x, 0.07, bp.z);
+      ballHalo.visible = true;
+      ballHalo.position.set(bp.x, 0.07, bp.z);
+      const haloScale = isAirborne ? 1.0 + Math.min(0.65, st.ball.z * 0.06) : (st.cameraMode === "3d_aim" ? 1.15 : 0.92);
+      ballHalo.scale.set(haloScale, haloScale, 1);
+      if (isOverBarNow) {
+        ballHalo.material.color.setHex(0xfb923c); // Naranja: por encima del travesaño
+        ballHalo.material.opacity = 0.85;
+      } else if (isAirborne) {
+        ballHalo.material.color.setHex(0xfde047); // Dorado: pelota en el aire
+        ballHalo.material.opacity = 0.72;
+      } else {
+        ballHalo.material.color.setHex(st.cameraMode === "3d_aim" ? 0xfef08a : 0xe0f2fe);
+        ballHalo.material.opacity = st.cameraMode === "3d_aim" ? 0.7 : 0.34;
+      }
+    }
+
+    if (ballHeightStem) {
+      if (isAirborne) {
+        ballHeightStem.visible = true;
+        ballHeightStem.position.set(bp.x, 0.06, bp.z);
+        ballHeightStem.scale.set(1, Math.max(0.1, ballY - 0.06), 1);
+        ballHeightStem.material.color.setHex(isOverBarNow ? 0xfb923c : 0xfde047);
+      } else {
+        ballHeightStem.visible = false;
+      }
+    }
+
+    // Actualizar estela 3D de trayectoria y su sombra sobre el césped
+    if (ballTrailLine && ballGroundTrailLine) {
+      const shotNum = st.shotCount || 0;
+      if (shotNum !== lastTrailShotCount || (st.phase !== "RESOLVING" && ballSpeed < 2 && st.ball.z < 0.1)) {
+        if (shotNum !== lastTrailShotCount) {
+          lastTrailShotCount = shotNum;
+          ballTrailPts.length = 0;
+        } else if (ballTrailPts.length > 0) {
+          ballTrailPts.length = 0;
+        }
+      }
+      if (st.phase === "RESOLVING" && (ballSpeed > 4 || st.ball.z > 0.25)) {
+        const prevPt = ballTrailPts[ballTrailPts.length - 1];
+        if (!prevPt || Math.hypot(bp.x - prevPt.x, ballY - prevPt.y, bp.z - prevPt.z) > 1.1) {
+          ballTrailPts.push({ x: bp.x, y: ballY, z: bp.z });
+          if (ballTrailPts.length > MAX_BALL_TRAIL) ballTrailPts.shift();
+        }
+      }
+      const nPts = ballTrailPts.length;
+      if (nPts >= 2) {
+        const pAttr = ballTrailLine.geometry.attributes.position;
+        const gAttr = ballGroundTrailLine.geometry.attributes.position;
+        let maxTrailY = 0;
+        for (let i = 0; i < nPts; i++) {
+          const pt = ballTrailPts[i];
+          pAttr.setXYZ(i, pt.x, pt.y, pt.z);
+          gAttr.setXYZ(i, pt.x, 0.08, pt.z);
+          if (pt.y > maxTrailY) maxTrailY = pt.y;
+        }
+        pAttr.needsUpdate = true;
+        gAttr.needsUpdate = true;
+        ballTrailLine.geometry.setDrawRange(0, nPts);
+        ballGroundTrailLine.geometry.setDrawRange(0, maxTrailY > 0.8 ? nPts : 0);
+        const trailHex = (isOverBarNow || maxTrailY > C.GOAL_CROSSBAR_Z)
+          ? 0xfb923c
+          : maxTrailY > 2.2
+            ? 0xfde047
+            : 0xe0f2fe;
+        ballTrailLine.material.color.setHex(trailHex);
+      } else {
+        ballTrailLine.geometry.setDrawRange(0, 0);
+        ballGroundTrailLine.geometry.setDrawRange(0, 0);
       }
     }
 
@@ -1325,6 +1441,11 @@ window.BotonGame = window.BotonGame || {};
     benchGroup = null;
     lastBenchKey = "";
     lastBallShadowKey = "";
+    ballTrailPts.length = 0;
+    lastTrailShotCount = -1;
+    if (ballTrailLine) ballTrailLine.geometry.setDrawRange(0, 0);
+    if (ballGroundTrailLine) ballGroundTrailLine.geometry.setDrawRange(0, 0);
+    if (ballHeightStem) ballHeightStem.visible = false;
     if (renderer) renderer.shadowMap.needsUpdate = true;
   }
 

@@ -373,11 +373,15 @@ window.BotonGame = window.BotonGame || {};
       if (ball.y < bMinY) { ball.y = bMinY; ball.vy = 0; ball.vx *= 0.4; }
       if (ball.y > bMaxY) { ball.y = bMaxY; ball.vy = 0; ball.vx *= 0.4; }
 
-      // Si la pelota ya salió oficialmente de la cancha, frenar rápido afuera e impedir que vuelva a ingresar
+      // Si la pelota ya salió oficialmente de la cancha, frenar rápido AL TOCAR EL PISO (no en el aire!)
+      // e impedir que vuelva a ingresar al campo. Así un tiro por encima del travesaño sigue su arco natural
+      // por sobre el techo del arco y cae claramente por detrás/afuera de la red.
       if (tracker && tracker.outSide) {
-        const brake = Math.max(0, 1 - 6.5 * dt);
-        ball.vx *= brake;
-        ball.vy *= brake;
+        if (ball.z <= 0.25) {
+          const brake = Math.max(0, 1 - 6.5 * dt);
+          ball.vx *= brake;
+          ball.vy *= brake;
+        }
         if (tracker.outSide === "top" && ball.y > -0.05) { ball.y = -0.05; ball.vy = 0; }
         else if (tracker.outSide === "bottom" && ball.y < CONST.PITCH_H + 0.05) { ball.y = CONST.PITCH_H + 0.05; ball.vy = 0; }
         else if (tracker.outSide === "left" && ball.x > -0.05) { ball.x = -0.05; ball.vx = 0; }
@@ -926,9 +930,28 @@ window.BotonGame = window.BotonGame || {};
         }
       }
 
-      // Red del arco SOLO atrapa pelotas por DEBAJO del travesaño (no las que pasan por arriba)
+      // Techo sólido de la red del arco: si la pelota pasó POR ENCIMA del travesaño, JAMÁS puede caer
+      // adentro de la red (rebota sobre el techo y rueda claramente por detrás/afuera del arco)
+      const inGoalRoofY = obj.y >= CONST.GOAL_Y1 - obj.r && obj.y <= CONST.GOAL_Y2 + obj.r;
+      const overLeftRoof = obj.x <= 0.1 && obj.x >= -CONST.GOAL_DEPTH - obj.r && inGoalRoofY;
+      const overRightRoof = obj.x >= CONST.PITCH_W - 0.1 && obj.x <= CONST.PITCH_W + CONST.GOAL_DEPTH + obj.r && inGoalRoofY;
+      if ((tracker && tracker.overCrossbar) && (overLeftRoof || overRightRoof)) {
+        const roofZ = CONST.GOAL_CROSSBAR_Z + 0.35;
+        if (obj.z <= roofZ) {
+          obj.z = roofZ;
+          if (obj.vz < 0) obj.vz = Math.abs(obj.vz) * 0.25;
+          // Deslizar suavemente hacia atrás del arco para caer por fuera de la red
+          if (overLeftRoof) obj.vx = Math.min(obj.vx, -20);
+          if (overRightRoof) obj.vx = Math.max(obj.vx, 20);
+        }
+      }
+
+      // Red del arco (paredes laterales y fondo):
+      // - Si entró por DEBAJO del travesaño: atrapa la pelota dentro de la red (gol).
+      // - Si pasó por encima y ya cayó por detrás del arco: impide que rebote hacia adentro de la red.
       const enteredUnderBar = !(tracker && tracker.overCrossbar) && obj.z <= CONST.GOAL_CROSSBAR_Z;
-      if (enteredUnderBar) {
+      const outsideBehindNet = !!(tracker && tracker.overCrossbar && obj.z <= CONST.GOAL_CROSSBAR_Z);
+      if (enteredUnderBar || outsideBehindNet) {
         for (let s = 0; s < GOAL_WALL_SEGMENTS.length; s++) {
           const seg = GOAL_WALL_SEGMENTS[s];
           collideCircleWithSegment(obj, seg.ax, seg.ay, seg.bx, seg.by, CONST.POST_R * 0.75, 0.18, prevX, prevY);
