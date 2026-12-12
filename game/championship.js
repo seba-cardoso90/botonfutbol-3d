@@ -13,6 +13,7 @@ window.BotonGame = window.BotonGame || {};
   const rosterCache = new Map(); // teamName -> [{ nombre_completo, posicion_actual, puntaje, numero_actual }]
 
   const FORMATS = {
+    carrera36: { id: "carrera36", name: "🏟️ Carrera 3 Ligas A/B/C (36 equipos • Ida y Vuelta)", teamCount: 36, kind: "career_leagues", divisionSize: 12, promoCount: 3, relegCount: 3 },
     mundial32: { id: "mundial32", name: "🌍 Mundial Clásico (32 equipos)", teamCount: 32, kind: "worldcup", groupSize: 4 },
     mundial16: { id: "mundial16", name: "🌐 Copa Continental (16 equipos)", teamCount: 16, kind: "worldcup", groupSize: 4 },
     copa32:    { id: "copa32",    name: "🏆 Copa Eliminación Directa (32 equipos)", teamCount: 32, kind: "knockout" },
@@ -21,6 +22,12 @@ window.BotonGame = window.BotonGame || {};
     liga10:    { id: "liga10",    name: "📊 Liga Todos contra Todos (10 equipos)",  teamCount: 10, kind: "league" },
     liga16:    { id: "liga16",    name: "📊 Liga Todos contra Todos (16 equipos)",  teamCount: 16, kind: "league" },
   };
+
+  const DIVISION_META = [
+    { key: "A", name: "Liga A", tier: 1, icon: "🏆" },
+    { key: "B", name: "Liga B", tier: 2, icon: "🥈" },
+    { key: "C", name: "Liga C", tier: 3, icon: "🥉" },
+  ];
 
   function shuffle(arr) {
     const a = arr.slice();
@@ -114,9 +121,58 @@ window.BotonGame = window.BotonGame || {};
   }
 
   /**
-   * Crea un nuevo Campeonato Virtual para 1 jugador usando clubes reales de Botonapp.
+   * Genera fixture Ida y Vuelta (22 fechas para 12 equipos: 11 de Ida + 11 de Vuelta con localía invertida).
    */
-  function createChampionship({ formatId, userTeam, userFormation, aiDifficulty, matchDurationMin, allEquipos, selectedTeams }) {
+  function buildDoubleRoundRobin(teamList, divKey, divLabel, seasonNum) {
+    const shuffled = shuffle(teamList);
+    const firstLeg = roundRobinRounds(shuffled);
+    const totalRounds = firstLeg.length * 2;
+    const rounds = [];
+    let mIdx = 1;
+    const mk = (rIdx, legLabel, h, a) => ({
+      id: `s${seasonNum}_${divKey}_r${rIdx + 1}_m${mIdx++}`,
+      stage: `${divLabel} • Fecha ${rIdx + 1}/${totalRounds} (${legLabel})`,
+      roundIdx: rIdx,
+      division: divKey,
+      groupName: divLabel,
+      home: h,
+      away: a,
+      knockout: false,
+      played: false,
+      homeScore: null,
+      awayScore: null,
+      penHome: null,
+      penAway: null,
+      winner: null,
+      events: [],
+    });
+
+    firstLeg.forEach((pairs, rIdx) => {
+      rounds.push({
+        roundIdx: rIdx,
+        leg: "Ida",
+        label: `${divLabel} • Fecha ${rIdx + 1} de ${totalRounds} (Ida)`,
+        matches: pairs.map(([h, a]) => mk(rIdx, "Ida", h, a)),
+      });
+    });
+
+    firstLeg.forEach((pairs, idx) => {
+      const rIdx = firstLeg.length + idx;
+      rounds.push({
+        roundIdx: rIdx,
+        leg: "Vuelta",
+        label: `${divLabel} • Fecha ${rIdx + 1} de ${totalRounds} (Vuelta)`,
+        matches: pairs.map(([h, a]) => mk(rIdx, "Vuelta", a, h)),
+      });
+    });
+
+    return rounds;
+  }
+
+  /**
+   * Crea un nuevo Campeonato Virtual para 1 jugador usando clubes reales/originales.
+   */
+  function createChampionship({ formatId, userTeam, userFormation, aiDifficulty, matchDurationMin, allEquipos, selectedTeams, startDivision }) {
     const fmt = FORMATS[formatId] || FORMATS.mundial32;
     const durMin = [5, 10, 15].includes(Number(matchDurationMin)) ? Number(matchDurationMin) : 15;
     const rawNames = (allEquipos || [])
@@ -137,7 +193,7 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // 2. Completar los cupos restantes al azar entre los demás clubes reales
+    // 2. Completar los cupos restantes al azar entre los demás clubes del catálogo
     if (chosen.length < fmt.teamCount) {
       const remainingPool = shuffle(uniqueNames.filter((n) => !chosenSet.has(n)));
       for (const n of remainingPool) {
@@ -147,7 +203,7 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // 3. Si el catálogo real tuviera menos equipos que el formato, rellenar con invitados
+    // 3. Si el catálogo tuviera menos equipos que el formato, rellenar con invitados
     let guestIdx = 1;
     while (chosen.length < fmt.teamCount) {
       chosen.push(`Club Invitado ${guestIdx++}`);
@@ -165,8 +221,28 @@ window.BotonGame = window.BotonGame || {};
       aiDifficulty: Math.max(1, Math.min(5, Number(aiDifficulty) || 3)),
       matchDurationMin: durMin,
       teams: teamsShuffled,
-      phase: fmt.kind === "knockout" ? "knockout" : fmt.kind === "league" ? "league" : "groups", // groups | knockout | league | finished
+      phase:
+        fmt.kind === "career_leagues"
+          ? "career_leagues"
+          : fmt.kind === "knockout"
+            ? "knockout"
+            : fmt.kind === "league"
+              ? "league"
+              : "groups", // groups | knockout | league | career_leagues | season_end | finished
       currentRoundIndex: 0,
+      seasonNumber: 1,
+      divisions: null,      // Solo en career_leagues: { A, B, C }
+      lastSeasonSummary: null,
+      seasonHistory: [],
+      careerStats: {
+        seasonsPlayed: 0,
+        titlesA: 0,
+        titlesB: 0,
+        titlesC: 0,
+        promotions: 0,
+        relegations: 0,
+        allTimeScorers: {},
+      },
       groups: [],          // [{ name: 'Grupo A', teams: [...], matches: [...] }]
       leagueRounds: [],    // [{ roundNum, label, matches: [...] }]
       knockoutRounds: [],  // [{ roundIdx, label, matches: [...] }]
@@ -197,7 +273,31 @@ window.BotonGame = window.BotonGame || {};
       events: [],
     });
 
-    if (fmt.kind === "worldcup") {
+    if (fmt.kind === "career_leagues") {
+      const divSize = fmt.divisionSize || 12;
+      const others = shuffle(teamsShuffled.filter((t) => t !== userTeam));
+      const divBuckets = { A: [], B: [], C: [] };
+      const pref = ["A", "B", "C"].includes(startDivision) ? startDivision : ["A", "B", "C"][Math.floor(Math.random() * 3)];
+      divBuckets[pref].push(userTeam);
+      let cursor = 0;
+      for (const meta of DIVISION_META) {
+        while (divBuckets[meta.key].length < divSize && cursor < others.length) {
+          divBuckets[meta.key].push(others[cursor++]);
+        }
+      }
+      champ.divisions = {};
+      for (const meta of DIVISION_META) {
+        const dTeams = divBuckets[meta.key];
+        champ.divisions[meta.key] = {
+          key: meta.key,
+          name: meta.name,
+          tier: meta.tier,
+          icon: meta.icon,
+          teams: dTeams,
+          rounds: buildDoubleRoundRobin(dTeams, meta.key, meta.name, 1),
+        };
+      }
+    } else if (fmt.kind === "worldcup") {
       const gSize = fmt.groupSize || 4;
       const gCount = Math.floor(teamsShuffled.length / gSize);
       const letters = "ABCDEFGH";
@@ -265,8 +365,39 @@ window.BotonGame = window.BotonGame || {};
     return rows;
   }
 
+  function getTeamDivision(champ, teamName) {
+    if (!champ || champ.kind !== "career_leagues" || !champ.divisions || !teamName) return null;
+    for (const meta of DIVISION_META) {
+      const div = champ.divisions[meta.key];
+      if (div && Array.isArray(div.teams) && div.teams.includes(teamName)) return meta.key;
+    }
+    return null;
+  }
+
+  function getUserDivision(champ) {
+    return getTeamDivision(champ, champ && champ.userTeam);
+  }
+
+  function getDivisionTable(champ, divKey) {
+    if (!champ || !champ.divisions || !champ.divisions[divKey]) return [];
+    const div = champ.divisions[divKey];
+    const allM = (div.rounds || []).flatMap((r) => r.matches || []);
+    return computeGroupTable(div.teams || [], allM);
+  }
+
   function getActiveRoundMatches(champ) {
-    if (!champ || champ.phase === "finished") return [];
+    if (!champ || champ.phase === "finished" || champ.phase === "season_end") return [];
+    if (champ.phase === "career_leagues" && champ.divisions) {
+      const list = [];
+      for (const meta of DIVISION_META) {
+        const div = champ.divisions[meta.key];
+        const rd = div && div.rounds ? div.rounds[champ.currentRoundIndex] : null;
+        if (rd && Array.isArray(rd.matches)) {
+          for (const m of rd.matches) list.push(m);
+        }
+      }
+      return list;
+    }
     if (champ.phase === "groups") {
       const list = [];
       for (const g of champ.groups) {
@@ -288,7 +419,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function getNextUserMatch(champ) {
-    if (!champ || champ.phase === "finished") return null;
+    if (!champ || champ.phase === "finished" || champ.phase === "season_end") return null;
     const matches = getActiveRoundMatches(champ);
     return matches.find((m) => !m.played && (m.home === champ.userTeam || m.away === champ.userTeam)) || null;
   }
@@ -507,7 +638,14 @@ window.BotonGame = window.BotonGame || {};
     const curMatches = getActiveRoundMatches(champ);
     if (curMatches.length === 0 || curMatches.some((m) => !m.played)) return;
 
-    if (champ.phase === "groups") {
+    if (champ.phase === "career_leagues" && champ.divisions) {
+      const totalRounds = (champ.divisions.A && champ.divisions.A.rounds ? champ.divisions.A.rounds.length : 22);
+      if (champ.currentRoundIndex + 1 < totalRounds) {
+        champ.currentRoundIndex++;
+      } else {
+        finalizeCareerSeason(champ);
+      }
+    } else if (champ.phase === "groups") {
       // Total de fechas en grupos = groupSize - 1 (3 fechas para grupos de 4)
       const totalGroupRounds = (champ.groups[0] ? champ.groups[0].teams.length - 1 : 3);
       if (champ.currentRoundIndex + 1 < totalGroupRounds) {
@@ -603,6 +741,133 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  /**
+   * Cierra la temporada actual de Carrera 3 Ligas, calcula ascensos/descensos (3 y 3),
+   * actualiza el palmarés histórico y prepara la transición a la siguiente temporada.
+   */
+  function finalizeCareerSeason(champ) {
+    const tA = getDivisionTable(champ, "A");
+    const tB = getDivisionTable(champ, "B");
+    const tC = getDivisionTable(champ, "C");
+
+    const champA = tA[0] ? tA[0].team : null;
+    const runnerA = tA[1] ? tA[1].team : null;
+    const champB = tB[0] ? tB[0].team : null;
+    const champC = tC[0] ? tC[0].team : null;
+
+    const relegatedToB = tA.slice(9, 12).map((r) => r.team);
+    const promotedToA = tB.slice(0, 3).map((r) => r.team);
+    const relegatedToC = tB.slice(9, 12).map((r) => r.team);
+    const promotedToB = tC.slice(0, 3).map((r) => r.team);
+
+    const userDiv = getUserDivision(champ) || "C";
+    const userTable = userDiv === "A" ? tA : userDiv === "B" ? tB : tC;
+    const userIdx = userTable.findIndex((r) => r.team === champ.userTeam);
+    const userPos = userIdx >= 0 ? userIdx + 1 : 0;
+    const userPts = userIdx >= 0 ? userTable[userIdx].pts : 0;
+
+    let userOutcome = "stayed";
+    let userNextDiv = userDiv;
+    if (userDiv === "A") {
+      if (userPos === 1) userOutcome = "champion_a";
+      else if (userPos >= 10) { userOutcome = "relegated"; userNextDiv = "B"; }
+    } else if (userDiv === "B") {
+      if (userPos <= 3) { userOutcome = userPos === 1 ? "champion_b_promoted" : "promoted"; userNextDiv = "A"; }
+      else if (userPos >= 10) { userOutcome = "relegated"; userNextDiv = "C"; }
+    } else if (userDiv === "C") {
+      if (userPos <= 3) { userOutcome = userPos === 1 ? "champion_c_promoted" : "promoted"; userNextDiv = "B"; }
+    }
+
+    if (!champ.careerStats) {
+      champ.careerStats = { seasonsPlayed: 0, titlesA: 0, titlesB: 0, titlesC: 0, promotions: 0, relegations: 0, allTimeScorers: {} };
+    }
+    const cs = champ.careerStats;
+    cs.seasonsPlayed++;
+    if (champA === champ.userTeam) cs.titlesA++;
+    if (champB === champ.userTeam) cs.titlesB++;
+    if (champC === champ.userTeam) cs.titlesC++;
+    if (userOutcome === "promoted" || userOutcome === "champion_b_promoted" || userOutcome === "champion_c_promoted") cs.promotions++;
+    if (userOutcome === "relegated") cs.relegations++;
+
+    // Acumular goleadores históricos de toda la carrera
+    if (!cs.allTimeScorers) cs.allTimeScorers = {};
+    for (const [k, sc] of Object.entries(champ.scorers || {})) {
+      if (!cs.allTimeScorers[k]) cs.allTimeScorers[k] = { team: sc.team, player: sc.player, goals: 0 };
+      cs.allTimeScorers[k].goals += sc.goals;
+    }
+
+    const topSeason = getTopScorers(champ, 1)[0] || null;
+    const summary = {
+      season: champ.seasonNumber || 1,
+      championA: champA,
+      runnerUpA: runnerA,
+      championB: champB,
+      championC: champC,
+      promotedToA,
+      relegatedToB,
+      promotedToB,
+      relegatedToC,
+      userDivision: userDiv,
+      userNextDivision: userNextDiv,
+      userPos,
+      userPts,
+      userOutcome,
+      topScorer: topSeason ? { player: topSeason.player, team: topSeason.team, goals: topSeason.goals } : null,
+    };
+
+    if (!Array.isArray(champ.seasonHistory)) champ.seasonHistory = [];
+    champ.seasonHistory.unshift(summary);
+    champ.lastSeasonSummary = summary;
+    champ.champion = champA;
+    champ.runnerUp = runnerA;
+    champ.phase = "season_end";
+  }
+
+  /**
+   * Inicia la siguiente temporada aplicando los 3 ascensos y 3 descensos entre Liga A, Liga B y Liga C
+   * y generando un nuevo fixture completo de 22 fechas (Ida y Vuelta).
+   */
+  function startNextCareerSeason(champ) {
+    if (!champ || champ.kind !== "career_leagues" || champ.phase !== "season_end" || !champ.divisions) {
+      return champ;
+    }
+    const tA = getDivisionTable(champ, "A").map((r) => r.team);
+    const tB = getDivisionTable(champ, "B").map((r) => r.team);
+    const tC = getDivisionTable(champ, "C").map((r) => r.team);
+
+    const nextA = [...tA.slice(0, 9), ...tB.slice(0, 3)];
+    const nextB = [...tA.slice(9, 12), ...tB.slice(3, 9), ...tC.slice(0, 3)];
+    const nextC = [...tB.slice(9, 12), ...tC.slice(3, 12)];
+
+    const nextSeason = (champ.seasonNumber || 1) + 1;
+    champ.seasonNumber = nextSeason;
+    champ.currentRoundIndex = 0;
+    champ.phase = "career_leagues";
+    champ.champion = null;
+    champ.runnerUp = null;
+    champ.lastSeasonSummary = null;
+    champ.scorers = {};
+    champ.cards = {};
+    champ.suspensions = {};
+
+    const nextMap = { A: nextA, B: nextB, C: nextC };
+    champ.divisions = {};
+    for (const meta of DIVISION_META) {
+      const dTeams = nextMap[meta.key];
+      champ.divisions[meta.key] = {
+        key: meta.key,
+        name: meta.name,
+        tier: meta.tier,
+        icon: meta.icon,
+        teams: dTeams,
+        rounds: buildDoubleRoundRobin(dTeams, meta.key, meta.name, nextSeason),
+      };
+    }
+
+    save(champ);
+    return champ;
+  }
+
   function getTopScorers(champ, limit) {
     return Object.values((champ && champ.scorers) || {})
       .sort((a, b) => b.goals - a.goals || a.player.localeCompare(b.player))
@@ -644,6 +909,31 @@ window.BotonGame = window.BotonGame || {};
         .forEach((s) => sections.push(s));
     }
 
+    if (champ.kind === "career_leagues" && champ.divisions) {
+      const totalRounds = (champ.divisions.A && champ.divisions.A.rounds ? champ.divisions.A.rounds.length : 22);
+      for (let rIdx = 0; rIdx < totalRounds; rIdx++) {
+        const played = [];
+        for (const meta of DIVISION_META) {
+          const div = champ.divisions[meta.key];
+          const rd = div && div.rounds ? div.rounds[rIdx] : null;
+          if (rd && Array.isArray(rd.matches)) {
+            for (const m of rd.matches) {
+              if (m.played) played.push(m);
+            }
+          }
+        }
+        if (played.length > 0) {
+          const leg = rIdx < totalRounds / 2 ? "Ida" : "Vuelta";
+          sections.push({
+            key: `car_s${champ.seasonNumber || 1}_r${rIdx}`,
+            label: `Temporada ${champ.seasonNumber || 1} • Fecha ${rIdx + 1}/${totalRounds} (${leg})`,
+            order: rIdx,
+            matches: played,
+          });
+        }
+      }
+    }
+
     if (champ.kind === "league" && Array.isArray(champ.leagueRounds)) {
       champ.leagueRounds.forEach((rd, idx) => {
         const played = (rd.matches || []).filter((m) => m.played);
@@ -677,10 +967,15 @@ window.BotonGame = window.BotonGame || {};
 
   BG.Championship = {
     FORMATS,
+    DIVISION_META,
     loadSaved,
     save,
     createChampionship,
     computeGroupTable,
+    getTeamDivision,
+    getUserDivision,
+    getDivisionTable,
+    startNextCareerSeason,
     getActiveRoundMatches,
     getPlayedRoundsHistory,
     getNextUserMatch,

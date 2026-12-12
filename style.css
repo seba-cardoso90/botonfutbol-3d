@@ -450,6 +450,92 @@ body {
 .champ-row-qual {
   border-left: 3px solid #10b981;
 }
+.champ-row-champ {
+  border-left: 3px solid #facc15;
+  background: rgba(250, 204, 21, 0.10);
+}
+.champ-row-promo {
+  border-left: 3px solid #10b981;
+  background: rgba(16, 185, 129, 0.08);
+}
+.champ-row-releg {
+  border-left: 3px solid #ef4444;
+  background: rgba(239, 68, 68, 0.09);
+}
+.champ-row-user.champ-row-champ,
+.champ-row-user.champ-row-promo,
+.champ-row-user.champ-row-releg {
+  background: rgba(56, 189, 248, 0.20);
+}
+.career-div-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.career-div-pill.div-A {
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+.career-div-pill.div-B {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #7dd3fc;
+}
+.career-div-pill.div-C {
+  background: rgba(249, 115, 22, 0.16);
+  border: 1px solid rgba(251, 146, 60, 0.5);
+  color: #fdba74;
+}
+.career-season-banner {
+  padding: 0.95rem 1.1rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.85));
+  margin-bottom: 0.85rem;
+}
+.career-moves-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+}
+.career-move-box {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  padding: 0.48rem 0.65rem;
+  font-size: 0.76rem;
+}
+.career-trophy-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+.career-trophy-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 0.55rem 0.65rem;
+  text-align: center;
+}
+.career-trophy-val {
+  font-family: var(--font-heading, Outfit, sans-serif);
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+.career-trophy-lbl {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  margin-top: 0.1rem;
+}
 .champ-bracket-grid {
   display: flex;
   gap: 1rem;
