@@ -1040,6 +1040,9 @@ window.BotonGame = window.BotonGame || {};
     champ.champion = champA;
     champ.runnerUp = runnerA;
     champ.phase = "season_end";
+    if (BG.Achievements && typeof BG.Achievements.onCareerSeasonEnded === "function") {
+      BG.Achievements.onCareerSeasonEnded(summary, champ.userTeam);
+    }
   }
 
   /**

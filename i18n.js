@@ -876,6 +876,15 @@
     "❌ Pelota afuera": { pt: "❌ Bola fora", en: "❌ Ball Out" },
     "❌ ¡Gol rival!": { pt: "❌ Gol rival!", en: "❌ Rival Scored!" },
     "🏆 Muerte Súbita": { pt: "🏆 Morte Súbita", en: "🏆 Sudden Death" },
+    "🏅 Logros de BotónFútbol 3D": { pt: "🏅 Conquistas de BotónFútbol 3D", en: "🏅 BotónFútbol 3D Achievements" },
+    "🏆 LOGRO DESBLOQUEADO": { pt: "🏆 CONQUISTA DESBLOQUEADA", en: "🏆 ACHIEVEMENT UNLOCKED" },
+    "⭐ Versión Completa": { pt: "⭐ Versão Completa", en: "⭐ Full Version" },
+    "🔒 Versión Completa": { pt: "🔒 Versão Completa", en: "🔒 Full Version" },
+    "Versión Completa": { pt: "Versão Completa", en: "Full Version" },
+    "⭐ Desbloquear": { pt: "⭐ Desbloquear", en: "⭐ Unlock" },
+    "⭐ Ver Versión Completa": { pt: "⭐ Ver Versão Completa", en: "⭐ View Full Version" },
+    "Seguir en Demo": { pt: "Continuar na Demo", en: "Continue Demo" },
+    "🚀 Ver en Steam": { pt: "🚀 Ver no Steam", en: "🚀 View on Steam" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
@@ -930,6 +939,8 @@
       [/🎯 Tiros restantes: (\d+)\/(\d+)/g, "🎯 Chutes restantes: $1/$2"],
       [/🧤 Atajadas: (\d+)\/(\d+)/g, "🧤 Defesas: $1/$2"],
       [/🧱 Ataques frenados: (\d+)\/(\d+)/g, "🧱 Ataques parados: $1/$2"],
+      [/🏅 Logros \((\d+)\/(\d+)\)/g, "🏅 Conquistas ($1/$2)"],
+      [/(\d+) \/ (\d+) logros desbloqueados \((\d+)%\)/g, "$1 / $2 conquistas desbloqueadas ($3%)"],
       [/🏆 Ganadores por Liga \((\d+)\)/g, "🏆 Campeões por Liga ($1)"],
       [/⚽ Goleadores Históricos \((\d+)\)/g, "⚽ Artilheiros Históricos ($1)"],
       [/Historial \((\d+) PJ • (\d+)%\)/g, "Histórico ($1 J • $2%)"],
@@ -1094,6 +1105,8 @@
       [/🎯 Tiros restantes: (\d+)\/(\d+)/g, "🎯 Shots left: $1/$2"],
       [/🧤 Atajadas: (\d+)\/(\d+)/g, "🧤 Saves: $1/$2"],
       [/🧱 Ataques frenados: (\d+)\/(\d+)/g, "🧱 Attacks stopped: $1/$2"],
+      [/🏅 Logros \((\d+)\/(\d+)\)/g, "🏅 Achievements ($1/$2)"],
+      [/(\d+) \/ (\d+) logros desbloqueados \((\d+)%\)/g, "$1 / $2 achievements unlocked ($3%)"],
       [/🏆 Ganadores por Liga \((\d+)\)/g, "🏆 League Winners ($1)"],
       [/⚽ Goleadores Históricos \((\d+)\)/g, "⚽ All-Time Scorers ($1)"],
       [/Historial \((\d+) PJ • (\d+)%\)/g, "Record ($1 MP • $2%)"],

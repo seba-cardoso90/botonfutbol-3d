@@ -278,6 +278,9 @@ window.BotonGame = window.BotonGame || {};
     if (opts.challengeId && BG.Challenges) {
       BG.Challenges.applyChallengeToMatchState(matchState, opts.challengeId);
     }
+    if (BG.Achievements && typeof BG.Achievements.recordMatchStarted === "function") {
+      BG.Achievements.recordMatchStarted(BG.TableThemes ? BG.TableThemes.getActiveId() : "clasica");
+    }
     if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
       window.BotonSound.setCrowdActive(true);
       window.BotonSound.setCrowdExcitement(opts.challengeId ? 0.35 : 0.15);
@@ -495,8 +498,13 @@ window.BotonGame = window.BotonGame || {};
     const autoAdvanced = BG.Rules.tickClock(st, dt);
     updateClockDisplay(st);
     updateSetupTimerDisplay(st);
-    if (prevPhase !== "FULL_TIME" && st.phase === "FULL_TIME" && window.BotonSound && typeof window.BotonSound.playWhistle === "function") {
-      window.BotonSound.playWhistle("final");
+    if (prevPhase !== "FULL_TIME" && st.phase === "FULL_TIME") {
+      if (window.BotonSound && typeof window.BotonSound.playWhistle === "function") {
+        window.BotonSound.playWhistle("final");
+      }
+      if (BG.Achievements && typeof BG.Achievements.onMatchFinished === "function") {
+        BG.Achievements.onMatchFinished(st);
+      }
     }
     if (autoAdvanced) {
       interaction.draggingButtonId = null;
@@ -546,8 +554,18 @@ window.BotonGame = window.BotonGame || {};
         BG.Rules.resolveCompletedShot(st);
         if (st.challenge && BG.Challenges) {
           BG.Challenges.onShotResolved(st, trackerBeforeResolve, st.lastShotOutcome);
-        } else if (!preEnd && st.phase === "FULL_TIME" && window.BotonSound && typeof window.BotonSound.playWhistle === "function") {
-          window.BotonSound.playWhistle("final");
+        } else if (!preEnd && st.phase === "FULL_TIME") {
+          if (window.BotonSound && typeof window.BotonSound.playWhistle === "function") {
+            window.BotonSound.playWhistle("final");
+          }
+          if (BG.Achievements && typeof BG.Achievements.onMatchFinished === "function") {
+            BG.Achievements.onMatchFinished(st);
+          }
+        }
+        if (st.lastShotOutcome && st.lastShotOutcome.kind === "goal" && !st.challenge && st.mode === "ai" && trackerBeforeResolve && trackerBeforeResolve.shooterTeam === (1 - st.aiTeam)) {
+          if (BG.Achievements && typeof BG.Achievements.onGoalScoredByUser === "function") {
+            BG.Achievements.onGoalScoredByUser();
+          }
         }
         if (st.mode === "ai" && !st.challenge && BG.AI) {
           if (BG.AI.recordShotOutcome) BG.AI.recordShotOutcome(st, trackerBeforeResolve, st.lastShotOutcome);
@@ -1496,11 +1514,67 @@ window.BotonGame = window.BotonGame || {};
     if (mode === "ai") renderAiMemoryBanner();
   }
 
+  function applyEditionUiRules() {
+    if (!BG.Edition) return;
+    if (BG.Edition.isDesktopApp()) {
+      el("btnPwaInstall")?.classList.add("hidden");
+    }
+    if (!BG.Edition.isDemo()) return;
+
+    el("demoEditionBanner")?.classList.remove("hidden");
+    const onlineTab = el("btnGameSub_online");
+    if (onlineTab) onlineTab.classList.add("is-locked-demo");
+
+    // En Demo: restringir selector de IA a niveles 1–3 y formato de campeonato a Copa 8
+    ["gameAiDifficulty", "gameChampAiDiff"].forEach((id) => {
+      const sel = el(id);
+      if (!sel) return;
+      Array.from(sel.options).forEach((opt) => {
+        if (!BG.Edition.canUseAiLevel(opt.value)) {
+          opt.disabled = true;
+          if (!opt.textContent.includes("🔒")) opt.textContent = "🔒 " + opt.textContent;
+        }
+      });
+      if (!BG.Edition.canUseAiLevel(sel.value)) sel.value = "3";
+    });
+
+    const fmtSel = el("gameChampFormat");
+    if (fmtSel) {
+      Array.from(fmtSel.options).forEach((opt) => {
+        if (!BG.Edition.canUseFormat(opt.value)) {
+          opt.disabled = true;
+          if (!opt.textContent.includes("🔒")) opt.textContent = "🔒 " + opt.textContent;
+        }
+      });
+      if (!BG.Edition.canUseFormat(fmtSel.value)) fmtSel.value = "copa8";
+    }
+
+    // Limitar equipos seleccionables en Partido Rápido / Campeonato a los 8 clubes de Demo
+    ["gameTeam1", "gameTeam2", "gameChampTeam"].forEach((id) => {
+      const sel = el(id);
+      if (!sel) return;
+      Array.from(sel.options).forEach((opt) => {
+        if (!BG.Edition.canUseClub(opt.value)) {
+          opt.disabled = true;
+          if (!opt.textContent.includes("🔒")) opt.textContent = "🔒 " + opt.textContent;
+        }
+      });
+      if (!BG.Edition.canUseClub(sel.value)) {
+        const firstAllowed = Array.from(sel.options).find((o) => !o.disabled);
+        if (firstAllowed) sel.value = firstAllowed.value;
+      }
+    });
+  }
+
   function init() {
     populateTeamSelectors();
     populateSavedFormationsDropdown();
     syncAiDiffVisibility();
+    applyEditionUiRules();
     renderTableThemeBar();
+    if (BG.Achievements && typeof BG.Achievements.syncBadgeCount === "function") {
+      BG.Achievements.syncBadgeCount();
+    }
     if (!initialized) {
       initialized = true;
       const modeSel = el("gameMode");
@@ -1565,11 +1639,12 @@ window.BotonGame = window.BotonGame || {};
     if (descEl) descEl.textContent = `${active.icon} ${active.name} • ${active.tag} — ${active.desc}`;
     bar.innerHTML = all.map((t) => {
       const isAct = t.id === active.id;
-      return `<button type="button" class="theme-card-btn ${isAct ? "is-active" : ""}" onclick="BotonGame.UI.selectTableTheme('${t.id}')" title="${escapeHtml(t.desc)}">
+      const locked = BG.Edition && !BG.Edition.canUseTheme(t.id);
+      return `<button type="button" class="theme-card-btn ${isAct ? "is-active" : ""} ${locked ? "is-locked-demo" : ""}" onclick="BotonGame.UI.selectTableTheme('${t.id}')" title="${escapeHtml(t.desc)}">
         <span class="theme-swatch" style="background:${t.swatch[1]};border-color:${t.swatch[0]};"></span>
         <span class="theme-card-meta">
-          <span class="theme-card-name">${t.icon} ${escapeHtml(t.shortName)}</span>
-          <span class="theme-card-tag">${escapeHtml(t.tag)}</span>
+          <span class="theme-card-name">${locked ? "🔒 " : ""}${t.icon} ${escapeHtml(t.shortName)}</span>
+          <span class="theme-card-tag">${locked ? "Versión Completa" : escapeHtml(t.tag)}</span>
         </span>
       </button>`;
     }).join("");
@@ -1577,6 +1652,11 @@ window.BotonGame = window.BotonGame || {};
 
   function selectTableTheme(id) {
     if (!BG.TableThemes) return;
+    if (BG.Edition && !BG.Edition.canUseTheme(id)) {
+      const target = BG.TableThemes.get(id);
+      BG.Edition.openUpgradePrompt(target ? target.name : "Mesa / Estadio");
+      return;
+    }
     const th = BG.TableThemes.setActive(id);
     renderTableThemeBar();
     forceRenderNextFrame = true;
@@ -1588,7 +1668,8 @@ window.BotonGame = window.BotonGame || {};
 
   function cycleTableTheme() {
     if (!BG.TableThemes) return;
-    const all = BG.TableThemes.getAll();
+    const all = BG.TableThemes.getAll().filter((t) => !BG.Edition || BG.Edition.canUseTheme(t.id));
+    if (all.length === 0) return;
     const curIdx = all.findIndex((t) => t.id === BG.TableThemes.getActiveId());
     const next = all[(curIdx + 1) % all.length];
     selectTableTheme(next.id);
@@ -1631,14 +1712,17 @@ window.BotonGame = window.BotonGame || {};
     grid.innerHTML = all.map((c) => {
       const rec = stats.map[c.id];
       const done = !!(rec && rec.completed);
+      const locked = BG.Edition && !BG.Edition.canUseChallenge(c.id);
       const stars = "★".repeat(c.difficulty) + "☆".repeat(3 - c.difficulty);
-      const statusBadge = done
-        ? `<span style="font-size:0.7rem;font-weight:800;color:#34d399;">✅ Superado</span>`
-        : `<span style="font-size:0.7rem;color:#94a3b8;">Pendiente</span>`;
-      return `<div class="challenge-card ${done ? "is-done" : ""}">
+      const statusBadge = locked
+        ? `<span style="font-size:0.7rem;color:#facc15;font-weight:700;">🔒 Versión Completa</span>`
+        : done
+          ? `<span style="font-size:0.7rem;font-weight:800;color:#34d399;">✅ Superado</span>`
+          : `<span style="font-size:0.7rem;color:#94a3b8;">Pendiente</span>`;
+      return `<div class="challenge-card ${done ? "is-done" : ""} ${locked ? "is-locked-demo" : ""}">
         <div>
           <div class="challenge-card-top">
-            <div class="challenge-card-title">${c.icon} ${escapeHtml(c.title)}</div>
+            <div class="challenge-card-title">${locked ? "🔒 " : ""}${c.icon} ${escapeHtml(c.title)}</div>
             <span class="challenge-stars" title="Dificultad ${c.difficulty}/3">${stars}</span>
           </div>
           <div class="challenge-card-desc" style="margin-top:0.32rem;">${escapeHtml(c.desc)}</div>
@@ -1646,8 +1730,8 @@ window.BotonGame = window.BotonGame || {};
         </div>
         <div class="challenge-card-foot">
           ${statusBadge}
-          <button type="button" class="btn ${done ? "btn-outline" : "btn-success"} btn-xs" style="font-weight:800;" onclick="BotonGame.UI.startChallenge('${c.id}')">
-            ${done ? "🔁 Repetir" : "▶ Jugar"}
+          <button type="button" class="btn ${locked ? "btn-outline" : done ? "btn-outline" : "btn-success"} btn-xs" style="font-weight:800;" onclick="BotonGame.UI.startChallenge('${c.id}')">
+            ${locked ? "⭐ Desbloquear" : done ? "🔁 Repetir" : "▶ Jugar"}
           </button>
         </div>
       </div>`;
@@ -1656,6 +1740,11 @@ window.BotonGame = window.BotonGame || {};
 
   async function startChallenge(challengeId) {
     if (!BG.Challenges) return;
+    if (BG.Edition && !BG.Edition.canUseChallenge(challengeId)) {
+      const def = BG.Challenges.get(challengeId);
+      BG.Edition.openUpgradePrompt(def ? `Desafío: ${def.title}` : "Desafío");
+      return;
+    }
     lastChallengeId = challengeId;
     const def = BG.Challenges.get(challengeId);
     const equipos = getBootstrapTeams();
@@ -1697,6 +1786,10 @@ window.BotonGame = window.BotonGame || {};
   // ==================== SUB-VISTAS DEL SETUP (RÁPIDO / ONLINE / CAMPEONATOS / DESAFÍOS) ====================
 
   function switchSetupView(view) {
+    if (view === "online" && BG.Edition && !BG.Edition.canUseOnline()) {
+      BG.Edition.openUpgradePrompt("Multijugador Online 1 vs 1");
+      return;
+    }
     ["quick", "online", "champ", "challenges"].forEach((v) => {
       el(`gameSubView_${v}`)?.classList.toggle("hidden", v !== view);
       const b = el(`btnGameSub_${v}`);
@@ -3588,6 +3681,7 @@ window.BotonGame = window.BotonGame || {};
 
   function onBootstrapLoaded() {
     populateTeamSelectors();
+    applyEditionUiRules();
     if (BG.Championship) {
       activeChamp = BG.Championship.loadSaved();
     }

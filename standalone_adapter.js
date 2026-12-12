@@ -363,6 +363,9 @@
     renderCustomClubList();
     const delBtn = document.getElementById("btnDeleteCustomClub");
     if (delBtn) delBtn.classList.remove("hidden");
+    if (window.BotonGame && window.BotonGame.Achievements && typeof window.BotonGame.Achievements.onCustomClubSaved === "function") {
+      window.BotonGame.Achievements.onCustomClubSaved();
+    }
     window.showToast(`✅ Club "${clubName}" guardado y listo para jugar.`, "success");
   }
 
@@ -377,6 +380,10 @@
   }
 
   function openClubEditor() {
+    if (window.BotonGame && window.BotonGame.Edition && !window.BotonGame.Edition.canUseClubEditor()) {
+      window.BotonGame.Edition.openUpgradePrompt("Editor de Clubes Personalizados");
+      return;
+    }
     const dlg = document.getElementById("modalClubEditor");
     if (!dlg) return;
     if (customClubs.length > 0 && editingCustomIdx < 0) {

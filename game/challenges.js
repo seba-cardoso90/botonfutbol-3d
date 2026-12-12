@@ -830,6 +830,9 @@ window.BotonGame = window.BotonGame || {};
     st.bannerText = title;
     st.bannerSubtext = sub;
     markAttempt(ch.id, won);
+    if (won && BG.Achievements && typeof BG.Achievements.onChallengeCompleted === "function") {
+      BG.Achievements.onChallengeCompleted(ch.id);
+    }
     if (window.BotonSound) {
       if (won && typeof window.BotonSound.playChallengeWin === "function") {
         window.BotonSound.playChallengeWin();
