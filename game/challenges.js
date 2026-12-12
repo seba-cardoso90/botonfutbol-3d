@@ -1,0 +1,1004 @@
+/**
+ * BotonGame - Modo Desafíos / Entrenamiento (18 retos cortos y rejugables)
+ * Categorías:
+ *  - freekicks (5): Tiros Libres y Elevación
+ *  - setpieces (4): Córners y Jugadas Preparadas
+ *  - clutch    (5): Última Jugada y Presión
+ *  - penalties (4): Penales y Arquero
+ *
+ * Persiste progreso (completados e intentos) en localStorage.
+ */
+window.BotonGame = window.BotonGame || {};
+
+(function (BG) {
+  "use strict";
+
+  const C = BG.Physics.CONST;
+  const STORAGE_KEY = "botonfutbol_challenges_v1";
+
+  const CATEGORIES = [
+    { id: "all",       icon: "🎯", label: "Todos (18)" },
+    { id: "freekicks", icon: "🧱", label: "Tiros Libres" },
+    { id: "setpieces", icon: "🚩", label: "Córners y Jugadas" },
+    { id: "clutch",    icon: "⏱️", label: "Última Jugada" },
+    { id: "penalties", icon: "🧤", label: "Penales y Arquero" },
+  ];
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveProgress(prog) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(prog || {}));
+    } catch (_) {}
+  }
+
+  function isCompleted(id) {
+    const p = loadProgress();
+    return !!(p[id] && p[id].completed);
+  }
+
+  function markAttempt(id, won) {
+    const p = loadProgress();
+    if (!p[id]) p[id] = { completed: false, attempts: 0, wins: 0 };
+    p[id].attempts = (p[id].attempts || 0) + 1;
+    if (won) {
+      p[id].completed = true;
+      p[id].wins = (p[id].wins || 0) + 1;
+      p[id].completedAt = Date.now();
+    }
+    saveProgress(p);
+    return p;
+  }
+
+  function getStats() {
+    const p = loadProgress();
+    let done = 0;
+    for (const c of CHALLENGES) {
+      if (p[c.id] && p[c.id].completed) done++;
+    }
+    return { completed: done, total: CHALLENGES.length, map: p };
+  }
+
+  /**
+   * Utilidades para posicionar rápidamente escenarios deterministas sobre la mesa real (165 x 100 cm).
+   * Equipo 0 = Usuario (ataca hacia x = 165). Equipo 1 = IA/Rival (defiende x = 165, ataca x = 0).
+   */
+  function parkUnusedButtons(st, keepIds) {
+    const keep = new Set(keepIds);
+    let idx0 = 0;
+    let idx1 = 0;
+    for (const b of st.buttons) {
+      b.vx = 0;
+      b.vy = 0;
+      b.yellowCards = 0;
+      if (keep.has(b.id)) {
+        b.expelled = false;
+        continue;
+      }
+      // Esconder botones no usados del escenario sin romper el renderizador
+      b.expelled = true;
+      if (b.team === 0) {
+        b.x = 6 + (idx0 % 4) * 5;
+        b.y = 6 + Math.floor(idx0 / 4) * 5;
+        idx0++;
+      } else {
+        b.x = C.PITCH_W - 6 - (idx1 % 4) * 5;
+        b.y = C.PITCH_H - 6 - Math.floor(idx1 / 4) * 5;
+        idx1++;
+      }
+    }
+  }
+
+  function setBtn(btn, x, y, attrsOverride) {
+    if (!btn) return;
+    btn.expelled = false;
+    btn.x = x;
+    btn.y = y;
+    btn.vx = 0;
+    btn.vy = 0;
+    if (attrsOverride && BG.Attributes && typeof BG.Attributes.attrsToPhysics === "function") {
+      btn.attrs = { ...btn.attrs, ...attrsOverride };
+      btn.phys = BG.Attributes.attrsToPhysics(btn.attrs);
+      btn.r = btn.phys.radius;
+    }
+  }
+
+  function getTeamButtons(st, teamIdx) {
+    const all = st.buttons.filter((b) => b.team === teamIdx);
+    const gk = all.find((b) => b.isGK) || all[0];
+    const field = all.filter((b) => b !== gk);
+    return { gk, field };
+  }
+
+  function placeBall(st, x, y) {
+    st.ball = BG.Physics.createBall(x, y);
+  }
+
+  function basePrep(st, chDef) {
+    st.teamSides = [-1, 1];
+    st.teams[0].score = chDef.initScore ? chDef.initScore[0] : 0;
+    st.teams[1].score = chDef.initScore ? chDef.initScore[1] : 0;
+    st.clockRunning = false;
+    st.clockSec = chDef.initClockSec || 0;
+    st.matchDurationSec = 300;
+    st.matchDurationMin = 5;
+    st.phase = "PLAYING";
+    st.phaseTeam = 0;
+    st.currentTurn = 0;
+    st.forcedShooterId = null;
+    st.currentShotType = chDef.shotType || "open";
+    st.currentShotIsThrowIn = !!chDef.isThrowIn;
+    st.throwInLockedBtnId = [null, null];
+    st.setupContext = null;
+    st.setupTimerSec = 0;
+    st.shotTimerSec = 0;
+    st.goalBanner = null;
+    st.tracker = null;
+    st.shootout = null;
+    st.showAimArrow = true;
+    st.aimArrowLocked = false;
+    st.aiDifficulty = chDef.aiDifficulty || 4;
+  }
+
+  function setupGkSavePenalty(st, ch) {
+    const t0 = getTeamButtons(st, 0);
+    const t1 = getTeamButtons(st, 1);
+    const shooter = t1.field[ch.streak % t1.field.length] || t1.field[0];
+    const gk = t0.gk;
+
+    parkUnusedButtons(st, [gk.id, shooter.id]);
+    setBtn(gk, 0.55, C.CENTER_Y, { diametro: 16, altura: 15, peso: 15, elevacion_tiro: 1 });
+    setBtn(shooter, C.CENTER_X + 4.4, C.CENTER_Y, {
+      tiro_distancia: 15 + (ch.streak % 3),
+      limado: 15,
+      pulido: 16,
+      elevacion_tiro: ch.streak === 1 ? 11 : 4,
+    });
+    placeBall(st, C.CENTER_X, C.CENTER_Y);
+
+    st.phase = "SHOOTOUT_GK_PLACE";
+    st.phaseTeam = 0;
+    st.currentTurn = 1;
+    st.currentShotType = "penalty";
+    st.forcedShooterId = null;
+    st.selectedButtonId = gk.id;
+    st.setupContext = {
+      type: "challenge_gk",
+      attTeam: 1,
+      defTeam: 0,
+      defSide: -1,
+      shooterId: shooter.id,
+      gkId: gk.id,
+    };
+    const num = (ch.streak || 0) + 1;
+    const tot = ch.targetStreak || 3;
+    st.bannerText = `🧤 DESAFÍO ARQUERO (${num}/${tot}) — Ubicá a tu Golero`;
+    st.bannerSubtext = "Arrastrá al golero sobre la línea del arco (puede adelantarse pisando la línea) y tocá ✅ Confirmar.";
+  }
+
+  function setupUserPenaltyKick(st, ch) {
+    const t0 = getTeamButtons(st, 0);
+    const t1 = getTeamButtons(st, 1);
+    const shooter = t0.field[0];
+    const gk = t1.gk;
+    parkUnusedButtons(st, [shooter.id, gk.id]);
+    setBtn(shooter, C.CENTER_X - 4.4, C.CENTER_Y, { tiro_distancia: 16, limado: 17, pulido: 16, elevacion_tiro: 8 });
+    const gkOff = ch.gkOffsetY !== undefined ? ch.gkOffsetY : -2.6;
+    setBtn(gk, C.PITCH_W - 0.55, C.CENTER_Y + gkOff, { diametro: 15, altura: 15, elevacion_tiro: 1 });
+    placeBall(st, C.CENTER_X, C.CENTER_Y);
+
+    st.phase = "PLAYING";
+    st.phaseTeam = 0;
+    st.currentTurn = 0;
+    st.currentShotType = "penalty";
+    st.forcedShooterId = shooter.id;
+    st.selectedButtonId = shooter.id;
+    st.setupContext = null;
+    st.bannerText = `🎯 ${ch.def.title}`;
+    st.bannerSubtext = ch.def.hint;
+  }
+
+  // ==================== 18 DESAFÍOS CURADOS ====================
+
+  const CHALLENGES = [
+    // --- CATEGORÍA 1: TIROS LIBRES Y ELEVACIÓN (5) ---
+    {
+      id: "fk_wall_classic",
+      category: "freekicks",
+      icon: "🧱",
+      difficulty: 1,
+      title: "Por arriba de la barrera",
+      desc: "Clavá este tiro libre elevando la pelota por encima de la barrera de 3 jugadores.",
+      objective: "Meté gol en 1 tiro superando la barrera.",
+      hint: "Apuntá con ~70–85% de potencia: este botón tiene elevación 16 para pasar por arriba.",
+      maxShots: 1,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "freekick",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const sh = t0.field[0];
+        const wall = t1.field.slice(0, 3);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [sh.id, gk.id, ...wall.map((b) => b.id)]);
+        placeBall(st, 126, 50);
+        setBtn(sh, 121.2, 50, { elevacion_tiro: 16, tiro_distancia: 17, limado: 18, pulido: 16 });
+        setBtn(wall[0], 139, 45.2, { altura: 13 });
+        setBtn(wall[1], 139, 50.0, { altura: 14 });
+        setBtn(wall[2], 139, 54.8, { altura: 13 });
+        setBtn(gk, 164.2, 53.2, { altura: 13 });
+        st.forcedShooterId = sh.id;
+        st.selectedButtonId = sh.id;
+      },
+    },
+    {
+      id: "fk_top_corner",
+      category: "freekicks",
+      icon: "🎯",
+      difficulty: 2,
+      title: "Tiro libre al ángulo",
+      desc: "Falta esquinada sobre la banda izquierda del ataque: el arquero cubre el primer palo.",
+      objective: "Convertí en 1 tiro al segundo palo.",
+      hint: "Apuntá cruzado al palo más lejano con potencia media-alta.",
+      maxShots: 1,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "freekick",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const sh = t0.field[0];
+        const wall = t1.field.slice(0, 3);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [sh.id, gk.id, ...wall.map((b) => b.id)]);
+        placeBall(st, 130, 31);
+        setBtn(sh, 125.5, 28.4, { elevacion_tiro: 14, tiro_distancia: 17, limado: 18, pulido: 16 });
+        setBtn(wall[0], 140.5, 34.0, { altura: 13 });
+        setBtn(wall[1], 138.8, 38.2, { altura: 14 });
+        setBtn(wall[2], 137.2, 42.4, { altura: 13 });
+        setBtn(gk, 164.2, 45.2, { altura: 13 });
+        st.forcedShooterId = sh.id;
+        st.selectedButtonId = sh.id;
+      },
+    },
+    {
+      id: "fk_low_under",
+      category: "freekicks",
+      icon: "⚡",
+      difficulty: 1,
+      title: "Raso al palo del arquero",
+      desc: "Tu pateador tiene borde recto (Elevación 1): imposible levantarla, buscá el hueco raso.",
+      objective: "Meté gol raso en 1 tiro sin tocar la barrera.",
+      hint: "Este botón (Elev. 1) siempre tira raso: encontrá la línea limpia junto al poste.",
+      maxShots: 1,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "freekick",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const sh = t0.field[0];
+        const wall = t1.field.slice(0, 3);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [sh.id, gk.id, ...wall.map((b) => b.id)]);
+        placeBall(st, 129, 57);
+        setBtn(sh, 124.2, 58.6, { elevacion_tiro: 1, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(wall[0], 141, 49.5);
+        setBtn(wall[1], 141, 54.0);
+        setBtn(wall[2], 141, 58.5);
+        setBtn(gk, 164.2, 46.8);
+        st.forcedShooterId = sh.id;
+        st.selectedButtonId = sh.id;
+      },
+    },
+    {
+      id: "fk_long_bomb",
+      category: "freekicks",
+      icon: "🚀",
+      difficulty: 2,
+      title: "Zapatazo desde mitad de cancha",
+      desc: "El arquero rival quedó adelantado tras un despeje: probá desde el círculo central.",
+      objective: "Anotá desde más de 75 cm en 1 solo disparo.",
+      hint: "Tu cañonero tiene Dist 20 y Elevación 11: tirá fuerte y preciso al arco.",
+      maxShots: 1,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "open",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const sh = t0.field[0];
+        const mids = t1.field.slice(0, 2);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [sh.id, gk.id, ...mids.map((b) => b.id)]);
+        placeBall(st, 88, 50);
+        setBtn(sh, 83.2, 50, { elevacion_tiro: 11, tiro_distancia: 20, limado: 19, pulido: 19, velocidad: 18 });
+        setBtn(mids[0], 118, 43.5);
+        setBtn(mids[1], 122, 56.5);
+        setBtn(gk, 155.5, 47.0, { altura: 11 });
+        st.forcedShooterId = sh.id;
+        st.selectedButtonId = sh.id;
+      },
+    },
+    {
+      id: "fk_double_wall",
+      category: "freekicks",
+      icon: "🛡️",
+      difficulty: 3,
+      title: "Muro defensivo imposible",
+      desc: "4 defensores en barrera más un líbero atrás: necesitás parábola alta o rebote inteligente.",
+      objective: "Superá la doble barrera y hacé gol en hasta 2 tiros.",
+      hint: "Podés buscar un globo por encima de la barrera o jugar una descarga rápida y definir.",
+      maxShots: 2,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "freekick",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const sh = t0.field[0];
+        const mate = t0.field[1];
+        const defs = t1.field.slice(0, 5);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [sh.id, mate.id, gk.id, ...defs.map((b) => b.id)]);
+        placeBall(st, 121, 50);
+        setBtn(sh, 116.2, 50, { elevacion_tiro: 17, tiro_distancia: 18, limado: 18, pulido: 17 });
+        setBtn(mate, 137, 31, { elevacion_tiro: 8, tiro_distancia: 17, limado: 18 });
+        setBtn(defs[0], 134, 43.5, { altura: 14 });
+        setBtn(defs[1], 134, 48.0, { altura: 15 });
+        setBtn(defs[2], 134, 52.5, { altura: 15 });
+        setBtn(defs[3], 134, 57.0, { altura: 14 });
+        setBtn(defs[4], 147, 50.0, { altura: 12 });
+        setBtn(gk, 164.2, 53.5);
+        st.selectedButtonId = sh.id;
+      },
+    },
+
+    // --- CATEGORÍA 2: CÓRNERS Y JUGADAS PREPARADAS (4) ---
+    {
+      id: "sp_corner_direct",
+      category: "setpieces",
+      icon: "🚩",
+      difficulty: 3,
+      title: "Gol de córner",
+      desc: "Tiro de esquina cerrado desde la banda derecha: buscá el cabezazo/toque en el área o el gol directo.",
+      objective: "Convertí gol desde el córner en hasta 2 toques.",
+      hint: "Mandá la pelota cerca del segundo palo donde espera tu #9 libre, o definí al arco.",
+      maxShots: 2,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "corner",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const taker = t0.field[0];
+        const att1 = t0.field[1];
+        const att2 = t0.field[2];
+        const defs = t1.field.slice(0, 3);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [taker.id, att1.id, att2.id, gk.id, ...defs.map((b) => b.id)]);
+        placeBall(st, 164.1, 1.0);
+        setBtn(taker, 167.0, -2.2, { elevacion_tiro: 12, tiro_distancia: 17, limado: 18, pulido: 17 });
+        setBtn(att1, 145, 53.5, { elevacion_tiro: 6, tiro_distancia: 18, limado: 19 });
+        setBtn(att2, 136, 42.0, { elevacion_tiro: 8, tiro_distancia: 17, limado: 18 });
+        setBtn(defs[0], 159.5, 38.0);
+        setBtn(defs[1], 153.5, 45.0);
+        setBtn(defs[2], 149.0, 26.0);
+        setBtn(gk, 164.2, 46.5);
+        st.forcedShooterId = taker.id;
+        st.selectedButtonId = taker.id;
+      },
+    },
+    {
+      id: "sp_corner_assist",
+      category: "setpieces",
+      icon: "📐",
+      difficulty: 2,
+      title: "Córner al punto penal (2 toques)",
+      desc: "Jugada de pizarrón: tocá atrás al punto penal y fusilá al arquero con tu volante.",
+      objective: "1er toque: centro atrás • 2do toque: ¡GOL!",
+      hint: "Pasala suave hacia tu compañero en (140, 50) para que quede perfilado frente al arco.",
+      maxShots: 2,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "corner",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const taker = t0.field[0];
+        const finisher = t0.field[1];
+        const defs = t1.field.slice(0, 3);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [taker.id, finisher.id, gk.id, ...defs.map((b) => b.id)]);
+        placeBall(st, 164.1, 99.0);
+        setBtn(taker, 167.2, 102.2, { elevacion_tiro: 4, tiro_distancia: 16, limado: 19, pulido: 17 });
+        setBtn(finisher, 135, 50.0, { elevacion_tiro: 8, tiro_distancia: 19, limado: 19, pulido: 18 });
+        setBtn(defs[0], 158.0, 62.0);
+        setBtn(defs[1], 152.5, 56.0);
+        setBtn(defs[2], 154.0, 41.0);
+        setBtn(gk, 164.2, 54.0);
+        st.forcedShooterId = taker.id;
+        st.selectedButtonId = taker.id;
+      },
+    },
+    {
+      id: "sp_throwin_combo",
+      category: "setpieces",
+      icon: "🙌",
+      difficulty: 1,
+      title: "Saque de banda al área",
+      desc: "Recordá el reglamento: quien realiza el saque de banda no puede volver a patear enseguida.",
+      objective: "Meté el lateral para tu delantero y convertí en 2 toques.",
+      hint: "Jugá el lateral con fuerza moderada para dejarle la pelota servida al #9.",
+      maxShots: 2,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "throwin",
+      isThrowIn: true,
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const taker = t0.field[0];
+        const striker = t0.field[1];
+        const defs = t1.field.slice(0, 2);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [taker.id, striker.id, gk.id, ...defs.map((b) => b.id)]);
+        placeBall(st, 134, 0.5);
+        setBtn(taker, 134, -3.5, { elevacion_tiro: 2, tiro_distancia: 15, limado: 18, pulido: 16 });
+        setBtn(striker, 138, 36.5, { elevacion_tiro: 7, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(defs[0], 150, 32.0);
+        setBtn(defs[1], 149, 54.0);
+        setBtn(gk, 164.2, 47.0);
+        st.forcedShooterId = taker.id;
+        st.selectedButtonId = taker.id;
+      },
+    },
+    {
+      id: "sp_slalom_clean",
+      category: "setpieces",
+      icon: "✨",
+      difficulty: 2,
+      title: "Filtrada limpia sin falta",
+      desc: "4 rivales cierran el área: si desplazás a uno sin tocar la pelota antes, se cobra falta y perdés.",
+      objective: "Hacé gol en hasta 2 toques SIN cometer ninguna falta.",
+      hint: "Pasá la pelota por el pasillo central con precisión quirúrgica y definí con tu punta.",
+      maxShots: 2,
+      kind: "score",
+      noFouls: true,
+      consecutiveUserTurns: true,
+      shotType: "open",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const mid = t0.field[0];
+        const striker = t0.field[1];
+        const defs = t1.field.slice(0, 4);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [mid.id, striker.id, gk.id, ...defs.map((b) => b.id)]);
+        placeBall(st, 110, 50);
+        setBtn(mid, 105.0, 50, { elevacion_tiro: 3, tiro_distancia: 17, limado: 20, pulido: 18 });
+        setBtn(striker, 138, 43.0, { elevacion_tiro: 7, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(defs[0], 122, 44.5);
+        setBtn(defs[1], 122, 55.5);
+        setBtn(defs[2], 147, 47.0);
+        setBtn(defs[3], 147, 56.5);
+        setBtn(gk, 164.2, 52.5);
+        st.selectedButtonId = mid.id;
+      },
+    },
+
+    // --- CATEGORÍA 3: ÚLTIMA JUGADA Y PRESIÓN (5) ---
+    {
+      id: "cl_last_shot_tie",
+      category: "clutch",
+      icon: "⏱️",
+      difficulty: 2,
+      title: "Empatá en la última jugada",
+      desc: "Perdés 0-1 en el último segundo del partido. Solo queda un disparo antes del pitazo final.",
+      objective: "Meté el gol del empate 1-1 en tu ÚNICO tiro.",
+      hint: "Elegí el ángulo limpio al palo izquierdo del arquero y no te pases de elevación.",
+      maxShots: 1,
+      kind: "score",
+      initScore: [0, 1],
+      initClockSec: 296,
+      consecutiveUserTurns: true,
+      shotType: "open",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const att1 = t0.field[0];
+        const att2 = t0.field[1];
+        const defs = t1.field.slice(0, 3);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [att1.id, att2.id, gk.id, ...defs.map((b) => b.id)]);
+        placeBall(st, 125, 45.5);
+        setBtn(att1, 119.8, 44.5, { elevacion_tiro: 9, tiro_distancia: 18, limado: 18, pulido: 17 });
+        setBtn(att2, 132, 62.0, { elevacion_tiro: 6, tiro_distancia: 17, limado: 18 });
+        setBtn(defs[0], 142, 41.0);
+        setBtn(defs[1], 144, 52.5);
+        setBtn(defs[2], 151, 58.0);
+        setBtn(gk, 164.2, 47.8);
+        st.selectedButtonId = att1.id;
+      },
+    },
+    {
+      id: "cl_last_shot_winner",
+      category: "clutch",
+      icon: "🔥",
+      difficulty: 3,
+      title: "Gol agónico sin ángulo",
+      desc: "Empate 1-1 en tiempo cumplido: la pelota quedó muy abierta por derecha.",
+      objective: "Clavá el 2-1 agónico en 1 solo tiro desde posición cerrada.",
+      hint: "Buscá el tiro cruzado al segundo palo aprovechando que el arquero cubre el primero.",
+      maxShots: 1,
+      kind: "score",
+      initScore: [1, 1],
+      initClockSec: 298,
+      consecutiveUserTurns: true,
+      shotType: "open",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const winger = t0.field[0];
+        const defs = t1.field.slice(0, 2);
+        const gk = t1.gk;
+        parkUnusedButtons(st, [winger.id, gk.id, ...defs.map((b) => b.id)]);
+        placeBall(st, 146, 73.5);
+        setBtn(winger, 142.5, 77.8, { elevacion_tiro: 8, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(defs[0], 151, 61.5);
+        setBtn(defs[1], 153, 47.0);
+        setBtn(gk, 164.2, 55.2);
+        st.forcedShooterId = winger.id;
+        st.selectedButtonId = winger.id;
+      },
+    },
+    {
+      id: "cl_counter_2v1",
+      category: "clutch",
+      icon: "⚡",
+      difficulty: 1,
+      title: "Contragolpe 2 vs 1",
+      desc: "Robaste en mitad de cancha con dos atacantes contra un solo defensor central.",
+      objective: "Combiná o encaralo y hacé gol en hasta 2 toques.",
+      hint: "Podés tocar al compañero libre por abajo y definir de primera frente al arco.",
+      maxShots: 2,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "open",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const a1 = t0.field[0];
+        const a2 = t0.field[1];
+        const def = t1.field[0];
+        const gk = t1.gk;
+        parkUnusedButtons(st, [a1.id, a2.id, def.id, gk.id]);
+        placeBall(st, 96, 36);
+        setBtn(a1, 90.8, 34.8, { elevacion_tiro: 5, tiro_distancia: 17, limado: 19, pulido: 18 });
+        setBtn(a2, 120, 62.0, { elevacion_tiro: 7, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(def, 129, 44.5);
+        setBtn(gk, 164.2, 47.0);
+        st.selectedButtonId = a1.id;
+      },
+    },
+    {
+      id: "cl_hold_lead",
+      category: "clutch",
+      icon: "🧱",
+      difficulty: 2,
+      title: "Aguantá el 1-0 (Defensa)",
+      desc: "Ganás 1-0 pero el rival se viene con todo sobre tu área. ¡Defendé el resultado!",
+      objective: "Sobreviví 3 ataques seguidos de la IA sin recibir gol.",
+      hint: "Alejá la pelota de tu área o cerrá el ángulo del arco sin cometer penal.",
+      maxShots: 6,
+      kind: "survive_ai",
+      targetAiShots: 3,
+      initScore: [1, 0],
+      initClockSec: 270,
+      aiDifficulty: 4,
+      consecutiveUserTurns: false,
+      shotType: "open",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const myDefs = t0.field.slice(0, 3);
+        const myGk = t0.gk;
+        const aiAtt = t1.field.slice(0, 3);
+        const aiGk = t1.gk;
+        parkUnusedButtons(st, [myGk.id, aiGk.id, ...myDefs.map((b) => b.id), ...aiAtt.map((b) => b.id)]);
+        placeBall(st, 42, 48);
+        setBtn(myGk, 0.8, 50.0, { diametro: 15, altura: 15 });
+        setBtn(myDefs[0], 28, 44.0, { peso: 16, diametro: 14 });
+        setBtn(myDefs[1], 30, 58.0, { peso: 16, diametro: 14 });
+        setBtn(myDefs[2], 52, 34.0);
+        setBtn(aiAtt[0], 48.5, 49.0, { tiro_distancia: 17, limado: 17 });
+        setBtn(aiAtt[1], 36, 67.0, { tiro_distancia: 16 });
+        setBtn(aiAtt[2], 58, 56.0, { tiro_distancia: 16 });
+        setBtn(aiGk, 164.2, 50.0);
+        st.selectedButtonId = myDefs[0].id;
+      },
+    },
+    {
+      id: "cl_gk_clearance",
+      category: "clutch",
+      icon: "🧤",
+      difficulty: 2,
+      title: "De arco a arco (Contragolpe)",
+      desc: "El rival quedó mal parado tras un córner: salí largo desde tu área y liquidalo.",
+      objective: "Salí desde tu área y hacé gol en hasta 3 toques.",
+      hint: "1) Pasá largo hacia tu punta en mitad de cancha • 2) Acomodala • 3) ¡Definí!",
+      maxShots: 3,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "open",
+      setup(st) {
+        const t0 = getTeamButtons(st, 0);
+        const t1 = getTeamButtons(st, 1);
+        const myGk = t0.gk;
+        const mid = t0.field[0];
+        const fwd = t0.field[1];
+        const defs = t1.field.slice(0, 2);
+        const aiGk = t1.gk;
+        parkUnusedButtons(st, [myGk.id, mid.id, fwd.id, aiGk.id, ...defs.map((b) => b.id)]);
+        placeBall(st, 22, 50);
+        setBtn(myGk, 16.5, 50, { tiro_distancia: 19, limado: 18, pulido: 18, elevacion_tiro: 6 });
+        setBtn(mid, 84, 42.0, { tiro_distancia: 18, limado: 18, pulido: 18 });
+        setBtn(fwd, 126, 56.0, { tiro_distancia: 19, limado: 19, elevacion_tiro: 8 });
+        setBtn(defs[0], 68, 56.0);
+        setBtn(defs[1], 116, 42.0);
+        setBtn(aiGk, 164.2, 50.0);
+        st.selectedButtonId = myGk.id;
+      },
+    },
+
+    // --- CATEGORÍA 4: PENALES Y ARQUERO (4) ---
+    {
+      id: "pen_corner_shot",
+      category: "penalties",
+      icon: "🎯",
+      difficulty: 1,
+      title: "Penal oficial al rincón",
+      desc: "Penal oficial desde el punto central: el arquero rival cubre el centro del arco.",
+      objective: "Convertí el penal en 1 disparo limpio.",
+      hint: "Apuntá bien pegado al palo derecho o izquierdo con potencia controlada (65–80%).",
+      maxShots: 1,
+      kind: "score",
+      consecutiveUserTurns: true,
+      shotType: "penalty",
+      gkOffsetY: -1.5,
+      setup(st) {
+        setupUserPenaltyKick(st, st.challenge);
+      },
+    },
+    {
+      id: "pen_save_3",
+      category: "penalties",
+      icon: "🧤",
+      difficulty: 3,
+      title: "Atajá 3 penales seguidos",
+      desc: "Ponete los guantes: adiviná la punta, adelantate pisando la línea y frená 3 remates al hilo.",
+      objective: "Atajá o impedí 3 penales consecutivos de la IA.",
+      hint: "Podés adelantar tu golero siempre que un borde toque la línea de gol para achicar el ángulo.",
+      maxShots: 3,
+      kind: "gk_streak",
+      targetStreak: 3,
+      aiDifficulty: 4,
+      setup(st) {
+        setupGkSavePenalty(st, st.challenge);
+      },
+    },
+    {
+      id: "pen_save_and_score",
+      category: "penalties",
+      icon: "⚡",
+      difficulty: 2,
+      title: "Héroe de tanda: atajá y meté",
+      desc: "Primero cerrá tu arco en un penal rival; después caminá al punto central y meté el decisivo.",
+      objective: "Paso 1: Atajá 1 penal • Paso 2: Convertí el tuyo.",
+      hint: "Leé bien el perfil del pateador rival para tapar el ángulo y luego asegurá tu remate.",
+      maxShots: 2,
+      kind: "save_then_score",
+      targetStreak: 1,
+      aiDifficulty: 3,
+      setup(st) {
+        setupGkSavePenalty(st, st.challenge);
+      },
+    },
+    {
+      id: "pen_sudden_death",
+      category: "penalties",
+      icon: "🏆",
+      difficulty: 3,
+      title: "Tanda de Muerte Súbita",
+      desc: "Empate 4-4 tras cuatro penales por lado: cada ejecución define el título.",
+      objective: "Ganá la tanda de penales oficial ante la IA Profesional.",
+      hint: "Mantené la calma tanto al patear como al ubicar a tu arquero sobre la línea.",
+      maxShots: 20,
+      kind: "shootout",
+      aiDifficulty: 4,
+      setup(st) {
+        st.knockout = true;
+        st.teams[0].score = 1;
+        st.teams[1].score = 1;
+        BG.Rules.startPenaltyShootout(st);
+        if (st.shootout) {
+          st.shootout.scores = [4, 4];
+          st.shootout.history = [
+            ["G", "G", "G", "G"],
+            ["G", "G", "G", "G"],
+          ];
+        }
+        st.bannerText = "🏆 DESAFÍO: MUERTE SÚBITA (4-4) — Penal 5/5";
+        st.bannerSubtext = "Acomodá tu pateador, confirmá y definí la tanda ante la IA.";
+      },
+    },
+  ];
+
+  const BY_ID = new Map(CHALLENGES.map((c) => [c.id, c]));
+
+  function getAll() {
+    return CHALLENGES.slice();
+  }
+
+  function get(id) {
+    return BY_ID.get(id) || CHALLENGES[0];
+  }
+
+  function getNextId(currentId) {
+    const idx = CHALLENGES.findIndex((c) => c.id === currentId);
+    if (idx < 0 || idx + 1 >= CHALLENGES.length) return CHALLENGES[0].id;
+    return CHALLENGES[idx + 1].id;
+  }
+
+  /**
+   * Inicializa el estado de un desafío sobre un matchState ya creado.
+   */
+  function applyChallengeToMatchState(st, challengeId) {
+    const def = get(challengeId);
+    basePrep(st, def);
+    st.challenge = {
+      id: def.id,
+      def,
+      status: "active", // active | won | lost
+      shotsTaken: 0,
+      maxShots: def.maxShots || 1,
+      streak: 0,
+      targetStreak: def.targetStreak || 0,
+      aiShotsSurvived: 0,
+      targetAiShots: def.targetAiShots || 0,
+      stage: def.kind === "save_then_score" ? "save" : "main",
+      gkOffsetY: def.gkOffsetY,
+      resultTitle: "",
+      resultSub: "",
+    };
+    def.setup(st);
+    if (def.kind !== "gk_streak" && def.kind !== "save_then_score" && def.kind !== "shootout") {
+      st.bannerText = `${def.icon} ${def.title} • ${def.objective}`;
+      st.bannerSubtext = def.hint;
+    }
+    return st;
+  }
+
+  /**
+   * Intercepta Confirmar durante la colocación del golero en desafíos de penales.
+   */
+  function handleConfirmSetup(st) {
+    if (!st || !st.challenge || st.challenge.status !== "active") return false;
+    if (st.phase === "SHOOTOUT_GK_PLACE" && st.setupContext && st.setupContext.type === "challenge_gk") {
+      const ctx = st.setupContext;
+      const gk = st.buttons.find((b) => b.id === ctx.gkId && !b.expelled);
+      if (gk) {
+        // Mantener la misma regla oficial del arco (borde pisando la línea)
+        const minX = 0.05;
+        const maxX = Math.max(0.05, gk.r - 0.12);
+        gk.x = Math.max(minX, Math.min(maxX, gk.x));
+        gk.y = Math.max(C.GOAL_Y1 + gk.r + 0.15, Math.min(C.GOAL_Y2 - gk.r - 0.15, gk.y));
+        BG.Physics.collideCircleWithGoalStructure(gk, false);
+      }
+      st.phase = "PLAYING";
+      st.phaseTeam = 1;
+      st.currentTurn = 1;
+      st.currentShotType = "penalty";
+      st.forcedShooterId = ctx.shooterId;
+      st.selectedButtonId = ctx.shooterId;
+      st.setupContext = null;
+      st.setupTimerSec = 0;
+      st.bannerText = `🧤 ¡PATEA LA IA! (${(st.challenge.streak || 0) + 1}/${st.challenge.targetStreak || 3})`;
+      st.bannerSubtext = "¡Aguantá la respiración!";
+      return true;
+    }
+    return false;
+  }
+
+  function finishChallenge(st, won, title, sub) {
+    const ch = st.challenge;
+    if (!ch || ch.status !== "active") return;
+    ch.status = won ? "won" : "lost";
+    ch.resultTitle = title;
+    ch.resultSub = sub;
+    st.phase = "FULL_TIME";
+    st.clockRunning = false;
+    st.bannerText = title;
+    st.bannerSubtext = sub;
+    markAttempt(ch.id, won);
+    if (window.BotonSound) {
+      if (won && typeof window.BotonSound.playChallengeWin === "function") {
+        window.BotonSound.playChallengeWin();
+      } else if (!won && typeof window.BotonSound.playChallengeFail === "function") {
+        window.BotonSound.playChallengeFail();
+      }
+    }
+  }
+
+  /**
+   * Evalúa el resultado de cada tiro completado en Modo Desafíos.
+   */
+  function onShotResolved(st, tr, outcome) {
+    const ch = st && st.challenge;
+    if (!ch || ch.status !== "active") return;
+    const def = ch.def;
+
+    // 1. Modo Tanda de Muerte Súbita (usa el motor oficial de tanda de penales)
+    if (def.kind === "shootout") {
+      if (st.phase === "FULL_TIME" && st.shootout && st.shootout.winner !== null) {
+        if (st.shootout.winner === 0) {
+          finishChallenge(st, true, "🏆 ¡DESAFÍO SUPERADO!", `Ganaste la tanda de muerte súbita ${st.shootout.scores[0]}-${st.shootout.scores[1]}.`);
+        } else {
+          finishChallenge(st, false, "❌ Tanda perdida", `La IA ganó ${st.shootout.scores[1]}-${st.shootout.scores[0]}. ¡Reintentá al instante!`);
+        }
+      }
+      return;
+    }
+
+    // 2. Modo Arquero: Atajá N penales seguidos (o Paso 1 de save_then_score)
+    if (def.kind === "gk_streak" || (def.kind === "save_then_score" && ch.stage === "save")) {
+      const aiScored = !!(tr && tr.goalSide === "left");
+      if (aiScored) {
+        finishChallenge(st, false, "❌ ¡Gol rival!", `Atajaste ${ch.streak}/${ch.targetStreak}. Acomodá mejor el ángulo y volvé a intentarlo.`);
+        return;
+      }
+      ch.streak++;
+      if (def.kind === "save_then_score") {
+        ch.stage = "score";
+        ch.shotsTaken = 0;
+        ch.maxShots = 1;
+        setupUserPenaltyKick(st, ch);
+        st.bannerText = "🧤 ¡ATAJADA! Paso 2/2: ¡Meté el penal ganador!";
+        st.bannerSubtext = "Un disparo limpio al rincón y te llevás el desafío.";
+        return;
+      }
+      if (ch.streak >= ch.targetStreak) {
+        finishChallenge(st, true, "🧤 ¡MURALLA INVENCIBLE!", `¡Atajaste los ${ch.targetStreak} penales seguidos!`);
+        return;
+      }
+      setupGkSavePenalty(st, ch);
+      return;
+    }
+
+    // 3. Modo Defensa: Aguantar N disparos de la IA
+    if (def.kind === "survive_ai") {
+      const rivalScored = !!(tr && tr.goalSide === "left");
+      if (rivalScored) {
+        finishChallenge(st, false, "❌ Te empataron", "El rival logró convertirte un gol. ¡Volvé a probar cerrando el arco!");
+        return;
+      }
+      const userScored = !!(tr && tr.goalSide === "right");
+      if (userScored) {
+        finishChallenge(st, true, "🏆 ¡DESAFÍO SUPERADO!", "¡No solo aguantaste: liquidaste el partido de contra!");
+        return;
+      }
+      if (tr && tr.shooterTeam === 1) {
+        ch.aiShotsSurvived++;
+        if (ch.aiShotsSurvived >= ch.targetAiShots) {
+          finishChallenge(st, true, "🧱 ¡ARCO EN CERO!", `Aguantaste los ${ch.targetAiShots} ataques rivales y defendiste el 1-0.`);
+          return;
+        }
+      }
+      return;
+    }
+
+    // 4. Modos de Gol / Definición (y Paso 2 de save_then_score)
+    if (tr && tr.shooterTeam === 0) {
+      ch.shotsTaken++;
+    }
+    const isFoul = !!(outcome && (outcome.kind === "foul" || outcome.kind === "red" || outcome.kind === "handball"));
+    const userScored = !!(tr && tr.goalSide === "right" && outcome && outcome.kind === "goal");
+
+    if (userScored) {
+      const shotsTxt = ch.shotsTaken === 1 ? "en 1 solo toque" : `en ${ch.shotsTaken} toques`;
+      finishChallenge(st, true, "🏆 ¡DESAFÍO SUPERADO!", `¡Golazo ${shotsTxt}! (${def.title})`);
+      return;
+    }
+
+    if (def.noFouls && isFoul) {
+      finishChallenge(st, false, "🚩 Falta cometida", "Este desafío exige llegar al gol sin cometer ninguna falta.");
+      return;
+    }
+
+    if (tr && tr.goalSide === "left") {
+      finishChallenge(st, false, "❌ Gol en contra", "¡Cuidado! La pelota entró en tu propio arco.");
+      return;
+    }
+
+    const leftShots = Math.max(0, ch.maxShots - ch.shotsTaken);
+    if (leftShots <= 0) {
+      const reason = tr && tr.overCrossbar
+        ? "Se fue por arriba del travesaño — probá con un poco menos de potencia."
+        : tr && tr.hitPost
+          ? "¡Pegó en el palo! Estuviste a milímetros."
+          : tr && tr.outSide
+            ? "La pelota se fue afuera. Ajustá la puntería y volvé a tirar."
+            : "Te quedaste sin intentos disponibles.";
+      finishChallenge(st, false, "❌ Intento fallido", reason);
+      return;
+    }
+
+    // Si todavía quedan toques en un desafío de jugada combinada (2-3 toques),
+    // si la pelota salió de la cancha o hubo falta ya no se puede completar la jugada
+    if (tr && tr.outSide) {
+      finishChallenge(st, false, "❌ Pelota afuera", "La pelota salió de la cancha antes de completar la jugada.");
+      return;
+    }
+    if (isFoul) {
+      finishChallenge(st, false, "🚩 Falta en ataque", "Cometiste falta y perdiste la posesión de la jugada.");
+      return;
+    }
+
+    // Permitir inmediatamente el siguiente toque del usuario
+    if (def.consecutiveUserTurns) {
+      st.phase = "PLAYING";
+      st.phaseTeam = 0;
+      st.currentTurn = 0;
+      st.setupContext = null;
+      st.forcedShooterId = null;
+      st.currentShotType = "open";
+      st.currentShotIsThrowIn = false;
+      st.selectedButtonId = null;
+      st.bannerText = `${def.icon} ${def.title} • Queda${leftShots === 1 ? "" : "n"} ${leftShots} toque${leftShots === 1 ? "" : "s"}`;
+      st.bannerSubtext = "¡Ahora definí al arco!";
+    }
+  }
+
+  function getHudPillText(st) {
+    const ch = st && st.challenge;
+    if (!ch) return "";
+    const def = ch.def;
+    if (def.kind === "gk_streak") {
+      return `🧤 Atajadas: ${ch.streak}/${ch.targetStreak}`;
+    }
+    if (def.kind === "save_then_score") {
+      return ch.stage === "save" ? "🧤 Paso 1/2: Atajá el penal" : "🎯 Paso 2/2: Meté el penal";
+    }
+    if (def.kind === "survive_ai") {
+      return `🧱 Ataques frenados: ${ch.aiShotsSurvived}/${ch.targetAiShots}`;
+    }
+    if (def.kind === "shootout") {
+      return "🏆 Muerte Súbita";
+    }
+    const rem = Math.max(0, ch.maxShots - ch.shotsTaken);
+    return `🎯 Tiros restantes: ${rem}/${ch.maxShots}`;
+  }
+
+  BG.Challenges = {
+    CATEGORIES,
+    CHALLENGES,
+    getAll,
+    get,
+    getNextId,
+    isCompleted,
+    getStats,
+    applyChallengeToMatchState,
+    handleConfirmSetup,
+    onShotResolved,
+    getHudPillText,
+  };
+})(window.BotonGame);

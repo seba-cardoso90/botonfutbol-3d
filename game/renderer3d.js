@@ -19,6 +19,12 @@ window.BotonGame = window.BotonGame || {};
   let scene = null;
   let camera = null;
   let hostCanvas = null;
+  let hemiLightRef = null;
+  let dirLightRef = null;
+  let fillLightRef = null;
+  let tableSideMatRef = null;
+  let tableTopMatRef = null;
+  let currentThemeId = "";
 
   const buttonMeshes = new Map(); // id -> { group, capMesh, sideMesh, ringMesh, cardMesh, skinKey, heightVisual }
   let ballGroup = null;
@@ -115,7 +121,8 @@ window.BotonGame = window.BotonGame || {};
     return typeof window.THREE !== "undefined";
   }
 
-  function buildPitchTexture() {
+  function buildPitchTexture(themeOpt) {
+    const theme = themeOpt || (BG.TableThemes ? BG.TableThemes.getActive() : null);
     const cv = document.createElement("canvas");
     cv.width = 2048;
     cv.height = 1280;
@@ -129,29 +136,31 @@ window.BotonGame = window.BotonGame || {};
     const oy = C.MARGIN_Y * sy;
     const pw = C.PITCH_W * sx;
     const ph = C.PITCH_H * sy;
-
-    // Fondo azul marino exterior
-    ctx.fillStyle = "#12264d";
-    ctx.fillRect(0, 0, cv.width, cv.height);
-
-    // Tablero verde barnizado con gradiente y vetas sutiles
     const padX = 7.2 * sx;
     const padY = 6.0 * sy;
-    const grad = ctx.createRadialGradient(cv.width * 0.5, cv.height * 0.5, pw * 0.06, cv.width * 0.5, cv.height * 0.5, pw * 0.72);
-    grad.addColorStop(0, "#258749");
-    grad.addColorStop(0.55, "#1c6d39");
-    grad.addColorStop(1, "#134e28");
-    ctx.fillStyle = grad;
-    ctx.fillRect(ox - padX, oy - padY, pw + padX * 2, ph + padY * 2);
 
-    ctx.fillStyle = "rgba(255,255,255,0.028)";
-    const sw = pw / 10;
-    for (let i = 0; i < 10; i += 2) {
-      ctx.fillRect(ox + i * sw, oy, sw, ph);
+    if (BG.TableThemes && typeof BG.TableThemes.paintTableSurface === "function") {
+      BG.TableThemes.paintTableSurface(ctx, cv.width, cv.height, ox, oy, pw, ph, padX, padY, theme);
+    } else {
+      ctx.fillStyle = "#12264d";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      const grad = ctx.createRadialGradient(cv.width * 0.5, cv.height * 0.5, pw * 0.06, cv.width * 0.5, cv.height * 0.5, pw * 0.72);
+      grad.addColorStop(0, "#258749");
+      grad.addColorStop(0.55, "#1c6d39");
+      grad.addColorStop(1, "#134e28");
+      ctx.fillStyle = grad;
+      ctx.fillRect(ox - padX, oy - padY, pw + padX * 2, ph + padY * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.028)";
+      const sw = pw / 10;
+      for (let i = 0; i < 10; i += 2) {
+        ctx.fillRect(ox + i * sw, oy, sw, ph);
+      }
     }
 
-    // Líneas blancas del campo
-    ctx.strokeStyle = "rgba(248, 250, 252, 0.92)";
+    // Líneas blancas del campo (color adaptado al tema)
+    const lineColor = (theme && theme.canvas && theme.canvas.lineColor) || "rgba(248, 250, 252, 0.92)";
+    const dotColor = (theme && theme.canvas && theme.canvas.dotColor) || "#f8fafc";
+    ctx.strokeStyle = lineColor;
     ctx.lineWidth = 4.2;
     ctx.strokeRect(ox, oy, pw, ph);
 
@@ -163,7 +172,7 @@ window.BotonGame = window.BotonGame || {};
     ctx.beginPath();
     ctx.arc(ox + C.CENTER_X * sx, oy + C.CENTER_Y * sy, C.CENTER_R * sx, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = dotColor;
     ctx.beginPath();
     ctx.arc(ox + C.CENTER_X * sx, oy + C.CENTER_Y * sy, 7, 0, Math.PI * 2);
     ctx.fill();
@@ -457,36 +466,57 @@ window.BotonGame = window.BotonGame || {};
     camera.position.copy(camPosCurrent);
     camera.lookAt(camTargetCurrent);
 
-    // Iluminación cálida realista de salón/mesa
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.72);
-    scene.add(hemi);
+    // Iluminación realista adaptada al tema de mesa activo
+    const activeTheme = BG.TableThemes ? BG.TableThemes.getActive() : null;
+    if (activeTheme) scene.background = new THREE.Color(activeTheme.sceneBg);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.92);
-    dirLight.position.set(35, 130, 55);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
-    dirLight.shadow.camera.left = -110;
-    dirLight.shadow.camera.right = 110;
-    dirLight.shadow.camera.top = 75;
-    dirLight.shadow.camera.bottom = -75;
-    dirLight.shadow.camera.near = 20;
-    dirLight.shadow.camera.far = 260;
-    dirLight.shadow.bias = -0.0005;
-    scene.add(dirLight);
+    hemiLightRef = new THREE.HemisphereLight(
+      activeTheme ? activeTheme.hemiSky : 0xf8fafc,
+      activeTheme ? activeTheme.hemiGround : 0x1e293b,
+      activeTheme ? activeTheme.hemiIntensity : 0.72
+    );
+    scene.add(hemiLightRef);
 
-    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.25);
-    fillLight.position.set(-60, 70, -60);
-    scene.add(fillLight);
+    dirLightRef = new THREE.DirectionalLight(
+      activeTheme ? activeTheme.dirColor : 0xffffff,
+      activeTheme ? activeTheme.dirIntensity : 0.92
+    );
+    dirLightRef.position.set(35, 130, 55);
+    dirLightRef.castShadow = true;
+    dirLightRef.shadow.mapSize.width = 1024;
+    dirLightRef.shadow.mapSize.height = 1024;
+    dirLightRef.shadow.camera.left = -110;
+    dirLightRef.shadow.camera.right = 110;
+    dirLightRef.shadow.camera.top = 75;
+    dirLightRef.shadow.camera.bottom = -75;
+    dirLightRef.shadow.camera.near = 20;
+    dirLightRef.shadow.camera.far = 260;
+    dirLightRef.shadow.bias = -0.0005;
+    scene.add(dirLightRef);
+
+    fillLightRef = new THREE.DirectionalLight(
+      activeTheme ? activeTheme.fillColor : 0x93c5fd,
+      activeTheme ? activeTheme.fillIntensity : 0.25
+    );
+    fillLightRef.position.set(-60, 70, -60);
+    scene.add(fillLightRef);
 
     // Mesa + superficie de juego
     const totalW = C.PITCH_W + C.MARGIN_X * 2;
     const totalH = C.PITCH_H + C.MARGIN_Y * 2;
     const tableGeo = new THREE.BoxGeometry(totalW, 4, totalH);
-    const pitchTex = buildPitchTexture();
-    const sideMat = new THREE.MeshStandardMaterial({ color: 0x0f1f40, roughness: 0.55 });
-    const topMat = new THREE.MeshStandardMaterial({ map: pitchTex, roughness: 0.34, metalness: 0.05 });
-    const tableMesh = new THREE.Mesh(tableGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+    const pitchTex = buildPitchTexture(activeTheme);
+    tableSideMatRef = new THREE.MeshStandardMaterial({
+      color: activeTheme ? activeTheme.tableSideHex : 0x0f1f40,
+      roughness: 0.52,
+    });
+    tableTopMatRef = new THREE.MeshStandardMaterial({
+      map: pitchTex,
+      roughness: activeTheme ? activeTheme.topRoughness : 0.34,
+      metalness: activeTheme ? activeTheme.topMetalness : 0.05,
+    });
+    currentThemeId = activeTheme ? activeTheme.id : "clasica";
+    const tableMesh = new THREE.Mesh(tableGeo, [tableSideMatRef, tableSideMatRef, tableTopMatRef, tableSideMatRef, tableSideMatRef, tableSideMatRef]);
     tableMesh.position.y = -2;
     tableMesh.receiveShadow = true;
     scene.add(tableMesh);
@@ -1457,6 +1487,37 @@ window.BotonGame = window.BotonGame || {};
     return texRevision.v;
   }
 
+  function applyTableTheme(themeId) {
+    if (!scene || !tableTopMatRef || !tableSideMatRef) return;
+    const theme = BG.TableThemes ? BG.TableThemes.get(themeId || BG.TableThemes.getActiveId()) : null;
+    if (!theme) return;
+    if (currentThemeId === theme.id) return;
+    currentThemeId = theme.id;
+
+    scene.background = new THREE.Color(theme.sceneBg);
+    if (hemiLightRef) {
+      hemiLightRef.color.setHex(theme.hemiSky);
+      hemiLightRef.groundColor.setHex(theme.hemiGround);
+      hemiLightRef.intensity = theme.hemiIntensity;
+    }
+    if (dirLightRef) {
+      dirLightRef.color.setHex(theme.dirColor);
+      dirLightRef.intensity = theme.dirIntensity;
+    }
+    if (fillLightRef) {
+      fillLightRef.color.setHex(theme.fillColor);
+      fillLightRef.intensity = theme.fillIntensity;
+    }
+    tableSideMatRef.color.setHex(theme.tableSideHex);
+    tableTopMatRef.roughness = theme.topRoughness;
+    tableTopMatRef.metalness = theme.topMetalness;
+    const oldMap = tableTopMatRef.map;
+    tableTopMatRef.map = buildPitchTexture(theme);
+    tableTopMatRef.needsUpdate = true;
+    if (oldMap) oldMap.dispose();
+    if (renderer) renderer.shadowMap.needsUpdate = true;
+  }
+
   function markLayoutDirty() {
     layoutDirty = true;
   }
@@ -1469,5 +1530,6 @@ window.BotonGame = window.BotonGame || {};
     isCameraMoving,
     getTexRevision,
     markLayoutDirty,
+    applyTableTheme,
   };
 })(window.BotonGame);

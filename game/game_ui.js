@@ -27,11 +27,13 @@ window.BotonGame = window.BotonGame || {};
   let lastViewport = null;
   let activeChamp = null;
   let activeChampTab = "standings";
-  let activeCareerDivView = "MINE"; // 'MINE' | 'A' | 'B' | 'C' | 'ALL' | 'HISTORY'
+  let activeCareerDivView = "MINE"; // 'MINE' | 'A' | 'B' | 'C' | 'CUP' | 'ALL' | 'HISTORY'
   let activeCareerHistSub = "evolution"; // 'evolution' | 'winners' | 'scorers'
   let champResultsFilter = "all"; // 'all' | 'mine'
   let champSelectedRivals = new Set(); // Equipos rivales elegidos antes de iniciar un campeonato
   let champPickerInitialized = false;
+  let activeChallengeCategory = "all";
+  let lastChallengeId = null;
 
   // Selecciones temporales de 11 inicial por slot de UI (sin sobrescribir predeterminado salvo que se guarde)
   const slotCustomLineups = {}; // { [slotKey]: { team, gk, outfield: [] } }
@@ -273,6 +275,13 @@ window.BotonGame = window.BotonGame || {};
     populateSavedFormationsDropdown();
     bindCanvasEventsOnce();
     syncCanvasVisibility();
+    if (opts.challengeId && BG.Challenges) {
+      BG.Challenges.applyChallengeToMatchState(matchState, opts.challengeId);
+    }
+    if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+      window.BotonSound.setCrowdActive(true);
+      window.BotonSound.setCrowdExcitement(opts.challengeId ? 0.35 : 0.15);
+    }
     syncHud();
     if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
     requestAnimationFrame(() => {
@@ -356,18 +365,26 @@ window.BotonGame = window.BotonGame || {};
   function backToSetup() {
     const wasChamp = !!(matchState && matchState.championshipCtx);
     const wasOnline = !!(matchState && matchState.mode === "online");
+    const wasChallenge = !!(matchState && matchState.challenge);
     if (BG.Replays && BG.Replays.isPlaying()) BG.Replays.stopPlayback(matchState);
     if (wasOnline && BG.Online) BG.Online.leaveRoom();
+    if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+      window.BotonSound.setCrowdActive(false);
+    }
     setFullscreen(false);
     document.body.classList.remove("match-active");
     stopLoop();
     matchState = null;
+    el("gameChallengeOverlay")?.classList.add("hidden");
     el("gameArenaWrap")?.classList.add("hidden");
     el("gameSetupCard")?.classList.remove("hidden");
     el("gameOnlineLobbyBox")?.classList.add("hidden");
     renderAiMemoryBanner();
+    renderTableThemeBar();
     if (wasChamp) {
       switchSetupView("champ");
+    } else if (wasChallenge) {
+      switchSetupView("challenges");
     }
   }
 
@@ -474,15 +491,35 @@ window.BotonGame = window.BotonGame || {};
       return;
     }
 
+    const prevPhase = st.phase;
     const autoAdvanced = BG.Rules.tickClock(st, dt);
     updateClockDisplay(st);
     updateSetupTimerDisplay(st);
+    if (prevPhase !== "FULL_TIME" && st.phase === "FULL_TIME" && window.BotonSound && typeof window.BotonSound.playWhistle === "function") {
+      window.BotonSound.playWhistle("final");
+    }
     if (autoAdvanced) {
       interaction.draggingButtonId = null;
       interaction.draggingBall = false;
       interaction.aiming = false;
       interaction.aimBtnId = null;
       syncHud();
+    }
+
+    // Murmullo dinámico de tribuna: sube cuando la pelota se acerca a cualquiera de las áreas o en penales
+    if (window.BotonSound && typeof window.BotonSound.setCrowdExcitement === "function" && st.ball) {
+      let exc = 0.14;
+      if (st.shootout && st.shootout.active) {
+        exc = 0.72;
+      } else {
+        const dL = hypot(st.ball.x, st.ball.y - C.CENTER_Y);
+        const dR = hypot(C.PITCH_W - st.ball.x, st.ball.y - C.CENTER_Y);
+        const dMin = Math.min(dL, dR);
+        exc = clamp(1 - dMin / 62, 0.12, 0.85);
+        if (st.phase === "RESOLVING") exc = Math.min(1, exc + 0.22);
+      }
+      if (st.phase === "FULL_TIME") exc = 0.18;
+      window.BotonSound.setCrowdExcitement(exc);
     }
 
     if (st.phase === "RESOLVING") {
@@ -505,8 +542,14 @@ window.BotonGame = window.BotonGame || {};
 
       if (BG.Physics.isEverythingStopped(st.buttons, st.ball) || (st.tracker && st.tracker.elapsed > 7.5)) {
         const trackerBeforeResolve = st.tracker;
+        const preEnd = st.phase === "FULL_TIME";
         BG.Rules.resolveCompletedShot(st);
-        if (st.mode === "ai" && BG.AI) {
+        if (st.challenge && BG.Challenges) {
+          BG.Challenges.onShotResolved(st, trackerBeforeResolve, st.lastShotOutcome);
+        } else if (!preEnd && st.phase === "FULL_TIME" && window.BotonSound && typeof window.BotonSound.playWhistle === "function") {
+          window.BotonSound.playWhistle("final");
+        }
+        if (st.mode === "ai" && !st.challenge && BG.AI) {
           if (BG.AI.recordShotOutcome) BG.AI.recordShotOutcome(st, trackerBeforeResolve, st.lastShotOutcome);
           if (st.phase === "FULL_TIME" && BG.AI.recordMatchFinished) BG.AI.recordMatchFinished(st);
         }
@@ -831,6 +874,43 @@ window.BotonGame = window.BotonGame || {};
     const skinBtn = el("btnGameToggleSkin");
     if (skinBtn) {
       skinBtn.textContent = st.buttonSkin === "portrait" ? "🧑 Vista: Retratos" : "🔘 Vista: Uniforme";
+    }
+
+    // Botón rápido de tema de mesa/estadio en el marcador
+    const themeBtn = el("btnGameThemeCycle");
+    if (themeBtn && BG.TableThemes) {
+      const th = BG.TableThemes.getActive();
+      themeBtn.textContent = `${th.icon} ${th.shortName}`;
+      themeBtn.title = `${th.name} (${th.tag}) — Tocá para cambiar de mesa`;
+    }
+
+    // HUD y Overlay del Modo Desafíos
+    const chHudBar = el("gameChallengeHudBar");
+    const chOverlay = el("gameChallengeOverlay");
+    if (st.challenge && BG.Challenges) {
+      const ch = st.challenge;
+      if (chHudBar) {
+        chHudBar.classList.remove("hidden");
+        const pill = el("gameChallengeHudPill");
+        if (pill) pill.textContent = BG.Challenges.getHudPillText(st);
+      }
+      if (subsBtn) subsBtn.disabled = true;
+      if (chOverlay) {
+        const done = ch.status === "won" || ch.status === "lost";
+        chOverlay.classList.toggle("hidden", !done);
+        if (done) {
+          const card = el("gameChallengeResultCard");
+          if (card) {
+            card.classList.toggle("is-won", ch.status === "won");
+            card.classList.toggle("is-lost", ch.status === "lost");
+          }
+          if (el("gameChallengeResultTitle")) el("gameChallengeResultTitle").textContent = ch.resultTitle || "";
+          if (el("gameChallengeResultSub")) el("gameChallengeResultSub").textContent = ch.resultSub || "";
+        }
+      }
+    } else {
+      chHudBar?.classList.add("hidden");
+      chOverlay?.classList.add("hidden");
     }
 
     // Botón de flecha de puntería
@@ -1340,6 +1420,10 @@ window.BotonGame = window.BotonGame || {};
 
   function confirmCurrentPhase() {
     if (!matchState || isInputBlocked(matchState)) return;
+    if (matchState.challenge && BG.Challenges && BG.Challenges.handleConfirmSetup(matchState)) {
+      syncHud();
+      return;
+    }
     if (matchState.mode === "online" && BG.Online) {
       BG.Online.sendConfirmPhase(matchState);
     }
@@ -1371,6 +1455,9 @@ window.BotonGame = window.BotonGame || {};
   function togglePauseClock() {
     if (!matchState || matchState.phase === "FULL_TIME") return;
     matchState.isPaused = !matchState.isPaused;
+    if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+      window.BotonSound.setCrowdActive(!matchState.isPaused);
+    }
     if (matchState.isPaused) {
       interaction.aiming = false;
       interaction.aimButtonId = null;
@@ -1413,6 +1500,7 @@ window.BotonGame = window.BotonGame || {};
     populateTeamSelectors();
     populateSavedFormationsDropdown();
     syncAiDiffVisibility();
+    renderTableThemeBar();
     if (!initialized) {
       initialized = true;
       const modeSel = el("gameMode");
@@ -1466,10 +1554,150 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  // ==================== SUB-VISTAS DEL SETUP (RÁPIDO / ONLINE / CAMPEONATOS) ====================
+  // ==================== TEMAS DE MESA / ESTADIOS (5 MESAS) ====================
+
+  function renderTableThemeBar() {
+    const bar = el("gameTableThemeBar");
+    if (!bar || !BG.TableThemes) return;
+    const all = BG.TableThemes.getAll();
+    const active = BG.TableThemes.getActive();
+    const descEl = el("gameActiveThemeDesc");
+    if (descEl) descEl.textContent = `${active.icon} ${active.name} • ${active.tag} — ${active.desc}`;
+    bar.innerHTML = all.map((t) => {
+      const isAct = t.id === active.id;
+      return `<button type="button" class="theme-card-btn ${isAct ? "is-active" : ""}" onclick="BotonGame.UI.selectTableTheme('${t.id}')" title="${escapeHtml(t.desc)}">
+        <span class="theme-swatch" style="background:${t.swatch[1]};border-color:${t.swatch[0]};"></span>
+        <span class="theme-card-meta">
+          <span class="theme-card-name">${t.icon} ${escapeHtml(t.shortName)}</span>
+          <span class="theme-card-tag">${escapeHtml(t.tag)}</span>
+        </span>
+      </button>`;
+    }).join("");
+  }
+
+  function selectTableTheme(id) {
+    if (!BG.TableThemes) return;
+    const th = BG.TableThemes.setActive(id);
+    renderTableThemeBar();
+    forceRenderNextFrame = true;
+    if (matchState) syncHud();
+    if (typeof window.showToast === "function") {
+      window.showToast(`${th.icon} Mesa: ${th.name} (${th.tag})`, "info");
+    }
+  }
+
+  function cycleTableTheme() {
+    if (!BG.TableThemes) return;
+    const all = BG.TableThemes.getAll();
+    const curIdx = all.findIndex((t) => t.id === BG.TableThemes.getActiveId());
+    const next = all[(curIdx + 1) % all.length];
+    selectTableTheme(next.id);
+  }
+
+  // ==================== MODO DESAFÍOS / ENTRENAMIENTO (18 RETOS) ====================
+
+  function setChallengeCategory(cat) {
+    activeChallengeCategory = cat || "all";
+    renderChallengesHub();
+  }
+
+  function renderChallengesHub() {
+    if (!BG.Challenges) return;
+    const head = el("gameChallengesHeader");
+    const catBar = el("gameChallengesCats");
+    const grid = el("gameChallengesGrid");
+    if (!head || !catBar || !grid) return;
+
+    const stats = BG.Challenges.getStats();
+    const pct = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
+    head.innerHTML = `
+      <div>
+        <div style="font-weight:900;font-size:1rem;color:#f8fafc;">🎯 Modo Desafíos y Entrenamiento</div>
+        <div style="font-size:0.78rem;color:#94a3b8;margin-top:0.15rem;">18 retos cortos para dominar tiros libres, elevación, córners, última jugada y penales.</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.65rem;">
+        <div style="text-align:right;">
+          <div style="font-size:0.82rem;font-weight:800;color:#34d399;">${stats.completed} / ${stats.total} superados (${pct}%)</div>
+          <div class="challenges-progress-track"><div class="challenges-progress-fill" style="width:${pct}%;"></div></div>
+        </div>
+      </div>`;
+
+    catBar.innerHTML = BG.Challenges.CATEGORIES.map((c) => `
+      <button type="button" class="btn btn-xs ${activeChallengeCategory === c.id ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChallengeCategory('${c.id}')">
+        ${c.icon} ${escapeHtml(c.label)}
+      </button>`).join("");
+
+    const all = BG.Challenges.getAll().filter((c) => activeChallengeCategory === "all" || c.category === activeChallengeCategory);
+    grid.innerHTML = all.map((c) => {
+      const rec = stats.map[c.id];
+      const done = !!(rec && rec.completed);
+      const stars = "★".repeat(c.difficulty) + "☆".repeat(3 - c.difficulty);
+      const statusBadge = done
+        ? `<span style="font-size:0.7rem;font-weight:800;color:#34d399;">✅ Superado</span>`
+        : `<span style="font-size:0.7rem;color:#94a3b8;">Pendiente</span>`;
+      return `<div class="challenge-card ${done ? "is-done" : ""}">
+        <div>
+          <div class="challenge-card-top">
+            <div class="challenge-card-title">${c.icon} ${escapeHtml(c.title)}</div>
+            <span class="challenge-stars" title="Dificultad ${c.difficulty}/3">${stars}</span>
+          </div>
+          <div class="challenge-card-desc" style="margin-top:0.32rem;">${escapeHtml(c.desc)}</div>
+          <div class="challenge-card-obj" style="margin-top:0.32rem;">🎯 ${escapeHtml(c.objective)}</div>
+        </div>
+        <div class="challenge-card-foot">
+          ${statusBadge}
+          <button type="button" class="btn ${done ? "btn-outline" : "btn-success"} btn-xs" style="font-weight:800;" onclick="BotonGame.UI.startChallenge('${c.id}')">
+            ${done ? "🔁 Repetir" : "▶ Jugar"}
+          </button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  async function startChallenge(challengeId) {
+    if (!BG.Challenges) return;
+    lastChallengeId = challengeId;
+    const def = BG.Challenges.get(challengeId);
+    const equipos = getBootstrapTeams();
+    const t1 = el("gameTeam1")?.value || (equipos[0] && (equipos[0].nombre || equipos[0])) || "Mostar Velez";
+    const t2Candidate = el("gameTeam2")?.value || (equipos[1] && (equipos[1].nombre || equipos[1])) || "World BC";
+    const t2 = t2Candidate !== t1 ? t2Candidate : ((equipos.find((e) => (e.nombre || e) !== t1) || {}).nombre || "World BC");
+    await launchConfiguredMatch({
+      team1Name: t1,
+      team2Name: t2,
+      form1: "4.3.3 Saque inicial",
+      form2: "4.3.3 Saque inicial",
+      mode: "ai",
+      aiTeam: 1,
+      aiDifficulty: def.aiDifficulty || 4,
+      matchDurationMin: 5,
+      showAimArrow: true,
+      challengeId: def.id,
+    });
+  }
+
+  async function retryActiveChallenge() {
+    const id = (matchState && matchState.challenge && matchState.challenge.id) || lastChallengeId;
+    if (!id) return;
+    await startChallenge(id);
+  }
+
+  async function nextChallenge() {
+    if (!BG.Challenges) return;
+    const curId = (matchState && matchState.challenge && matchState.challenge.id) || lastChallengeId;
+    const nextId = BG.Challenges.getNextId(curId);
+    await startChallenge(nextId);
+  }
+
+  function exitChallengeToHub() {
+    backToSetup();
+    switchSetupView("challenges");
+  }
+
+  // ==================== SUB-VISTAS DEL SETUP (RÁPIDO / ONLINE / CAMPEONATOS / DESAFÍOS) ====================
 
   function switchSetupView(view) {
-    ["quick", "online", "champ"].forEach((v) => {
+    ["quick", "online", "champ", "challenges"].forEach((v) => {
       el(`gameSubView_${v}`)?.classList.toggle("hidden", v !== view);
       const b = el(`btnGameSub_${v}`);
       if (b) {
@@ -1482,6 +1710,8 @@ window.BotonGame = window.BotonGame || {};
         activeChamp = BG.Championship.loadSaved();
       }
       renderChampionshipHub();
+    } else if (view === "challenges") {
+      renderChallengesHub();
     } else if (view === "online") {
       checkOnlineServerStatus();
     }
@@ -1984,6 +2214,10 @@ window.BotonGame = window.BotonGame || {};
 
     const champ = activeChamp;
     const isCareer = champ.kind === "career_leagues" && !!champ.divisions;
+    if (isCareer && BG.Championship.ensureNationalCup) {
+      BG.Championship.ensureNationalCup(champ);
+    }
+    const isCupActiveNow = isCareer && BG.Championship.isNationalCupActive && BG.Championship.isNationalCupActive(champ);
     const userDiv = isCareer ? (BG.Championship.getUserDivision(champ) || "C") : null;
     if (isCareer && (!activeCareerDivView || activeCareerDivView === "MINE")) {
       activeCareerDivView = userDiv || "A";
@@ -2008,10 +2242,12 @@ window.BotonGame = window.BotonGame || {};
         actionHtml = `<div style="font-size:0.95rem;font-weight:800;color:#facc15;">${won ? "🎉 ¡SALISTE CAMPEÓN!" : `🏆 Campeón: ${escapeHtml(champ.champion || "-")}`}</div>`;
       } else if (nextMatch) {
         const rival = nextMatch.home === champ.userTeam ? nextMatch.away : nextMatch.home;
-        const fullBtnLabel = `⚽ Jugar vs ${rival} (${nextMatch.stage})`;
-        const shortBtnLabel = isCareer || champ.kind === "league"
-          ? `⚽ Jugar vs ${rival}`
-          : `⚽ Jugar vs ${rival} (${nextMatch.stage})`;
+        const fullBtnLabel = `${nextMatch.isCup ? "🏆" : "⚽"} Jugar vs ${rival} (${nextMatch.stage})`;
+        const shortBtnLabel = nextMatch.isCup
+          ? `🏆 Copa vs ${rival}`
+          : isCareer || champ.kind === "league"
+            ? `⚽ Jugar vs ${rival}`
+            : `⚽ Jugar vs ${rival} (${nextMatch.stage})`;
         const simBtn = isCareer
           ? `<button type="button" class="btn btn-outline btn-xs" title="Simular esta fecha completa sin jugar en vivo" onclick="BotonGame.UI.simulateChampionshipRound()">⏭️ Simular Fecha</button>`
           : "";
@@ -2034,9 +2270,14 @@ window.BotonGame = window.BotonGame || {};
       if (isCareer) {
         const totalR = (champ.divisions.A && champ.divisions.A.rounds ? champ.divisions.A.rounds.length : 22);
         const legLbl = champ.currentRoundIndex < totalR / 2 ? "Ida" : "Vuelta";
-        phaseLabel = champ.phase === "season_end"
-          ? `Fin de Temporada ${champ.seasonNumber || 1}`
-          : `Temporada ${champ.seasonNumber || 1} • Fecha ${champ.currentRoundIndex + 1}/${totalR} (${legLbl})`;
+        if (isCupActiveNow) {
+          const cupRd = champ.nationalCup.rounds[champ.nationalCup.activeRoundIdx];
+          phaseLabel = `🏆 Copa Nacional • ${cupRd ? cupRd.label : "Eliminatoria"} (Eliminación Directa)`;
+        } else {
+          phaseLabel = champ.phase === "season_end"
+            ? `Fin de Temporada ${champ.seasonNumber || 1}`
+            : `Temporada ${champ.seasonNumber || 1} • Fecha ${champ.currentRoundIndex + 1}/${totalR} (${legLbl})`;
+        }
       } else if (champ.phase === "groups") {
         phaseLabel = `Grupos (Fecha ${champ.currentRoundIndex + 1})`;
       } else if (champ.phase === "league") {
@@ -2050,6 +2291,7 @@ window.BotonGame = window.BotonGame || {};
         ? `<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-top:0.28rem;font-size:0.74rem;color:#cbd5e1;">
             ${divPillHtml(userDiv)}
             <span>🏆 Títulos Liga A: <strong style="color:#facc15;">${cs.titlesA || 0}</strong></span>
+            <span>• 🏅 Copas Nac.: <strong style="color:#fde047;">${cs.titlesCup || 0}</strong></span>
             <span>• 🔺 Ascensos: <strong style="color:#34d399;">${cs.promotions || 0}</strong></span>
             <span>• 🔻 Descensos: <strong style="color:#f87171;">${cs.relegations || 0}</strong></span>
           </div>`
@@ -2150,7 +2392,7 @@ window.BotonGame = window.BotonGame || {};
       return `<div class="career-season-banner">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;">
           <div>
-            <div style="font-size:1.05rem;font-weight:900;color:#facc15;">🏁 Fin de Temporada ${s.season} — Campeón Liga A: ${escapeHtml(s.championA || "-")}</div>
+            <div style="font-size:1.05rem;font-weight:900;color:#facc15;">🏁 Fin de Temporada ${s.season} — Campeón Liga A: ${escapeHtml(s.championA || "-")}${s.cupChampion ? ` • 🏅 Copa Nacional: ${escapeHtml(s.cupChampion)}` : ""}</div>
             <div style="font-size:0.86rem;color:#f8fafc;margin-top:0.25rem;font-weight:700;">${outcomeHeadline}</div>
           </div>
           <button type="button" class="btn btn-success btn-sm" style="font-weight:900;padding:0.55rem 1.2rem;" onclick="BotonGame.UI.startNextCareerSeason()">
@@ -2194,6 +2436,7 @@ window.BotonGame = window.BotonGame || {};
       const cards = `<div class="career-trophy-strip">
         <div class="career-trophy-card"><div class="career-trophy-val">${champ.seasonNumber || 1}</div><div class="career-trophy-lbl">Temporada Actual</div></div>
         <div class="career-trophy-card" style="border-color:rgba(250,204,21,0.5);"><div class="career-trophy-val" style="color:#facc15;">🏆 ${cs.titlesA || 0}</div><div class="career-trophy-lbl">Títulos Liga A</div></div>
+        <div class="career-trophy-card" style="border-color:rgba(253,224,71,0.45);"><div class="career-trophy-val" style="color:#fde047;">🏅 ${cs.titlesCup || 0}</div><div class="career-trophy-lbl">Copas Nacionales</div></div>
         <div class="career-trophy-card"><div class="career-trophy-val" style="color:#34d399;">🔺 ${cs.promotions || 0} / <span style="color:#f87171;">🔻 ${cs.relegations || 0}</span></div><div class="career-trophy-lbl">Ascensos / Descensos</div></div>
         <div class="career-trophy-card"><div class="career-trophy-val" style="color:#38bdf8;">${tot.g}-${tot.e}-${tot.p}</div><div class="career-trophy-lbl">Historial (${tot.pj} PJ • ${evo ? evo.effPct : 0}%)</div></div>
         <div class="career-trophy-card"><div class="career-trophy-val" style="color:#e2e8f0;">${tot.gf}:${tot.gc}</div><div class="career-trophy-lbl">Goles Favor / Contra</div></div>
@@ -2220,14 +2463,15 @@ window.BotonGame = window.BotonGame || {};
         const palmaresCard = winners.length === 0
           ? `<div class="text-muted" style="padding:0.75rem;">Todavía no terminó ninguna temporada. Al completar la Fecha 22 verás aquí el palmarés de todos los clubes campeones de Liga A, B y C.</div>`
           : `<div class="card" style="padding:0.75rem;overflow-x:auto;margin-bottom:0.75rem;">
-              <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.45rem;">🏆 Palmarés Histórico de Clubes (Todas las Ligas)</div>
+              <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.45rem;">🏆 Palmarés Histórico de Clubes (Ligas y Copa Nacional)</div>
               <table class="champ-table">
-                <thead><tr><th>#</th><th>Club</th><th>🏆 Liga A</th><th>🥈 Liga B</th><th>🥉 Liga C</th><th>Total</th></tr></thead>
+                <thead><tr><th>#</th><th>Club</th><th>🏆 Liga A</th><th>🏅 Copa</th><th>🥈 Liga B</th><th>🥉 Liga C</th><th>Total</th></tr></thead>
                 <tbody>
                   ${winners.map((w, i) => `<tr class="${w.team === champ.userTeam ? "champ-row-user" : ""}">
                     <td>${i + 1}</td>
                     <td style="text-align:left;">${escapeHtml(w.team)}${getClubOvrPillHtml(w.team)}${w.team === champ.userTeam ? " ⭐" : ""}</td>
                     <td style="color:#facc15;font-weight:800;">${w.A || "—"}</td>
+                    <td style="color:#fde047;font-weight:800;">${w.cup || "—"}</td>
                     <td style="color:#7dd3fc;font-weight:700;">${w.B || "—"}</td>
                     <td style="color:#fdba74;font-weight:700;">${w.C || "—"}</td>
                     <td><strong>${w.total}</strong></td>
@@ -2241,11 +2485,12 @@ window.BotonGame = window.BotonGame || {};
           : `<div class="card" style="padding:0.75rem;overflow-x:auto;">
               <div style="font-weight:800;font-size:0.86rem;color:#38bdf8;margin-bottom:0.45rem;">📜 Campeones Temporada a Temporada</div>
               <table class="champ-table">
-                <thead><tr><th>Temp.</th><th>🏆 Campeón Liga A</th><th>🥈 Campeón Liga B</th><th>🥉 Campeón Liga C</th><th>⚽ Goleador</th></tr></thead>
+                <thead><tr><th>Temp.</th><th>🏆 Liga A</th><th>🏅 Copa Nacional</th><th>🥈 Liga B</th><th>🥉 Liga C</th><th>⚽ Goleador</th></tr></thead>
                 <tbody>
                   ${hist.map((h) => `<tr>
                     <td><strong>T${h.season}</strong></td>
                     <td style="font-weight:700;color:${h.championA === champ.userTeam ? "#facc15" : "#f8fafc"};">${escapeHtml(h.championA || "-")}</td>
+                    <td style="font-weight:700;color:${h.cupChampion === champ.userTeam ? "#fde047" : "#e2e8f0"};">${escapeHtml(h.cupChampion || "—")}</td>
                     <td style="color:${h.championB === champ.userTeam ? "#38bdf8" : "#cbd5e1"};">${escapeHtml(h.championB || "-")}</td>
                     <td style="color:${h.championC === champ.userTeam ? "#38bdf8" : "#cbd5e1"};">${escapeHtml(h.championC || "-")}</td>
                     <td>${h.topScorer ? `${escapeHtml(h.topScorer.player)} (${h.topScorer.goals})` : "—"}</td>
@@ -2312,6 +2557,58 @@ window.BotonGame = window.BotonGame || {};
       return cards + subNav + subHtml;
     };
 
+    const renderNationalCupView = () => {
+      const cup = champ.nationalCup;
+      if (!cup) return `<div class="text-muted" style="padding:0.75rem;">Copa Nacional no iniciada.</div>`;
+      const sched = BG.Championship.CUP_SCHEDULE || [];
+      const nextSched = cup.nextCupIdx < sched.length ? sched[cup.nextCupIdx] : null;
+      const statusHtml = cup.champion
+        ? `<div style="font-size:0.96rem;font-weight:900;color:#facc15;">🏆 ¡CAMPEÓN DE COPA NACIONAL (T${cup.season || champ.seasonNumber}): ${escapeHtml(cup.champion)}!${cup.runnerUp ? ` <span style="color:#cbd5e1;font-weight:600;font-size:0.8rem;">(Subcampeón: ${escapeHtml(cup.runnerUp)})</span>` : ""}</div>`
+        : isCupActiveNow
+          ? `<div style="font-size:0.92rem;font-weight:800;color:#fde047;">⚡ Ronda en curso: ${escapeHtml((cup.rounds[cup.activeRoundIdx] && cup.rounds[cup.activeRoundIdx].label) || "")} — Eliminación directa (Alargue + Penales)</div>`
+          : `<div style="font-size:0.88rem;font-weight:700;color:#e2e8f0;">⏳ Próxima ronda: <strong style="color:#38bdf8;">${escapeHtml(nextSched ? nextSched.label : "Finalizada")}</strong> (se juega tras la Fecha ${nextSched ? nextSched.afterLeagueRound : 21} de Liga)</div>`;
+
+      const userStatus = cup.champion === champ.userTeam
+        ? `<span style="color:#facc15;font-weight:800;">🎉 ¡Ganaste la Copa Nacional!</span>`
+        : cup.userEliminated
+          ? `<span style="color:#f87171;font-weight:700;">Tu club quedó eliminado esta temporada (la copa sigue disputándose).</span>`
+          : `<span style="color:#34d399;font-weight:700;">✅ ${escapeHtml(champ.userTeam)} sigue en carrera por el trofeo.</span>`;
+
+      const banner = `<div class="cup-banner-card">
+        <div style="font-weight:900;font-size:0.98rem;color:#f8fafc;margin-bottom:0.2rem;">🏅 Copa Nacional — 36 Clubes (A + B + C • Eliminación Directa)</div>
+        ${statusHtml}
+        <div style="font-size:0.76rem;color:#94a3b8;margin-top:0.25rem;">Sorteo abierto desde 16avos: ¡un club de Liga C puede eliminar a un gigante de Liga A! • ${userStatus}</div>
+      </div>`;
+
+      const roundsList = (cup.rounds || []).filter(Boolean);
+      if (roundsList.length === 0) {
+        return banner + `<div class="card" style="padding:0.85rem;font-size:0.82rem;color:#cbd5e1;">
+          La <strong>Ronda Preliminar</strong> (8 clubes de Liga C → 4 clasificados a 16avos) se sortea automáticamente al completar la <strong>Fecha 3</strong> de liga.
+        </div>`;
+      }
+
+      const divTag = (d) => (d ? `<span class="cup-div-tag div-${d}">${d}</span>` : "");
+      const bracketHtml = `<div class="champ-bracket">` + roundsList.map((rd) => `
+        <div class="champ-bracket-col">
+          <div class="champ-bracket-title">🏅 ${escapeHtml(rd.label)}</div>
+          ${(rd.matches || []).map((m) => {
+            const isU = m.home === champ.userTeam || m.away === champ.userTeam;
+            const pTag = m.penHome !== null ? ` (${m.penHome}-${m.penAway} pen)` : "";
+            return `<div class="champ-match-card ${isU ? "is-user" : ""}">
+              <div style="display:flex;justify-content:space-between;gap:0.3rem;${m.winner === m.home ? "font-weight:800;color:#34d399;" : ""}">
+                <span>${escapeHtml(m.home)}${divTag(m.homeDiv)}</span><strong>${m.played ? m.homeScore : "-"}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:0.3rem;margin-top:0.2rem;${m.winner === m.away ? "font-weight:800;color:#34d399;" : ""}">
+                <span>${escapeHtml(m.away)}${divTag(m.awayDiv)}</span><strong>${m.played ? m.awayScore : "-"}</strong>
+              </div>
+              ${pTag ? `<div style="font-size:0.7rem;color:#facc15;text-align:right;margin-top:0.15rem;">Penales${pTag}</div>` : ""}
+            </div>`;
+          }).join("")}
+        </div>`).join("") + `</div>`;
+
+      return banner + bracketHtml;
+    };
+
     if (activeChampTab === "standings") {
       if (isCareer) {
         const curV = activeCareerDivView || userDiv || "A";
@@ -2320,11 +2617,14 @@ window.BotonGame = window.BotonGame || {};
           <button type="button" class="btn btn-xs ${curV === "A" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('A')">🏆 Liga A${userDiv === "A" ? " ⭐" : ""}</button>
           <button type="button" class="btn btn-xs ${curV === "B" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('B')">🥈 Liga B${userDiv === "B" ? " ⭐" : ""}</button>
           <button type="button" class="btn btn-xs ${curV === "C" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('C')">🥉 Liga C${userDiv === "C" ? " ⭐" : ""}</button>
+          <button type="button" class="btn btn-xs ${curV === "CUP" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('CUP')">🏅 Copa Nacional${isCupActiveNow ? " 🔥" : ""}</button>
           <button type="button" class="btn btn-xs ${curV === "ALL" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('ALL')">📊 Las 3 Ligas</button>
-          <button type="button" class="btn btn-xs ${curV === "HISTORY" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('HISTORY')">🏅 Palmarés e Historial (${histCount})</button>
+          <button type="button" class="btn btn-xs ${curV === "HISTORY" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('HISTORY')">📜 Palmarés e Historial (${histCount})</button>
         </div>`;
         let contentHtml = "";
-        if (curV === "HISTORY") {
+        if (curV === "CUP") {
+          contentHtml = renderNationalCupView();
+        } else if (curV === "HISTORY") {
           contentHtml = renderCareerHistoryView();
         } else if (curV === "ALL") {
           contentHtml = renderCareerDivisionTable("A") + renderCareerDivisionTable("B") + renderCareerDivisionTable("C");
@@ -2374,8 +2674,9 @@ window.BotonGame = window.BotonGame || {};
       if (matches.length === 0) {
         bodyEl.innerHTML = renderSeasonEndBanner() + `<div class="text-muted" style="padding:0.75rem;">${isCareer ? `Temporada ${champ.seasonNumber || 1} finalizada. Pulsá "Comenzar Temporada ${(champ.seasonNumber || 1) + 1}" para seguir.` : "El campeonato finalizó."}</div>`;
       } else {
+        const isCupRoundNow = isCareer && isCupActiveNow;
         const curDiv = isCareer && ["A", "B", "C"].includes(activeCareerDivView) ? activeCareerDivView : (isCareer && activeCareerDivView === "ALL" ? "ALL" : (userDiv || "ALL"));
-        const divFilterBar = isCareer
+        const divFilterBar = isCareer && !isCupRoundNow
           ? `<div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.65rem;">
               <button type="button" class="btn btn-xs ${curDiv === "A" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('A')">🏆 Liga A${userDiv === "A" ? " ⭐" : ""}</button>
               <button type="button" class="btn btn-xs ${curDiv === "B" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('B')">🥈 Liga B${userDiv === "B" ? " ⭐" : ""}</button>
@@ -2383,7 +2684,7 @@ window.BotonGame = window.BotonGame || {};
               <button type="button" class="btn btn-xs ${curDiv === "ALL" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setCareerDivView('ALL')">📊 Todas (18)</button>
             </div>`
           : "";
-        const shownMatches = isCareer && curDiv !== "ALL" ? matches.filter((m) => m.division === curDiv) : matches;
+        const shownMatches = isCareer && !isCupRoundNow && curDiv !== "ALL" ? matches.filter((m) => m.division === curDiv) : matches;
         bodyEl.innerHTML = divFilterBar + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.55rem;">` +
           shownMatches.map((m) => {
             const isU = m.home === champ.userTeam || m.away === champ.userTeam;
@@ -3354,5 +3655,12 @@ window.BotonGame = window.BotonGame || {};
     playNextChampionshipMatch,
     finishChampionshipMatch,
     simulateChampionshipRound,
+    selectTableTheme,
+    cycleTableTheme,
+    setChallengeCategory,
+    startChallenge,
+    retryActiveChallenge,
+    nextChallenge,
+    exitChallengeToHub,
   };
 })(window.BotonGame);

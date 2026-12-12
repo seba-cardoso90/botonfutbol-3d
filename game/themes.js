@@ -1,0 +1,384 @@
+/**
+ * BotonGame - Temas de Mesa / Estadios Jugables (v1.3.0)
+ * 5 mesas con estética propia (3D + 2.5D) y personalidad física sutil de fricción:
+ *  - clasica:   Mesa Clásica de Madera Barnizada (Equilibrada 1.00x)
+ *  - nocturno:  Estadio Nocturno con Reflectores (Rápida 0.94x)
+ *  - sintetico: Césped Sintético Pro (Control/Agarres 1.06x)
+ *  - retro80:   Mesa Retro Años 80 (Fieltro clásico 1.08x)
+ *  - torneo:    Salón de Torneo Oficial (Torneo ultra-suave 0.92x)
+ */
+window.BotonGame = window.BotonGame || {};
+
+(function (BG) {
+  "use strict";
+
+  const STORAGE_KEY = "botonfutbol_table_theme_v1";
+
+  const THEMES = [
+    {
+      id: "clasica",
+      icon: "🪵",
+      name: "Mesa Clásica de Madera",
+      shortName: "Madera Clásica",
+      tag: "Equilibrada",
+      desc: "Tablero de madera barnizada tradicional con rebote y deslizamiento estándar.",
+      frictionMult: 1.0,
+      ballFrictionMult: 1.0,
+      swatch: ["#6b3e1e", "#1e7a41", "#f8fafc"],
+      sceneBg: 0x0b1325,
+      tableSideHex: 0x3b2110,
+      topRoughness: 0.30,
+      topMetalness: 0.06,
+      hemiSky: 0xfff8eb,
+      hemiGround: 0x2a1d14,
+      hemiIntensity: 0.74,
+      dirColor: 0xfffaf0,
+      dirIntensity: 0.94,
+      fillColor: 0x93c5fd,
+      fillIntensity: 0.24,
+      canvas: {
+        outerTop: "#4a2811",
+        outerMid: "#6b3c1b",
+        outerBot: "#361b0a",
+        woodGrain: true,
+        trimColor: "rgba(217, 169, 108, 0.52)",
+        turfCenter: "#258749",
+        turfMid: "#1c6d39",
+        turfEdge: "#134e28",
+        stripeColor: "rgba(255, 255, 255, 0.030)",
+        lineColor: "rgba(248, 250, 252, 0.92)",
+        dotColor: "#f8fafc",
+        floodlights: false,
+        feltNoise: false,
+        goldCorners: false,
+      },
+    },
+    {
+      id: "nocturno",
+      icon: "🏟️",
+      name: "Estadio Nocturno con Reflectores",
+      shortName: "Estadio Nocturno",
+      tag: "Rápida (+6%)",
+      desc: "Césped húmedo bajo reflectores LED nocturnos: botones más veloces y pases largos.",
+      frictionMult: 0.94,
+      ballFrictionMult: 0.93,
+      swatch: ["#071329", "#15803d", "#38bdf8"],
+      sceneBg: 0x030712,
+      tableSideHex: 0x0b172d,
+      topRoughness: 0.22,
+      topMetalness: 0.12,
+      hemiSky: 0xdbeafe,
+      hemiGround: 0x0f172a,
+      hemiIntensity: 0.56,
+      dirColor: 0xe0f2fe,
+      dirIntensity: 1.12,
+      fillColor: 0x38bdf8,
+      fillIntensity: 0.36,
+      canvas: {
+        outerTop: "#061124",
+        outerMid: "#0c1f3d",
+        outerBot: "#040a17",
+        woodGrain: false,
+        trimColor: "rgba(56, 189, 248, 0.48)",
+        turfCenter: "#1f9152",
+        turfMid: "#156f3f",
+        turfEdge: "#0b4628",
+        stripeColor: "rgba(186, 230, 253, 0.042)",
+        lineColor: "rgba(240, 249, 255, 0.95)",
+        dotColor: "#f0f9ff",
+        floodlights: true,
+        feltNoise: false,
+        goldCorners: false,
+      },
+    },
+    {
+      id: "sintetico",
+      icon: "🌿",
+      name: "Césped Sintético Pro",
+      shortName: "Sintético Pro",
+      tag: "Agarre (+6%)",
+      desc: "Superficie sintética de alta precisión con mayor frenado para pases cortos exactos.",
+      frictionMult: 1.06,
+      ballFrictionMult: 1.04,
+      swatch: ["#1e293b", "#16a34a", "#86efac"],
+      sceneBg: 0x0d1524,
+      tableSideHex: 0x1e293b,
+      topRoughness: 0.48,
+      topMetalness: 0.02,
+      hemiSky: 0xf8fafc,
+      hemiGround: 0x14532d,
+      hemiIntensity: 0.78,
+      dirColor: 0xffffff,
+      dirIntensity: 0.90,
+      fillColor: 0x86efac,
+      fillIntensity: 0.22,
+      canvas: {
+        outerTop: "#1e293b",
+        outerMid: "#293548",
+        outerBot: "#0f172a",
+        woodGrain: false,
+        trimColor: "rgba(74, 222, 128, 0.42)",
+        turfCenter: "#22a04f",
+        turfMid: "#198740",
+        turfEdge: "#116630",
+        stripeColor: "rgba(255, 255, 255, 0.055)",
+        lineColor: "rgba(255, 255, 255, 0.95)",
+        dotColor: "#ffffff",
+        floodlights: false,
+        feltNoise: true,
+        goldCorners: false,
+      },
+    },
+    {
+      id: "retro80",
+      icon: "📼",
+      name: "Mesa Retro Años 80",
+      shortName: "Retro '80",
+      tag: "Fieltro (+8%)",
+      desc: "Paño verde oliva de club de barrio con marco nogal y líneas tiza clásica.",
+      frictionMult: 1.08,
+      ballFrictionMult: 1.07,
+      swatch: ["#5c3a21", "#3f6a3b", "#fef3c7"],
+      sceneBg: 0x16120e,
+      tableSideHex: 0x452b18,
+      topRoughness: 0.58,
+      topMetalness: 0.02,
+      hemiSky: 0xfef3c7,
+      hemiGround: 0x292018,
+      hemiIntensity: 0.72,
+      dirColor: 0xfde68a,
+      dirIntensity: 0.86,
+      fillColor: 0xf59e0b,
+      fillIntensity: 0.18,
+      canvas: {
+        outerTop: "#4d2f18",
+        outerMid: "#5e3b1f",
+        outerBot: "#362010",
+        woodGrain: true,
+        trimColor: "rgba(254, 240, 138, 0.45)",
+        turfCenter: "#43753f",
+        turfMid: "#366133",
+        turfEdge: "#274725",
+        stripeColor: "rgba(254, 249, 195, 0.028)",
+        lineColor: "rgba(254, 249, 195, 0.86)",
+        dotColor: "#fef9c3",
+        floodlights: false,
+        feltNoise: true,
+        goldCorners: false,
+      },
+    },
+    {
+      id: "torneo",
+      icon: "🏆",
+      name: "Salón de Torneo Oficial",
+      shortName: "Salón Oficial",
+      tag: "Pro Veloz (+8%)",
+      desc: "Mesa de campeonato pulida a espejo con marco azul real, ribetes dorados y deslizamiento pro.",
+      frictionMult: 0.92,
+      ballFrictionMult: 0.90,
+      swatch: ["#0f2557", "#0d7c66", "#facc15"],
+      sceneBg: 0x070d1f,
+      tableSideHex: 0x10234d,
+      topRoughness: 0.18,
+      topMetalness: 0.14,
+      hemiSky: 0xf8fafc,
+      hemiGround: 0x172554,
+      hemiIntensity: 0.78,
+      dirColor: 0xffffff,
+      dirIntensity: 1.00,
+      fillColor: 0xfde047,
+      fillIntensity: 0.20,
+      canvas: {
+        outerTop: "#0c1d45",
+        outerMid: "#15326e",
+        outerBot: "#081433",
+        woodGrain: false,
+        trimColor: "rgba(250, 204, 21, 0.78)",
+        turfCenter: "#168a6c",
+        turfMid: "#106e56",
+        turfEdge: "#0b4f3e",
+        stripeColor: "rgba(255, 255, 255, 0.036)",
+        lineColor: "rgba(255, 255, 255, 0.96)",
+        dotColor: "#fef08a",
+        floodlights: true,
+        feltNoise: false,
+        goldCorners: true,
+      },
+    },
+  ];
+
+  const BY_ID = new Map(THEMES.map((t) => [t.id, t]));
+  let activeId = "clasica";
+
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && BY_ID.has(saved)) activeId = saved;
+  } catch (_) {}
+
+  function getAll() {
+    return THEMES.slice();
+  }
+
+  function get(id) {
+    return BY_ID.get(id) || THEMES[0];
+  }
+
+  function getActiveId() {
+    return activeId;
+  }
+
+  function getActive() {
+    return get(activeId);
+  }
+
+  function setActive(id) {
+    if (!BY_ID.has(id)) return getActive();
+    activeId = id;
+    try {
+      localStorage.setItem(STORAGE_KEY, id);
+    } catch (_) {}
+    if (BG.Renderer3D && typeof BG.Renderer3D.applyTableTheme === "function") {
+      BG.Renderer3D.applyTableTheme(id);
+    }
+    if (BG.Renderer && typeof BG.Renderer.invalidateThemeCache === "function") {
+      BG.Renderer.invalidateThemeCache();
+    }
+    return getActive();
+  }
+
+  /**
+   * Dibuja los detalles visuales del marco/superficie del tema activo en un canvas 2D
+   * (usado por renderer3d.js y renderer.js para mantener consistencia visual 100%).
+   */
+  function paintTableSurface(ctx, W, H, ox, oy, pw, ph, padX, padY, themeOpt) {
+    const theme = themeOpt || getActive();
+    const cv = theme.canvas;
+
+    // 1. Marco exterior
+    const borderGrad = ctx.createLinearGradient(0, 0, 0, H);
+    borderGrad.addColorStop(0, cv.outerTop);
+    borderGrad.addColorStop(0.5, cv.outerMid);
+    borderGrad.addColorStop(1, cv.outerBot);
+    ctx.fillStyle = borderGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Vetas de madera sutiles en temas Madera Clásica y Retro '80
+    if (cv.woodGrain) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.14)";
+      ctx.lineWidth = Math.max(1.2, H * 0.0022);
+      const step = Math.max(8, H / 48);
+      for (let y = step * 0.5; y < H; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(W * 0.33, y + Math.sin(y) * 3, W * 0.66, y - Math.cos(y) * 3, W, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const bx = ox - padX;
+    const by = oy - padY;
+    const bw = pw + padX * 2;
+    const bh = ph + padY * 2;
+
+    // 2. Superficie principal del tablero
+    const pitchGrad = ctx.createRadialGradient(
+      ox + pw * 0.5,
+      oy + ph * 0.48,
+      pw * 0.06,
+      ox + pw * 0.5,
+      oy + ph * 0.5,
+      pw * 0.74
+    );
+    pitchGrad.addColorStop(0, cv.turfCenter);
+    pitchGrad.addColorStop(0.55, cv.turfMid);
+    pitchGrad.addColorStop(1, cv.turfEdge);
+    ctx.fillStyle = pitchGrad;
+    ctx.fillRect(bx, by, bw, bh);
+
+    // Franjas de corte de césped
+    ctx.fillStyle = cv.stripeColor;
+    const stripes = 10;
+    const sw = pw / stripes;
+    for (let i = 0; i < stripes; i += 2) {
+      ctx.fillRect(ox + i * sw, oy, sw, ph);
+    }
+
+    // Textura fina de paño / césped sintético (determinista, rápida)
+    if (cv.feltNoise) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,0.022)";
+      const cols = 44;
+      const rows = 26;
+      const cw = pw / cols;
+      const ch = ph / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = (r % 2); c < cols; c += 2) {
+          ctx.fillRect(ox + c * cw, oy + r * ch, cw * 0.5, ch * 0.5);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Haz de reflectores nocturnos / salón oficial desde las 4 esquinas
+    if (cv.floodlights) {
+      ctx.save();
+      const corners = [
+        [bx, by],
+        [bx + bw, by],
+        [bx, by + bh],
+        [bx + bw, by + bh],
+      ];
+      for (let i = 0; i < corners.length; i++) {
+        const [cx, cy] = corners[i];
+        const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, pw * 0.46);
+        fg.addColorStop(0, theme.id === "torneo" ? "rgba(254, 240, 138, 0.13)" : "rgba(186, 230, 253, 0.18)");
+        fg.addColorStop(0.55, theme.id === "torneo" ? "rgba(255, 255, 255, 0.04)" : "rgba(125, 211, 252, 0.05)");
+        fg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = fg;
+        ctx.fillRect(bx, by, bw, bh);
+      }
+      ctx.restore();
+    }
+
+    // Brillo barnizado / biselado sutil
+    const sheen = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    sheen.addColorStop(0, "rgba(255,255,255,0.06)");
+    sheen.addColorStop(0.45, "rgba(255,255,255,0.00)");
+    sheen.addColorStop(1, "rgba(0,0,0,0.14)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(bx, by, bw, bh);
+
+    // Ribete interior del marco del tablero
+    if (cv.trimColor) {
+      ctx.save();
+      ctx.strokeStyle = cv.trimColor;
+      ctx.lineWidth = Math.max(2, W * 0.0024);
+      ctx.strokeRect(bx, by, bw, bh);
+      if (cv.goldCorners) {
+        const cs = Math.max(12, W * 0.022);
+        ctx.fillStyle = "rgba(250, 204, 21, 0.85)";
+        ctx.fillRect(bx - 1, by - 1, cs, 4);
+        ctx.fillRect(bx - 1, by - 1, 4, cs);
+        ctx.fillRect(bx + bw - cs + 1, by - 1, cs, 4);
+        ctx.fillRect(bx + bw - 3, by - 1, 4, cs);
+        ctx.fillRect(bx - 1, by + bh - 3, cs, 4);
+        ctx.fillRect(bx - 1, by + bh - cs + 1, 4, cs);
+        ctx.fillRect(bx + bw - cs + 1, by + bh - 3, cs, 4);
+        ctx.fillRect(bx + bw - 3, by + bh - cs + 1, 4, cs);
+      }
+      ctx.restore();
+    }
+  }
+
+  BG.TableThemes = {
+    THEMES,
+    getAll,
+    get,
+    getActiveId,
+    getActive,
+    setActive,
+    paintTableSurface,
+  };
+})(window.BotonGame);

@@ -589,6 +589,7 @@ window.BotonGame = window.BotonGame || {};
     st.ball.handballType = null;
 
     st.tracker = BG.Physics.createShotTracker(btn, st.buttons, st.ball, btn.team);
+    st.tracker.enableAudio = true;
     // Para lanzadores ubicados momentáneamente en el borde externo en córner/lateral/tiro libre,
     // su punto seguro de retorno si vuelven a salir es dentro de cancha cerca de donde estaban
     if (st.currentShotType === "corner" || st.currentShotType === "throwin" || st.currentShotType === "freekick") {

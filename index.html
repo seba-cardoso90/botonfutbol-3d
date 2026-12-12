@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.2.2">
+  <link rel="stylesheet" href="style.css?v=1.3.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.2.5</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.3.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -53,14 +53,24 @@
         <div id="gameSetupCard" class="card card-setup">
           <div class="card-header">
             <h2 data-i18n="hub_title">🎮 Elegí tu Modo de Juego</h2>
-            <p data-i18n="hub_sub">48 clubes originales con atributos físicos reales (altura, diámetro, pulido, limado e inclinación), 5 niveles de IA con aprendizaje táctico, Carrera 3 Ligas A/B/C, campeonatos completos y reglamento oficial.</p>
+            <p data-i18n="hub_sub">48 clubes originales con atributos físicos reales, 5 mesas/estadios jugables, Carrera 3 Ligas + Copa Nacional (36 clubes), 18 Desafíos de entrenamiento y reglamento oficial.</p>
           </div>
 
           <div class="game-mode-tabs">
             <button type="button" id="btnGameSub_quick" class="btn btn-primary btn-sm" data-i18n="tab_quick" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Partido Rápido</button>
-            <button type="button" id="btnGameSub_online" class="btn btn-outline btn-sm" data-i18n="tab_online" onclick="BotonGame.UI.switchSetupView('online')">🌐 Multijugador Online</button>
             <button type="button" id="btnGameSub_champ" class="btn btn-outline btn-sm" data-i18n="tab_champ" onclick="BotonGame.UI.switchSetupView('champ')">🏆 Campeonatos (1 Jugador)</button>
+            <button type="button" id="btnGameSub_challenges" class="btn btn-outline btn-sm" data-i18n="tab_challenges" onclick="BotonGame.UI.switchSetupView('challenges')">🎯 Desafíos (18)</button>
+            <button type="button" id="btnGameSub_online" class="btn btn-outline btn-sm" data-i18n="tab_online" onclick="BotonGame.UI.switchSetupView('online')">🌐 Multijugador Online</button>
             <button type="button" class="btn btn-outline btn-sm" data-i18n="tab_editor" onclick="StandaloneApp.openClubEditor()">🛠️ Crear / Editar Mi Club</button>
+          </div>
+
+          <!-- Selector visual de Mesa / Estadio (5 temas con estética y fricción propia) -->
+          <div class="theme-selector-wrap">
+            <div class="theme-selector-head">
+              <span data-i18n="theme_bar_title" style="font-weight:800;font-size:0.8rem;color:#cbd5e1;">🎨 Mesa / Estadio:</span>
+              <span id="gameActiveThemeDesc" style="font-size:0.75rem;color:#94a3b8;"></span>
+            </div>
+            <div id="gameTableThemeBar" class="theme-selector-strip"></div>
           </div>
 
           <!-- SUB-VISTA A: PARTIDO RÁPIDO (1vIA / 1v1 LOCAL) -->
@@ -236,6 +246,13 @@
             </div>
           </div>
 
+          <!-- SUB-VISTA D: MODO DESAFÍOS / ENTRENAMIENTO (18 RETOS) -->
+          <div id="gameSubView_challenges" class="hidden" style="margin-top:0.75rem;">
+            <div id="gameChallengesHeader" class="challenges-hub-header"></div>
+            <div id="gameChallengesCats" class="challenges-cat-bar"></div>
+            <div id="gameChallengesGrid" class="challenges-grid"></div>
+          </div>
+
           <!-- SUB-VISTA C: CAMPEONATOS PARA 1 JUGADOR -->
           <div id="gameSubView_champ" class="hidden" style="margin-top:0.75rem;">
             <div id="gameChampCreateBox">
@@ -374,6 +391,7 @@
               <button type="button" id="btnCam_3d_aim" class="btn btn-outline btn-xs" data-i18n="cam_aim" onclick="BotonGame.UI.setCameraMode('3d_aim')">👁️ 3D Púa</button>
               <button type="button" id="btnCam_2d" class="btn btn-outline btn-xs" data-i18n="cam_2d" onclick="BotonGame.UI.setCameraMode('2d')">🗺️ 2.5D</button>
               <button type="button" id="btnGameToggleSkin" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleButtonSkin()">🔘 Vista: Uniforme</button>
+              <button type="button" id="btnGameThemeCycle" class="btn btn-outline btn-xs" onclick="BotonGame.UI.cycleTableTheme()" title="Cambiar mesa / estadio">🎨 Madera Clásica</button>
               <button type="button" id="btnGameToggleArrow" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleAimArrow()">🏹 Flecha: ON</button>
               <button type="button" id="btnGameSubs" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openSubsModal()">🔄 Cambios (0/5)</button>
               <button type="button" id="btnGameReplay" class="btn btn-outline btn-xs" onclick="BotonGame.UI.toggleReplayPanel()">🎬 Replays (0)</button>
@@ -403,6 +421,10 @@
                 </div>
                 <button type="button" id="btnGameAutoArrange" class="btn btn-outline btn-sm hidden" onclick="BotonGame.UI.autoArrangeCurrentPhase()">✨ Auto</button>
                 <button type="button" id="btnGameConfirmPhase" class="btn btn-success btn-sm" onclick="BotonGame.UI.confirmCurrentPhase()">✅ Confirmar</button>
+              </div>
+              <div id="gameChallengeHudBar" class="hidden game-challenge-hud-bar">
+                <span id="gameChallengeHudPill" class="badge game-challenge-pill">🎯 1/1</span>
+                <button type="button" id="btnChallengeQuickRetry" class="btn btn-outline btn-xs" onclick="BotonGame.UI.retryActiveChallenge()">🔄 Reintentar</button>
               </div>
               <div id="gameChampPostBar" class="hidden game-champ-post-bar">
                 <button type="button" id="btnChampSaveResult" class="btn btn-success btn-sm" style="font-weight:800;" onclick="BotonGame.UI.finishChampionshipMatch()">
@@ -465,6 +487,18 @@
               <div data-i18n="pause_title" style="font-family:var(--font-heading,Outfit,sans-serif);font-size:1.55rem;font-weight:900;color:#facc15;letter-spacing:0.04em;">⏸ PARTIDO EN PAUSA</div>
               <div data-i18n="pause_desc" style="font-size:0.9rem;color:#cbd5e1;max-width:380px;">El tiempo está detenido. No se pueden mover botones ni realizar disparos hasta reanudar.</div>
               <button type="button" class="btn btn-success" data-i18n="pause_resume" style="padding:0.65rem 1.6rem;font-size:0.98rem;font-weight:800;" onclick="BotonGame.UI.togglePauseClock()">▶ Reanudar Partido</button>
+            </div>
+            <!-- Overlay de Resultado del Desafío (Victoria / Reintento Instantáneo) -->
+            <div id="gameChallengeOverlay" class="challenge-overlay hidden">
+              <div id="gameChallengeResultCard" class="challenge-result-card">
+                <div id="gameChallengeResultTitle" class="challenge-result-title"></div>
+                <div id="gameChallengeResultSub" class="challenge-result-sub"></div>
+                <div class="challenge-result-actions">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.retryActiveChallenge()">🔄 Reintentar</button>
+                  <button type="button" id="btnChallengeNext" class="btn btn-success btn-sm" onclick="BotonGame.UI.nextChallenge()">⏭️ Siguiente Desafío</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.exitChallengeToHub()">🎯 Lista de Desafíos</button>
+                </div>
+              </div>
             </div>
             </div>
 
@@ -644,18 +678,20 @@
 
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
+  <script src="game/themes.js?v=1.3.0"></script>
   <script src="game/attributes.js?v=1.2.1"></script>
-  <script src="game/physics.js?v=1.2.5"></script>
-  <script src="game/rules.js?v=1.2.4"></script>
+  <script src="game/physics.js?v=1.3.0"></script>
+  <script src="game/rules.js?v=1.3.0"></script>
   <script src="game/ai.js?v=1.2.1"></script>
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.1.18"></script>
-  <script src="game/championship.js?v=1.2.3"></script>
-  <script src="game/renderer.js?v=1.1.19"></script>
-  <script src="game/renderer3d.js?v=1.2.5"></script>
-  <script src="game/game_ui.js?v=1.2.3"></script>
-  <script src="i18n.js?v=1.2.5"></script>
-  <script src="sound.js?v=1.1.0"></script>
+  <script src="game/championship.js?v=1.3.0"></script>
+  <script src="game/challenges.js?v=1.3.0"></script>
+  <script src="game/renderer.js?v=1.3.0"></script>
+  <script src="game/renderer3d.js?v=1.3.0"></script>
+  <script src="game/game_ui.js?v=1.3.0"></script>
+  <script src="i18n.js?v=1.3.0"></script>
+  <script src="sound.js?v=1.3.0"></script>
   <script src="standalone_adapter.js?v=1.2.1"></script>
 </body>
 </html>

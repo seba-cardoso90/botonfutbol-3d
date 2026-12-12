@@ -29,6 +29,20 @@ window.BotonGame = window.BotonGame || {};
     { key: "C", name: "Liga C", tier: 3, icon: "🥉" },
   ];
 
+  // Copa Nacional (36 clubes a eliminación directa en paralelo a las 22 fechas de Liga)
+  // Ronda 0: Preliminar (8 clubes de Liga C -> 4 ganadores) tras Fecha 3
+  // Ronda 1: 16avos de Final (32 clubes: 4 ganadores + 4 Liga C + 12 Liga B + 12 Liga A, sorteo abierto!) tras Fecha 6
+  // Ronda 2: Octavos (16) tras Fecha 10 | Ronda 3: Cuartos (8) tras Fecha 14
+  // Ronda 4: Semifinales (4) tras Fecha 18 | Ronda 5: Final (2) tras Fecha 21
+  const CUP_SCHEDULE = [
+    { idx: 0, label: "Ronda Preliminar", afterLeagueRound: 3 },
+    { idx: 1, label: "Dieciseisavos de Final", afterLeagueRound: 6 },
+    { idx: 2, label: "Octavos de Final", afterLeagueRound: 10 },
+    { idx: 3, label: "Cuartos de Final", afterLeagueRound: 14 },
+    { idx: 4, label: "Semifinales", afterLeagueRound: 18 },
+    { idx: 5, label: "Final de Copa Nacional", afterLeagueRound: 21 },
+  ];
+
   function shuffle(arr) {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -249,10 +263,12 @@ window.BotonGame = window.BotonGame || {};
         titlesA: 0,
         titlesB: 0,
         titlesC: 0,
+        titlesCup: 0,
         promotions: 0,
         relegations: 0,
         allTimeScorers: {},
       },
+      nationalCup: null,   // Solo en career_leagues: Copa Nacional de 36 clubes en paralelo
       groups: [],          // [{ name: 'Grupo A', teams: [...], matches: [...] }]
       leagueRounds: [],    // [{ roundNum, label, matches: [...] }]
       knockoutRounds: [],  // [{ roundIdx, label, matches: [...] }]
@@ -313,6 +329,7 @@ window.BotonGame = window.BotonGame || {};
           rounds: buildDoubleRoundRobin(dTeams, meta.key, meta.name, 1),
         };
       }
+      champ.nationalCup = createNationalCupState(champ.divisions, 1);
     } else if (fmt.kind === "worldcup") {
       const gSize = fmt.groupSize || 4;
       const gCount = Math.floor(teamsShuffled.length / gSize);
@@ -401,9 +418,120 @@ window.BotonGame = window.BotonGame || {};
     return computeGroupTable(div.teams || [], allM);
   }
 
+  function createNationalCupState(divisions, seasonNum) {
+    const cTeams = shuffle((divisions && divisions.C && divisions.C.teams) || []);
+    const prelimTeams = cTeams.slice(0, 8);
+    const prelimByesC = cTeams.slice(8); // 4 equipos de Liga C arrancan directo en 16avos
+    return {
+      season: seasonNum || 1,
+      activeRoundIdx: -1, // -1 = jugando Liga; 0..5 = jugando esa ronda de Copa Nacional
+      nextCupIdx: 0,
+      prelimTeams,
+      prelimByesC,
+      rounds: [], // [{ cupIdx, label, matches: [...] }]
+      champion: null,
+      runnerUp: null,
+      userEliminated: false,
+    };
+  }
+
+  function ensureNationalCup(champ) {
+    if (!champ || champ.kind !== "career_leagues" || !champ.divisions) return null;
+    if (!champ.nationalCup) {
+      champ.nationalCup = createNationalCupState(champ.divisions, champ.seasonNumber || 1);
+    }
+    if (champ.careerStats && typeof champ.careerStats.titlesCup !== "number") {
+      champ.careerStats.titlesCup = 0;
+    }
+    return champ.nationalCup;
+  }
+
+  function makeCupMatch(champ, cupIdx, label, matchNum, home, away) {
+    return {
+      id: `cup_s${champ.seasonNumber || 1}_r${cupIdx}_m${matchNum}`,
+      stage: `Copa Nacional • ${label}`,
+      cupStage: label,
+      cupRoundIdx: cupIdx,
+      isCup: true,
+      roundIdx: cupIdx,
+      groupName: `Copa Nacional • ${label}`,
+      home,
+      away,
+      homeDiv: getTeamDivision(champ, home) || "",
+      awayDiv: getTeamDivision(champ, away) || "",
+      knockout: true,
+      played: false,
+      homeScore: null,
+      awayScore: null,
+      penHome: null,
+      penAway: null,
+      winner: null,
+      events: [],
+    };
+  }
+
+  function buildNextCupRound(champ, cupIdx) {
+    const cup = ensureNationalCup(champ);
+    if (!cup) return null;
+    const sched = CUP_SCHEDULE[cupIdx];
+    if (!sched) return null;
+
+    let pairs = [];
+    if (cupIdx === 0) {
+      // Ronda Preliminar: 8 clubes de Liga C -> 4 cruces
+      const pool = shuffle(cup.prelimTeams && cup.prelimTeams.length >= 2 ? cup.prelimTeams : ((champ.divisions.C && champ.divisions.C.teams) || []).slice(0, 8));
+      for (let i = 0; i + 1 < pool.length; i += 2) {
+        pairs.push([pool[i], pool[i + 1]]);
+      }
+    } else if (cupIdx === 1) {
+      // Dieciseisavos de Final (32 clubes): 4 ganadores Preliminar + 4 Liga C restantes + 12 Liga B + 12 Liga A (sorteo abierto!)
+      const prev = cup.rounds[0];
+      const prelimWinners = prev ? prev.matches.map((m) => m.winner).filter(Boolean) : [];
+      const pool32 = shuffle([
+        ...prelimWinners,
+        ...(cup.prelimByesC || []),
+        ...((champ.divisions.B && champ.divisions.B.teams) || []),
+        ...((champ.divisions.A && champ.divisions.A.teams) || []),
+      ]);
+      for (let i = 0; i + 1 < pool32.length; i += 2) {
+        pairs.push([pool32[i], pool32[i + 1]]);
+      }
+    } else {
+      const prev = cup.rounds[cupIdx - 1];
+      const winners = prev ? prev.matches.map((m) => m.winner).filter(Boolean) : [];
+      for (let i = 0; i + 1 < winners.length; i += 2) {
+        pairs.push([winners[i], winners[i + 1]]);
+      }
+    }
+
+    const roundObj = {
+      cupIdx,
+      label: sched.label,
+      matches: pairs.map(([h, a], idx) => makeCupMatch(champ, cupIdx, sched.label, idx + 1, h, a)),
+    };
+    cup.rounds[cupIdx] = roundObj;
+    cup.activeRoundIdx = cupIdx;
+    return roundObj;
+  }
+
+  function isNationalCupActive(champ) {
+    return !!(
+      champ &&
+      champ.phase === "career_leagues" &&
+      champ.nationalCup &&
+      champ.nationalCup.activeRoundIdx >= 0 &&
+      champ.nationalCup.rounds &&
+      champ.nationalCup.rounds[champ.nationalCup.activeRoundIdx]
+    );
+  }
+
   function getActiveRoundMatches(champ) {
     if (!champ || champ.phase === "finished" || champ.phase === "season_end") return [];
     if (champ.phase === "career_leagues" && champ.divisions) {
+      if (isNationalCupActive(champ)) {
+        const rd = champ.nationalCup.rounds[champ.nationalCup.activeRoundIdx];
+        return rd && Array.isArray(rd.matches) ? rd.matches : [];
+      }
       const list = [];
       for (const meta of DIVISION_META) {
         const div = champ.divisions[meta.key];
@@ -630,7 +758,7 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    advancePhaseIfRoundDone(champ);
+    await advancePhaseIfRoundDone(champ);
     save(champ);
     return champ;
   }
@@ -645,20 +773,84 @@ window.BotonGame = window.BotonGame || {};
         await simulateSingleMatch(champ, m);
       }
     }
-    advancePhaseIfRoundDone(champ);
+    await advancePhaseIfRoundDone(champ);
     save(champ);
     return champ;
   }
 
-  function advancePhaseIfRoundDone(champ) {
+  async function processScheduledCupRounds(champ) {
+    const cup = ensureNationalCup(champ);
+    if (!cup || cup.champion) return;
+
+    while (cup.nextCupIdx < CUP_SCHEDULE.length) {
+      const sched = CUP_SCHEDULE[cup.nextCupIdx];
+      if (champ.currentRoundIndex < sched.afterLeagueRound) break;
+
+      const rd = buildNextCupRound(champ, cup.nextCupIdx);
+      if (!rd || rd.matches.length === 0) {
+        cup.activeRoundIdx = -1;
+        cup.nextCupIdx++;
+        continue;
+      }
+
+      const userPlays = rd.matches.some((m) => m.home === champ.userTeam || m.away === champ.userTeam);
+      if (userPlays) {
+        // El usuario juega esta ronda de Copa Nacional en vivo
+        cup.activeRoundIdx = cup.nextCupIdx;
+        return;
+      }
+
+      // El usuario no juega esta ronda (bye en Preliminar o ya eliminado) -> simular silenciosamente
+      for (const m of rd.matches) {
+        if (!m.played) await simulateSingleMatch(champ, m);
+      }
+      completeFinishedCupRound(champ, rd);
+    }
+  }
+
+  function completeFinishedCupRound(champ, rd) {
+    const cup = champ.nationalCup;
+    if (!cup || !rd) return;
+    const userMatch = rd.matches.find((m) => m.home === champ.userTeam || m.away === champ.userTeam);
+    if (userMatch && userMatch.winner && userMatch.winner !== champ.userTeam) {
+      cup.userEliminated = true;
+    }
+    if (rd.cupIdx >= CUP_SCHEDULE.length - 1 || rd.matches.length <= 1) {
+      const finalM = rd.matches[0];
+      cup.champion = finalM ? finalM.winner : null;
+      cup.runnerUp = finalM ? (finalM.winner === finalM.home ? finalM.away : finalM.home) : null;
+      cup.activeRoundIdx = -1;
+      cup.nextCupIdx = CUP_SCHEDULE.length;
+    } else {
+      cup.activeRoundIdx = -1;
+      cup.nextCupIdx = rd.cupIdx + 1;
+    }
+  }
+
+  async function advancePhaseIfRoundDone(champ) {
     const curMatches = getActiveRoundMatches(champ);
     if (curMatches.length === 0 || curMatches.some((m) => !m.played)) return;
 
     if (champ.phase === "career_leagues" && champ.divisions) {
       const totalRounds = (champ.divisions.A && champ.divisions.A.rounds ? champ.divisions.A.rounds.length : 22);
+      if (isNationalCupActive(champ)) {
+        const rd = champ.nationalCup.rounds[champ.nationalCup.activeRoundIdx];
+        completeFinishedCupRound(champ, rd);
+        await processScheduledCupRounds(champ);
+        if (!isNationalCupActive(champ) && champ.currentRoundIndex >= totalRounds) {
+          finalizeCareerSeason(champ);
+        }
+        return;
+      }
+
       if (champ.currentRoundIndex + 1 < totalRounds) {
         champ.currentRoundIndex++;
+        await processScheduledCupRounds(champ);
       } else {
+        // Asegurar que la Copa Nacional haya coronado campeón antes de cerrar la temporada
+        champ.currentRoundIndex = totalRounds;
+        await processScheduledCupRounds(champ);
+        if (isNationalCupActive(champ)) return;
         finalizeCareerSeason(champ);
       }
     } else if (champ.phase === "groups") {
@@ -799,13 +991,17 @@ window.BotonGame = window.BotonGame || {};
     }
 
     if (!champ.careerStats) {
-      champ.careerStats = { seasonsPlayed: 0, titlesA: 0, titlesB: 0, titlesC: 0, promotions: 0, relegations: 0, allTimeScorers: {} };
+      champ.careerStats = { seasonsPlayed: 0, titlesA: 0, titlesB: 0, titlesC: 0, titlesCup: 0, promotions: 0, relegations: 0, allTimeScorers: {} };
     }
     const cs = champ.careerStats;
+    if (typeof cs.titlesCup !== "number") cs.titlesCup = 0;
+    const cupChampion = (champ.nationalCup && champ.nationalCup.champion) || null;
+    const cupRunnerUp = (champ.nationalCup && champ.nationalCup.runnerUp) || null;
     cs.seasonsPlayed++;
     if (champA === champ.userTeam) cs.titlesA++;
     if (champB === champ.userTeam) cs.titlesB++;
     if (champC === champ.userTeam) cs.titlesC++;
+    if (cupChampion === champ.userTeam) cs.titlesCup++;
     if (userOutcome === "promoted" || userOutcome === "champion_b_promoted" || userOutcome === "champion_c_promoted") cs.promotions++;
     if (userOutcome === "relegated") cs.relegations++;
 
@@ -823,6 +1019,8 @@ window.BotonGame = window.BotonGame || {};
       runnerUpA: runnerA,
       championB: champB,
       championC: champC,
+      cupChampion,
+      cupRunnerUp,
       promotedToA,
       relegatedToB,
       promotedToB,
@@ -884,6 +1082,7 @@ window.BotonGame = window.BotonGame || {};
         rounds: buildDoubleRoundRobin(dTeams, meta.key, meta.name, nextSeason),
       };
     }
+    champ.nationalCup = createNationalCupState(champ.divisions, nextSeason);
 
     save(champ);
     return champ;
@@ -932,7 +1131,7 @@ window.BotonGame = window.BotonGame || {};
     const clubMap = {};
     const addTitle = (team, divKey) => {
       if (!team) return;
-      if (!clubMap[team]) clubMap[team] = { team, A: 0, B: 0, C: 0, total: 0 };
+      if (!clubMap[team]) clubMap[team] = { team, A: 0, B: 0, C: 0, cup: 0, total: 0 };
       clubMap[team][divKey]++;
       clubMap[team].total++;
     };
@@ -940,9 +1139,10 @@ window.BotonGame = window.BotonGame || {};
       addTitle(h.championA, "A");
       addTitle(h.championB, "B");
       addTitle(h.championC, "C");
+      addTitle(h.cupChampion, "cup");
     }
     return Object.values(clubMap).sort(
-      (a, b) => (b.A - a.A) || (b.B - a.B) || (b.C - a.C) || (b.total - a.total) || a.team.localeCompare(b.team)
+      (a, b) => (b.A - a.A) || (b.cup - a.cup) || (b.B - a.B) || (b.C - a.C) || (b.total - a.total) || a.team.localeCompare(b.team)
     );
   }
 
@@ -1077,6 +1277,21 @@ window.BotonGame = window.BotonGame || {};
           });
         }
       }
+      if (champ.nationalCup && Array.isArray(champ.nationalCup.rounds)) {
+        champ.nationalCup.rounds.forEach((rd, idx) => {
+          const played = (rd && rd.matches ? rd.matches : []).filter((m) => m.played);
+          if (played.length > 0) {
+            const sched = CUP_SCHEDULE[idx];
+            sections.push({
+              key: `cup_s${champ.seasonNumber || 1}_r${idx}`,
+              label: `🏆 Copa Nacional • ${rd.label || `Ronda ${idx + 1}`}`,
+              order: (sched ? sched.afterLeagueRound : idx) - 0.1,
+              matches: played,
+            });
+          }
+        });
+        sections.sort((a, b) => a.order - b.order);
+      }
     }
 
     if (champ.kind === "league" && Array.isArray(champ.leagueRounds)) {
@@ -1113,6 +1328,7 @@ window.BotonGame = window.BotonGame || {};
   BG.Championship = {
     FORMATS,
     DIVISION_META,
+    CUP_SCHEDULE,
     loadSaved,
     save,
     createChampionship,
@@ -1120,6 +1336,8 @@ window.BotonGame = window.BotonGame || {};
     getTeamDivision,
     getUserDivision,
     getDivisionTable,
+    ensureNationalCup,
+    isNationalCupActive,
     startNextCareerSeason,
     getActiveRoundMatches,
     getPlayedRoundsHistory,

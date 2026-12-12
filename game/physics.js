@@ -104,10 +104,17 @@ window.BotonGame = window.BotonGame || {};
     for (const b of buttons) {
       startPos[b.id] = { x: b.x, y: b.y };
     }
+    const activeTheme = BG.TableThemes && typeof BG.TableThemes.getActive === "function"
+      ? BG.TableThemes.getActive()
+      : null;
     return {
       shooterId: shooterBtn.id,
       shooterTeam: teamTurn,
       startPos,
+      frictionMult: activeTheme ? (activeTheme.frictionMult || 1.0) : 1.0,
+      ballFrictionMult: activeTheme ? (activeTheme.ballFrictionMult || 1.0) : 1.0,
+      enableAudio: false,
+      hitPost: false,
       buttonFirstExit: {}, // { [btnId]: { x, y, edge } } punto exacto contra la banda donde salió por primera vez
       exitedButtons: new Set(), // Botones que ya salieron de la cancha en este tiro (efectos posteriores no valen)
       ballStartX: ball.x,
@@ -235,7 +242,8 @@ window.BotonGame = window.BotonGame || {};
       const sp = hypot(b.vx, b.vy);
       if (sp > 0) {
         // Si ya salió de la cancha, frena rápido por fuera sin volver a ingresar
-        const decel = b.phys.friction * (alreadyExited ? 2.6 : 1.0) * dt;
+        const themeFric = tracker && tracker.frictionMult ? tracker.frictionMult : 1.0;
+        const decel = b.phys.friction * themeFric * (alreadyExited ? 2.6 : 1.0) * dt;
         if (sp <= decel || sp < CONST.STOP_SPEED) {
           b.vx = 0;
           b.vy = 0;
@@ -338,10 +346,11 @@ window.BotonGame = window.BotonGame || {};
 
         const sp = hypot(ball.vx, ball.vy);
         if (sp > 0) {
-          let fric = CONST.BALL_GROUND_FRICTION;
+          const ballThemeFric = tracker && tracker.ballFrictionMult ? tracker.ballFrictionMult : 1.0;
+          let fric = CONST.BALL_GROUND_FRICTION * ballThemeFric;
           if (ball.edgeRollTimer > 0 && sp > 12) {
             ball.edgeRollTimer -= dt;
-            fric = CONST.BALL_EDGE_FRICTION;
+            fric = CONST.BALL_EDGE_FRICTION * ballThemeFric;
             const ang = Math.atan2(ball.vy, ball.vx) + ball.edgeRollCurve * dt;
             ball.vx = Math.cos(ang) * sp;
             ball.vy = Math.sin(ang) * sp;
@@ -533,6 +542,11 @@ window.BotonGame = window.BotonGame || {};
     a.vy -= iy * invA;
     b.vx += ix * invB;
     b.vy += iy * invB;
+
+    if (tracker && tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playButtonHit === "function") {
+      const impact = Math.min(1, Math.abs(velAlongNormal) / 95);
+      if (impact > 0.08) window.BotonSound.playButtonHit(impact);
+    }
   }
 
   /**
@@ -721,6 +735,7 @@ window.BotonGame = window.BotonGame || {};
     // - elevacion_tiro == 1: borde tipo "pared" -> 0° (siempre raso, nunca eleva la pelota)
     // - elevacion_tiro == 10 con ~75% de fuerza -> ~45% (~40° de salida)
     // - elevacion_tiro == 20 con alta fuerza -> ~96% (~86°, prácticamente vertical)
+    let didLoft = false;
     if (isShooter && btnSpeed > 14) {
       if (btn.attrs.elevacion_tiro > 1.0) {
         const arrivalPower01 = clamp(btnSpeed / Math.max(40, btn.phys.maxLaunchSpeed), 0.06, 1.0);
@@ -737,6 +752,7 @@ window.BotonGame = window.BotonGame || {};
           ball.vy *= horizScale;
           if (vz > 2.0) {
             ball.vz = Math.max(ball.vz, vz);
+            didLoft = vz > 14;
           }
         }
       }
@@ -747,6 +763,11 @@ window.BotonGame = window.BotonGame || {};
         ball.edgeRollCurve = pCheck > 0.86 ? 0.5 : -0.5;
         tracker.edgeRolled = true;
       }
+    }
+
+    if (tracker && tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playBallHit === "function") {
+      const impact = Math.min(1, Math.abs(velAlongNormal) / 110);
+      if (impact > 0.06) window.BotonSound.playBallHit(impact, didLoft);
     }
   }
 
@@ -911,6 +932,12 @@ window.BotonGame = window.BotonGame || {};
           const e = isBall ? 0.65 : 0.42;
           obj.vx -= (1 + e) * vn * nx;
           obj.vy -= (1 + e) * vn * ny;
+          if (isBall && tracker) {
+            tracker.hitPost = true;
+            if (tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playPostHit === "function") {
+              window.BotonSound.playPostHit(Math.min(1, Math.abs(vn) / 85));
+            }
+          }
         }
       }
     }
@@ -920,13 +947,27 @@ window.BotonGame = window.BotonGame || {};
       // Travesaño horizontal
       if (inY && Math.abs(obj.z - CONST.GOAL_CROSSBAR_Z) < 0.7) {
         if (Math.abs(obj.x - 0) < obj.r + CONST.POST_R) {
+          const spBar = hypot(obj.vx, obj.vz);
           obj.vx = -obj.vx * 0.58;
           obj.vz = Math.abs(obj.vz) * 0.45;
           obj.x = obj.x >= 0 ? obj.r + CONST.POST_R : -(obj.r + CONST.POST_R);
+          if (tracker) {
+            tracker.hitPost = true;
+            if (tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playPostHit === "function") {
+              window.BotonSound.playPostHit(Math.min(1, spBar / 90));
+            }
+          }
         } else if (Math.abs(obj.x - CONST.PITCH_W) < obj.r + CONST.POST_R) {
+          const spBar = hypot(obj.vx, obj.vz);
           obj.vx = -obj.vx * 0.58;
           obj.vz = Math.abs(obj.vz) * 0.45;
           obj.x = obj.x <= CONST.PITCH_W ? CONST.PITCH_W - (obj.r + CONST.POST_R) : CONST.PITCH_W + (obj.r + CONST.POST_R);
+          if (tracker) {
+            tracker.hitPost = true;
+            if (tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playPostHit === "function") {
+              window.BotonSound.playPostHit(Math.min(1, spBar / 90));
+            }
+          }
         }
       }
 
@@ -954,7 +995,11 @@ window.BotonGame = window.BotonGame || {};
       if (enteredUnderBar || outsideBehindNet) {
         for (let s = 0; s < GOAL_WALL_SEGMENTS.length; s++) {
           const seg = GOAL_WALL_SEGMENTS[s];
-          collideCircleWithSegment(obj, seg.ax, seg.ay, seg.bx, seg.by, CONST.POST_R * 0.75, 0.18, prevX, prevY);
+          const hitNet = collideCircleWithSegment(obj, seg.ax, seg.ay, seg.bx, seg.by, CONST.POST_R * 0.75, 0.18, prevX, prevY);
+          if (hitNet && tracker && tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playNetHit === "function") {
+            const spNet = hypot(obj.vx, obj.vy);
+            if (spNet > 8) window.BotonSound.playNetHit(Math.min(1, spNet / 75));
+          }
         }
       }
     } else {

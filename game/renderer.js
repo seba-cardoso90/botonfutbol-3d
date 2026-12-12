@@ -89,7 +89,9 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function ensureStaticPitchCaches(vp, canvasW, canvasH) {
-    const key = `${canvasW}x${canvasH}`;
+    const theme = BG.TableThemes ? BG.TableThemes.getActive() : null;
+    const themeId = theme ? theme.id : "clasica";
+    const key = `${canvasW}x${canvasH}:${themeId}`;
     if (pitchCacheKey === key && pitchBgCache && pitchLinesCache) return;
     pitchCacheKey = key;
 
@@ -101,57 +103,48 @@ window.BotonGame = window.BotonGame || {};
     const fullW = (C.PITCH_W + C.MARGIN_X * 2) * s;
     const fullH = (C.PITCH_H + C.MARGIN_Y * 2) * s;
 
-    // Capa 1 (estática): marco exterior + tablero verde barnizado + franjas + brillo
+    // Capa 1 (estática): marco exterior + tablero barnizado + franjas + brillo del tema activo
     pitchBgCache = document.createElement("canvas");
     pitchBgCache.width = canvasW;
     pitchBgCache.height = canvasH;
     const bCtx = pitchBgCache.getContext("2d");
 
-    const borderGrad = bCtx.createLinearGradient(0, 0, 0, fullH);
-    borderGrad.addColorStop(0, "#102145");
-    borderGrad.addColorStop(0.5, "#172e5e");
-    borderGrad.addColorStop(1, "#0d1b38");
-    bCtx.fillStyle = borderGrad;
-    bCtx.fillRect(0, 0, fullW, fullH);
-
     const boardPadX = 6.5 * s;
     const boardPadY = 5.5 * s;
-    const bx = ox - boardPadX;
-    const by = oy - boardPadY;
-    const bw = pw + boardPadX * 2;
-    const bh = ph + boardPadY * 2;
 
-    const pitchGrad = bCtx.createRadialGradient(
-      ox + pw * 0.5, oy + ph * 0.48, pw * 0.08,
-      ox + pw * 0.5, oy + ph * 0.5, pw * 0.72
-    );
-    pitchGrad.addColorStop(0, "#248146");
-    pitchGrad.addColorStop(0.55, "#1c6d39");
-    pitchGrad.addColorStop(1, "#14532b");
-    bCtx.fillStyle = pitchGrad;
-    bCtx.fillRect(bx, by, bw, bh);
-
-    bCtx.fillStyle = "rgba(255, 255, 255, 0.025)";
-    const stripes = 10;
-    const sw = pw / stripes;
-    for (let i = 0; i < stripes; i += 2) {
-      bCtx.fillRect(ox + i * sw, oy, sw, ph);
+    if (BG.TableThemes && typeof BG.TableThemes.paintTableSurface === "function") {
+      BG.TableThemes.paintTableSurface(bCtx, fullW, fullH, ox, oy, pw, ph, boardPadX, boardPadY, theme);
+    } else {
+      const borderGrad = bCtx.createLinearGradient(0, 0, 0, fullH);
+      borderGrad.addColorStop(0, "#102145");
+      borderGrad.addColorStop(0.5, "#172e5e");
+      borderGrad.addColorStop(1, "#0d1b38");
+      bCtx.fillStyle = borderGrad;
+      bCtx.fillRect(0, 0, fullW, fullH);
+      const bx = ox - boardPadX;
+      const by = oy - boardPadY;
+      const bw = pw + boardPadX * 2;
+      const bh = ph + boardPadY * 2;
+      const pitchGrad = bCtx.createRadialGradient(
+        ox + pw * 0.5, oy + ph * 0.48, pw * 0.08,
+        ox + pw * 0.5, oy + ph * 0.5, pw * 0.72
+      );
+      pitchGrad.addColorStop(0, "#248146");
+      pitchGrad.addColorStop(0.55, "#1c6d39");
+      pitchGrad.addColorStop(1, "#14532b");
+      bCtx.fillStyle = pitchGrad;
+      bCtx.fillRect(bx, by, bw, bh);
     }
 
-    const sheen = bCtx.createLinearGradient(bx, by, bx + bw, by + bh);
-    sheen.addColorStop(0, "rgba(255,255,255,0.06)");
-    sheen.addColorStop(0.45, "rgba(255,255,255,0.00)");
-    sheen.addColorStop(1, "rgba(0,0,0,0.12)");
-    bCtx.fillStyle = sheen;
-    bCtx.fillRect(bx, by, bw, bh);
-
-    // Capa 2 (estática transparente): líneas blancas del campo + arcos con red
+    // Capa 2 (estática transparente): líneas del campo + arcos con red
     pitchLinesCache = document.createElement("canvas");
     pitchLinesCache.width = canvasW;
     pitchLinesCache.height = canvasH;
     const lCtx = pitchLinesCache.getContext("2d");
 
-    lCtx.strokeStyle = "rgba(248, 250, 252, 0.90)";
+    const lineColor = (theme && theme.canvas && theme.canvas.lineColor) || "rgba(248, 250, 252, 0.90)";
+    const dotColor = (theme && theme.canvas && theme.canvas.dotColor) || "#f8fafc";
+    lCtx.strokeStyle = lineColor;
     lCtx.lineWidth = Math.max(1.5, 0.34 * s);
     lCtx.lineCap = "round";
     lCtx.lineJoin = "round";
@@ -166,7 +159,7 @@ window.BotonGame = window.BotonGame || {};
     lCtx.beginPath();
     lCtx.arc(ox + C.CENTER_X * s, oy + C.CENTER_Y * s, C.CENTER_R * s, 0, Math.PI * 2);
     lCtx.stroke();
-    lCtx.fillStyle = "#f8fafc";
+    lCtx.fillStyle = dotColor;
     lCtx.beginPath();
     lCtx.arc(ox + C.CENTER_X * s, oy + C.CENTER_Y * s, 0.65 * s, 0, Math.PI * 2);
     lCtx.fill();
@@ -871,10 +864,15 @@ window.BotonGame = window.BotonGame || {};
     return imgRevision2D;
   }
 
+  function invalidateThemeCache() {
+    pitchCacheKey = "";
+  }
+
   BG.Renderer = {
     renderFrame,
     createViewport,
     canDragInCurrentPhase,
     getTexRevision,
+    invalidateThemeCache,
   };
 })(window.BotonGame);
