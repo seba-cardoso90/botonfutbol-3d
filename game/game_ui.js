@@ -2003,12 +2003,15 @@ window.BotonGame = window.BotonGame || {};
       } else if (nextMatch) {
         const rival = nextMatch.home === champ.userTeam ? nextMatch.away : nextMatch.home;
         const fullBtnLabel = `⚽ Jugar vs ${rival} (${nextMatch.stage})`;
+        const shortBtnLabel = isCareer || champ.kind === "league"
+          ? `⚽ Jugar vs ${rival}`
+          : `⚽ Jugar vs ${rival} (${nextMatch.stage})`;
         const simBtn = isCareer
           ? `<button type="button" class="btn btn-outline btn-xs" title="Simular esta fecha completa sin jugar en vivo" onclick="BotonGame.UI.simulateChampionshipRound()">⏭️ Simular Fecha</button>`
           : "";
         actionHtml = `
           <button type="button" id="btnChampPlayNext" class="btn btn-success btn-sm" title="${escapeHtml(fullBtnLabel)}" onclick="BotonGame.UI.playNextChampionshipMatch()">
-            ${escapeHtml(fullBtnLabel)}
+            <span class="btn-play-label">${escapeHtml(shortBtnLabel)}</span>
           </button>${simBtn}`;
       } else {
         actionHtml = `
