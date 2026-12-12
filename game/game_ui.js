@@ -1800,6 +1800,13 @@ window.BotonGame = window.BotonGame || {};
     renderChampTeamsPicker();
   }
 
+  function getClubOvrPillHtml(teamName) {
+    if (typeof window.getTeamRating !== "function") return "";
+    const ovr = window.getTeamRating(teamName);
+    const cls = ovr >= 85 ? "ovr-elite" : ovr >= 76 ? "ovr-high" : ovr >= 66 ? "ovr-mid" : "ovr-low";
+    return `<span class="club-ovr-pill ${cls}" title="Nivel del club: ${ovr}/100">${ovr}</span>`;
+  }
+
   function renderChampTeamsPicker() {
     const grid = el("gameChampTeamsGrid");
     if (!grid) return;
@@ -1868,6 +1875,7 @@ window.BotonGame = window.BotonGame || {};
           <div style="display:flex;align-items:center;gap:0.35rem;min-width:0;">
             ${iconHtml}
             <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(name)}</span>
+            ${getClubOvrPillHtml(name)}
           </div>
           ${rightTag}
         </div>`;
@@ -1990,12 +1998,13 @@ window.BotonGame = window.BotonGame || {};
         actionHtml = `<div style="font-size:0.95rem;font-weight:800;color:#facc15;">${won ? "🎉 ¡SALISTE CAMPEÓN!" : `🏆 Campeón: ${escapeHtml(champ.champion || "-")}`}</div>`;
       } else if (nextMatch) {
         const rival = nextMatch.home === champ.userTeam ? nextMatch.away : nextMatch.home;
+        const fullBtnLabel = `⚽ Jugar vs ${rival} (${nextMatch.stage})`;
         const simBtn = isCareer
           ? `<button type="button" class="btn btn-outline btn-xs" title="Simular esta fecha completa sin jugar en vivo" onclick="BotonGame.UI.simulateChampionshipRound()">⏭️ Simular Fecha</button>`
           : "";
         actionHtml = `
-          <button type="button" id="btnChampPlayNext" class="btn btn-success btn-sm" style="font-weight:800;padding:0.5rem 1rem;" onclick="BotonGame.UI.playNextChampionshipMatch()">
-            ⚽ Jugar vs ${escapeHtml(rival)} (${escapeHtml(nextMatch.stage)})
+          <button type="button" id="btnChampPlayNext" class="btn btn-success btn-sm" title="${escapeHtml(fullBtnLabel)}" onclick="BotonGame.UI.playNextChampionshipMatch()">
+            ${escapeHtml(fullBtnLabel)}
           </button>${simBtn}`;
       } else {
         actionHtml = `
@@ -2040,7 +2049,7 @@ window.BotonGame = window.BotonGame || {};
           ${careerTrophyLine}
           ${suspBadge}
         </div>
-        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+        <div class="champ-header-actions">
           <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openLineupModal('champActive')">👥 Elegir 11 inicial</button>
           ${actionHtml}
           <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.resetChampionship()">🗑️ Nuevo Torneo</button>
@@ -2100,7 +2109,7 @@ window.BotonGame = window.BotonGame || {};
           <thead><tr><th>Pos / Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th><th>Zona</th></tr></thead>
           <tbody>
             ${rows.map((r, i) => `<tr class="${rowCls(r, i)}">
-              <td>${i + 1}. ${escapeHtml(r.team)}${r.team === champ.userTeam ? " ⭐" : ""}</td>
+              <td>${i + 1}. ${escapeHtml(r.team)}${getClubOvrPillHtml(r.team)}${r.team === champ.userTeam ? " ⭐" : ""}</td>
               <td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td>
               <td>${r.gf}</td><td>${r.gc}</td><td>${r.dg >= 0 ? "+" + r.dg : r.dg}</td>
               <td><strong>${r.pts}</strong></td>

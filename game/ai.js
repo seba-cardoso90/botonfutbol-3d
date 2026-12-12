@@ -121,7 +121,39 @@ window.BotonGame = window.BotonGame || {};
 
   function getLevelCfg(st) {
     const lvl = clamp(Number(st && st.aiDifficulty) || 3, 1, 5);
-    return { lvl, ...LEVEL_CONFIG[lvl] };
+    const base = LEVEL_CONFIG[lvl];
+    const aiTeamObj = st && st.teams && st.teams[st.aiTeam];
+    const clubRating =
+      aiTeamObj && typeof window.getTeamRating === "function"
+        ? clamp(Number(window.getTeamRating(aiTeamObj.name)) || 75, 1, 100)
+        : 75;
+
+    // Diferencial real por nivel del club (1..100, estilo FIFA: un club 93 juega mucho más fino que un 55 en cualquier dificultad)
+    const clubDelta = clamp((clubRating - 75) / 20, -1.5, 1.25);
+    const jitterMult = clubDelta >= 0
+      ? Math.max(0.45, 1 - clubDelta * 0.44)
+      : 1 + Math.abs(clubDelta) * 1.45;
+    const weakClubJitterFloor = clubRating < 72 ? ((72 - clubRating) / 100) * 0.045 : 0;
+    const effJitter = base.aimJitter * jitterMult + weakClubJitterFloor;
+
+    const candMult = clubDelta >= 0 ? 1 + clubDelta * 0.25 : Math.max(0.45, 1 + clubDelta * 0.45);
+    const effMaxCand = base.maxCandidates > 0 ? Math.max(16, Math.round(base.maxCandidates * candMult)) : 0;
+    const effRefine = base.refineSteps > 0 ? Math.max(2, Math.round(base.refineSteps * candMult)) : 0;
+    const effLookahead = clamp(
+      (base.defensiveLookahead || 0) * (clubDelta >= 0 ? 1 + clubDelta * 0.2 : Math.max(0.3, 1 + clubDelta * 0.55)),
+      0,
+      1.25
+    );
+
+    return {
+      lvl,
+      clubRating,
+      ...base,
+      aimJitter: effJitter,
+      maxCandidates: effMaxCand,
+      refineSteps: effRefine,
+      defensiveLookahead: effLookahead,
+    };
   }
 
   // ==================== MEMORIA TÁCTICA ADAPTATIVA (APRENDIZAJE ENTRE PARTIDOS) ====================

@@ -81,13 +81,23 @@ window.BotonGame = window.BotonGame || {};
     return fallback;
   }
 
-  function teamPowerFromRoster(roster) {
-    if (!roster || roster.length === 0) return 70;
-    const nums = roster.map((p) => Number(p.puntaje || p.valor || 70)).filter((n) => Number.isFinite(n) && n > 0);
-    if (nums.length === 0) return 70;
+  function getClubRating(teamName) {
+    if (typeof window.getTeamRating === "function") {
+      const r = Number(window.getTeamRating(teamName));
+      if (Number.isFinite(r) && r >= 1 && r <= 100) return r;
+    }
+    return 74;
+  }
+
+  function teamPowerFromRoster(roster, teamName) {
+    const clubR = teamName ? getClubRating(teamName) : null;
+    if (!roster || roster.length === 0) return clubR || 74;
+    const nums = roster.map((p) => Number(p.puntaje || p.valor || 0)).filter((n) => Number.isFinite(n) && n > 0);
+    if (nums.length === 0) return clubR || 74;
     nums.sort((a, b) => b - a);
     const top11 = nums.slice(0, 11);
-    return top11.reduce((s, v) => s + v, 0) / top11.length;
+    const rosterAvg = top11.reduce((s, v) => s + v, 0) / top11.length;
+    return clubR ? clubR * 0.72 + rosterAvg * 0.28 : rosterAvg;
   }
 
   function roundRobinRounds(teamList) {
@@ -275,7 +285,13 @@ window.BotonGame = window.BotonGame || {};
 
     if (fmt.kind === "career_leagues") {
       const divSize = fmt.divisionSize || 12;
-      const others = shuffle(teamsShuffled.filter((t) => t !== userTeam));
+      // Ordenar a los otros 35 clubes por nivel real (1..100) con leve variación orgánica (±3.5)
+      // para que Liga A arranque con los clubes más fuertes, Liga B intermedios y Liga C en desarrollo
+      const others = teamsShuffled
+        .filter((t) => t !== userTeam)
+        .map((t) => ({ name: t, seed: getClubRating(t) + (Math.random() - 0.5) * 7 }))
+        .sort((a, b) => b.seed - a.seed)
+        .map((x) => x.name);
       const divBuckets = { A: [], B: [], C: [] };
       const pref = ["A", "B", "C"].includes(startDivision) ? startDivision : ["A", "B", "C"][Math.floor(Math.random() * 3)];
       divBuckets[pref].push(userTeam);
@@ -501,11 +517,11 @@ window.BotonGame = window.BotonGame || {};
     const poolH = availHome.length > 0 ? availHome : rHome;
     const poolA = availAway.length > 0 ? availAway : rAway;
 
-    const pwrH = teamPowerFromRoster(poolH);
-    const pwrA = teamPowerFromRoster(poolA);
-    const diff = (pwrH - pwrA) * 0.045;
-    const lambdaH = Math.max(0.35, Math.min(3.1, 1.35 + diff));
-    const lambdaA = Math.max(0.35, Math.min(3.1, 1.35 - diff));
+    const pwrH = teamPowerFromRoster(poolH, match.home);
+    const pwrA = teamPowerFromRoster(poolA, match.away);
+    const diff = (pwrH - pwrA) * 0.052;
+    const lambdaH = Math.max(0.28, Math.min(3.4, 1.35 + diff));
+    const lambdaA = Math.max(0.28, Math.min(3.4, 1.35 - diff));
 
     const poisson = (lam) => {
       const L = Math.exp(-lam);

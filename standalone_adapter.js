@@ -87,6 +87,7 @@
         nombre: c.nombre,
         escudo: c.escudo || "",
         apodo: c.apodo || "",
+        nivel: Math.max(1, Math.min(100, Number(c.nivel) || 74)),
         entrenador: c.isCustom ? "Mi Club" : "",
         isCustom: !!c.isCustom,
       });
@@ -97,6 +98,18 @@
   window.getTeamBadgeUrl = function (teamName) {
     const rec = clubByLowerName.get(normKey(teamName));
     return rec && rec.escudo ? rec.escudo : "";
+  };
+
+  window.getTeamRating = function (teamName) {
+    const rec = clubByLowerName.get(normKey(teamName));
+    if (!rec) return 74;
+    const n = Number(rec.nivel);
+    if (Number.isFinite(n) && n >= 1 && n <= 100) return Math.round(n);
+    if (Array.isArray(rec.jugadores) && rec.jugadores.length > 0) {
+      const vals = rec.jugadores.map((p) => Number(p && p.puntaje)).filter((v) => Number.isFinite(v) && v > 0);
+      if (vals.length > 0) return Math.max(1, Math.min(100, Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)));
+    }
+    return 74;
   };
 
   // Interceptar únicamente /api/players para responder 100% offline desde memoria
@@ -144,7 +157,7 @@
         .slice()
         .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
       const optsHtml = equipos
-        .map((e) => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}${e.isCustom ? " ★" : ""}</option>`)
+        .map((e) => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)} (${e.nivel || 74})${e.isCustom ? " ★" : ""}</option>`)
         .join("");
 
       ids.forEach((id, idx) => {

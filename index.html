@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.2.0">
+  <link rel="stylesheet" href="style.css?v=1.2.1">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.2.0</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.2.1</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -239,7 +239,7 @@
           <!-- SUB-VISTA C: CAMPEONATOS PARA 1 JUGADOR -->
           <div id="gameSubView_champ" class="hidden" style="margin-top:0.75rem;">
             <div id="gameChampCreateBox">
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:0.75rem;">
+              <div class="champ-config-grid">
                 <div class="form-group">
                   <label for="gameChampFormat" data-i18n="lbl_champ_format">Formato del Campeonato</label>
                   <select id="gameChampFormat" class="form-control">
@@ -644,18 +644,18 @@
 
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
-  <script src="game/attributes.js?v=1.1.11"></script>
+  <script src="game/attributes.js?v=1.2.1"></script>
   <script src="game/physics.js?v=1.1.22"></script>
   <script src="game/rules.js?v=1.1.23"></script>
-  <script src="game/ai.js?v=1.1.23"></script>
+  <script src="game/ai.js?v=1.2.1"></script>
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.1.18"></script>
-  <script src="game/championship.js?v=1.2.0"></script>
+  <script src="game/championship.js?v=1.2.1"></script>
   <script src="game/renderer.js?v=1.1.19"></script>
   <script src="game/renderer3d.js?v=1.1.22"></script>
-  <script src="game/game_ui.js?v=1.2.0"></script>
+  <script src="game/game_ui.js?v=1.2.1"></script>
   <script src="i18n.js?v=1.2.0"></script>
   <script src="sound.js?v=1.1.0"></script>
-  <script src="standalone_adapter.js?v=1.1.12"></script>
+  <script src="standalone_adapter.js?v=1.2.1"></script>
 </body>
 </html>

@@ -130,9 +130,13 @@ window.BotonGame = window.BotonGame || {};
     const pos = forceRole || normalizePos(rawPlayer.posicion_actual || rawPlayer.posicion_ideal);
     const isGK = pos === "GK";
 
-    const rating = validNum(rawPlayer.puntaje) || validNum(rawPlayer.valor) || 72;
-    // Factor de ajuste por puntaje (-2.5 a +2.5 puntos sobre escala 1-20)
-    const ratingDelta = clamp((rating - 72) / 6.0, -2.5, 2.8);
+    const clubBaseRating =
+      typeof window.getTeamRating === "function" && rawPlayer.club_actual
+        ? window.getTeamRating(rawPlayer.club_actual)
+        : 74;
+    const rating = validNum(rawPlayer.puntaje) || validNum(rawPlayer.valor) || clubBaseRating || 74;
+    // Factor de ajuste por puntaje real/club (1..100 -> -4.0 a +4.4 sobre escala física 1-20)
+    const ratingDelta = clamp((rating - 74) / 4.8, -4.0, 4.4);
     const base = POS_PROFILES[pos] || POS_PROFILES.MC;
 
     const fields = [
