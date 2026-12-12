@@ -565,9 +565,10 @@ window.BotonGame = window.BotonGame || {};
 
       if (!rec) {
         shadowDirty = true;
-        // Altura 3D real escalada + bisel/rampa inclinada proporcional a 'elevacion_tiro' (1..20)
-        // para que se vea a simple vista el ángulo en los bordes que levanta la pelota!
-        const hVis = Math.max(1.10, btn.phys.heightZ * 2.55);
+        // Altura 3D unificada 1:1 con la altura física de bloqueo (physics.getButtonBlockHeight)
+        // + bisel/rampa inclinada proporcional a 'elevacion_tiro' (1..20)
+        // para que la pelota nunca parezca atravesar un botón en vuelos rasos/medios!
+        const hVis = BG.Physics.getButtonBlockHeight ? BG.Physics.getButtonBlockHeight(btn) : Math.max(1.10, btn.phys.heightZ * 1.68);
         const r = btn.r;
         const elevScore = Number(btn.attrs && btn.attrs.elevacion_tiro) || 1;
         const slope01 = Math.max(0, Math.min(1, (elevScore - 1) / 19));

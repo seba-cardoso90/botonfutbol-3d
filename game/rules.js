@@ -1095,7 +1095,7 @@ window.BotonGame = window.BotonGame || {};
     if (st.phase === "SHOOTOUT_GK_PLACE") {
       if (btn.id !== ctx.gkId) return false;
       const side = ctx.defSide;
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       const minX = side === -1 ? (inMouth ? 0 : btn.r) : C.PITCH_W - C.GOAL_AREA_W;
       const maxX = side === -1 ? C.GOAL_AREA_W : (inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.x = clamp(targetX, minX, maxX);
@@ -1599,14 +1599,28 @@ window.BotonGame = window.BotonGame || {};
 
   // ==================== ARRASTRE INTERACTIVO EN TODAS LAS FASES ====================
 
+  function isInGoalMouthClear(y, r) {
+    const clear = r + C.POST_R + 0.08;
+    return y >= C.GOAL_Y1 + clear && y <= C.GOAL_Y2 - clear;
+  }
+
   function dragButtonInSetup(st, btn, targetX, targetY) {
+    const moved = _dragButtonInSetupCore(st, btn, targetX, targetY);
+    if (moved && btn && !btn.expelled) {
+      // Garantizar que ningún botón (ni el golero) pueda quedar superpuesto con un palo o red del arco al acomodarlo
+      BG.Physics.collideCircleWithGoalStructure(btn, false);
+    }
+    return moved;
+  }
+
+  function _dragButtonInSetupCore(st, btn, targetX, targetY) {
     if (!btn || btn.expelled) return false;
     const ctx = st.setupContext;
 
     if (st.phase === "KICKOFF_SETUP_0" || st.phase === "KICKOFF_SETUP_1") {
       if (btn.team !== st.phaseTeam) return false;
       const side = st.teamSides[btn.team];
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.2 && targetY <= C.GOAL_Y2 - btn.r * 0.2;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
       if (!btn.isGK) enforceOwnHalfOutsideCenter(btn, side);
@@ -1658,7 +1672,7 @@ window.BotonGame = window.BotonGame || {};
     if (st.phase === "SHOOTOUT_GK_PLACE") {
       if (btn.id !== ctx.gkId) return false;
       const side = ctx.defSide;
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       const minX = side === -1 ? (inMouth ? 0 : btn.r) : C.PITCH_W - C.GOAL_AREA_W;
       const maxX = side === -1 ? C.GOAL_AREA_W : (inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.x = clamp(targetX, minX, maxX);
@@ -1689,7 +1703,7 @@ window.BotonGame = window.BotonGame || {};
       if (btn.team !== ctx.defTeam) return false;
       const side = ctx.defSide;
       if (btn.id === ctx.gkId) {
-        const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+        const inMouth = isInGoalMouthClear(targetY, btn.r);
         const minX = side === -1 ? (inMouth ? 0 : btn.r) : C.PITCH_W - C.GOAL_AREA_W;
         const maxX = side === -1 ? C.GOAL_AREA_W : (inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
         btn.x = clamp(targetX, minX, maxX);
@@ -1706,7 +1720,7 @@ window.BotonGame = window.BotonGame || {};
     if (st.phase === "PENALTY_ATT_PLACE") {
       if (btn.team !== ctx.attTeam || btn.id === ctx.shooterId) return false;
       const side = st.teamSides[btn.team];
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
       enforceOutsidePenaltyCorridor(btn, ctx.defSide, st.ball);
@@ -1737,7 +1751,7 @@ window.BotonGame = window.BotonGame || {};
     if (st.phase === "FK_RIVAL_DEF_PLACE" || st.phase === "CORNER_DEF_PLACE") {
       if (btn.team !== ctx.defTeam) return false;
       const side = st.teamSides[btn.team];
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.2 && targetY <= C.GOAL_Y2 - btn.r * 0.2;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
       // REGLA OFICIAL: Tanto en córner como en falta, ningún jugador rival puede ubicarse a menos de 4 dedos de la pelota
@@ -1748,7 +1762,7 @@ window.BotonGame = window.BotonGame || {};
     if (st.phase === "FK_RIVAL_ATT_PLACE") {
       if (btn.team !== ctx.attTeam || btn.id === ctx.shooterId) return false;
       const side = st.teamSides[btn.team];
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
       keepButtonNotOverlappingBall(btn, st.ball);
@@ -1760,7 +1774,7 @@ window.BotonGame = window.BotonGame || {};
       if (ctx.defenderMovedBtnId && ctx.defenderMovedBtnId !== btn.id) return false;
       ctx.defenderMovedBtnId = btn.id;
       const side = st.teamSides[btn.team];
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
       const minD = 4 * C.DEDO_CM + btn.r + C.BALL_R;
@@ -1778,7 +1792,7 @@ window.BotonGame = window.BotonGame || {};
     if (st.phase === "CORNER_ATT_PLACE") {
       if (btn.team !== ctx.attTeam) return false;
       const side = st.teamSides[btn.team];
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
       if (!ctx.allowAttackersInBox) {
@@ -1832,7 +1846,7 @@ window.BotonGame = window.BotonGame || {};
     if (st.phase === "GOAL_KICK_DEF_PLACE") {
       if (btn.team !== ctx.defTeam) return false;
       const side = st.teamSides[btn.team];
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
       // Mis jugadores no pueden estar dentro del área rival al sacar de arco
@@ -1844,7 +1858,7 @@ window.BotonGame = window.BotonGame || {};
     if (st.phase === "GOAL_KICK_OPP_PLACE") {
       if (btn.team !== ctx.attTeam) return false;
       const side = st.teamSides[btn.team];
-      const inMouth = targetY >= C.GOAL_Y1 + btn.r * 0.15 && targetY <= C.GOAL_Y2 - btn.r * 0.15;
+      const inMouth = isInGoalMouthClear(targetY, btn.r);
       // Permitir al golero hasta el 50% dentro de su propio arco
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
