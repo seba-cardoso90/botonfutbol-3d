@@ -995,6 +995,24 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function isInGoalMouthClear(y, r) {
+    const clear = r + C.POST_R + 0.08;
+    return y >= C.GOAL_Y1 + clear && y <= C.GOAL_Y2 - clear;
+  }
+
+  /**
+   * Regla oficial de penales: el golero puede adelantarse siempre y cuando mantenga
+   * al menos una ínfima parte de su cuerpo sobre la línea de gol (sin tocar los palos).
+   */
+  function clampPenaltyGkOnGoalLine(btn, defSide, targetX, targetY) {
+    const maxAdvance = Math.max(0.1, btn.r - 0.15);
+    const minX = defSide === -1 ? 0 : C.PITCH_W - maxAdvance;
+    const maxX = defSide === -1 ? maxAdvance : C.PITCH_W;
+    const postClearY = btn.r + C.POST_R + 0.08;
+    btn.x = clamp(targetX, minX, maxX);
+    btn.y = clamp(targetY, C.GOAL_Y1 + postClearY, C.GOAL_Y2 - postClearY);
+  }
+
   function autoBuildPenaltyDefense(st, defTeam, defSide, gkId) {
     const gk = st.buttons.find((b) => b.id === gkId && !b.expelled);
     if (gk) {
@@ -1094,12 +1112,8 @@ window.BotonGame = window.BotonGame || {};
 
     if (st.phase === "SHOOTOUT_GK_PLACE") {
       if (btn.id !== ctx.gkId) return false;
-      const side = ctx.defSide;
-      const inMouth = isInGoalMouthClear(targetY, btn.r);
-      const minX = side === -1 ? (inMouth ? 0 : btn.r) : C.PITCH_W - C.GOAL_AREA_W;
-      const maxX = side === -1 ? C.GOAL_AREA_W : (inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
-      btn.x = clamp(targetX, minX, maxX);
-      btn.y = clamp(targetY, C.GOAL_AREA_Y1, C.GOAL_AREA_Y2);
+      clampPenaltyGkOnGoalLine(btn, ctx.defSide, targetX, targetY);
+      BG.Physics.collideCircleWithGoalStructure(btn, false);
       return true;
     }
 
@@ -1115,6 +1129,8 @@ window.BotonGame = window.BotonGame || {};
       st.bannerText = `¡PENAL! — Acomoda Golero y Equipo (${st.teams[ctx.defTeam].name})`;
       st.bannerSubtext = "Paso 2/3: Arrastrá al golero en el arco y acomodá al resto de tu equipo fuera del pasillo amarillo por si hay rebote.";
     } else if (st.phase === "PENALTY_GK_PLACE") {
+      const gk = st.buttons.find((b) => b.id === ctx.gkId && !b.expelled);
+      if (gk) clampPenaltyGkOnGoalLine(gk, ctx.defSide, gk.x, gk.y);
       st.phase = "PENALTY_ATT_PLACE";
       st.phaseTeam = ctx.attTeam;
       st.selectedButtonId = null;
@@ -1599,11 +1615,6 @@ window.BotonGame = window.BotonGame || {};
 
   // ==================== ARRASTRE INTERACTIVO EN TODAS LAS FASES ====================
 
-  function isInGoalMouthClear(y, r) {
-    const clear = r + C.POST_R + 0.08;
-    return y >= C.GOAL_Y1 + clear && y <= C.GOAL_Y2 - clear;
-  }
-
   function dragButtonInSetup(st, btn, targetX, targetY) {
     const moved = _dragButtonInSetupCore(st, btn, targetX, targetY);
     if (moved && btn && !btn.expelled) {
@@ -1671,12 +1682,8 @@ window.BotonGame = window.BotonGame || {};
 
     if (st.phase === "SHOOTOUT_GK_PLACE") {
       if (btn.id !== ctx.gkId) return false;
-      const side = ctx.defSide;
-      const inMouth = isInGoalMouthClear(targetY, btn.r);
-      const minX = side === -1 ? (inMouth ? 0 : btn.r) : C.PITCH_W - C.GOAL_AREA_W;
-      const maxX = side === -1 ? C.GOAL_AREA_W : (inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
-      btn.x = clamp(targetX, minX, maxX);
-      btn.y = clamp(targetY, C.GOAL_AREA_Y1, C.GOAL_AREA_Y2);
+      clampPenaltyGkOnGoalLine(btn, ctx.defSide, targetX, targetY);
+      BG.Physics.collideCircleWithGoalStructure(btn, false);
       return true;
     }
 
@@ -1703,11 +1710,7 @@ window.BotonGame = window.BotonGame || {};
       if (btn.team !== ctx.defTeam) return false;
       const side = ctx.defSide;
       if (btn.id === ctx.gkId) {
-        const inMouth = isInGoalMouthClear(targetY, btn.r);
-        const minX = side === -1 ? (inMouth ? 0 : btn.r) : C.PITCH_W - C.GOAL_AREA_W;
-        const maxX = side === -1 ? C.GOAL_AREA_W : (inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
-        btn.x = clamp(targetX, minX, maxX);
-        btn.y = clamp(targetY, C.GOAL_AREA_Y1, C.GOAL_AREA_Y2);
+        clampPenaltyGkOnGoalLine(btn, side, targetX, targetY);
         return true;
       }
       // Resto del equipo defensor: libre fuera del pasillo de tiro del penal
@@ -2444,6 +2447,8 @@ window.BotonGame = window.BotonGame || {};
       st.bannerText = `🎯 PENALES (${so.scores[0]}-${so.scores[1]}) — Acomoda Golero (${st.teams[ctx.defTeam].name})`;
       st.bannerSubtext = `Paso 2/2 (Penal #${kickNum}): Ubicá a tu golero sobre el arco y Confirmá para el disparo.`;
     } else if (st.phase === "SHOOTOUT_GK_PLACE") {
+      const gk = st.buttons.find((b) => b.id === ctx.gkId && !b.expelled);
+      if (gk) clampPenaltyGkOnGoalLine(gk, ctx.defSide, gk.x, gk.y);
       BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
       st.phase = "PLAYING";
       st.phaseTeam = ctx.attTeam;

@@ -1254,7 +1254,10 @@ window.BotonGame = window.BotonGame || {};
     BG.Rules.autoArrangeForCurrentPhase(st);
     const gk = st.buttons.find((b) => b.id === st.setupContext.gkId);
     if (!gk) return;
-    gk.x = st.setupContext.defSide === -1 ? 0.15 : C.PITCH_W - 0.15;
+    // Regla oficial: el golero puede adelantarse manteniendo al menos una ínfima parte sobre la línea de gol
+    const maxAdv = Math.max(0.1, gk.r - 0.18);
+    const adv = cfg.lvl >= 3 ? maxAdv * (0.55 + Math.random() * 0.42) : 0.25;
+    gk.x = st.setupContext.defSide === -1 ? adv : C.PITCH_W - adv;
 
     const aw = getActiveWeights(cfg);
     let targetY = C.CENTER_Y;
@@ -1270,7 +1273,8 @@ window.BotonGame = window.BotonGame || {};
       const spread = cfg.lvl >= 4 ? 4.8 : 8.5;
       targetY = C.CENTER_Y + (Math.random() - 0.5) * spread;
     }
-    gk.y = clamp(targetY, C.GOAL_Y1 + gk.r + 0.5, C.GOAL_Y2 - gk.r - 0.5);
+    const postClearY = gk.r + C.POST_R + 0.12;
+    gk.y = clamp(targetY, C.GOAL_Y1 + postClearY, C.GOAL_Y2 - postClearY);
   }
 
   function performAiStep(st) {
