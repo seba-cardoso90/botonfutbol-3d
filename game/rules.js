@@ -579,6 +579,7 @@ window.BotonGame = window.BotonGame || {};
 
   function executeShot(st, btnId, dirX, dirY, power01, elevation01) {
     if (st.phase !== "PLAYING") return false;
+    st.goalBanner = null;
     const btn = st.buttons.find((b) => b.id === btnId);
     if (!canSelectButtonToShoot(st, btn)) return false;
 
@@ -2165,6 +2166,7 @@ window.BotonGame = window.BotonGame || {};
    * Avanza la fase actual (llamado al pulsar Confirmar O al vencerse el cronómetro de 15s en 1 vs 1).
    */
   function confirmCurrentSetupPhase(st) {
+    if (st) st.goalBanner = null;
     if (st.phase === "KICKOFF_SETUP_0" || st.phase === "KICKOFF_SETUP_1" || st.phase === "KICKOFF_PICK_TAKER") {
       advanceKickoffSetup(st);
     } else if (st.phase === "PENALTY_SHOOTER_PLACE" || st.phase === "PENALTY_GK_PLACE" || st.phase === "PENALTY_ATT_PLACE") {
@@ -2293,8 +2295,17 @@ window.BotonGame = window.BotonGame || {};
     updateTurnBanner(st);
   }
 
-  function showToastBanner(st, title, sub) {
-    st.goalBanner = { title, sub, timer: 3.2 };
+  function showToastBanner(st, title, sub, durationOpt) {
+    const t = String(title || "").toUpperCase();
+    let sec = typeof durationOpt === "number" ? durationOpt : 1.35;
+    if (durationOpt === undefined) {
+      if (t.includes("FINAL") || t.includes("GANÓ") || t.includes("VICTORIA") || t.includes("FIN POR")) {
+        sec = 2.6;
+      } else if ((t.includes("GOL") && !t.includes("SIN VALIDEZ")) || t.includes("EXPULSIÓN") || t.includes("SEGUNDA AMARILLA")) {
+        sec = 1.75;
+      }
+    }
+    st.goalBanner = { title, sub, timer: sec };
   }
 
   // ==================== ALARGUE Y TANDA DE PENALES (ELIMINACIÓN DIRECTA) ====================

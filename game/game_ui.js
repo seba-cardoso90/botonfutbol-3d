@@ -1084,6 +1084,10 @@ window.BotonGame = window.BotonGame || {};
     const onDown = (e) => {
       if (!matchState || isInputBlocked(matchState)) return;
       const st = matchState;
+      if (st.goalBanner && st.phase !== "FULL_TIME") {
+        st.goalBanner = null;
+        forceRenderNextFrame = true;
+      }
       const isTouch = !!(e.touches || e.pointerType === "touch");
       const { wx, wy } = getWorldPoint(e);
 
