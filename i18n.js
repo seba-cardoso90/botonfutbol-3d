@@ -26,7 +26,19 @@
       tab_online: "🌐 Multijugador Online",
       tab_champ: "🏆 Campeonatos (1 Jugador)",
       tab_challenges: "🎯 Desafíos (18)",
+      tab_champ_short: "🏆 Campeonatos",
+      tab_online_short: "🌐 Online",
+      btn_back_home: "← Menú",
+      btn_ready: "✓ Listo",
       theme_bar_title: "🎨 Mesa / Estadio:",
+      theme_modal_title: "🎨 Elegí tu Mesa / Estadio",
+      home_pill_instant: "1vIA • 1v1",
+      home_pill_online: "1 vs 1",
+      home_desc_quick: "Elegí dos clubes y jugá al instante contra la IA o contra un amigo en este dispositivo.",
+      home_desc_champ: "Carrera de 3 Ligas A/B/C + Copa Nacional (36 clubes), Mundial 32 y Copas.",
+      home_desc_challenges: "Tiros libres sobre la barrera, córners, última jugada y atajar penales.",
+      home_desc_online: "Creá una sala con código de 6 letras y desafiá a un rival en tiempo real.",
+      quick_adv_summary: "⚙️ Formaciones, 11 inicial y opciones avanzadas",
       online_beta_tag: "1 vs 1 por código en tiempo real",
       online_create_title: "🏠 Crear Sala Online",
       online_create_desc: "Generá un código de 6 letras y pasáselo a tu rival por WhatsApp para jugar 1 vs 1 a distancia.",
@@ -170,7 +182,19 @@
       tab_online: "🌐 Multijogador Online",
       tab_champ: "🏆 Campeonatos (1 Jogador)",
       tab_challenges: "🎯 Desafios (18)",
+      tab_champ_short: "🏆 Campeonatos",
+      tab_online_short: "🌐 Online",
+      btn_back_home: "← Menu",
+      btn_ready: "✓ Pronto",
       theme_bar_title: "🎨 Mesa / Estádio:",
+      theme_modal_title: "🎨 Escolha sua Mesa / Estádio",
+      home_pill_instant: "1vIA • 1v1",
+      home_pill_online: "1 vs 1",
+      home_desc_quick: "Escolha dois clubes e jogue na hora contra a IA ou um amigo neste dispositivo.",
+      home_desc_champ: "Carreira de 3 Ligas A/B/C + Copa Nacional (36 clubes), Copa do Mundo e Mata-mata.",
+      home_desc_challenges: "Faltas sobre a barreira, escanteios, último lance e defender pênaltis.",
+      home_desc_online: "Crie uma sala com código de 6 letras e desafie um rival em tempo real.",
+      quick_adv_summary: "⚙️ Formações, 11 iniciais e opções avançadas",
       online_beta_tag: "1 vs 1 por código em tempo real",
       online_create_title: "🏠 Criar Sala Online",
       online_create_desc: "Gere um código de 6 letras e envie ao seu rival pelo WhatsApp para jogar 1 vs 1 à distância.",
@@ -314,7 +338,19 @@
       tab_online: "🌐 Online Multiplayer",
       tab_champ: "🏆 Tournaments (1 Player)",
       tab_challenges: "🎯 Challenges (18)",
+      tab_champ_short: "🏆 Tournaments",
+      tab_online_short: "🌐 Online",
+      btn_back_home: "← Menu",
+      btn_ready: "✓ Done",
       theme_bar_title: "🎨 Table / Stadium:",
+      theme_modal_title: "🎨 Choose Table / Stadium",
+      home_pill_instant: "1vAI • 1v1",
+      home_pill_online: "1 vs 1",
+      home_desc_quick: "Pick any two clubs and jump straight into a match vs AI or local 1v1.",
+      home_desc_champ: "3-League Career A/B/C + 36-club National Cup, World Cup & Knockouts.",
+      home_desc_challenges: "Free kicks over the wall, corners, last-kick clutch plays & penalty saves.",
+      home_desc_online: "Create a 6-character room code and play 1v1 remotely in real time.",
+      quick_adv_summary: "⚙️ Formations, Starting 11 & advanced options",
       online_beta_tag: "Real-time 1v1 room code match",
       online_create_title: "🏠 Create Online Room",
       online_create_desc: "Generate a 6-character code and share it via WhatsApp to play 1 vs 1 remotely.",
@@ -869,6 +905,18 @@
     "🔄 Reintentar": { pt: "🔄 Tentar de novo", en: "🔄 Retry" },
     "⏭️ Siguiente Desafío": { pt: "⏭️ Próximo Desafio", en: "⏭️ Next Challenge" },
     "🎯 Lista de Desafíos": { pt: "🎯 Lista de Desafios", en: "🎯 All Challenges" },
+    "⭐ PARTIDA EN CURSO": { pt: "⭐ CARREIRA EM ANDAMENTO", en: "⭐ ACTIVE CAREER" },
+    "⚽ FÚTBOL DE BOTONES 3D": { pt: "⚽ FUTEBOL DE BOTÃO 3D", en: "⚽ 3D BUTTON FOOTBALL" },
+    "¡Listo para saltar a la mesa!": { pt: "Pronto para ir para a mesa!", en: "Ready to hit the tabletop!" },
+    "48 clubes con física real, 5 estadios, Carrera 3 Ligas + Copa Nacional y 18 Desafíos.": {
+      pt: "48 clubes com física real, 5 estádios, Carreira 3 Ligas + Copa Nacional e 18 Desafios.",
+      en: "48 clubs with real physics, 5 stadiums, 3-League Career + National Cup & 18 Challenges.",
+    },
+    "⚽ Jugar Partido Rápido": { pt: "⚽ Jogar Partida Rápida", en: "⚽ Play Quick Match" },
+    "▶ Continuar Campeonato": { pt: "▶ Continuar Campeonato", en: "▶ Continue Tournament" },
+    "3 Ligas + Copa": { pt: "3 Ligas + Copa", en: "3 Leagues + Cup" },
+    "En curso": { pt: "Em andamento", en: "Active" },
+    "• ✓ Activa": { pt: "• ✓ Ativa", en: "• ✓ Active" },
     "🏆 ¡DESAFÍO SUPERADO!": { pt: "🏆 DESAFIO CONCLUÍDO!", en: "🏆 CHALLENGE COMPLETE!" },
     "🧤 ¡MURALLA INVENCIBLE!": { pt: "🧤 MURALHA INVENCÍVEL!", en: "🧤 UNBEATABLE WALL!" },
     "🧱 ¡ARCO EN CERO!": { pt: "🧱 GOL INVICTO!", en: "🧱 CLEAN SHEET!" },
@@ -1070,6 +1118,12 @@
       [/🎯 Tiros restantes: (\d+)\/(\d+)/g, "🎯 Chutes restantes: $1/$2"],
       [/🧤 Atajadas: (\d+)\/(\d+)/g, "🧤 Defesas: $1/$2"],
       [/🧱 Ataques frenados: (\d+)\/(\d+)/g, "🧱 Ataques parados: $1/$2"],
+      [/🎨 Estadio:/g, "🎨 Estádio:"],
+      [/▶ Continuar vs /g, "▶ Continuar vs "],
+      [/🏆 Continuar Copa vs /g, "🏆 Continuar Copa vs "],
+      [/🚀 Ir a Temporada (\d+)/g, "🚀 Ir para Temporada $1"],
+      [/• Próximo rival:/g, "• Próximo rival:"],
+      [/— Lista para arrancar Temporada (\d+)/g, "— Pronta para iniciar a Temporada $1"],
       [/🏅 Logros \((\d+)\/(\d+)\)/g, "🏅 Conquistas ($1/$2)"],
       [/(\d+) \/ (\d+) logros desbloqueados \((\d+)%\)/g, "$1 / $2 conquistas desbloqueadas ($3%)"],
       [/ — Sincronizados localmente y listos para Steam\./g, " — Sincronizadas localmente e prontas para o Steam."],
@@ -1304,6 +1358,13 @@
       [/🎯 Tiros restantes: (\d+)\/(\d+)/g, "🎯 Shots left: $1/$2"],
       [/🧤 Atajadas: (\d+)\/(\d+)/g, "🧤 Saves: $1/$2"],
       [/🧱 Ataques frenados: (\d+)\/(\d+)/g, "🧱 Attacks stopped: $1/$2"],
+      [/🎨 Estadio:/g, "🎨 Stadium:"],
+      [/▶ Continuar vs /g, "▶ Continue vs "],
+      [/🏆 Continuar Copa vs /g, "🏆 Continue Cup vs "],
+      [/🚀 Ir a Temporada (\d+)/g, "🚀 Go to Season $1"],
+      [/• Próximo rival:/g, "• Next opponent:"],
+      [/— Lista para arrancar Temporada (\d+)/g, "— Ready to kick off Season $1"],
+      [/• ✓ Activa/g, "• ✓ Active"],
       [/🏅 Logros \((\d+)\/(\d+)\)/g, "🏅 Achievements ($1/$2)"],
       [/(\d+) \/ (\d+) logros desbloqueados \((\d+)%\)/g, "$1 / $2 achievements unlocked ($3%)"],
       [/ — Sincronizados localmente y listos para Steam\./g, " — Saved locally and ready for Steam sync."],
@@ -1548,7 +1609,7 @@
     const tag = el.tagName;
     if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || tag === "CODE") return true;
     if (skipDataI18n && el.hasAttribute && el.hasAttribute("data-i18n")) return true;
-    if (el.id === "langSelect") return true;
+    if (el.id === "langSelect" || el.id === "btnHeaderAchievements" || el.id === "btnHeaderSound" || el.id === "btnSoundToggle" || el.id === "btnArenaSound") return true;
     return false;
   }
 
@@ -1660,6 +1721,9 @@
       if (sel && sel.value !== currentLang) sel.value = currentLang;
       if (window.BotonSound && typeof window.BotonSound.syncLabels === "function") {
         window.BotonSound.syncLabels();
+      }
+      if (window.BotonGame && window.BotonGame.Achievements && typeof window.BotonGame.Achievements.syncBadgeCount === "function") {
+        window.BotonGame.Achievements.syncBadgeCount();
       }
     } finally {
       isApplying = false;

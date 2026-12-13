@@ -14,30 +14,29 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.3.1">
+  <link rel="stylesheet" href="style.css?v=1.4.0">
 </head>
 <body>
   <div class="app-container">
-    <!-- Header Standalone -->
+    <!-- Header Standalone (1 fila limpia y despejada) -->
     <header class="main-header">
-      <div class="header-brand">
+      <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.3.2</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.4.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
       <div class="header-actions">
+        <button type="button" id="btnHeaderTheme" class="btn btn-outline btn-sm" onclick="BotonGame.UI.openThemeModal()" title="Elegir Mesa / Estadio">🪵 Madera Clásica</button>
+        <button type="button" id="btnHeaderAchievements" class="btn btn-outline btn-sm" onclick="BotonGame.Achievements.openModal()">🏅 Logros (0/20)</button>
+        <button type="button" id="btnHeaderSound" class="btn btn-outline btn-sm" onclick="BotonSound.toggle()">🔊 Sonido: ON</button>
         <select id="langSelect" class="lang-select" aria-label="Idioma" onchange="BotonI18n.setLang(this.value)">
           <option value="es">🇪🇸 ES</option>
           <option value="pt">🇧🇷 PT</option>
           <option value="en">🇬🇧 EN</option>
         </select>
         <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_help" onclick="StandaloneApp.openHelpModal()">📖 Cómo Jugar</button>
-        <button type="button" id="btnHeaderAchievements" class="btn btn-outline btn-sm" onclick="BotonGame.Achievements.openModal()">🏅 Logros (0/20)</button>
-        <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
-        <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
-        <button type="button" id="btnHeaderSound" class="btn btn-outline btn-sm" onclick="BotonSound.toggle()">🔊 Sonido: ON</button>
         <button type="button" id="btnPwaInstall" class="btn btn-success btn-sm" data-i18n="btn_install" onclick="StandaloneApp.promptInstallPwa()">📲 Instalar App</button>
       </div>
     </header>
@@ -56,112 +55,179 @@
 
     <main class="content-area">
       <section id="tab-game" class="tab-content active">
-        <!-- Pantalla 1: Hub Principal del Simulador -->
+        <!-- Pantalla 1: Hub Principal del Simulador (Menú limpio + vistas enfocadas) -->
         <div id="gameSetupCard" class="card card-setup">
-          <div class="card-header">
-            <h2 data-i18n="hub_title">🎮 Elegí tu Modo de Juego</h2>
-            <p data-i18n="hub_sub">48 clubes originales con atributos físicos reales, 5 mesas/estadios jugables, Carrera 3 Ligas + Copa Nacional (36 clubes), 18 Desafíos de entrenamiento y reglamento oficial.</p>
-          </div>
-
-          <div class="game-mode-tabs">
-            <button type="button" id="btnGameSub_quick" class="btn btn-primary btn-sm" data-i18n="tab_quick" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Partido Rápido</button>
-            <button type="button" id="btnGameSub_champ" class="btn btn-outline btn-sm" data-i18n="tab_champ" onclick="BotonGame.UI.switchSetupView('champ')">🏆 Campeonatos (1 Jugador)</button>
-            <button type="button" id="btnGameSub_challenges" class="btn btn-outline btn-sm" data-i18n="tab_challenges" onclick="BotonGame.UI.switchSetupView('challenges')">🎯 Desafíos (18)</button>
-            <button type="button" id="btnGameSub_online" class="btn btn-outline btn-sm" data-i18n="tab_online" onclick="BotonGame.UI.switchSetupView('online')">🌐 Multijugador Online</button>
-            <button type="button" class="btn btn-outline btn-sm" data-i18n="tab_editor" onclick="StandaloneApp.openClubEditor()">🛠️ Crear / Editar Mi Club</button>
-          </div>
-
-          <!-- Selector visual de Mesa / Estadio (5 temas con estética y fricción propia) -->
-          <div class="theme-selector-wrap">
-            <div class="theme-selector-head">
-              <span data-i18n="theme_bar_title" style="font-weight:800;font-size:0.8rem;color:#cbd5e1;">🎨 Mesa / Estadio:</span>
-              <span id="gameActiveThemeDesc" style="font-size:0.75rem;color:#94a3b8;"></span>
+          <!-- Barra compacta de navegación (visible solo dentro de un modo, oculta en el Menú Principal) -->
+          <div id="gameSubNavBar" class="subnav-bar hidden">
+            <div class="subnav-left">
+              <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_back_home" onclick="BotonGame.UI.switchSetupView('home')">← Menú</button>
+              <h2 id="gameSubNavTitle" class="subnav-title">⚽ Partido Rápido</h2>
             </div>
-            <div id="gameTableThemeBar" class="theme-selector-strip"></div>
+            <div class="subnav-pills">
+              <button type="button" id="btnGameSub_quick" class="btn btn-outline btn-xs" data-i18n="tab_quick" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Partido Rápido</button>
+              <button type="button" id="btnGameSub_champ" class="btn btn-outline btn-xs" data-i18n="tab_champ_short" onclick="BotonGame.UI.switchSetupView('champ')">🏆 Campeonatos</button>
+              <button type="button" id="btnGameSub_challenges" class="btn btn-outline btn-xs" data-i18n="tab_challenges" onclick="BotonGame.UI.switchSetupView('challenges')">🎯 Desafíos (18)</button>
+              <button type="button" id="btnGameSub_online" class="btn btn-outline btn-xs" data-i18n="tab_online_short" onclick="BotonGame.UI.switchSetupView('online')">🌐 Online</button>
+            </div>
           </div>
 
-          <!-- SUB-VISTA A: PARTIDO RÁPIDO (1vIA / 1v1 LOCAL) -->
-          <div id="gameSubView_quick">
-            <div class="setup-grid" style="margin-top:0.5rem;">
-              <div class="form-group">
+          <!-- PANTALLA DE INICIO: MENÚ PRINCIPAL LIMPIO Y DINÁMICO -->
+          <div id="gameSubView_home" class="home-hub">
+            <div id="gameHomeHero" class="home-hero-card"></div>
+
+            <div class="home-mode-grid">
+              <button type="button" class="home-mode-card is-accent-blue" onclick="BotonGame.UI.switchSetupView('quick')">
+                <div class="home-mode-icon">⚽</div>
+                <div class="home-mode-body">
+                  <div class="home-mode-head">
+                    <span class="home-mode-title" data-i18n="tab_quick">⚽ Partido Rápido</span>
+                    <span class="home-mode-pill" data-i18n="home_pill_instant">1vIA • 1v1</span>
+                  </div>
+                  <div class="home-mode-desc" data-i18n="home_desc_quick">Elegí dos clubes y jugá al instante contra la IA o contra un amigo en este dispositivo.</div>
+                </div>
+              </button>
+
+              <button type="button" class="home-mode-card is-accent-gold" onclick="BotonGame.UI.switchSetupView('champ')">
+                <div class="home-mode-icon">🏆</div>
+                <div class="home-mode-body">
+                  <div class="home-mode-head">
+                    <span class="home-mode-title" data-i18n="tab_champ_short">🏆 Campeonatos</span>
+                    <span id="homeChampPill" class="home-mode-pill is-gold">3 Ligas + Copa</span>
+                  </div>
+                  <div class="home-mode-desc" data-i18n="home_desc_champ">Carrera de 3 Ligas A/B/C + Copa Nacional (36 clubes), Mundial 32 y Copas.</div>
+                </div>
+              </button>
+
+              <button type="button" class="home-mode-card is-accent-emerald" onclick="BotonGame.UI.switchSetupView('challenges')">
+                <div class="home-mode-icon">🎯</div>
+                <div class="home-mode-body">
+                  <div class="home-mode-head">
+                    <span class="home-mode-title" data-i18n="tab_challenges">🎯 Desafíos (18)</span>
+                    <span id="homeChallengesPill" class="home-mode-pill is-green">0 / 18</span>
+                  </div>
+                  <div class="home-mode-desc" data-i18n="home_desc_challenges">Tiros libres sobre la barrera, córners, última jugada y atajar penales.</div>
+                </div>
+              </button>
+
+              <button type="button" id="homeCardOnline" class="home-mode-card is-accent-cyan" onclick="BotonGame.UI.switchSetupView('online')">
+                <div class="home-mode-icon">🌐</div>
+                <div class="home-mode-body">
+                  <div class="home-mode-head">
+                    <span class="home-mode-title" data-i18n="tab_online">🌐 Multijugador Online</span>
+                    <span class="home-mode-pill" data-i18n="home_pill_online">1 vs 1</span>
+                  </div>
+                  <div class="home-mode-desc" data-i18n="home_desc_online">Creá una sala con código de 6 letras y desafiá a un rival en tiempo real.</div>
+                </div>
+              </button>
+            </div>
+
+            <div class="home-footer-bar">
+              <button type="button" id="btnHomeTheme" class="btn btn-outline btn-sm" onclick="BotonGame.UI.openThemeModal()">🎨 Estadio: Madera Clásica</button>
+              <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
+              <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
+            </div>
+          </div>
+
+          <!-- SUB-VISTA A: PARTIDO RÁPIDO (Limpia: clubes + ajustes clave + avanzadas plegables) -->
+          <div id="gameSubView_quick" class="hidden">
+            <div class="quick-matchup-card">
+              <div class="quick-team-col">
                 <label for="gameTeam1" data-i18n="lbl_team1">Equipo Local / Jugador 1</label>
-                <select id="gameTeam1" class="form-control select-team"></select>
-                <label for="gameForm1" data-i18n="lbl_form" style="margin-top:0.5rem;font-size:0.78rem;color:var(--text-muted);">Formación inicial</label>
-                <select id="gameForm1" class="form-control">
-                  <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
-                  <option value="4-4-2">4-4-2</option>
-                  <option value="4-3-3">4-3-3</option>
-                  <option value="3-5-2">3-5-2</option>
-                  <option value="5-3-2">5-3-2</option>
-                </select>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;margin-top:0.5rem;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('quick1')">👥 Elegir 11 inicial</button>
-                  <span id="gameLineupBadge_quick1" class="game-lineup-pill">Automático</span>
+                <div class="quick-team-row">
+                  <span id="quickCrest1" class="quick-crest-box">🛡️</span>
+                  <select id="gameTeam1" class="form-control select-team"></select>
                 </div>
               </div>
 
-              <div class="vs-divider-box">
+              <div class="vs-divider-box" style="padding-top:1.35rem;">
                 <div class="vs-divider">VS</div>
               </div>
 
-              <div class="form-group">
+              <div class="quick-team-col">
                 <label for="gameTeam2" data-i18n="lbl_team2">Equipo Visitante / Jugador 2 (o IA)</label>
-                <select id="gameTeam2" class="form-control select-team"></select>
-                <label for="gameForm2" data-i18n="lbl_form" style="margin-top:0.5rem;font-size:0.78rem;color:var(--text-muted);">Formación inicial</label>
-                <select id="gameForm2" class="form-control">
-                  <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
-                  <option value="4-4-2">4-4-2</option>
-                  <option value="4-3-3">4-3-3</option>
-                  <option value="3-5-2">3-5-2</option>
-                  <option value="5-3-2">5-3-2</option>
-                </select>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;margin-top:0.5rem;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('quick2')">👥 Elegir 11 inicial</button>
-                  <span id="gameLineupBadge_quick2" class="game-lineup-pill">Automático</span>
+                <div class="quick-team-row">
+                  <span id="quickCrest2" class="quick-crest-box">🛡️</span>
+                  <select id="gameTeam2" class="form-control select-team"></select>
                 </div>
               </div>
+            </div>
 
-              <div class="form-group" style="grid-column: 1 / -1;">
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0.75rem;align-items:end;">
-                  <div>
-                    <label for="gameMode" data-i18n="lbl_mode">Modalidad de Juego</label>
-                    <select id="gameMode" class="form-control">
-                      <option value="ai" data-i18n="opt_mode_ai">🤖 1 Jugador vs Máquina (IA Táctica)</option>
-                      <option value="2p" data-i18n="opt_mode_2p">👥 2 Jugadores en este dispositivo (Turnos • 15s)</option>
+            <div class="quick-essentials-grid">
+              <div class="form-group">
+                <label for="gameMode" data-i18n="lbl_mode">Modalidad de Juego</label>
+                <select id="gameMode" class="form-control">
+                  <option value="ai" data-i18n="opt_mode_ai">🤖 1 Jugador vs Máquina (IA Táctica)</option>
+                  <option value="2p" data-i18n="opt_mode_2p">👥 2 Jugadores en este dispositivo (Turnos • 15s)</option>
+                </select>
+              </div>
+              <div class="form-group" id="gameAiDiffWrap">
+                <label for="gameAiDifficulty" data-i18n="lbl_ai_diff">Nivel de Dificultad de la IA</label>
+                <select id="gameAiDifficulty" class="form-control">
+                  <option value="1" data-i18n="opt_ai_1">⭐ Nivel 1 — Principiante (Muy Fácil)</option>
+                  <option value="2" data-i18n="opt_ai_2">⭐⭐ Nivel 2 — Amateur (Fácil)</option>
+                  <option value="3" selected data-i18n="opt_ai_3">⭐⭐⭐ Nivel 3 — Competitivo (Simulación física)</option>
+                  <option value="4" data-i18n="opt_ai_4">⭐⭐⭐⭐ Nivel 4 — Profesional (Defensa 2-ply + Aprendizaje)</option>
+                  <option value="5" data-i18n="opt_ai_5">⭐⭐⭐⭐⭐ Nivel 5 — Maestro (Precisión máxima + Aprendizaje)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="gameMatchDuration" data-i18n="lbl_duration">Tiempo de Juego</label>
+                <select id="gameMatchDuration" class="form-control">
+                  <option value="5" data-i18n="opt_dur_5">⏱️ 5 minutos</option>
+                  <option value="10" data-i18n="opt_dur_10">⏱️ 10 minutos</option>
+                  <option value="15" selected data-i18n="opt_dur_15">⏱️ 15 minutos (Oficial)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin:1.05rem 0 0.85rem;display:flex;justify-content:center;gap:0.65rem;flex-wrap:wrap;">
+              <button type="button" id="btnStartGameMatch" class="btn btn-success" data-i18n="btn_start_match" style="padding:0.78rem 2.4rem;font-size:1.02rem;font-weight:900;" onclick="BotonGame.UI.startNewMatch()">
+                ⚽ Saltar a la Mesa
+              </button>
+              <button type="button" id="btnQuickThemePick" class="btn btn-outline" onclick="BotonGame.UI.openThemeModal()">🎨 Cambiar Estadio</button>
+            </div>
+
+            <!-- Opciones avanzadas plegables (mantiene 100% la funcionalidad sin sobrecargar la vista) -->
+            <details class="quick-adv-details">
+              <summary data-i18n="quick_adv_summary">⚙️ Formaciones, 11 inicial y opciones avanzadas</summary>
+              <div class="quick-adv-body">
+                <div class="quick-adv-cols">
+                  <div class="form-group">
+                    <label for="gameForm1" data-i18n="lbl_form">Formación inicial (Local)</label>
+                    <select id="gameForm1" class="form-control">
+                      <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
+                      <option value="4-4-2">4-4-2</option>
+                      <option value="4-3-3">4-3-3</option>
+                      <option value="3-5-2">3-5-2</option>
+                      <option value="5-3-2">5-3-2</option>
                     </select>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;margin-top:0.35rem;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('quick1')">👥 Elegir 11 inicial</button>
+                      <span id="gameLineupBadge_quick1" class="game-lineup-pill">Automático</span>
+                    </div>
                   </div>
-                  <div id="gameAiDiffWrap">
-                    <label for="gameAiDifficulty" data-i18n="lbl_ai_diff">Nivel de Dificultad de la IA</label>
-                    <select id="gameAiDifficulty" class="form-control">
-                      <option value="1" data-i18n="opt_ai_1">⭐ Nivel 1 — Principiante (Muy Fácil)</option>
-                      <option value="2" data-i18n="opt_ai_2">⭐⭐ Nivel 2 — Amateur (Fácil)</option>
-                      <option value="3" selected data-i18n="opt_ai_3">⭐⭐⭐ Nivel 3 — Competitivo (Simulación física)</option>
-                      <option value="4" data-i18n="opt_ai_4">⭐⭐⭐⭐ Nivel 4 — Profesional (Defensa 2-ply + Aprendizaje)</option>
-                      <option value="5" data-i18n="opt_ai_5">⭐⭐⭐⭐⭐ Nivel 5 — Maestro (Precisión máxima + Aprendizaje)</option>
+                  <div class="form-group">
+                    <label for="gameForm2" data-i18n="lbl_form">Formación inicial (Visitante)</label>
+                    <select id="gameForm2" class="form-control">
+                      <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
+                      <option value="4-4-2">4-4-2</option>
+                      <option value="4-3-3">4-3-3</option>
+                      <option value="3-5-2">3-5-2</option>
+                      <option value="5-3-2">5-3-2</option>
                     </select>
-                  </div>
-                  <div>
-                    <label for="gameMatchDuration" data-i18n="lbl_duration">Tiempo de Juego</label>
-                    <select id="gameMatchDuration" class="form-control">
-                      <option value="5" data-i18n="opt_dur_5">⏱️ 5 minutos</option>
-                      <option value="10" data-i18n="opt_dur_10">⏱️ 10 minutos</option>
-                      <option value="15" selected data-i18n="opt_dur_15">⏱️ 15 minutos (Oficial)</option>
-                    </select>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;margin-top:0.35rem;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('quick2')">👥 Elegir 11 inicial</button>
+                      <span id="gameLineupBadge_quick2" class="game-lineup-pill">Automático</span>
+                    </div>
                   </div>
                 </div>
-                <div id="gameAiMemoryInfo" style="margin-top:0.55rem;padding:0.42rem 0.65rem;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.22);font-size:0.78rem;color:#cbd5e1;display:flex;align-items:center;flex-wrap:wrap;gap:0.35rem;"></div>
-                <label style="display:flex;align-items:center;gap:0.55rem;margin-top:0.75rem;cursor:pointer;font-size:0.86rem;color:#e2e8f0;">
+                <label style="display:flex;align-items:center;gap:0.55rem;margin-top:0.65rem;cursor:pointer;font-size:0.84rem;color:#e2e8f0;">
                   <input type="checkbox" id="gameShowArrowSetup" checked style="width:17px;height:17px;accent-color:#38bdf8;">
                   <strong data-i18n="lbl_arrow_setup">🏹 Mostrar flecha guía de dirección al apuntar</strong>
                 </label>
+                <div id="gameAiMemoryInfo" style="margin-top:0.55rem;padding:0.42rem 0.65rem;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.22);font-size:0.78rem;color:#cbd5e1;display:flex;align-items:center;flex-wrap:wrap;gap:0.35rem;"></div>
               </div>
-            </div>
-
-            <div style="margin-top:1rem;display:flex;justify-content:center;">
-              <button type="button" id="btnStartGameMatch" class="btn btn-primary" data-i18n="btn_start_match" style="padding:0.75rem 2.2rem;font-size:1rem;font-weight:800;" onclick="BotonGame.UI.startNewMatch()">
-                ⚽ Saltar a la Mesa
-              </button>
-            </div>
+            </details>
           </div>
 
           <!-- SUB-VISTA B: MULTIJUGADOR ONLINE (SALAS CON CÓDIGO 1v1) -->
@@ -649,6 +715,23 @@
     </div>
   </dialog>
 
+  <!-- Modal Selector Visual de Mesa / Estadio (5 temas) -->
+  <dialog id="modalTableThemes" class="app-dialog" style="max-width:740px;width:95vw;">
+    <div class="dialog-content" style="padding:1.15rem 1.35rem;">
+      <div class="dialog-header">
+        <div>
+          <h3 data-i18n="theme_modal_title" style="margin:0;">🎨 Elegí tu Mesa / Estadio</h3>
+          <div id="gameActiveThemeDesc" style="font-size:0.78rem;color:#94a3b8;margin-top:0.18rem;"></div>
+        </div>
+        <button type="button" class="btn-close-dialog" onclick="BotonGame.UI.closeThemeModal()">✕</button>
+      </div>
+      <div id="gameTableThemeBar" class="theme-modal-grid" style="margin-top:0.9rem;"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:0.95rem;">
+        <button type="button" class="btn btn-primary btn-sm" data-i18n="btn_ready" onclick="BotonGame.UI.closeThemeModal()">✓ Listo</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Modal Logros (20 Logros Locales + Steam Achievements) -->
   <dialog id="modalAchievements" class="app-dialog" style="max-width:780px;width:95vw;">
     <div class="dialog-content" style="padding:1.15rem 1.35rem;">
@@ -727,7 +810,7 @@
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
   <script src="game/edition.js?v=1.3.1"></script>
-  <script src="game/achievements.js?v=1.3.1"></script>
+  <script src="game/achievements.js?v=1.4.0"></script>
   <script src="game/themes.js?v=1.3.2"></script>
   <script src="game/attributes.js?v=1.2.1"></script>
   <script src="game/physics.js?v=1.3.0"></script>
@@ -739,9 +822,9 @@
   <script src="game/challenges.js?v=1.3.1"></script>
   <script src="game/renderer.js?v=1.3.0"></script>
   <script src="game/renderer3d.js?v=1.3.0"></script>
-  <script src="game/game_ui.js?v=1.3.2"></script>
-  <script src="i18n.js?v=1.3.2"></script>
-  <script src="sound.js?v=1.3.0"></script>
+  <script src="game/game_ui.js?v=1.4.0"></script>
+  <script src="i18n.js?v=1.4.0"></script>
+  <script src="sound.js?v=1.4.0"></script>
   <script src="standalone_adapter.js?v=1.3.1"></script>
 </body>
 </html>

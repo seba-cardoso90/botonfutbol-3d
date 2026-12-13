@@ -130,8 +130,8 @@ window.BotonGame = window.BotonGame || {};
     const el = document.getElementById("btnHeaderAchievements");
     if (!el) return;
     const st = getStats();
-    const label = window.BotonI18n ? window.BotonI18n.tr(`🏅 Logros (${st.count}/${st.total})`) : `🏅 Logros (${st.count}/${st.total})`;
-    el.textContent = label;
+    const raw = `🏅 Logros (${st.count}/${st.total})`;
+    el.textContent = window.BotonI18n ? window.BotonI18n.tr(raw) : raw;
   }
 
   function recordMatchStarted(themeId) {

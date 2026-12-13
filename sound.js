@@ -510,7 +510,7 @@
     const label = i18n
       ? (enabled ? i18n.t("sound_on") : i18n.t("sound_off"))
       : (enabled ? "🔊 Sonido: ON" : "🔇 Sonido: OFF");
-    ["btnSoundToggle", "btnArenaSound"].forEach((id) => {
+    ["btnHeaderSound", "btnSoundToggle", "btnArenaSound"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.textContent = label;
     });

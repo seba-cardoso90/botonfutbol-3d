@@ -384,10 +384,13 @@ window.BotonGame = window.BotonGame || {};
     el("gameOnlineLobbyBox")?.classList.add("hidden");
     renderAiMemoryBanner();
     renderTableThemeBar();
+    renderHomeHub();
     if (wasChamp) {
       switchSetupView("champ");
     } else if (wasChallenge) {
       switchSetupView("challenges");
+    } else {
+      switchSetupView("home");
     }
   }
 
@@ -1519,11 +1522,13 @@ window.BotonGame = window.BotonGame || {};
     if (BG.Edition.isDesktopApp()) {
       el("btnPwaInstall")?.classList.add("hidden");
     }
-    if (!BG.Edition.isDemo()) return;
-
-    el("demoEditionBanner")?.classList.remove("hidden");
-    const onlineTab = el("btnGameSub_online");
-    if (onlineTab) onlineTab.classList.add("is-locked-demo");
+    if (BG.Edition.isDemo()) {
+      el("demoEditionBanner")?.classList.remove("hidden");
+      el("btnGameSub_online")?.classList.add("is-locked-demo");
+      el("homeCardOnline")?.classList.add("is-locked-demo");
+    } else {
+      return;
+    }
 
     // En Demo: restringir selector de IA a niveles 1–3 y formato de campeonato a Copa 8
     ["gameAiDifficulty", "gameChampAiDiff"].forEach((id) => {
@@ -1566,17 +1571,92 @@ window.BotonGame = window.BotonGame || {};
     });
   }
 
+  function syncQuickMatchCrests() {
+    [["gameTeam1", "quickCrest1"], ["gameTeam2", "quickCrest2"]].forEach(([selId, boxId]) => {
+      const box = el(boxId);
+      const name = el(selId)?.value || "";
+      if (!box) return;
+      const badge = getBadgeUrl(name);
+      box.innerHTML = badge ? `<img src="${badge}" alt="">` : "🛡️";
+    });
+  }
+
+  function renderHomeHub() {
+    const hero = el("gameHomeHero");
+    if (!hero) return;
+
+    if (!activeChamp && BG.Championship) {
+      activeChamp = BG.Championship.loadSaved();
+    }
+    if (activeChamp && BG.Edition && BG.Edition.isDemo() && !BG.Edition.canUseFormat(activeChamp.formatId)) {
+      activeChamp = null;
+    }
+
+    const chStats = BG.Challenges ? BG.Challenges.getStats() : { completed: 0, total: 18 };
+    const chPill = el("homeChallengesPill");
+    if (chPill) chPill.textContent = `${chStats.completed} / ${chStats.total}`;
+
+    const champPill = el("homeChampPill");
+    if (activeChamp && activeChamp.phase !== "finished") {
+      const isCareer = activeChamp.kind === "career_leagues" && !!activeChamp.divisions;
+      const uDiv = isCareer ? (BG.Championship.getUserDivision(activeChamp) || "C") : null;
+      const nextM = BG.Championship.getNextUserMatch(activeChamp);
+      const isCupNow = isCareer && BG.Championship.isNationalCupActive && BG.Championship.isNationalCupActive(activeChamp);
+      if (champPill) {
+        champPill.textContent = isCareer ? `Temp. ${activeChamp.seasonNumber || 1} • Liga ${uDiv}` : "En curso";
+      }
+      let heroTitle = `${escapeHtml(activeChamp.userTeam)} — ${escapeHtml(activeChamp.formatName)}`;
+      let heroSub = "";
+      let ctaLabel = "▶ Continuar Campeonato";
+      if (isCareer && activeChamp.phase === "season_end") {
+        heroSub = `🏁 Fin de Temporada ${activeChamp.seasonNumber || 1} — Lista para arrancar Temporada ${(activeChamp.seasonNumber || 1) + 1}`;
+        ctaLabel = `🚀 Ir a Temporada ${(activeChamp.seasonNumber || 1) + 1}`;
+      } else if (nextM) {
+        const rival = nextM.home === activeChamp.userTeam ? nextM.away : nextM.home;
+        heroSub = `${isCupNow ? "🏅 Copa Nacional" : `Liga ${uDiv || ""}`} • Próximo rival: ${escapeHtml(rival)} (${escapeHtml(nextM.stage)})`;
+        ctaLabel = isCupNow ? `🏆 Continuar Copa vs ${escapeHtml(rival)}` : `▶ Continuar vs ${escapeHtml(rival)}`;
+      } else {
+        heroSub = `Temporada ${activeChamp.seasonNumber || 1} en progreso`;
+      }
+      hero.innerHTML = `
+        <div>
+          <div class="home-hero-kicker">⭐ PARTIDA EN CURSO</div>
+          <div class="home-hero-title">${heroTitle}</div>
+          <div class="home-hero-sub">${heroSub}</div>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-success" style="font-weight:900;padding:0.62rem 1.35rem;" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel}</button>
+        </div>`;
+    } else {
+      if (champPill) champPill.textContent = BG.Edition && BG.Edition.isDemo() ? "Copa 8" : "3 Ligas + Copa";
+      hero.innerHTML = `
+        <div>
+          <div class="home-hero-kicker">⚽ FÚTBOL DE BOTONES 3D</div>
+          <div class="home-hero-title">¡Listo para saltar a la mesa!</div>
+          <div class="home-hero-sub">48 clubes con física real, 5 estadios, Carrera 3 Ligas + Copa Nacional y 18 Desafíos.</div>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-success" style="font-weight:900;padding:0.65rem 1.45rem;" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Partido Rápido</button>
+        </div>`;
+    }
+  }
+
   function init() {
     populateTeamSelectors();
     populateSavedFormationsDropdown();
     syncAiDiffVisibility();
     applyEditionUiRules();
     renderTableThemeBar();
+    syncQuickMatchCrests();
+    renderHomeHub();
     if (BG.Achievements && typeof BG.Achievements.syncBadgeCount === "function") {
       BG.Achievements.syncBadgeCount();
     }
     if (!initialized) {
       initialized = true;
+      ["gameTeam1", "gameTeam2"].forEach((id) => {
+        el(id)?.addEventListener("change", syncQuickMatchCrests);
+      });
       const modeSel = el("gameMode");
       if (modeSel) {
         modeSel.addEventListener("change", syncAiDiffVisibility);
@@ -1628,23 +1708,44 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  // ==================== TEMAS DE MESA / ESTADIOS (5 MESAS) ====================
+  // ==================== TEMAS DE MESA / ESTADIOS (5 MESAS EN MODAL LIMPIO) ====================
+
+  function openThemeModal() {
+    renderTableThemeBar();
+    const dlg = el("modalTableThemes");
+    if (dlg && typeof dlg.showModal === "function" && !dlg.open) dlg.showModal();
+  }
+
+  function closeThemeModal() {
+    const dlg = el("modalTableThemes");
+    if (dlg && dlg.open) dlg.close();
+  }
 
   function renderTableThemeBar() {
-    const bar = el("gameTableThemeBar");
-    if (!bar || !BG.TableThemes) return;
+    if (!BG.TableThemes) return;
     const all = BG.TableThemes.getAll();
     const active = BG.TableThemes.getActive();
     const descEl = el("gameActiveThemeDesc");
     if (descEl) descEl.textContent = `${active.icon} ${active.name} • ${active.tag} — ${active.desc}`;
+
+    const hdrBtn = el("btnHeaderTheme");
+    if (hdrBtn) hdrBtn.textContent = `${active.icon} ${active.shortName}`;
+    const homeBtn = el("btnHomeTheme");
+    if (homeBtn) homeBtn.textContent = `🎨 Estadio: ${active.shortName}`;
+    const quickBtn = el("btnQuickThemePick");
+    if (quickBtn) quickBtn.textContent = `${active.icon} ${active.shortName}`;
+
+    const bar = el("gameTableThemeBar");
+    if (!bar) return;
     bar.innerHTML = all.map((t) => {
       const isAct = t.id === active.id;
       const locked = BG.Edition && !BG.Edition.canUseTheme(t.id);
-      return `<button type="button" class="theme-card-btn ${isAct ? "is-active" : ""} ${locked ? "is-locked-demo" : ""}" onclick="BotonGame.UI.selectTableTheme('${t.id}')" title="${escapeHtml(t.desc)}">
-        <span class="theme-swatch" style="background:${t.swatch[1]};border-color:${t.swatch[0]};"></span>
-        <span class="theme-card-meta">
-          <span class="theme-card-name">${locked ? "🔒 " : ""}${t.icon} ${escapeHtml(t.shortName)}</span>
-          <span class="theme-card-tag">${locked ? "Versión Completa" : escapeHtml(t.tag)}</span>
+      return `<button type="button" class="theme-modal-card ${isAct ? "is-active" : ""} ${locked ? "is-locked-demo" : ""}" onclick="BotonGame.UI.selectTableTheme('${t.id}')">
+        <span class="theme-modal-swatch" style="background:${t.swatch[1]};border-color:${t.swatch[0]};"></span>
+        <span class="theme-card-meta" style="flex:1;">
+          <span class="theme-card-name" style="font-size:0.88rem;">${locked ? "🔒 " : ""}${t.icon} ${escapeHtml(t.name)}</span>
+          <span class="theme-card-tag" style="font-size:0.72rem;margin-top:0.08rem;">${locked ? "Versión Completa" : escapeHtml(t.tag)}${isAct ? " • ✓ Activa" : ""}</span>
+          <span class="theme-modal-desc">${escapeHtml(t.desc)}</span>
         </span>
       </button>`;
     }).join("");
@@ -1783,29 +1884,48 @@ window.BotonGame = window.BotonGame || {};
     switchSetupView("challenges");
   }
 
-  // ==================== SUB-VISTAS DEL SETUP (RÁPIDO / ONLINE / CAMPEONATOS / DESAFÍOS) ====================
+  // ==================== SUB-VISTAS DEL SETUP (MENÚ PRINCIPAL / RÁPIDO / ONLINE / CAMPEONATOS / DESAFÍOS) ====================
+
+  const SUBVIEW_TITLES = {
+    quick: "⚽ Partido Rápido",
+    champ: "🏆 Campeonatos (1 Jugador)",
+    challenges: "🎯 Desafíos (18)",
+    online: "🌐 Multijugador Online",
+  };
 
   function switchSetupView(view) {
     if (view === "online" && BG.Edition && !BG.Edition.canUseOnline()) {
       BG.Edition.openUpgradePrompt("Multijugador Online 1 vs 1");
       return;
     }
-    ["quick", "online", "champ", "challenges"].forEach((v) => {
-      el(`gameSubView_${v}`)?.classList.toggle("hidden", v !== view);
+    const target = ["home", "quick", "online", "champ", "challenges"].includes(view) ? view : "home";
+    ["home", "quick", "online", "champ", "challenges"].forEach((v) => {
+      el(`gameSubView_${v}`)?.classList.toggle("hidden", v !== target);
       const b = el(`btnGameSub_${v}`);
       if (b) {
-        b.classList.toggle("btn-primary", v === view);
-        b.classList.toggle("btn-outline", v !== view);
+        b.classList.toggle("btn-primary", v === target);
+        b.classList.toggle("btn-outline", v !== target);
       }
     });
-    if (view === "champ") {
+    const navBar = el("gameSubNavBar");
+    if (navBar) {
+      navBar.classList.toggle("hidden", target === "home");
+      const titleEl = el("gameSubNavTitle");
+      if (titleEl && SUBVIEW_TITLES[target]) titleEl.textContent = SUBVIEW_TITLES[target];
+    }
+    if (target === "home") {
+      renderHomeHub();
+      renderTableThemeBar();
+    } else if (target === "quick") {
+      syncQuickMatchCrests();
+    } else if (target === "champ") {
       if (!activeChamp && BG.Championship) {
         activeChamp = BG.Championship.loadSaved();
       }
       renderChampionshipHub();
-    } else if (view === "challenges") {
+    } else if (target === "challenges") {
       renderChallengesHub();
-    } else if (view === "online") {
+    } else if (target === "online") {
       checkOnlineServerStatus();
     }
   }
@@ -2491,14 +2611,9 @@ window.BotonGame = window.BotonGame || {};
       }
 
       return `<div class="career-season-banner">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;">
-          <div>
-            <div style="font-size:1.05rem;font-weight:900;color:#facc15;">🏁 Fin de Temporada ${s.season} — Campeón Liga A: ${escapeHtml(s.championA || "-")}${s.cupChampion ? ` • 🏅 Copa Nacional: ${escapeHtml(s.cupChampion)}` : ""}</div>
-            <div style="font-size:0.86rem;color:#f8fafc;margin-top:0.25rem;font-weight:700;">${outcomeHeadline}</div>
-          </div>
-          <button type="button" class="btn btn-success btn-sm" style="font-weight:900;padding:0.55rem 1.2rem;" onclick="BotonGame.UI.startNextCareerSeason()">
-            🚀 Comenzar Temporada ${s.season + 1} (Aplicar Ascensos y Descensos)
-          </button>
+        <div>
+          <div style="font-size:1.02rem;font-weight:900;color:#facc15;">🏁 Fin de Temporada ${s.season} — Campeón Liga A: ${escapeHtml(s.championA || "-")}${s.cupChampion ? ` • 🏅 Copa Nacional: ${escapeHtml(s.cupChampion)}` : ""}</div>
+          <div style="font-size:0.86rem;color:#f8fafc;margin-top:0.25rem;font-weight:700;">${outcomeHeadline}</div>
         </div>
         <div class="career-moves-grid">
           <div class="career-move-box">
@@ -3690,9 +3805,11 @@ window.BotonGame = window.BotonGame || {};
   function onBootstrapLoaded() {
     populateTeamSelectors();
     applyEditionUiRules();
+    syncQuickMatchCrests();
     if (BG.Championship) {
       activeChamp = BG.Championship.loadSaved();
     }
+    renderHomeHub();
   }
 
   BG.UI = {
@@ -3759,6 +3876,8 @@ window.BotonGame = window.BotonGame || {};
     simulateChampionshipRound,
     selectTableTheme,
     cycleTableTheme,
+    openThemeModal,
+    closeThemeModal,
     setChallengeCategory,
     startChallenge,
     retryActiveChallenge,
