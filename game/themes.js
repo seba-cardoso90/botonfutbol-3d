@@ -224,11 +224,14 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function getActiveId() {
+    if (BG.Edition && typeof BG.Edition.canUseTheme === "function" && !BG.Edition.canUseTheme(activeId)) {
+      return "clasica";
+    }
     return activeId;
   }
 
   function getActive() {
-    return get(activeId);
+    return get(getActiveId());
   }
 
   function setActive(id) {

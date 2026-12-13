@@ -9,7 +9,13 @@ window.BotonGame = window.BotonGame || {};
 (function (BG) {
   "use strict";
 
-  const STORAGE_KEY = "botonapp_virtual_championship_v1";
+  const STORAGE_KEY_FULL = "botonapp_virtual_championship_v1";
+  const STORAGE_KEY_DEMO = "botonapp_virtual_championship_demo_v1";
+  function getStorageKey() {
+    return BG.Edition && typeof BG.Edition.isDemo === "function" && BG.Edition.isDemo()
+      ? STORAGE_KEY_DEMO
+      : STORAGE_KEY_FULL;
+  }
   const rosterCache = new Map(); // teamName -> [{ nombre_completo, posicion_actual, puntaje, numero_actual }]
 
   const FORMATS = {
@@ -54,10 +60,14 @@ window.BotonGame = window.BotonGame || {};
 
   function loadSaved() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(getStorageKey());
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && parsed.id ? parsed : null;
+      if (!parsed || !parsed.id) return null;
+      if (BG.Edition && typeof BG.Edition.isDemo === "function" && BG.Edition.isDemo() && !BG.Edition.canUseFormat(parsed.formatId)) {
+        return null;
+      }
+      return parsed;
     } catch (_) {
       return null;
     }
@@ -65,10 +75,11 @@ window.BotonGame = window.BotonGame || {};
 
   function save(champ) {
     try {
+      const key = getStorageKey();
       if (!champ) {
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(key);
       } else {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(champ));
+        localStorage.setItem(key, JSON.stringify(champ));
       }
     } catch (_) {}
   }

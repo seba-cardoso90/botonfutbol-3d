@@ -2293,9 +2293,17 @@ window.BotonGame = window.BotonGame || {};
     const hub = el("gameChampHub");
     if (!createBox || !hub) return;
 
+    if (activeChamp && BG.Edition && BG.Edition.isDemo() && !BG.Edition.canUseFormat(activeChamp.formatId)) {
+      activeChamp = null;
+    }
+
     if (!activeChamp) {
       createBox.classList.remove("hidden");
       hub.classList.add("hidden");
+      if (BG.Edition && BG.Edition.isDemo()) {
+        const fmtSel = el("gameChampFormat");
+        if (fmtSel && !BG.Edition.canUseFormat(fmtSel.value)) fmtSel.value = "copa8";
+      }
       const fmtId = el("gameChampFormat")?.value || "carrera36";
       el("gameChampStartDivWrap")?.classList.toggle("hidden", fmtId !== "carrera36");
       renderChampTeamsPicker();
