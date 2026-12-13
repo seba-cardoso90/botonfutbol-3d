@@ -73,6 +73,153 @@ window.BotonGame = window.BotonGame || {};
     return a;
   }
 
+  const LEGACY_CLUB_RENAMES = {
+    "Casablanca FC": "Puerto Marfil FC",
+    "Cervera FC": "Atlético Caleta",
+    "Estudiantil": "Academia del Prado",
+    "New CF": "Horizonte CF",
+    "Strong": "Titanes del Oeste",
+    "Royalty": "Corona Dorada FC",
+    "Cyndal": "Brisa Austral",
+  };
+
+  const LEGACY_PLAYER_FALLBACKS = {
+    "Puerto Marfil FC": ["Ramiro Ibarra", "Nicolás Benítez", "Agustín Pezzella", "Tomás Ferreyra", "Luciano Villalba"],
+    "Atlético Caleta": ["Adrián Valdivia", "Marcos Cifuentes", "Darío Riquelme", "Pablo Santoro", "Héctor Navarrete"],
+    "Academia del Prado": ["Rodrigo Mansilla", "Ezequiel Durán", "Valentín Sosa", "Patricio Herrera", "Camilo Espinoza"],
+    "Horizonte CF": ["Luka Novak", "Mateo Kranjc", "Filip Horvat", "Andrej Kovač", "Tomasz Zieliński"],
+    "Titanes del Oeste": ["Gael Morales", "Thiago Nogueira", "Caio Teixeira", "Rafael Peixoto", "Vitor Azevedo"],
+    "Corona Dorada FC": ["Olivier Laurent", "Bastien Moreau", "Hugo Lefèvre", "Théo Mercier", "Clément Girard"],
+    "Brisa Austral": ["Callum MacLeod", "Liam Gallagher", "Owen Pritchard", "Declan Byrne", "Connor Walsh"],
+  };
+
+  function mapLegacyPlayer(newTeam, oldPlayer) {
+    const pool = LEGACY_PLAYER_FALLBACKS[newTeam];
+    if (!pool || pool.length === 0) return oldPlayer;
+    if (pool.includes(oldPlayer)) return oldPlayer;
+    let h = 0;
+    const s = String(oldPlayer || "");
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return pool[h % pool.length];
+  }
+
+  function migrateLegacyClubNames(champ) {
+    if (!champ || typeof champ !== "object") return false;
+    let changed = false;
+
+    const renameStr = (val) => {
+      if (typeof val === "string" && LEGACY_CLUB_RENAMES[val]) {
+        changed = true;
+        return LEGACY_CLUB_RENAMES[val];
+      }
+      return val;
+    };
+
+    const migrateKeyedPlayerMap = (obj, mode) => {
+      if (!obj || typeof obj !== "object") return;
+      const entries = Object.entries(obj);
+      let mapChanged = false;
+      const next = {};
+      for (const [k, v] of entries) {
+        const sep = k.indexOf("::");
+        if (sep > 0) {
+          const oldTeam = k.slice(0, sep);
+          const oldPlayer = k.slice(sep + 2);
+          const newTeam = LEGACY_CLUB_RENAMES[oldTeam];
+          if (newTeam) {
+            mapChanged = true;
+            changed = true;
+            const newPlayer = mapLegacyPlayer(newTeam, oldPlayer);
+            const nk = `${newTeam}::${newPlayer}`;
+            if (mode === "susp") {
+              next[nk] = Math.max(next[nk] || 0, Number(v) || 0);
+            } else if (mode === "scorer") {
+              if (!next[nk]) next[nk] = { team: newTeam, player: newPlayer, goals: 0 };
+              next[nk].goals += Number(v && v.goals) || 0;
+            } else if (mode === "card") {
+              if (!next[nk]) next[nk] = { team: newTeam, player: newPlayer, yellows: 0, reds: 0, suspAccum: 0 };
+              next[nk].yellows += Number(v && v.yellows) || 0;
+              next[nk].reds += Number(v && v.reds) || 0;
+              next[nk].suspAccum += Number(v && v.suspAccum) || 0;
+            }
+            continue;
+          }
+        }
+        if (mode === "scorer" && v && LEGACY_CLUB_RENAMES[v.team]) {
+          const nt = LEGACY_CLUB_RENAMES[v.team];
+          const np = mapLegacyPlayer(nt, v.player);
+          const nk = `${nt}::${np}`;
+          mapChanged = true;
+          changed = true;
+          if (!next[nk]) next[nk] = { team: nt, player: np, goals: 0 };
+          next[nk].goals += Number(v.goals) || 0;
+        } else if (mode === "card" && v && LEGACY_CLUB_RENAMES[v.team]) {
+          const nt = LEGACY_CLUB_RENAMES[v.team];
+          const np = mapLegacyPlayer(nt, v.player);
+          const nk = `${nt}::${np}`;
+          mapChanged = true;
+          changed = true;
+          if (!next[nk]) next[nk] = { team: nt, player: np, yellows: 0, reds: 0, suspAccum: 0 };
+          next[nk].yellows += Number(v.yellows) || 0;
+          next[nk].reds += Number(v.reds) || 0;
+          next[nk].suspAccum += Number(v.suspAccum) || 0;
+        } else {
+          next[k] = v;
+        }
+      }
+      if (mapChanged) {
+        for (const k of Object.keys(obj)) delete obj[k];
+        Object.assign(obj, next);
+      }
+    };
+
+    const walk = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i++) {
+          if (typeof node[i] === "string") {
+            node[i] = renameStr(node[i]);
+          } else if (node[i] && typeof node[i] === "object") {
+            walk(node[i]);
+          }
+        }
+        return;
+      }
+      // Si es un objeto { team, player, ... } cuyo club fue renombrado, actualizar también player
+      if (typeof node.team === "string" && LEGACY_CLUB_RENAMES[node.team]) {
+        const nt = LEGACY_CLUB_RENAMES[node.team];
+        node.team = nt;
+        if (typeof node.player === "string") node.player = mapLegacyPlayer(nt, node.player);
+        changed = true;
+      }
+      for (const key of Object.keys(node)) {
+        if (key === "scorers" || key === "allTimeScorers" || key === "cards" || key === "suspensions") continue;
+        const val = node[key];
+        const newKey = LEGACY_CLUB_RENAMES[key] || key;
+        if (newKey !== key) {
+          changed = true;
+          node[newKey] = val;
+          delete node[key];
+        }
+        const targetVal = node[newKey];
+        if (typeof targetVal === "string") {
+          node[newKey] = renameStr(targetVal);
+        } else if (targetVal && typeof targetVal === "object") {
+          walk(targetVal);
+        }
+      }
+    };
+
+    migrateKeyedPlayerMap(champ.scorers, "scorer");
+    migrateKeyedPlayerMap(champ.cards, "card");
+    migrateKeyedPlayerMap(champ.suspensions, "susp");
+    if (champ.careerStats && champ.careerStats.allTimeScorers) {
+      migrateKeyedPlayerMap(champ.careerStats.allTimeScorers, "scorer");
+    }
+    walk(champ);
+    return changed;
+  }
+
   function loadSaved() {
     try {
       const raw = localStorage.getItem(getStorageKey());
@@ -81,6 +228,9 @@ window.BotonGame = window.BotonGame || {};
       if (!parsed || !parsed.id) return null;
       if (BG.Edition && typeof BG.Edition.isDemo === "function" && BG.Edition.isDemo() && !BG.Edition.canUseFormat(parsed.formatId)) {
         return null;
+      }
+      if (migrateLegacyClubNames(parsed)) {
+        save(parsed);
       }
       return parsed;
     } catch (_) {

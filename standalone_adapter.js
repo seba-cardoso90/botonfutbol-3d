@@ -95,13 +95,31 @@
     window.state.bootstrap.equipos = equipos;
   }
 
+  const LEGACY_CLUB_RENAMES = {
+    "casablanca fc": "Puerto Marfil FC",
+    "cervera fc": "Atlético Caleta",
+    "estudiantil": "Academia del Prado",
+    "new cf": "Horizonte CF",
+    "strong": "Titanes del Oeste",
+    "royalty": "Corona Dorada FC",
+    "cyndal": "Brisa Austral",
+  };
+
+  function resolveClubRecord(teamName) {
+    const key = normKey(teamName);
+    const direct = clubByLowerName.get(key);
+    if (direct) return direct;
+    const mapped = LEGACY_CLUB_RENAMES[key];
+    return mapped ? clubByLowerName.get(normKey(mapped)) : null;
+  }
+
   window.getTeamBadgeUrl = function (teamName) {
-    const rec = clubByLowerName.get(normKey(teamName));
+    const rec = resolveClubRecord(teamName);
     return rec && rec.escudo ? rec.escudo : "";
   };
 
   window.getTeamRating = function (teamName) {
-    const rec = clubByLowerName.get(normKey(teamName));
+    const rec = resolveClubRecord(teamName);
     if (!rec) return 74;
     const n = Number(rec.nivel);
     if (Number.isFinite(n) && n >= 1 && n <= 100) return Math.round(n);
@@ -120,7 +138,7 @@
       try {
         const parsed = new URL(urlStr, window.location.origin);
         const team = parsed.searchParams.get("team") || "";
-        const rec = clubByLowerName.get(normKey(team));
+        const rec = resolveClubRecord(team);
         const roster = rec && Array.isArray(rec.jugadores) ? rec.jugadores : [];
         return Promise.resolve(
           new Response(JSON.stringify(roster), {
@@ -561,7 +579,7 @@
   async function init() {
     loadCustomClubs();
     try {
-      const res = await nativeFetch("data/clubs.json");
+      const res = await nativeFetch("data/clubs.json?v=1.6.1");
       if (res.ok) {
         const json = await res.json();
         baseClubs = Array.isArray(json.clubs) ? json.clubs : [];
