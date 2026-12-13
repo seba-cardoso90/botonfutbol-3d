@@ -990,7 +990,7 @@ window.BotonGame = window.BotonGame || {};
     }
     zoneOverlayMesh.visible = true;
     const sc = st.setupContext;
-    const zoneKey = `${st.phase}|${sc ? sc.defSide : ""}|${sc ? sc.allowAttackersInBox : ""}|${Math.round(st.ball.x * 2)}|${Math.round(st.ball.y * 2)}`;
+    const zoneKey = `${st.phase}|${sc ? sc.defSide : ""}|${sc ? sc.allowAttackersInBox : ""}|${sc ? !!sc.allowBallDrag : ""}|${Math.round(st.ball.x * 2)}|${Math.round(st.ball.y * 2)}`;
     if (zoneKey === lastZoneKey) return; // Evitar subir textura 1024x640 a la GPU cuando no cambió nada
     lastZoneKey = zoneKey;
 
@@ -1072,7 +1072,8 @@ window.BotonGame = window.BotonGame || {};
       st.phase === "THROW_IN_PICK" ||
       st.phase === "FK_RIVAL_SHOOTER" ||
       st.phase === "FK_OWN_SELECT" ||
-      st.phase === "KICKOFF_PICK_TAKER"
+      st.phase === "KICKOFF_PICK_TAKER" ||
+      st.phase === "PENALTY_SHOOTER_PLACE"
     ) {
       const ringRad = (st.phase === "CORNER_PICK_TAKER" || st.phase === "THROW_IN_PICK") ? 13 : 14;
       ctx.setLineDash([6, 6]);
@@ -1080,6 +1081,16 @@ window.BotonGame = window.BotonGame || {};
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(tx(st.ball.x), ty(st.ball.y), ringRad * sx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (st.phase === "GOAL_KICK_DEF_PLACE" || (st.setupContext && st.setupContext.allowBallDrag)) {
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.95)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(tx(st.ball.x), ty(st.ball.y), 3.1 * sx, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }

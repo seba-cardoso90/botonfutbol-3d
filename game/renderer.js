@@ -301,13 +301,14 @@ window.BotonGame = window.BotonGame || {};
       ctx.restore();
     }
 
-    // Anillo de posicionamiento libre del lanzador en Córner / Lateral / Tiro Libre / Saque Inicial
+    // Anillo de posicionamiento libre del lanzador en Córner / Lateral / Tiro Libre / Penal / Saque Inicial
     if (
       st.phase === "CORNER_PICK_TAKER" ||
       st.phase === "THROW_IN_PICK" ||
       st.phase === "FK_RIVAL_SHOOTER" ||
       st.phase === "FK_OWN_SELECT" ||
-      st.phase === "KICKOFF_PICK_TAKER"
+      st.phase === "KICKOFF_PICK_TAKER" ||
+      st.phase === "PENALTY_SHOOTER_PLACE"
     ) {
       const ringRad = (st.phase === "CORNER_PICK_TAKER" || st.phase === "THROW_IN_PICK") ? 13 : 14;
       ctx.save();
@@ -316,6 +317,18 @@ window.BotonGame = window.BotonGame || {};
       ctx.lineWidth = Math.max(1.5, 0.3 * s);
       ctx.beginPath();
       ctx.arc(vp.toScreenX(st.ball.x), vp.toScreenY(st.ball.y), ringRad * s, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Indicador visual de que la pelota se puede arrastrar/acomodar en esta fase
+    if (st.phase === "GOAL_KICK_DEF_PLACE" || (st.setupContext && st.setupContext.allowBallDrag)) {
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.92)";
+      ctx.lineWidth = Math.max(1.5, 0.28 * s);
+      ctx.beginPath();
+      ctx.arc(vp.toScreenX(st.ball.x), vp.toScreenY(st.ball.y), 3.1 * s, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }

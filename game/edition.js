@@ -37,8 +37,9 @@ window.BotonGame = window.BotonGame || {};
 
   const DEMO_THEMES = new Set(["clasica", "nocturno"]);
   const DEMO_CHALLENGES = new Set([
+    "bas_first_touch_power",
+    "bas_goalkick_build",
     "fk_wall_classic",
-    "fk_low_under",
     "sp_throwin_combo",
     "cl_counter_2v1",
     "pen_corner_shot",
@@ -119,7 +120,7 @@ window.BotonGame = window.BotonGame || {};
 
   function openUpgradePrompt(featureLabel) {
     const label = featureLabel || "esta función";
-    const msg = `⭐ "${label}" está disponible en la Versión Completa de BotónFútbol 3D (48 clubes, Carrera 3 Ligas + Copa Nacional, 5 estadios, 18 desafíos, IA Maestro, Editor de Clubes y Online).`;
+    const msg = `⭐ "${label}" está disponible en la Versión Completa de BotónFútbol 3D (48 clubes, Carrera 3 Ligas + Copa Nacional, 5 estadios, 28 desafíos, IA Maestro, Editor de Clubes y Online).`;
     if (typeof window.showToast === "function") {
       window.showToast(msg, "info");
     } else {

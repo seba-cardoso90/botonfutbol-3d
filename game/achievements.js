@@ -21,9 +21,9 @@ window.BotonGame = window.BotonGame || {};
     { id: "ACH_BEAT_MASTER",       icon: "👑", name: "Leyenda del Tablero",     desc: "Derrotá a la IA en Nivel 5 (Maestro)." },
     { id: "ACH_SHOOTOUT_WIN",      icon: "🎯", name: "Nervios de Acero",        desc: "Ganá una tanda de penales oficial." },
     { id: "ACH_OVER_THE_WALL",     icon: "🧱", name: "Especialista en Tiro Libre", desc: "Superá el desafío 'Por arriba de la barrera'." },
-    { id: "ACH_KEEPER_WALL",       icon: "🛡️", name: "Muralla en los Penales",  desc: "Atajá 3 penales seguidos en el desafío de arquero." },
+    { id: "ACH_KEEPER_WALL",       icon: "🛡️", name: "Muralla en los Penales",  desc: "Superá el desafío 'Tapada Decisiva' atajando un penal." },
     { id: "ACH_CHALLENGES_5",      icon: "🥉", name: "Entrenamiento en Marcha", desc: "Completá 5 desafíos distintos." },
-    { id: "ACH_CHALLENGES_ALL",    icon: "🏆", name: "Maestro de Desafíos",     desc: "Completá los 18 desafíos del modo entrenamiento." },
+    { id: "ACH_CHALLENGES_ALL",    icon: "🏆", name: "Maestro de Desafíos",     desc: "Completá los 28 desafíos del modo entrenamiento." },
     { id: "ACH_ALL_STADIUMS",      icon: "🏟️", name: "Trotamundos de Mesa",     desc: "Jugá al menos un partido en las 5 mesas/estadios." },
     { id: "ACH_CUSTOM_CLUB",       icon: "🛠️", name: "Presidente Fundador",     desc: "Creá y guardá tu propio club personalizado." },
     { id: "ACH_PROMOTION",         icon: "🔺", name: "Ascenso Merecido",        desc: "Lográ un ascenso de división en Carrera 3 Ligas." },
@@ -183,11 +183,11 @@ window.BotonGame = window.BotonGame || {};
 
   function onChallengeCompleted(challengeId) {
     if (challengeId === "fk_wall_classic") unlock("ACH_OVER_THE_WALL");
-    if (challengeId === "pen_save_3") unlock("ACH_KEEPER_WALL");
+    if (challengeId === "pen_save_one_of_two" || challengeId === "pen_save_3") unlock("ACH_KEEPER_WALL");
     if (BG.Challenges && typeof BG.Challenges.getStats === "function") {
       const s = BG.Challenges.getStats();
       if (s.completed >= 5) unlock("ACH_CHALLENGES_5");
-      if (s.completed >= s.total && s.total >= 18) unlock("ACH_CHALLENGES_ALL");
+      if (s.completed >= s.total && s.total >= 20) unlock("ACH_CHALLENGES_ALL");
     }
   }
 

@@ -1060,7 +1060,8 @@ window.BotonGame = window.BotonGame || {};
     const btnAuto = el("btnGameAutoArrange");
     const btnConfirm = el("btnGameConfirmPhase");
     const isSetup = BG.Rules.isSetupPhase(st.phase);
-    const isTeamArrangePhase = [
+    const isChallengeSetPiece = !!(st.challenge && st.setupContext && st.setupContext.type === "challenge_setpiece");
+    const isTeamArrangePhase = !isChallengeSetPiece && [
       "KICKOFF_SETUP_0",
       "KICKOFF_SETUP_1",
       "PENALTY_GK_PLACE",
@@ -1099,7 +1100,7 @@ window.BotonGame = window.BotonGame || {};
       }
     }
     if (btnAuto) {
-      const canAuto = [
+      const canAuto = !isChallengeSetPiece && [
         "PENALTY_GK_PLACE",
         "PENALTY_ATT_PLACE",
         "FK_RIVAL_DEF_PLACE",
@@ -1112,28 +1113,37 @@ window.BotonGame = window.BotonGame || {};
       btnAuto.classList.toggle("hidden", !canAuto);
     }
     if (btnConfirm) {
-      const labels = {
-        KICKOFF_SETUP_0: "✅ Confirmar Formación",
-        KICKOFF_SETUP_1: "✅ Confirmar Formación",
-        KICKOFF_PICK_TAKER: "✅ Confirmar Sacador e Iniciar",
-        PENALTY_SHOOTER_PLACE: "✅ Confirmar Pateador (1/3)",
-        PENALTY_GK_PLACE: "✅ Confirmar Golero y Defensa (2/3)",
-        PENALTY_ATT_PLACE: "✅ Confirmar Atacantes y Patear (3/3)",
-        SHOOTOUT_SHOOTER_PLACE: "✅ Confirmar Pateador (1/2)",
-        SHOOTOUT_GK_PLACE: "✅ Confirmar Golero y Patear (2/2)",
-        FK_RIVAL_SHOOTER: "✅ Confirmar Pateador",
-        FK_RIVAL_DEF_PLACE: "✅ Confirmar Defensa",
-        FK_RIVAL_ATT_PLACE: "✅ Confirmar Ataque y Patear",
-        FK_OWN_SELECT: "✅ Confirmar Pateador",
-        FK_OWN_DEF_ONE: "✅ Confirmar y Ejecutar Tiro Libre",
-        CORNER_DEF_PLACE: "✅ Confirmar Defensa",
-        CORNER_ATT_PLACE: "✅ Confirmar Atacantes",
-        CORNER_PICK_TAKER: "✅ Confirmar Lanzador y Ejecutar",
-        GOAL_KICK_DEF_PLACE: "✅ Confirmar Mis Botones",
-        GOAL_KICK_OPP_PLACE: "✅ Confirmar Rival y Sacar",
-        THROW_IN_PICK: "✅ Confirmar Sacador de Banda",
-      };
-      btnConfirm.textContent = labels[st.phase] || "✅ Confirmar";
+      if (isChallengeSetPiece) {
+        const sType = st.setupContext.shotType;
+        btnConfirm.textContent = (sType === "goalkick" || sType === "throwin")
+          ? "✅ Confirmar y Sacar"
+          : "✅ Confirmar y Patear";
+      } else if (st.challenge && st.setupContext && st.setupContext.type === "challenge_gk") {
+        btnConfirm.textContent = "✅ Confirmar Golero";
+      } else {
+        const labels = {
+          KICKOFF_SETUP_0: "✅ Confirmar Formación",
+          KICKOFF_SETUP_1: "✅ Confirmar Formación",
+          KICKOFF_PICK_TAKER: "✅ Confirmar Sacador e Iniciar",
+          PENALTY_SHOOTER_PLACE: "✅ Confirmar Pateador (1/3)",
+          PENALTY_GK_PLACE: "✅ Confirmar Golero y Defensa (2/3)",
+          PENALTY_ATT_PLACE: "✅ Confirmar Atacantes y Patear (3/3)",
+          SHOOTOUT_SHOOTER_PLACE: "✅ Confirmar Pateador (1/2)",
+          SHOOTOUT_GK_PLACE: "✅ Confirmar Golero y Patear (2/2)",
+          FK_RIVAL_SHOOTER: "✅ Confirmar Pateador",
+          FK_RIVAL_DEF_PLACE: "✅ Confirmar Defensa",
+          FK_RIVAL_ATT_PLACE: "✅ Confirmar Ataque y Patear",
+          FK_OWN_SELECT: "✅ Confirmar Pateador",
+          FK_OWN_DEF_ONE: "✅ Confirmar y Ejecutar Tiro Libre",
+          CORNER_DEF_PLACE: "✅ Confirmar Defensa",
+          CORNER_ATT_PLACE: "✅ Confirmar Atacantes",
+          CORNER_PICK_TAKER: "✅ Confirmar Lanzador y Ejecutar",
+          GOAL_KICK_DEF_PLACE: "✅ Confirmar Mis Botones",
+          GOAL_KICK_OPP_PLACE: "✅ Confirmar Rival y Sacar",
+          THROW_IN_PICK: "✅ Confirmar Sacador de Banda",
+        };
+        btnConfirm.textContent = labels[st.phase] || "✅ Confirmar";
+      }
     }
 
     updateSetupTimerDisplay(st);
@@ -1259,10 +1269,22 @@ window.BotonGame = window.BotonGame || {};
       const isTouch = !!(e.touches || e.pointerType === "touch");
       const { wx, wy } = getWorldPoint(e);
 
-      if (st.phase === "GOAL_KICK_DEF_PLACE" && hypot(st.ball.x - wx, st.ball.y - wy) <= (isTouch ? 6.5 : 3.8)) {
-        interaction.draggingBall = true;
-        e.preventDefault();
-        return;
+      const canDragBallNow =
+        st.phase === "GOAL_KICK_DEF_PLACE" ||
+        !!(st.challenge && st.setupContext && st.setupContext.allowBallDrag);
+      if (canDragBallNow) {
+        const ballTol = st.phase === "GOAL_KICK_DEF_PLACE" ? (isTouch ? 6.5 : 3.8) : (isTouch ? 5.2 : 3.0);
+        const dBall = hypot(st.ball.x - wx, st.ball.y - wy);
+        if (dBall <= ballTol) {
+          const activeTeamTmp = st.phase === "PLAYING" ? st.currentTurn : st.phaseTeam;
+          const nearBtn = findButtonAt(wx, wy, isTouch ? 3.2 : 1.2, activeTeamTmp);
+          const dBtn = nearBtn ? hypot(nearBtn.x - wx, nearBtn.y - wy) : Infinity;
+          if (!nearBtn || dBall < dBtn) {
+            interaction.draggingBall = true;
+            e.preventDefault();
+            return;
+          }
+        }
       }
 
       const activeTeam = st.phase === "PLAYING" ? st.currentTurn : st.phaseTeam;
@@ -1362,7 +1384,11 @@ window.BotonGame = window.BotonGame || {};
       const { wx, wy } = getWorldPoint(e);
 
       if (interaction.draggingBall) {
-        BG.Rules.dragBallInGoalKick(st, wx, wy);
+        if (st.challenge && st.setupContext && st.setupContext.allowBallDrag && BG.Challenges && typeof BG.Challenges.dragBallInSetup === "function") {
+          BG.Challenges.dragBallInSetup(st, wx, wy);
+        } else {
+          BG.Rules.dragBallInGoalKick(st, wx, wy);
+        }
         e.preventDefault();
         return;
       }
@@ -1658,7 +1684,7 @@ window.BotonGame = window.BotonGame || {};
       activeChamp = null;
     }
 
-    const chStats = BG.Challenges ? BG.Challenges.getStats() : { completed: 0, total: 18 };
+    const chStats = BG.Challenges ? BG.Challenges.getStats() : { completed: 0, total: 28 };
     const chPill = el("homeChallengesPill");
     if (chPill) chPill.textContent = `${chStats.completed} / ${chStats.total}`;
 
@@ -1699,7 +1725,7 @@ window.BotonGame = window.BotonGame || {};
         <div>
           <div class="home-hero-kicker">⚽ FÚTBOL DE BOTONES 3D</div>
           <div class="home-hero-title">¡Listo para saltar a la mesa!</div>
-          <div class="home-hero-sub">48 clubes con física real, 5 estadios, Carrera 3 Ligas + Copa Nacional y 18 Desafíos.</div>
+          <div class="home-hero-sub">48 clubes con física real, 5 estadios, Carrera 3 Ligas + Copa Nacional y 28 Desafíos.</div>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
           <button type="button" class="btn btn-success" style="font-weight:900;padding:0.65rem 1.45rem;" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Partido Rápido</button>
@@ -1842,7 +1868,7 @@ window.BotonGame = window.BotonGame || {};
     selectTableTheme(next.id);
   }
 
-  // ==================== MODO DESAFÍOS / ENTRENAMIENTO (18 RETOS) ====================
+  // ==================== MODO DESAFÍOS / ENTRENAMIENTO (28 RETOS) ====================
 
   function setChallengeCategory(cat) {
     activeChallengeCategory = cat || "all";
@@ -1861,7 +1887,7 @@ window.BotonGame = window.BotonGame || {};
     head.innerHTML = `
       <div>
         <div style="font-weight:900;font-size:1rem;color:#f8fafc;">🎯 Modo Desafíos y Entrenamiento</div>
-        <div style="font-size:0.78rem;color:#94a3b8;margin-top:0.15rem;">18 retos cortos para dominar tiros libres, elevación, córners, última jugada y penales.</div>
+        <div style="font-size:0.78rem;color:#94a3b8;margin-top:0.15rem;">28 retos cortos para aprender las reglas oficiales y dominar tiros libres, córners, última jugada y penales.</div>
       </div>
       <div style="display:flex;align-items:center;gap:0.65rem;">
         <div style="text-align:right;">
@@ -1955,7 +1981,7 @@ window.BotonGame = window.BotonGame || {};
   const SUBVIEW_TITLES = {
     quick: "⚽ Partido Rápido",
     champ: "🏆 Campeonatos (1 Jugador)",
-    challenges: "🎯 Desafíos (18)",
+    challenges: "🎯 Desafíos (28)",
     online: "🌐 Multijugador Online",
   };
 
