@@ -40,7 +40,7 @@ window.BotonGame = window.BotonGame || {};
   // Ronda 1: 16avos de Final (32 clubes: 4 ganadores + 4 Liga C + 12 Liga B + 12 Liga A, sorteo abierto!) tras Fecha 6
   // Ronda 2: Octavos (16) tras Fecha 10 | Ronda 3: Cuartos (8) tras Fecha 14
   // Ronda 4: Semifinales (4) tras Fecha 18 | Ronda 5: Final (2) tras Fecha 21
-  const CUP_SCHEDULE = [
+  const CUP_SCHEDULE_2LEG = [
     { idx: 0, label: "Ronda Preliminar", afterLeagueRound: 3 },
     { idx: 1, label: "Dieciseisavos de Final", afterLeagueRound: 6 },
     { idx: 2, label: "Octavos de Final", afterLeagueRound: 10 },
@@ -48,6 +48,21 @@ window.BotonGame = window.BotonGame || {};
     { idx: 4, label: "Semifinales", afterLeagueRound: 18 },
     { idx: 5, label: "Final de Copa Nacional", afterLeagueRound: 21 },
   ];
+
+  const CUP_SCHEDULE_1LEG = [
+    { idx: 0, label: "Ronda Preliminar", afterLeagueRound: 2 },
+    { idx: 1, label: "Dieciseisavos de Final", afterLeagueRound: 4 },
+    { idx: 2, label: "Octavos de Final", afterLeagueRound: 6 },
+    { idx: 3, label: "Cuartos de Final", afterLeagueRound: 8 },
+    { idx: 4, label: "Semifinales", afterLeagueRound: 9 },
+    { idx: 5, label: "Final de Copa Nacional", afterLeagueRound: 10 },
+  ];
+
+  const CUP_SCHEDULE = CUP_SCHEDULE_2LEG;
+
+  function getCupScheduleForChamp(champ) {
+    return champ && Number(champ.legs) === 1 ? CUP_SCHEDULE_1LEG : CUP_SCHEDULE_2LEG;
+  }
 
   function shuffle(arr) {
     const a = arr.slice();
@@ -156,17 +171,20 @@ window.BotonGame = window.BotonGame || {};
   }
 
   /**
-   * Genera fixture Ida y Vuelta (22 fechas para 12 equipos: 11 de Ida + 11 de Vuelta con localía invertida).
+   * Genera fixture de división: 1 rueda (11 fechas) o Ida y Vuelta (22 fechas).
    */
-  function buildDoubleRoundRobin(teamList, divKey, divLabel, seasonNum) {
+  function buildDoubleRoundRobin(teamList, divKey, divLabel, seasonNum, legsOpt) {
+    const legs = Number(legsOpt) === 1 ? 1 : 2;
     const shuffled = shuffle(teamList);
     const firstLeg = roundRobinRounds(shuffled);
-    const totalRounds = firstLeg.length * 2;
+    const totalRounds = firstLeg.length * legs;
     const rounds = [];
     let mIdx = 1;
     const mk = (rIdx, legLabel, h, a) => ({
       id: `s${seasonNum}_${divKey}_r${rIdx + 1}_m${mIdx++}`,
-      stage: `${divLabel} • Fecha ${rIdx + 1}/${totalRounds} (${legLabel})`,
+      stage: legs === 2
+        ? `${divLabel} • Fecha ${rIdx + 1}/${totalRounds} (${legLabel})`
+        : `${divLabel} • Fecha ${rIdx + 1}/${totalRounds}`,
       roundIdx: rIdx,
       division: divKey,
       groupName: divLabel,
@@ -185,21 +203,25 @@ window.BotonGame = window.BotonGame || {};
     firstLeg.forEach((pairs, rIdx) => {
       rounds.push({
         roundIdx: rIdx,
-        leg: "Ida",
-        label: `${divLabel} • Fecha ${rIdx + 1} de ${totalRounds} (Ida)`,
+        leg: legs === 2 ? "Ida" : "Única",
+        label: legs === 2
+          ? `${divLabel} • Fecha ${rIdx + 1} de ${totalRounds} (Ida)`
+          : `${divLabel} • Fecha ${rIdx + 1} de ${totalRounds}`,
         matches: pairs.map(([h, a]) => mk(rIdx, "Ida", h, a)),
       });
     });
 
-    firstLeg.forEach((pairs, idx) => {
-      const rIdx = firstLeg.length + idx;
-      rounds.push({
-        roundIdx: rIdx,
-        leg: "Vuelta",
-        label: `${divLabel} • Fecha ${rIdx + 1} de ${totalRounds} (Vuelta)`,
-        matches: pairs.map(([h, a]) => mk(rIdx, "Vuelta", a, h)),
+    if (legs === 2) {
+      firstLeg.forEach((pairs, idx) => {
+        const rIdx = firstLeg.length + idx;
+        rounds.push({
+          roundIdx: rIdx,
+          leg: "Vuelta",
+          label: `${divLabel} • Fecha ${rIdx + 1} de ${totalRounds} (Vuelta)`,
+          matches: pairs.map(([h, a]) => mk(rIdx, "Vuelta", a, h)),
+        });
       });
-    });
+    }
 
     return rounds;
   }
@@ -207,9 +229,10 @@ window.BotonGame = window.BotonGame || {};
   /**
    * Crea un nuevo Campeonato Virtual para 1 jugador usando clubes reales/originales.
    */
-  function createChampionship({ formatId, userTeam, userFormation, aiDifficulty, matchDurationMin, allEquipos, selectedTeams, startDivision }) {
+  function createChampionship({ formatId, userTeam, userFormation, aiDifficulty, matchDurationMin, allEquipos, selectedTeams, startDivision, legs }) {
     const fmt = FORMATS[formatId] || FORMATS.mundial32;
     const durMin = [5, 10, 15].includes(Number(matchDurationMin)) ? Number(matchDurationMin) : 15;
+    const legsNum = Number(legs) === 1 ? 1 : 2;
     const rawNames = (allEquipos || [])
       .map((e) => (typeof e === "string" ? e : e.nombre))
       .filter(Boolean);
@@ -249,8 +272,14 @@ window.BotonGame = window.BotonGame || {};
       id: `champ_${Date.now()}`,
       createdAt: new Date().toISOString(),
       formatId: fmt.id,
-      formatName: fmt.name,
+      formatName:
+        fmt.kind === "career_leagues"
+          ? `🏟️ Carrera 3 Ligas A/B/C (36 equipos • ${legsNum === 1 ? "Una Rueda" : "Ida y Vuelta"})`
+          : fmt.kind === "league"
+            ? `${fmt.name} • ${legsNum === 1 ? "Una Rueda" : "Ida y Vuelta"}`
+            : fmt.name,
       kind: fmt.kind,
+      legs: legsNum,
       userTeam,
       userFormation: userFormation || "4-4-2",
       aiDifficulty: Math.max(1, Math.min(5, Number(aiDifficulty) || 3)),
@@ -337,7 +366,7 @@ window.BotonGame = window.BotonGame || {};
           tier: meta.tier,
           icon: meta.icon,
           teams: dTeams,
-          rounds: buildDoubleRoundRobin(dTeams, meta.key, meta.name, 1),
+          rounds: buildDoubleRoundRobin(dTeams, meta.key, meta.name, 1, legsNum),
         };
       }
       champ.nationalCup = createNationalCupState(champ.divisions, 1);
@@ -362,13 +391,24 @@ window.BotonGame = window.BotonGame || {};
       }
     } else if (fmt.kind === "league") {
       const rr = roundRobinRounds(teamsShuffled);
+      const totalR = rr.length * legsNum;
       rr.forEach((pairs, rIdx) => {
         champ.leagueRounds.push({
           roundIdx: rIdx,
-          label: `Fecha ${rIdx + 1} de ${rr.length}`,
-          matches: pairs.map(([h, a]) => mkMatch(`Fecha ${rIdx + 1}`, rIdx, h, a, false, "Liga")),
+          label: `Fecha ${rIdx + 1} de ${totalR}${legsNum === 2 ? " (Ida)" : ""}`,
+          matches: pairs.map(([h, a]) => mkMatch(`Fecha ${rIdx + 1}/${totalR}`, rIdx, h, a, false, "Liga")),
         });
       });
+      if (legsNum === 2) {
+        rr.forEach((pairs, idx) => {
+          const rIdx = rr.length + idx;
+          champ.leagueRounds.push({
+            roundIdx: rIdx,
+            label: `Fecha ${rIdx + 1} de ${totalR} (Vuelta)`,
+            matches: pairs.map(([h, a]) => mkMatch(`Fecha ${rIdx + 1}/${totalR}`, rIdx, a, h, false, "Liga")),
+          });
+        });
+      }
     } else if (fmt.kind === "knockout") {
       const pairs = [];
       for (let i = 0; i < teamsShuffled.length; i += 2) {
@@ -484,7 +524,8 @@ window.BotonGame = window.BotonGame || {};
   function buildNextCupRound(champ, cupIdx) {
     const cup = ensureNationalCup(champ);
     if (!cup) return null;
-    const sched = CUP_SCHEDULE[cupIdx];
+    const schedList = getCupScheduleForChamp(champ);
+    const sched = schedList[cupIdx];
     if (!sched) return null;
 
     let pairs = [];
@@ -792,9 +833,10 @@ window.BotonGame = window.BotonGame || {};
   async function processScheduledCupRounds(champ) {
     const cup = ensureNationalCup(champ);
     if (!cup || cup.champion) return;
+    const schedList = getCupScheduleForChamp(champ);
 
-    while (cup.nextCupIdx < CUP_SCHEDULE.length) {
-      const sched = CUP_SCHEDULE[cup.nextCupIdx];
+    while (cup.nextCupIdx < schedList.length) {
+      const sched = schedList[cup.nextCupIdx];
       if (champ.currentRoundIndex < sched.afterLeagueRound) break;
 
       const rd = buildNextCupRound(champ, cup.nextCupIdx);
@@ -1084,6 +1126,7 @@ window.BotonGame = window.BotonGame || {};
     champ.suspensions = {};
 
     const nextMap = { A: nextA, B: nextB, C: nextC };
+    const legsNum = Number(champ.legs) === 1 ? 1 : 2;
     champ.divisions = {};
     for (const meta of DIVISION_META) {
       const dTeams = nextMap[meta.key];
@@ -1093,7 +1136,7 @@ window.BotonGame = window.BotonGame || {};
         tier: meta.tier,
         icon: meta.icon,
         teams: dTeams,
-        rounds: buildDoubleRoundRobin(dTeams, meta.key, meta.name, nextSeason),
+        rounds: buildDoubleRoundRobin(dTeams, meta.key, meta.name, nextSeason, legsNum),
       };
     }
     champ.nationalCup = createNationalCupState(champ.divisions, nextSeason);
@@ -1343,6 +1386,7 @@ window.BotonGame = window.BotonGame || {};
     FORMATS,
     DIVISION_META,
     CUP_SCHEDULE,
+    getCupScheduleForChamp,
     loadSaved,
     save,
     createChampionship,
