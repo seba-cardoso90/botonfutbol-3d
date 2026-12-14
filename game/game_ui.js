@@ -438,9 +438,25 @@ window.BotonGame = window.BotonGame || {};
         }
       } else if (wasOnline) {
         const ok = window.confirm(
-          tr("⚠️ Si salís ahora de la partida online, se te dará por perdida por abandono. ¿Confirmar salida?")
+          tr("⚠️ Si salís ahora de la partida online, se te dará por perdida por abandono (y afectará tu ELO si es Ranked). ¿Confirmar salida?")
         );
         if (!ok) return;
+        // Reportar abandono voluntario inmediatamente al servidor antes de abandonar la sala
+        if (st.onlineRoom && BG.Online && typeof BG.Online.reportMatchResult === "function" && !st.onlineReported) {
+          const mySeat = st.onlineRoom.seat === 1 ? 1 : 0;
+          const oppSeat = 1 - mySeat;
+          let s0 = st.teams[0].score || 0;
+          let s1 = st.teams[1].score || 0;
+          if ((oppSeat === 0 ? s0 - s1 : s1 - s0) < 3) {
+            if (oppSeat === 0) { s0 = Math.max(3, s0); s1 = 0; }
+            else { s1 = Math.max(3, s1); s0 = 0; }
+          }
+          try {
+            await BG.Online.reportMatchResult({ score0: s0, score1: s1, winnerSeat: oppSeat, forfeit: true });
+            st.onlineReported = true;
+          } catch (_) {}
+        }
+        st._voluntaryOnlineForfeit = true;
       } else if (st.mode === "ai") {
         const ok = window.confirm(
           tr("⚠️ Si abandonás este partido en curso, se registrará como derrota (0-3). ¿Seguro que querés salir?")
@@ -454,7 +470,7 @@ window.BotonGame = window.BotonGame || {};
     }
 
     if (BG.Replays && BG.Replays.isPlaying()) BG.Replays.stopPlayback(matchState);
-    if (wasOnline && BG.Online) BG.Online.leaveRoom();
+    if (wasOnline && BG.Online) await BG.Online.leaveRoom(!!(st && st._voluntaryOnlineForfeit));
     if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
       window.BotonSound.setCrowdActive(false);
     }
@@ -1190,8 +1206,16 @@ window.BotonGame = window.BotonGame || {};
             const myDelta = seat === 0 ? rep.delta0 : rep.delta1;
             const myElo = seat === 0 ? rep.elo0 : rep.elo1;
             const myDiv = seat === 0 ? rep.div0 : rep.div1;
+            const myPrest = seat === 0 ? (rep.prestige0 || 0) : (rep.prestige1 || 0);
+            const myGiant = seat === 0 ? rep.giantSlayer0 : rep.giantSlayer1;
+            const myMissions = seat === 0 ? (rep.missions0 || []) : (rep.missions1 || []);
+            const myWk = seat === 0 ? (rep.weekend0 || []) : (rep.weekend1 || []);
             const sign = myDelta >= 0 ? "+" : "";
             parts.push(`${myDiv ? myDiv.icon : "🏆"} ELO ${myElo} (${sign}${myDelta})`);
+            if (myPrest > 0) parts.push(`+${myPrest} ⭐ Prestigio`);
+            if (myGiant) parts.push("⚔️ Cazagigantes");
+            if (myMissions.length > 0) parts.push(`🎯 +${myMissions.length} Misión`);
+            if (myWk.length > 0) parts.push(`🏅 Premio Fin de Semana`);
           }
           const bo = (rep && rep.seriesBestOf) || st.onlineRoom.seriesBestOf || 1;
           if (bo === 3) {
@@ -2066,12 +2090,19 @@ window.BotonGame = window.BotonGame || {};
     if (!bar) return;
     bar.innerHTML = all.map((t) => {
       const isAct = t.id === active.id;
-      const locked = BG.Edition && !BG.Edition.canUseTheme(t.id);
+      const lockedDemo = BG.Edition && !BG.Edition.canUseTheme(t.id);
+      const lockedCosmetic = !lockedDemo && t.unlockCosmeticId && BG.TableThemes && !BG.TableThemes.isThemeUnlocked(t.id);
+      const locked = lockedDemo || lockedCosmetic;
+      const tagTxt = lockedDemo
+        ? "Versión Completa"
+        : lockedCosmetic
+          ? "Desbloquear con 150 ⭐ Prestigio Online"
+          : escapeHtml(t.tag);
       return `<button type="button" class="theme-modal-card ${isAct ? "is-active" : ""} ${locked ? "is-locked-demo" : ""}" onclick="BotonGame.UI.selectTableTheme('${t.id}')">
         <span class="theme-modal-swatch" style="background:${t.swatch[1]};border-color:${t.swatch[0]};"></span>
         <span class="theme-card-meta" style="flex:1;">
           <span class="theme-card-name" style="font-size:0.88rem;">${locked ? "🔒 " : ""}${t.icon} ${escapeHtml(t.name)}</span>
-          <span class="theme-card-tag" style="font-size:0.72rem;margin-top:0.08rem;">${locked ? "Versión Completa" : escapeHtml(t.tag)}${isAct ? " • ✓ Activa" : ""}</span>
+          <span class="theme-card-tag" style="font-size:0.72rem;margin-top:0.08rem;">${tagTxt}${isAct ? " • ✓ Activa" : ""}</span>
           <span class="theme-modal-desc">${escapeHtml(t.desc)}</span>
         </span>
       </button>`;
@@ -2085,6 +2116,13 @@ window.BotonGame = window.BotonGame || {};
       BG.Edition.openUpgradePrompt(target ? target.name : "Mesa / Estadio");
       return;
     }
+    const target = BG.TableThemes.get(id);
+    if (target && target.unlockCosmeticId && !BG.TableThemes.isThemeUnlocked(id)) {
+      if (typeof window.showToast === "function") {
+        window.showToast("🔒 Desbloqueá «Salón de Campeones» en Online → 🏅 Vitrina & Cosméticos (150 ⭐ Prestigio).", "info");
+      }
+      return;
+    }
     const th = BG.TableThemes.setActive(id);
     renderTableThemeBar();
     forceRenderNextFrame = true;
@@ -2096,7 +2134,7 @@ window.BotonGame = window.BotonGame || {};
 
   function cycleTableTheme() {
     if (!BG.TableThemes) return;
-    const all = BG.TableThemes.getAll().filter((t) => !BG.Edition || BG.Edition.canUseTheme(t.id));
+    const all = BG.TableThemes.getAll().filter((t) => BG.TableThemes.isThemeUnlocked(t.id));
     if (all.length === 0) return;
     const curIdx = all.findIndex((t) => t.id === BG.TableThemes.getActiveId());
     const next = all[(curIdx + 1) % all.length];
@@ -2370,8 +2408,8 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function setOnlineTab(tab) {
-    activeOnlineTab = ["play", "lobby", "ladder"].includes(tab) ? tab : "play";
-    ["play", "lobby", "ladder"].forEach((t) => {
+    activeOnlineTab = ["play", "lobby", "ladder", "missions", "rewards"].includes(tab) ? tab : "play";
+    ["play", "lobby", "ladder", "missions", "rewards"].forEach((t) => {
       el(`onlineTab_${t}`)?.classList.toggle("hidden", t !== activeOnlineTab);
       const b = el(`btnOnlineTab_${t}`);
       if (b) {
@@ -2380,7 +2418,7 @@ window.BotonGame = window.BotonGame || {};
       }
     });
     if (activeOnlineTab === "lobby") refreshOnlineLobby();
-    if (activeOnlineTab === "ladder") refreshOnlineLeaderboard();
+    if (["ladder", "missions", "rewards"].includes(activeOnlineTab)) refreshOnlineLeaderboard();
   }
 
   function saveOnlineNickname(val) {
@@ -2454,12 +2492,14 @@ window.BotonGame = window.BotonGame || {};
       const boPill = r.seriesBestOf === 3 ? `<span class="home-mode-pill">⚔️ Bo3</span>` : "";
       const proPill = r.proMode ? `<span class="home-mode-pill">🎯 Pro</span>` : "";
       const waitTxt = r.waitingSec < 60 ? `${r.waitingSec}s` : `${Math.floor(r.waitingSec / 60)}m`;
+      const hostTitleHtml = r.hostTitle ? ` <span style="color:#fbbf24;font-size:0.71rem;font-weight:700;">${escapeHtml(r.hostTitle)}</span>` : "";
+      const hostStreakHtml = (r.hostStreak || 0) >= 3 ? ` <span style="color:#fb923c;font-size:0.71rem;font-weight:800;">🔥x${r.hostStreak}</span>` : "";
       return `<div class="online-lobby-card ${isRanked ? "is-ranked" : ""}">
         <div class="online-lobby-head">
           <div style="display:flex;align-items:center;gap:0.45rem;min-width:0;">
             ${badge ? `<img src="${badge}" alt="" style="width:28px;height:28px;object-fit:contain;flex-shrink:0;">` : "🛡️"}
             <div style="min-width:0;">
-              <div style="font-weight:800;font-size:0.86rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.hostLabel)}</div>
+              <div style="font-weight:800;font-size:0.86rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.hostLabel)}${hostTitleHtml}${hostStreakHtml}</div>
               <div style="font-size:0.73rem;color:#7dd3fc;">${escapeHtml(r.hostTeam)} (${r.hostRating || 75}) • ${div.icon} ${r.hostElo || 1000}</div>
             </div>
           </div>
@@ -2478,30 +2518,197 @@ window.BotonGame = window.BotonGame || {};
     }).join("");
   }
 
+  function renderOnlineMissionsPanel(res) {
+    const wkBox = el("gameOnlineWeekendBox");
+    const mList = el("gameOnlineMissionsList");
+    const wk = res.weekend;
+    const me = res.me || {};
+    if (wkBox) {
+      if (wk) {
+        const badgeState = wk.active
+          ? `<span class="home-mode-pill is-green">🟢 ACTIVO (Vie–Dom)</span>`
+          : `<span class="home-mode-pill">🗓️ Abre Viernes a Domingo</span>`;
+        wkBox.innerHTML = `
+          <div class="online-weekend-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
+              <div>
+                <div style="font-weight:900;font-size:0.9rem;color:#fde68a;">🏆 Desafío de Fin de Semana (5 partidos Ranked)</div>
+                <div style="font-size:0.76rem;color:#cbd5e1;">Tus primeros 5 partidos Ranked entre viernes y domingo otorgan Prestigio extra y Trofeo semanal.</div>
+              </div>
+              ${badgeState}
+            </div>
+            <div style="display:flex;align-items:center;gap:0.85rem;flex-wrap:wrap;margin-top:0.55rem;font-size:0.8rem;color:#f8fafc;">
+              <span>🎮 Jugados: <strong>${wk.played}/${wk.maxMatches}</strong></span>
+              <span>✅ Victorias: <strong style="color:#34d399;">${wk.wins}</strong></span>
+              <span>🏆 Trofeos de Fin de Semana ganados: <strong style="color:#facc15;">${me.weekendTrophies || 0}</strong></span>
+            </div>
+            <div class="online-weekend-tiers">
+              ${(wk.tiers || []).map((t) => `<span class="online-tier-pill ${t.earned ? "is-earned" : ""}">${t.earned ? "✓ " : ""}${t.icon} ${escapeHtml(t.label)} (+${t.prestige} ⭐)</span>`).join("")}
+            </div>
+          </div>`;
+      } else {
+        wkBox.innerHTML = "";
+      }
+    }
+    if (mList) {
+      const missions = Array.isArray(res.missions) ? res.missions : [];
+      if (missions.length === 0) {
+        mList.innerHTML = '<div class="text-muted" style="font-size:0.82rem;">Las misiones semanales aparecerán en cuanto se conecte el servidor.</div>';
+      } else {
+        mList.innerHTML = missions.map((m) => {
+          const pct = Math.min(100, Math.round(((m.progress || 0) / Math.max(1, m.target || 1)) * 100));
+          return `<div class="online-mission-card ${m.completed ? "is-done" : ""}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+              <strong style="font-size:0.84rem;color:#f8fafc;">${m.icon || "🎯"} ${escapeHtml(m.title)}</strong>
+              <span class="home-mode-pill ${m.completed ? "is-green" : "is-gold"}">${m.completed ? "✓ Completada" : `+${m.prestige} ⭐`}</span>
+            </div>
+            <div style="font-size:0.75rem;color:#cbd5e1;">${escapeHtml(m.desc)}</div>
+            <div class="online-progress-track"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
+            <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:space-between;">
+              <span>Progreso: <strong>${m.progress}/${m.target}</strong></span>
+              <span>${m.completed ? `Recompensa acreditada (+${m.prestige} ⭐)` : "Se acredita automáticamente"}</span>
+            </div>
+          </div>`;
+        }).join("");
+      }
+    }
+  }
+
+  function renderOnlineRewardsPanel(res) {
+    const cosBox = el("gameOnlineCosmeticsBox");
+    const histBox = el("gameOnlineTrophyHistoryBox");
+    const me = res.me || { prestige: 0, unlockedCosmetics: ["ball_classic", "title_none"], equippedBall: "ball_classic", equippedTitle: "title_none", elo: 1000, peakElo: 1000 };
+    const unlocked = new Set(Array.isArray(me.unlockedCosmetics) ? me.unlockedCosmetics : ["ball_classic", "title_none"]);
+    const catalog = Array.isArray(res.cosmetics) ? res.cosmetics : [];
+
+    if (cosBox) {
+      const renderGroup = (title, items) => `
+        <div style="margin-bottom:0.85rem;">
+          <div style="font-weight:800;font-size:0.84rem;color:#e2e8f0;margin-bottom:0.45rem;">${title}</div>
+          <div class="online-cosmetics-grid">
+            ${items.map((item) => {
+              const isUnl = unlocked.has(item.id);
+              const isEq = (item.kind === "ball" && me.equippedBall === item.id)
+                || (item.kind === "title" && me.equippedTitle === item.id)
+                || (item.kind === "theme" && BG.TableThemes && BG.TableThemes.getActiveId() === "campeones");
+              const freeGold = item.freeAtDiv === "gold" && Math.max(me.elo || 1000, me.peakElo || 1000) >= 1200;
+              const effCost = freeGold ? 0 : (item.cost || 0);
+              let btnHtml = "";
+              if (isUnl) {
+                if (item.kind === "theme") {
+                  btnHtml = isEq
+                    ? `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Mesa Activa</button>`
+                    : `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('campeones');BotonGame.UI.refreshOnlineLeaderboard();">🏟️ Activar Mesa</button>`;
+                } else {
+                  btnHtml = isEq
+                    ? `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Equipado</button>`
+                    : `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.equipOnlineCosmetic('${item.id}')">✨ Equipar</button>`;
+                }
+              } else {
+                const canAfford = (me.prestige || 0) >= effCost;
+                btnHtml = `<button type="button" class="btn ${canAfford ? "btn-success" : "btn-outline"} btn-xs" style="width:100%;" ${canAfford ? "" : "disabled"} onclick="BotonGame.UI.unlockOnlineCosmetic('${item.id}')">${effCost === 0 ? "🎁 Reclamar Gratis" : `🔓 Desbloquear (${effCost} ⭐)`}</button>`;
+              }
+              return `<div class="online-cosmetic-card ${isEq ? "is-equipped" : ""}">
+                <div>
+                  <div style="font-weight:800;font-size:0.83rem;color:#f8fafc;">${item.icon || "✨"} ${escapeHtml(item.name)}</div>
+                  <div style="font-size:0.72rem;color:#94a3b8;margin-top:0.18rem;">${escapeHtml(item.desc || "")}</div>
+                </div>
+                ${btnHtml}
+              </div>`;
+            }).join("")}
+          </div>
+        </div>`;
+
+      cosBox.innerHTML = `
+        <div class="online-my-stats" style="margin-bottom:0.8rem;">
+          <div><strong style="color:#facc15;">⭐ Saldo disponible: ${me.prestige || 0} Puntos de Prestigio</strong></div>
+          <div style="font-size:0.74rem;color:#cbd5e1;">Ganás Prestigio jugando Ranked, completando Misiones Semanales, en el Desafío de Fin de Semana y al cerrar cada Temporada mensual.</div>
+        </div>
+        ${renderGroup("⚽ Pelotas 3D Oficiales", catalog.filter((c) => c.kind === "ball"))}
+        ${renderGroup("🏷️ Títulos Competitivos (visibles en Lobby y Ranking)", catalog.filter((c) => c.kind === "title"))}
+        ${renderGroup("🏟️ Mesa Especial de Prestigio", catalog.filter((c) => c.kind === "theme"))}`;
+    }
+
+    if (histBox) {
+      const history = Array.isArray(res.history) ? res.history : [];
+      histBox.innerHTML = `
+        <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.4rem;">🏆 Vitrina Histórica de Temporadas Mensuales</div>
+        ${history.length === 0
+          ? `<div class="text-muted" style="font-size:0.78rem;">Todavía no cerró tu primera temporada mensual. Al finalizar el mes recibirás tu medalla de división aquí y arrancarás el nuevo mes en el piso de tu división.</div>`
+          : `<div class="online-trophy-grid">${history.map((h) => `
+              <div class="online-trophy-card">
+                <div style="font-weight:800;color:#fde68a;">${h.divisionIcon} Temporada ${h.seasonNum} (${escapeHtml(h.seasonId)})</div>
+                <div style="color:#f8fafc;margin-top:0.2rem;"><strong>${escapeHtml(h.divisionName)}</strong> • ${h.finalElo} ELO (Pico ${h.peakElo})</div>
+                <div style="color:#94a3b8;font-size:0.72rem;margin-top:0.15rem;">Puesto #${h.finalRank} • ${h.wins}G-${h.draws}E-${h.losses}P • +${h.prestigeAwarded} ⭐</div>
+              </div>`).join("")}</div>`}`;
+    }
+  }
+
+  async function unlockOnlineCosmetic(cosmeticId) {
+    if (!BG.Online || typeof BG.Online.unlockCosmetic !== "function") return;
+    const res = await BG.Online.unlockCosmetic(cosmeticId);
+    if (!res || !res.success) {
+      if (typeof window.showToast === "function") window.showToast((res && res.error) || "No se pudo desbloquear", "error");
+      return;
+    }
+    if (typeof window.showToast === "function") window.showToast("🎉 ¡Cosmético desbloqueado!", "success");
+    renderTableThemeBar();
+    await refreshOnlineLeaderboard();
+  }
+
+  async function equipOnlineCosmetic(cosmeticId) {
+    if (!BG.Online || typeof BG.Online.equipCosmetic !== "function") return;
+    const res = await BG.Online.equipCosmetic(cosmeticId);
+    if (!res || !res.success) {
+      if (typeof window.showToast === "function") window.showToast((res && res.error) || "No se pudo equipar", "error");
+      return;
+    }
+    if (typeof window.showToast === "function") window.showToast("✨ Cosmético equipado", "success");
+    forceRenderNextFrame = true;
+    await refreshOnlineLeaderboard();
+  }
+
   async function refreshOnlineLeaderboard() {
     if (!BG.Online || typeof BG.Online.getLeaderboard !== "function") return;
     const res = await BG.Online.getLeaderboard(50);
     if (!res || !res.success) return;
 
+    const season = res.season;
+    if (season) {
+      const sPill = el("gameOnlineSeasonPill");
+      if (sPill) sPill.textContent = `📅 Temp. ${season.seasonNum} • ${season.daysLeft}d`;
+      const sBan = el("gameOnlineSeasonBanner");
+      if (sBan) {
+        sBan.innerHTML = `
+          <div><strong style="color:#fde68a;">📅 ${escapeHtml(season.label)}</strong> <span style="color:#94a3b8;">(Faltan ${season.daysLeft} días para el cierre)</span></div>
+          <div style="color:#cbd5e1;font-size:0.73rem;">Al cierre mensual: recibís tu medalla y arrancás en el piso de tu división (si no jugás en todo el mes, bajás 1 división).</div>`;
+      }
+    }
+
     const me = res.me;
     if (me) {
       onlineMyProfile = me;
+      renderTableThemeBar();
       const eloBadge = el("gameOnlineEloBadge");
       if (eloBadge && me.division) {
         eloBadge.textContent = `${me.division.icon} ${me.division.name} • ${me.elo} ELO`;
       }
+      const pBadge = el("gameOnlinePrestigeBadge");
+      if (pBadge) pBadge.textContent = `⭐ ${me.prestige || 0} Prestigio`;
       const myCard = el("gameOnlineMyStatsCard");
       if (myCard) {
         const div = me.division || { icon: "🥉", name: "Bronce" };
         const rkTxt = me.rank ? `#${me.rank} Global` : "Sin clasificar (jugá tu 1er Ranked)";
+        const titleTag = me.titleLabel ? ` <span style="color:#fbbf24;font-size:0.74rem;font-weight:700;">${escapeHtml(me.titleLabel)}</span>` : "";
         myCard.innerHTML = `
           <div class="online-my-stats">
             <div>
-              <strong style="color:#f8fafc;">${div.icon} ${escapeHtml(me.nickname)}</strong>
+              <strong style="color:#f8fafc;">${div.icon} ${escapeHtml(me.nickname)}</strong>${titleTag}
               <span style="color:#7dd3fc;margin-left:0.4rem;">${div.name} • ${me.elo} ELO</span>
               <span style="color:#94a3b8;margin-left:0.4rem;font-size:0.74rem;">(${rkTxt})</span>
             </div>
             <div style="display:flex;gap:0.75rem;flex-wrap:wrap;color:#cbd5e1;font-size:0.76rem;">
+              <span>⭐ Prestigio: <strong style="color:#facc15;">${me.prestige || 0}</strong></span>
               <span>📊 Ranked: <strong>${me.wins}G-${me.draws}E-${me.losses}P</strong></span>
               <span>⚽ Goles: <strong>${me.goalsFor}:${me.goalsAgainst}</strong></span>
               <span>🔥 Racha: <strong>${me.streak}</strong> (Mejor: ${me.bestStreak})</span>
@@ -2509,6 +2716,9 @@ window.BotonGame = window.BotonGame || {};
           </div>`;
       }
     }
+
+    renderOnlineMissionsPanel(res);
+    renderOnlineRewardsPanel(res);
 
     const bodyEl = el("gameOnlineLeaderboardBody");
     if (!bodyEl) return;
@@ -2537,9 +2747,11 @@ window.BotonGame = window.BotonGame || {};
             ${board.map((p) => {
               const isMe = p.playerId === myPid;
               const div = p.division || { icon: "🥉", name: "Bronce" };
+              const titleHtml = p.titleLabel ? ` <span style="color:#fbbf24;font-size:0.7rem;">${escapeHtml(p.titleLabel)}</span>` : "";
+              const streakHtml = (p.streak || 0) >= 3 ? ` <span style="color:#fb923c;font-size:0.7rem;font-weight:800;">🔥x${p.streak}</span>` : "";
               return `<tr style="${isMe ? "background:rgba(56,189,248,0.16);font-weight:700;" : ""}">
                 <td><strong>${p.rank <= 3 ? ["🥇", "🥈", "🥉"][p.rank - 1] : p.rank}</strong></td>
-                <td>${escapeHtml(p.nickname)}${isMe ? ' <span style="color:#38bdf8;font-size:0.7rem;">(Vos)</span>' : ""}</td>
+                <td>${escapeHtml(p.nickname)}${titleHtml}${streakHtml}${isMe ? ' <span style="color:#38bdf8;font-size:0.7rem;">(Vos)</span>' : ""}</td>
                 <td>${div.icon} ${escapeHtml(div.name)}</td>
                 <td style="text-align:center;font-weight:900;color:#facc15;">${p.elo}</td>
                 <td style="text-align:center;">${p.wins}-${p.draws}-${p.losses}</td>
@@ -2732,6 +2944,8 @@ window.BotonGame = window.BotonGame || {};
         proMode: !!room.proMode,
         hostLabel: room.host.label || room.host.team,
         guestLabel: room.guest.label || room.guest.team,
+        host: room.host,
+        guest: room.guest,
       },
     });
     if (typeof window.showToast === "function") {
@@ -4689,6 +4903,8 @@ window.BotonGame = window.BotonGame || {};
     saveOnlineNickname,
     refreshOnlineLobby,
     refreshOnlineLeaderboard,
+    unlockOnlineCosmetic,
+    equipOnlineCosmetic,
     quickMatchOnline,
     joinPublicLobbyRoom,
     requestOnlineRematch,

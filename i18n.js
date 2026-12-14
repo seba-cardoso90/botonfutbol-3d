@@ -1563,6 +1563,64 @@
       pt: "Encontre rivais na hora, entre no Lobby público, dispute Ranked ELO ou séries Bo3.",
       en: "Find opponents instantly, browse the Public Lobby, climb Ranked ELO, or play Best-of-3 series.",
     },
+    "🏆 Ranking ELO": { pt: "🏆 Ranking ELO", en: "🏆 ELO Ranking" },
+    "🎯 Misiones & Fin de Semana": { pt: "🎯 Missões & Fim de Semana", en: "🎯 Missions & Weekend" },
+    "🏅 Vitrina & Cosméticos": { pt: "🏅 Troféus & Cosméticos", en: "🏅 Trophies & Cosmetics" },
+    "🎯 Misiones Semanales y Desafío de Fin de Semana": {
+      pt: "🎯 Missões Semanais e Desafio de Fim de Semana",
+      en: "🎯 Weekly Missions & Weekend Challenge",
+    },
+    "Completá objetivos en partidos Ranked para ganar Puntos de Prestigio y Trofeos de Fin de Semana.": {
+      pt: "Complete objetivos em partidas Ranked para ganhar Pontos de Prestígio e Troféus de Fim de Semana.",
+      en: "Complete objectives in Ranked matches to earn Prestige Points and Weekend Trophies.",
+    },
+    "🏅 Vitrina de Temporadas y Tienda de Prestigio": {
+      pt: "🏅 Vitrine de Temporadas e Loja de Prestígio",
+      en: "🏅 Season Trophy Cabinet & Prestige Shop",
+    },
+    "100% cosmético y competitivo: canjeá Prestigio por pelotas 3D, títulos junto a tu apodo y la mesa Salón de Campeones.": {
+      pt: "100% cosmético e competitivo: troque Prestígio por bolas 3D, títulos no seu apelido e a mesa Salão dos Campeões.",
+      en: "100% cosmetic & competitive: spend Prestige on 3D balls, nickname titles, and the Champions Hall table.",
+    },
+    "🔄 Actualizar": { pt: "🔄 Atualizar", en: "🔄 Refresh" },
+    "🏆 Desafío de Fin de Semana (5 partidos Ranked)": {
+      pt: "🏆 Desafio de Fim de Semana (5 partidas Ranked)",
+      en: "🏆 Weekend Challenge (5 Ranked Matches)",
+    },
+    "Tus primeros 5 partidos Ranked entre viernes y domingo otorgan Prestigio extra y Trofeo semanal.": {
+      pt: "Suas primeiras 5 partidas Ranked entre sexta e domingo rendem Prestígio extra e Troféu semanal.",
+      en: "Your first 5 Ranked matches between Friday and Sunday award bonus Prestige and a Weekly Trophy.",
+    },
+    "🟢 ACTIVO (Vie–Dom)": { pt: "🟢 ATIVO (Sex–Dom)", en: "🟢 ACTIVE (Fri–Sun)" },
+    "🗓️ Abre Viernes a Domingo": { pt: "🗓️ Abre de Sexta a Domingo", en: "🗓️ Opens Friday to Sunday" },
+    "✓ Completada": { pt: "✓ Concluída", en: "✓ Completed" },
+    "Se acredita automáticamente": { pt: "Creditado automaticamente", en: "Credited automatically" },
+    "⚽ Pelotas 3D Oficiales": { pt: "⚽ Bolas 3D Oficiais", en: "⚽ Official 3D Balls" },
+    "🏷️ Títulos Competitivos (visibles en Lobby y Ranking)": {
+      pt: "🏷️ Títulos Competitivos (visíveis no Lobby e Ranking)",
+      en: "🏷️ Competitive Titles (shown in Lobby & Ranking)",
+    },
+    "🏟️ Mesa Especial de Prestigio": { pt: "🏟️ Mesa Especial de Prestígio", en: "🏟️ Special Prestige Table" },
+    "🏆 Vitrina Histórica de Temporadas Mensuales": {
+      pt: "🏆 Vitrine Histórica de Temporadas Mensais",
+      en: "🏆 Monthly Seasons Trophy Cabinet",
+    },
+    "✓ Equipado": { pt: "✓ Equipado", en: "✓ Equipped" },
+    "✨ Equipar": { pt: "✨ Equipar", en: "✨ Equip" },
+    "✓ Mesa Activa": { pt: "✓ Mesa Ativa", en: "✓ Active Table" },
+    "🏟️ Activar Mesa": { pt: "🏟️ Ativar Mesa", en: "🏟️ Activate Table" },
+    "🎁 Reclamar Gratis": { pt: "🎁 Resgatar Grátis", en: "🎁 Claim Free" },
+    "Al cierre mensual: recibís tu medalla y arrancás en el piso de tu división (si no jugás en todo el mes, bajás 1 división).": {
+      pt: "No fechamento mensal: você recebe sua medalha e começa no piso da sua divisão (se não jogar o mês todo, desce 1 divisão).",
+      en: "At month end: you earn your division medal and start next month at your division floor (0 matches drops 1 division).",
+    },
+    "Salón de Campeones": { pt: "Salão dos Campeões", en: "Champions Hall" },
+    "🎉 ¡Cosmético desbloqueado!": { pt: "🎉 Cosmético desbloqueado!", en: "🎉 Cosmetic unlocked!" },
+    "✨ Cosmético equipado": { pt: "✨ Cosmético equipado", en: "✨ Cosmetic equipped" },
+    "⚠️ Si salís ahora de la partida online, se te dará por perdida por abandono (y afectará tu ELO si es Ranked). ¿Confirmar salida?": {
+      pt: "⚠️ Se sair agora da partida online, ela contará como derrota por abandono (e afetará seu ELO se for Ranked). Confirmar saída?",
+      en: "⚠️ Leaving now counts as a forfeit loss (and affects your ELO in Ranked). Confirm exit?",
+    },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================

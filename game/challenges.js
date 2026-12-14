@@ -330,28 +330,43 @@ window.BotonGame = window.BotonGame || {};
     parkUnusedButtons(st, [gk.id, shooter.id]);
     setBtn(gk, 0.55, C.CENTER_Y, { diametro: 16, altura: 15, peso: 15, elevacion_tiro: 1 });
 
-    // La IA elige su palo ANTES de que vos ubiques a tu arquero y perfila el botón pateador
-    // (así podés leer su ángulo y taparle el palo con habilidad real, sin que cambie después)
+    // La IA elige su zona ANTES de que vos ubiques a tu arquero y perfila el botón pateador
+    // alineado geométricamente con ese remate. El tiro SIEMPRE va dentro de los 3 palos,
+    // con un margen natural dentro del arco para que leer el perfil y achicar el ángulo permita atajarlo.
     const zones = [
-      C.GOAL_Y1 + 3.6 + Math.random() * 2.8,  // Palo superior
-      C.CENTER_Y + (Math.random() - 0.5) * 3.4, // Centro
-      C.GOAL_Y2 - 6.4 + Math.random() * 2.8,  // Palo inferior
+      C.GOAL_Y1 + 3.4, // Palo superior
+      C.GOAL_Y1 + 6.2, // Media-alta superior
+      C.CENTER_Y,      // Centro
+      C.GOAL_Y2 - 6.2, // Media-baja inferior
+      C.GOAL_Y2 - 3.4, // Palo inferior
     ];
     const chosenY = zones[Math.floor(Math.random() * zones.length)];
-    const profileShiftY = -(chosenY - C.CENTER_Y) * 0.22;
-
-    setBtn(shooter, C.CENTER_X + 4.9, C.CENTER_Y + profileShiftY, {
-      tiro_distancia: 15 + (attemptIdx % 2),
-      limado: 15,
-      pulido: 16,
-      elevacion_tiro: attemptIdx === 1 ? 5 : 3,
-    });
     placeBall(st, C.CENTER_X, C.CENTER_Y);
+
+    const dxGoal = 0 - C.CENTER_X;
+    const dyGoal = chosenY - C.CENTER_Y;
+    const dGoal = Math.hypot(dxGoal, dyGoal) || 1;
+    const shootDist = (shooter.r || 2.45) + C.BALL_R + 2.5;
+    // Alineación real + leve perfil visual legible del pateador hacia el lado elegido
+    const subtleLeanY = -(chosenY - C.CENTER_Y) * 0.06;
+
+    setBtn(
+      shooter,
+      C.CENTER_X - (dxGoal / dGoal) * shootDist,
+      C.CENTER_Y - (dyGoal / dGoal) * shootDist + subtleLeanY,
+      {
+        tiro_distancia: 15 + (attemptIdx % 2),
+        limado: 15,
+        pulido: 16,
+        elevacion_tiro: attemptIdx === 1 ? 5 : 3,
+      }
+    );
 
     st._aiPenaltyPlan = {
       targetY: chosenY,
       power: 0.78,
-      spread: 1.2,
+      spread: 2.2,
+      alwaysOnTarget: true,
     };
 
     st.phase = "SHOOTOUT_GK_PLACE";

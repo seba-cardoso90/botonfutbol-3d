@@ -205,7 +205,109 @@ window.BotonGame = window.BotonGame || {};
         goldCorners: true,
       },
     },
+    {
+      id: "campeones",
+      icon: "👑",
+      name: "Salón de Campeones",
+      shortName: "Campeones",
+      tag: "Prestigio • Pro",
+      desc: "Mesa exclusiva negro ónix y oro de gala desbloqueable con Puntos de Prestigio Online.",
+      unlockCosmeticId: "theme_campeones",
+      frictionMult: 0.93,
+      ballFrictionMult: 0.91,
+      swatch: ["#111827", "#065f46", "#facc15"],
+      sceneBg: 0x05060a,
+      tableSideHex: 0x111319,
+      topRoughness: 0.16,
+      topMetalness: 0.18,
+      hemiSky: 0xfef9c3,
+      hemiGround: 0x111827,
+      hemiIntensity: 0.76,
+      dirColor: 0xfffbeb,
+      dirIntensity: 1.06,
+      fillColor: 0xfacc15,
+      fillIntensity: 0.28,
+      canvas: {
+        outerTop: "#0a0c12",
+        outerMid: "#171a24",
+        outerBot: "#050609",
+        woodGrain: false,
+        trimColor: "rgba(250, 204, 21, 0.92)",
+        turfCenter: "#0f7655",
+        turfMid: "#0a5c42",
+        turfEdge: "#063f2d",
+        stripeColor: "rgba(250, 204, 21, 0.040)",
+        lineColor: "rgba(254, 249, 195, 0.95)",
+        dotColor: "#fde047",
+        floodlights: true,
+        feltNoise: false,
+        goldCorners: true,
+      },
+    },
   ];
+
+  const BALL_SKINS = {
+    ball_classic: {
+      id: "ball_classic",
+      topHex: 0xffffff,
+      emissiveHex: 0x334155,
+      emissiveIntensity: 0.22,
+      roughness: 0.24,
+      metalness: 0.04,
+      rimHex: 0x0f172a,
+      coreHex: 0x0f172a,
+      c2dLight: "#ffffff",
+      c2dMid: "#e2e8f0",
+      c2dEdge: "#475569",
+      c2dRim: "#0f172a",
+      c2dCore: "#1e293b",
+    },
+    ball_neon: {
+      id: "ball_neon",
+      topHex: 0xd9f99d,
+      emissiveHex: 0x65a30d,
+      emissiveIntensity: 0.32,
+      roughness: 0.22,
+      metalness: 0.06,
+      rimHex: 0x14532d,
+      coreHex: 0x365314,
+      c2dLight: "#ecfccb",
+      c2dMid: "#bef264",
+      c2dEdge: "#4d7c0f",
+      c2dRim: "#14532d",
+      c2dCore: "#365314",
+    },
+    ball_retro: {
+      id: "ball_retro",
+      topHex: 0xd98a3c,
+      emissiveHex: 0x451a03,
+      emissiveIntensity: 0.14,
+      roughness: 0.56,
+      metalness: 0.04,
+      rimHex: 0x3b1806,
+      coreHex: 0x78350f,
+      c2dLight: "#f5be7e",
+      c2dMid: "#c27834",
+      c2dEdge: "#6b3710",
+      c2dRim: "#3b1806",
+      c2dCore: "#78350f",
+    },
+    ball_gold: {
+      id: "ball_gold",
+      topHex: 0xfde047,
+      emissiveHex: 0x854d0e,
+      emissiveIntensity: 0.30,
+      roughness: 0.18,
+      metalness: 0.62,
+      rimHex: 0x422006,
+      coreHex: 0xca8a04,
+      c2dLight: "#fef9c3",
+      c2dMid: "#facc15",
+      c2dEdge: "#a16207",
+      c2dRim: "#422006",
+      c2dCore: "#ca8a04",
+    },
+  };
 
   const BY_ID = new Map(THEMES.map((t) => [t.id, t]));
   let activeId = "clasica";
@@ -223,11 +325,33 @@ window.BotonGame = window.BotonGame || {};
     return BY_ID.get(id) || THEMES[0];
   }
 
+  function isThemeUnlocked(id) {
+    const t = BY_ID.get(id);
+    if (!t) return false;
+    if (BG.Edition && typeof BG.Edition.canUseTheme === "function" && !BG.Edition.canUseTheme(id)) {
+      return false;
+    }
+    if (t.unlockCosmeticId) {
+      return !!(BG.Online && typeof BG.Online.hasCosmetic === "function" && BG.Online.hasCosmetic(t.unlockCosmeticId));
+    }
+    return true;
+  }
+
   function getActiveId() {
-    if (BG.Edition && typeof BG.Edition.canUseTheme === "function" && !BG.Edition.canUseTheme(activeId)) {
+    if (!isThemeUnlocked(activeId)) {
       return "clasica";
     }
     return activeId;
+  }
+
+  function getActiveBallSkin(st) {
+    let skinId = "ball_classic";
+    if (st && st.mode === "online" && st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedBall) {
+      skinId = st.onlineRoom.host.equippedBall;
+    } else if (BG.Online && typeof BG.Online.getEquippedBall === "function") {
+      skinId = BG.Online.getEquippedBall();
+    }
+    return BALL_SKINS[skinId] || BALL_SKINS.ball_classic;
   }
 
   function getActive() {
@@ -377,10 +501,13 @@ window.BotonGame = window.BotonGame || {};
 
   BG.TableThemes = {
     THEMES,
+    BALL_SKINS,
     getAll,
     get,
+    isThemeUnlocked,
     getActiveId,
     getActive,
+    getActiveBallSkin,
     setActive,
     paintTableSurface,
   };

@@ -488,6 +488,81 @@ window.BotonGame = window.BotonGame || {};
   }
 
   /**
+   * Simulación física en arco vacío (SIN ver dónde se paró el golero rival)
+   * para encontrar el ángulo exacto de remate que envía la pelota hacia targetY
+   * dentro de los 3 palos y debajo del travesaño.
+   */
+  function solvePenaltyShotWithoutGK(st, btn, oppGoalX, targetY, preferredPower) {
+    const targetGoalSide = oppGoalX === 0 ? "left" : "right";
+    const baseDirectAng = Math.atan2(st.ball.y - btn.y, st.ball.x - btn.x);
+    const evalOne = (angleRad, pow, dt) => {
+      const shooter = {
+        id: btn.id,
+        team: btn.team,
+        slot: btn.slot,
+        isGK: btn.isGK,
+        r: btn.r,
+        x: btn.x,
+        y: btn.y,
+        vx: 0,
+        vy: 0,
+        yellowCards: btn.yellowCards || 0,
+        expelled: false,
+        phys: btn.phys,
+        attrs: btn.attrs,
+      };
+      const simButtons = [shooter];
+      const simBall = BG.Physics.createBall(st.ball.x, st.ball.y);
+      const tracker = BG.Physics.createShotTracker(shooter, simButtons, simBall, st.aiTeam);
+      tracker.shotType = "penalty";
+      const p = clamp(pow, 0.50, 0.96);
+      const speed = shooter.phys.maxLaunchSpeed * (0.14 + 0.86 * Math.pow(p, 1.08));
+      shooter.vx = Math.cos(angleRad) * speed;
+      shooter.vy = Math.sin(angleRad) * speed;
+      shooter._shotPower01 = p;
+      const maxSteps = Math.round(2.4 / dt);
+      for (let step = 0; step < maxSteps; step++) {
+        BG.Physics.stepSub(simButtons, simBall, tracker, dt);
+        if (tracker.goalSide || tracker.outSide) break;
+        if (step > 8 && (step & 3) === 0 && BG.Physics.isEverythingStopped(simButtons, simBall)) break;
+      }
+      const scored = tracker.goalSide === targetGoalSide;
+      const errY = Math.abs(simBall.y - targetY);
+      return { scored, errY, angleRad, power: p, ballY: simBall.y };
+    };
+
+    const powersToTry = [clamp(preferredPower || 0.78, 0.58, 0.92), 0.70, 0.85, 0.62];
+    let best = null;
+    for (const pow of powersToTry) {
+      // Barrido grueso (±0.28 rad) buscando impacto limpio dentro de los 3 palos
+      let coarseBest = null;
+      for (let i = -18; i <= 18; i++) {
+        const ang = baseDirectAng + i * 0.0155;
+        const r = evalOne(ang, pow, 1 / 120);
+        if (r.scored && (!coarseBest || r.errY < coarseBest.errY)) {
+          coarseBest = r;
+        }
+      }
+      if (coarseBest) {
+        // Refinamiento fino a paso exacto de física real (1/240s)
+        let fineBest = evalOne(coarseBest.angleRad, pow, C.FIXED_DT);
+        for (let j = -10; j <= 10; j++) {
+          const ang = coarseBest.angleRad + j * 0.0022;
+          const r = evalOne(ang, pow, C.FIXED_DT);
+          if (r.scored && (!fineBest || !fineBest.scored || r.errY < fineBest.errY)) {
+            fineBest = r;
+          }
+        }
+        if (fineBest && fineBest.scored) {
+          if (!best || fineBest.errY < best.errY) best = fineBest;
+          if (best.errY < 0.75) break;
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
    * Simulación física determinista en memoria de un disparo candidato usando el MISMO motor BG.Physics.stepSub.
    * No toca el estado real del partido ni el DOM.
    */
@@ -1079,8 +1154,8 @@ window.BotonGame = window.BotonGame || {};
     if (isShootout && BG.Rules.selectShootoutShooter) {
       BG.Rules.selectShootoutShooter(st, best);
     }
-    // En penales, dar un perfil visual legible del pateador (igual que en mesa real)
-    const visualProfileY = isPen ? -(aimGoalY - C.CENTER_Y) * 0.16 : 0;
+    // En penales, dar un perfil visual sutil y legible del pateador sin forzar ángulos extremos
+    const visualProfileY = isPen ? -(aimGoalY - C.CENTER_Y) * 0.08 : 0;
     best.x = clamp(st.ball.x - (dx / d) * dist, -C.MARGIN_X + best.r + 0.5, C.PITCH_W + C.MARGIN_X - best.r - 0.5);
     best.y = clamp(st.ball.y - (dy / d) * dist + visualProfileY, -C.MARGIN_Y + best.r + 0.5, C.PITCH_H + C.MARGIN_Y - best.r - 0.5);
     st.setupContext.shooterId = best.id;
@@ -1494,23 +1569,23 @@ window.BotonGame = window.BotonGame || {};
       if (st._aiPenaltyPlan) {
         const plan = st._aiPenaltyPlan;
         st._aiPenaltyPlan = null;
-        const spread = plan.spread !== undefined ? plan.spread : 1.4;
-        const ty = clamp(plan.targetY + (Math.random() - 0.5) * 2 * spread, C.GOAL_Y1 + 2.2, C.GOAL_Y2 - 2.2);
-        const bdx = oppGoalX - st.ball.x;
-        const bdy = ty - st.ball.y;
-        const bd = hypot(bdx, bdy) || 1;
-        const aimX = st.ball.x - (bdx / bd) * (b.r + C.BALL_R * 0.78);
-        const aimY = st.ball.y - (bdy / bd) * (b.r + C.BALL_R * 0.78);
-        let dirX = aimX - b.x;
-        let dirY = aimY - b.y;
-        if (hypot(dirX, dirY) < 0.6) {
-          dirX = st.ball.x - b.x;
-          dirY = st.ball.y - b.y;
+        const spread = plan.spread !== undefined ? plan.spread : 1.6;
+        const ty = clamp(
+          plan.targetY + (Math.random() - 0.5) * 2 * spread,
+          C.GOAL_Y1 + 2.6,
+          C.GOAL_Y2 - 2.6
+        );
+        const solved = solvePenaltyShotWithoutGK(st, b, oppGoalX, ty, plan.power || 0.78);
+        if (solved && solved.scored) {
+          // En desafíos de arquero (alwaysOnTarget) no agregar desvío extra fuera del arco;
+          // el margen de error ya se aplicó dentro de los 3 palos (ty con spread) para que siempre vaya al arco y sea atajable.
+          const extraJitter = plan.alwaysOnTarget ? 0 : (Math.random() - 0.5) * 2 * Math.max(0.002, cfg.aimJitter * 0.35);
+          const ang = solved.angleRad + extraJitter;
+          return BG.Rules.executeShot(st, b.id, Math.cos(ang), Math.sin(ang), solved.power, 0);
         }
-        const baseAng = Math.atan2(dirY, dirX);
-        const jitter = (Math.random() - 0.5) * 2 * Math.max(0.004, cfg.aimJitter);
-        const pow = clamp(plan.power || 0.78, 0.58, 0.90);
-        return BG.Rules.executeShot(st, b.id, Math.cos(baseAng + jitter), Math.sin(baseAng + jitter), pow, 0);
+        // Fallback geométrico directo al centro de la pelota si fallara el solver
+        const directAng = Math.atan2(st.ball.y - b.y, st.ball.x - b.x);
+        return BG.Rules.executeShot(st, b.id, Math.cos(directAng), Math.sin(directAng), clamp(plan.power || 0.76, 0.62, 0.88), 0);
       }
       const goalYs = [
         C.GOAL_Y1 + 2.4,

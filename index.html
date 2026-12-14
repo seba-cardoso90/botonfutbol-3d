@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.7.6">
+  <link rel="stylesheet" href="style.css?v=1.8.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.7.6</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.8.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -232,6 +232,8 @@
                 <span style="font-size:0.78rem;color:#94a3b8;font-weight:700;">👤 Apodo:</span>
                 <input type="text" id="gameOnlineNickname" class="form-control online-nick-input" maxlength="24" placeholder="Tu apodo" onchange="BotonGame.UI.saveOnlineNickname(this.value)">
                 <span id="gameOnlineEloBadge" class="online-elo-badge">🥉 Bronce • 1000 ELO</span>
+                <span id="gameOnlinePrestigeBadge" class="home-mode-pill is-gold">⭐ 0 Prestigio</span>
+                <span id="gameOnlineSeasonPill" class="home-mode-pill">📅 Temp. 1</span>
                 <span id="gameOnlineDemoQuotaPill" class="home-mode-pill is-gold hidden">🆓 Demo: 3/3 hoy</span>
               </div>
               <div class="online-profile-right">
@@ -240,11 +242,13 @@
               </div>
             </div>
 
-            <!-- 3 Pestañas limpias del Hub Online -->
+            <!-- 5 Pestañas limpias del Hub Online Competitivo -->
             <div class="champ-main-tabs online-tabs">
               <button type="button" id="btnOnlineTab_play" class="btn btn-primary btn-xs" onclick="BotonGame.UI.setOnlineTab('play')">⚡ Jugar Online</button>
               <button type="button" id="btnOnlineTab_lobby" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('lobby')">📋 Salas Abiertas</button>
-              <button type="button" id="btnOnlineTab_ladder" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('ladder')">🏆 Ranking Global (ELO)</button>
+              <button type="button" id="btnOnlineTab_ladder" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('ladder')">🏆 Ranking ELO</button>
+              <button type="button" id="btnOnlineTab_missions" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('missions')">🎯 Misiones & Fin de Semana</button>
+              <button type="button" id="btnOnlineTab_rewards" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('rewards')">🏅 Vitrina & Cosméticos</button>
             </div>
 
             <!-- TAB 1: JUGAR ONLINE (BUSCAR RIVAL + CREAR SALA + UNIRSE POR CÓDIGO) -->
@@ -272,8 +276,8 @@
                   <div class="form-group">
                     <label for="gameOnlineMode">Modalidad</label>
                     <select id="gameOnlineMode" class="form-control">
-                      <option value="casual" selected>⚡ Amistoso 1 vs 1</option>
-                      <option value="ranked">🏆 Ranked (Suma ELO Global)</option>
+                      <option value="ranked" selected>🏆 Ranked (Suma ELO Global)</option>
+                      <option value="casual">⚡ Amistoso 1 vs 1</option>
                     </select>
                   </div>
                   <div class="form-group">
@@ -352,10 +356,43 @@
                   </div>
                   <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLeaderboard()">🔄 Actualizar Ranking</button>
                 </div>
+                <div id="gameOnlineSeasonBanner" class="online-season-banner"></div>
                 <div id="gameOnlineMyStatsCard" style="margin-bottom:0.75rem;"></div>
                 <div id="gameOnlineLeaderboardBody">
                   <div class="text-muted" style="font-size:0.82rem;padding:0.6rem 0;">⏳ Cargando ranking global...</div>
                 </div>
+              </div>
+            </div>
+
+            <!-- TAB 4: MISIONES SEMANALES Y DESAFÍO DE FIN DE SEMANA -->
+            <div id="onlineTab_missions" class="hidden">
+              <div class="card" style="padding:0.9rem;background:rgba(15,23,42,0.55);border:1px solid rgba(52,211,153,0.28);">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
+                  <div>
+                    <div style="font-weight:800;font-size:0.95rem;color:#34d399;">🎯 Misiones Semanales y Desafío de Fin de Semana</div>
+                    <div style="font-size:0.76rem;color:#94a3b8;">Completá objetivos en partidos Ranked para ganar Puntos de Prestigio y Trofeos de Fin de Semana.</div>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLeaderboard()">🔄 Actualizar</button>
+                </div>
+                <div id="gameOnlineWeekendBox" style="margin-bottom:0.85rem;"></div>
+                <div id="gameOnlineMissionsList" class="online-missions-grid">
+                  <div class="text-muted" style="font-size:0.82rem;padding:0.6rem 0;">⏳ Cargando misiones semanales...</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 5: VITRINA DE TEMPORADAS Y COSMÉTICOS -->
+            <div id="onlineTab_rewards" class="hidden">
+              <div class="card" style="padding:0.9rem;background:rgba(15,23,42,0.55);border:1px solid rgba(250,204,21,0.32);">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
+                  <div>
+                    <div style="font-weight:800;font-size:0.95rem;color:#facc15;">🏅 Vitrina de Temporadas y Tienda de Prestigio</div>
+                    <div style="font-size:0.76rem;color:#94a3b8;">100% cosmético y competitivo: canjeá Prestigio por pelotas 3D, títulos junto a tu apodo y la mesa Salón de Campeones.</div>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLeaderboard()">🔄 Actualizar</button>
+                </div>
+                <div id="gameOnlineCosmeticsBox" style="margin-bottom:0.95rem;"></div>
+                <div id="gameOnlineTrophyHistoryBox"></div>
               </div>
             </div>
 
@@ -879,19 +916,19 @@
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
   <script src="game/edition.js?v=1.7.0"></script>
   <script src="game/achievements.js?v=1.6.0"></script>
-  <script src="game/themes.js?v=1.3.2"></script>
+  <script src="game/themes.js?v=1.8.0"></script>
   <script src="game/attributes.js?v=1.2.1"></script>
   <script src="game/physics.js?v=1.3.0"></script>
   <script src="game/rules.js?v=1.7.4"></script>
-  <script src="game/ai.js?v=1.7.3"></script>
+  <script src="game/ai.js?v=1.8.0"></script>
   <script src="game/replays.js?v=1.1.0"></script>
-  <script src="game/online.js?v=1.7.5"></script>
+  <script src="game/online.js?v=1.8.0"></script>
   <script src="game/championship.js?v=1.6.1"></script>
-  <script src="game/challenges.js?v=1.7.4"></script>
-  <script src="game/renderer.js?v=1.6.2"></script>
-  <script src="game/renderer3d.js?v=1.7.0"></script>
-  <script src="game/game_ui.js?v=1.7.6"></script>
-  <script src="i18n.js?v=1.7.5"></script>
+  <script src="game/challenges.js?v=1.8.0"></script>
+  <script src="game/renderer.js?v=1.8.0"></script>
+  <script src="game/renderer3d.js?v=1.8.0"></script>
+  <script src="game/game_ui.js?v=1.8.0"></script>
+  <script src="i18n.js?v=1.8.0"></script>
   <script src="sound.js?v=1.4.0"></script>
   <script src="standalone_adapter.js?v=1.6.1"></script>
 </body>

@@ -111,11 +111,80 @@ window.BotonGame = window.BotonGame || {};
     return apiGet("/api/game/rooms/lobby");
   }
 
+  const COSMETICS_KEY = "botonfutbol_online_cosmetics_v1";
+
+  function loadLocalCosmetics() {
+    try {
+      const raw = localStorage.getItem(COSMETICS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return {
+            unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : ["ball_classic", "title_none"],
+            equippedBall: parsed.equippedBall || "ball_classic",
+            equippedTitle: parsed.equippedTitle || "title_none",
+          };
+        }
+      }
+    } catch (_) {}
+    return { unlocked: ["ball_classic", "title_none"], equippedBall: "ball_classic", equippedTitle: "title_none" };
+  }
+
+  function syncLocalCosmeticsFromProfile(prof) {
+    if (!prof) return;
+    const obj = {
+      unlocked: Array.isArray(prof.unlockedCosmetics) ? prof.unlockedCosmetics : ["ball_classic", "title_none"],
+      equippedBall: prof.equippedBall || "ball_classic",
+      equippedTitle: prof.equippedTitle || "title_none",
+    };
+    try {
+      localStorage.setItem(COSMETICS_KEY, JSON.stringify(obj));
+    } catch (_) {}
+  }
+
+  function hasCosmetic(id) {
+    if (!id) return false;
+    const c = loadLocalCosmetics();
+    return c.unlocked.includes(id);
+  }
+
+  function getEquippedBall() {
+    return loadLocalCosmetics().equippedBall || "ball_classic";
+  }
+
   async function getLeaderboard(limit) {
     const pid = encodeURIComponent(getPlayerId());
     const nick = encodeURIComponent(getNickname());
     const lim = Number(limit) || 50;
-    return apiGet(`/api/game/rooms/leaderboard?playerId=${pid}&nickname=${nick}&limit=${lim}`);
+    const res = await apiGet(`/api/game/rooms/leaderboard?playerId=${pid}&nickname=${nick}&limit=${lim}`);
+    if (res && res.success && res.me) {
+      syncLocalCosmeticsFromProfile(res.me);
+    }
+    return res;
+  }
+
+  async function unlockCosmetic(cosmeticId) {
+    const res = await apiPost("/api/game/rooms/cosmetics/unlock", {
+      playerId: getPlayerId(),
+      nickname: getNickname(),
+      cosmeticId,
+    });
+    if (res && res.success && res.profile) {
+      syncLocalCosmeticsFromProfile(res.profile);
+    }
+    return res;
+  }
+
+  async function equipCosmetic(cosmeticId) {
+    const res = await apiPost("/api/game/rooms/cosmetics/equip", {
+      playerId: getPlayerId(),
+      nickname: getNickname(),
+      cosmeticId,
+    });
+    if (res && res.success && res.profile) {
+      syncLocalCosmeticsFromProfile(res.profile);
+    }
+    return res;
   }
 
   function makeSessionObj(res, defaultStatus) {
@@ -380,13 +449,17 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  async function leaveRoom() {
+  async function leaveRoom(voluntaryForfeit) {
     const cur = session;
     stopPolling();
     session = null;
     if (cur && cur.code && cur.playerToken) {
       try {
-        await apiPost("/api/game/rooms/leave", { code: cur.code, playerToken: cur.playerToken });
+        await apiPost("/api/game/rooms/leave", {
+          code: cur.code,
+          playerToken: cur.playerToken,
+          voluntaryForfeit: !!voluntaryForfeit,
+        });
       } catch (_) {}
     }
   }
@@ -523,6 +596,10 @@ window.BotonGame = window.BotonGame || {};
     pingServer,
     getLobby,
     getLeaderboard,
+    hasCosmetic,
+    getEquippedBall,
+    unlockCosmetic,
+    equipCosmetic,
     createRoom,
     joinRoom,
     quickMatch,

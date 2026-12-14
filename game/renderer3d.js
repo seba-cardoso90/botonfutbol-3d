@@ -29,6 +29,9 @@ window.BotonGame = window.BotonGame || {};
   const buttonMeshes = new Map(); // id -> { group, capMesh, sideMesh, ringMesh, cardMesh, skinKey, heightVisual }
   let ballGroup = null;
   let ballDisc = null;
+  let ballRimMesh = null;
+  let ballCoreMesh = null;
+  let lastAppliedBallSkinId = null;
   let ballShadow = null;
   let ballHalo = null;
   let ballHeightStem = null;
@@ -545,17 +548,17 @@ window.BotonGame = window.BotonGame || {};
     const discMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x334155, emissiveIntensity: 0.22, roughness: 0.24, metalness: 0.04 });
     ballDisc = new THREE.Mesh(discGeo, discMat);
     ballDisc.castShadow = true;
-    const rimMesh = new THREE.Mesh(
+    ballRimMesh = new THREE.Mesh(
       new THREE.TorusGeometry(visBallR * 0.97, 0.11, 10, 28),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
     );
-    rimMesh.rotation.x = Math.PI / 2;
-    ballDisc.add(rimMesh);
-    const coreMesh = new THREE.Mesh(
+    ballRimMesh.rotation.x = Math.PI / 2;
+    ballDisc.add(ballRimMesh);
+    ballCoreMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(visBallR * 0.38, visBallR * 0.38, 0.52, 16),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
     );
-    ballDisc.add(coreMesh);
+    ballDisc.add(ballCoreMesh);
     ballGroup.add(ballDisc);
     scene.add(ballGroup);
 
@@ -1347,7 +1350,20 @@ window.BotonGame = window.BotonGame || {};
     syncBench3D(st);
     updateZoneOverlay3D(st);
 
-    // Actualizar pelota-botón 3D
+    // Actualizar pelota-botón 3D (y skin cosmética equipada)
+    if (BG.TableThemes && typeof BG.TableThemes.getActiveBallSkin === "function" && ballDisc) {
+      const bSkin = BG.TableThemes.getActiveBallSkin(st);
+      if (bSkin && bSkin.id !== lastAppliedBallSkinId) {
+        lastAppliedBallSkinId = bSkin.id;
+        ballDisc.material.color.setHex(bSkin.topHex);
+        ballDisc.material.emissive.setHex(bSkin.emissiveHex);
+        ballDisc.material.emissiveIntensity = bSkin.emissiveIntensity;
+        ballDisc.material.roughness = bSkin.roughness;
+        ballDisc.material.metalness = bSkin.metalness;
+        if (ballRimMesh) ballRimMesh.material.color.setHex(bSkin.rimHex);
+        if (ballCoreMesh) ballCoreMesh.material.color.setHex(bSkin.coreHex);
+      }
+    }
     const bp = worldTo3D(st.ball.x, st.ball.y);
     const ballY = Math.max(0.24, st.ball.z + 0.24);
     ballGroup.position.set(bp.x, ballY, bp.z);

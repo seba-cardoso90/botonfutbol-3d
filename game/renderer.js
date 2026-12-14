@@ -670,13 +670,16 @@ window.BotonGame = window.BotonGame || {};
     ctx.restore();
   }
 
-  function drawBall(ctx, vp, ball) {
+  function drawBall(ctx, vp, ball, st) {
     const s = vp.scale;
     const cx = vp.toScreenX(ball.x);
     const cy = vp.toScreenY(ball.y);
     const zLiftPx = ball.z * s * 1.15;
     const scaleZ = 1 + ball.z * 0.08;
     const r = ball.r * s * scaleZ;
+    const bSkin = (BG.TableThemes && typeof BG.TableThemes.getActiveBallSkin === "function")
+      ? BG.TableThemes.getActiveBallSkin(st)
+      : { c2dLight: "#ffffff", c2dMid: "#e2e8f0", c2dEdge: "#475569", c2dRim: "#0f172a", c2dCore: "#1e293b" };
 
     ctx.save();
 
@@ -693,8 +696,8 @@ window.BotonGame = window.BotonGame || {};
     if (ball.edgeRollTimer > 0) {
       ctx.rotate(ball.edgeRollAngle || 0);
       const wobble = 0.34 + 0.14 * Math.abs(Math.sin(ball.spinPhase * 3));
-      ctx.fillStyle = "#f8fafc";
-      ctx.strokeStyle = "#0f172a";
+      ctx.fillStyle = bSkin.c2dMid;
+      ctx.strokeStyle = bSkin.c2dRim;
       ctx.lineWidth = Math.max(1.2, 0.22 * s);
       ctx.beginPath();
       ctx.ellipse(0, 0, r * 1.05, r * wobble, 0, 0, Math.PI * 2);
@@ -702,17 +705,17 @@ window.BotonGame = window.BotonGame || {};
       ctx.stroke();
     } else {
       const grad = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.62, "#e2e8f0");
-      grad.addColorStop(1, "#475569");
+      grad.addColorStop(0, bSkin.c2dLight);
+      grad.addColorStop(0.62, bSkin.c2dMid);
+      grad.addColorStop(1, bSkin.c2dEdge);
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#0f172a";
+      ctx.strokeStyle = bSkin.c2dRim;
       ctx.lineWidth = Math.max(1, 0.18 * s);
       ctx.stroke();
-      ctx.fillStyle = "#1e293b";
+      ctx.fillStyle = bSkin.c2dCore;
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
       ctx.fill();
@@ -867,7 +870,7 @@ window.BotonGame = window.BotonGame || {};
       drawButton(ctx, vp, st, b, interaction);
     }
 
-    drawBall(ctx, vp, st.ball);
+    drawBall(ctx, vp, st.ball, st);
     drawAimOverlay(ctx, vp, st, interaction);
     drawGoalOrEventBanner(ctx, vp, st);
 
