@@ -1051,19 +1051,24 @@ window.BotonGame = window.BotonGame || {};
     const best = candidates[0];
 
     const goalX = defSide === -1 ? 0 : C.PITCH_W;
-    // En niveles 4-5, apuntar el posicionamiento hacia el rincón menos cubierto (o palo más exitoso en memoria)
+    // En penales, la IA decide su palo ANTES de que el golero rival se acomode (sin hacer trampa cambiando después)
     let aimGoalY = C.CENTER_Y;
-    if (cfg.lvl >= 3) {
-      const aw = getActiveWeights(cfg);
-      if (isPen && aw.mem && aw.adapt > 0.05) {
-        const topR = aw.mem.aiTactics.penTop.goals / Math.max(1, aw.mem.aiTactics.penTop.tries);
-        const botR = aw.mem.aiTactics.penBot.goals / Math.max(1, aw.mem.aiTactics.penBot.tries);
-        aimGoalY = topR >= botR ? (C.GOAL_Y1 + 3.2) : (C.GOAL_Y2 - 3.2);
-      } else {
-        const oppGK = st.buttons.find((b) => b.team !== aiTeam && b.isGK && !b.expelled);
-        if (oppGK) {
-          aimGoalY = oppGK.y >= C.CENTER_Y ? (C.GOAL_Y1 + 3.4) : (C.GOAL_Y2 - 3.4);
-        }
+    if (isPen) {
+      const zones = [
+        C.GOAL_Y1 + 3.2 + Math.random() * 3.0,
+        C.CENTER_Y + (Math.random() - 0.5) * 4.0,
+        C.GOAL_Y2 - 6.2 + Math.random() * 3.0,
+      ];
+      aimGoalY = zones[Math.floor(Math.random() * zones.length)];
+      st._aiPenaltyPlan = {
+        targetY: aimGoalY,
+        power: best.attrs.elevacion_tiro >= 12 ? 0.70 : 0.80,
+        spread: cfg.lvl >= 4 ? 1.2 : 2.0,
+      };
+    } else if (cfg.lvl >= 3) {
+      const oppGK = st.buttons.find((b) => b.team !== aiTeam && b.isGK && !b.expelled);
+      if (oppGK) {
+        aimGoalY = oppGK.y >= C.CENTER_Y ? (C.GOAL_Y1 + 3.4) : (C.GOAL_Y2 - 3.4);
       }
     }
 
@@ -1074,8 +1079,10 @@ window.BotonGame = window.BotonGame || {};
     if (isShootout && BG.Rules.selectShootoutShooter) {
       BG.Rules.selectShootoutShooter(st, best);
     }
+    // En penales, dar un perfil visual legible del pateador (igual que en mesa real)
+    const visualProfileY = isPen ? -(aimGoalY - C.CENTER_Y) * 0.16 : 0;
     best.x = clamp(st.ball.x - (dx / d) * dist, -C.MARGIN_X + best.r + 0.5, C.PITCH_W + C.MARGIN_X - best.r - 0.5);
-    best.y = clamp(st.ball.y - (dy / d) * dist, -C.MARGIN_Y + best.r + 0.5, C.PITCH_H + C.MARGIN_Y - best.r - 0.5);
+    best.y = clamp(st.ball.y - (dy / d) * dist + visualProfileY, -C.MARGIN_Y + best.r + 0.5, C.PITCH_H + C.MARGIN_Y - best.r - 0.5);
     st.setupContext.shooterId = best.id;
   }
 
@@ -1482,6 +1489,29 @@ window.BotonGame = window.BotonGame || {};
     // 2. Generar abanico inteligente de objetivos según la situación real
     if (isPenalty) {
       const b = rankedBtns[0];
+      // Si la IA ya eligió su palo antes de que el golero rival se acomodara, respeta ese remate
+      // (evita "hacer trampa" cambiando de palo después de ver dónde paraste tu arquero)
+      if (st._aiPenaltyPlan) {
+        const plan = st._aiPenaltyPlan;
+        st._aiPenaltyPlan = null;
+        const spread = plan.spread !== undefined ? plan.spread : 1.4;
+        const ty = clamp(plan.targetY + (Math.random() - 0.5) * 2 * spread, C.GOAL_Y1 + 2.2, C.GOAL_Y2 - 2.2);
+        const bdx = oppGoalX - st.ball.x;
+        const bdy = ty - st.ball.y;
+        const bd = hypot(bdx, bdy) || 1;
+        const aimX = st.ball.x - (bdx / bd) * (b.r + C.BALL_R * 0.78);
+        const aimY = st.ball.y - (bdy / bd) * (b.r + C.BALL_R * 0.78);
+        let dirX = aimX - b.x;
+        let dirY = aimY - b.y;
+        if (hypot(dirX, dirY) < 0.6) {
+          dirX = st.ball.x - b.x;
+          dirY = st.ball.y - b.y;
+        }
+        const baseAng = Math.atan2(dirY, dirX);
+        const jitter = (Math.random() - 0.5) * 2 * Math.max(0.004, cfg.aimJitter);
+        const pow = clamp(plan.power || 0.78, 0.58, 0.90);
+        return BG.Rules.executeShot(st, b.id, Math.cos(baseAng + jitter), Math.sin(baseAng + jitter), pow, 0);
+      }
       const goalYs = [
         C.GOAL_Y1 + 2.4,
         C.GOAL_Y1 + 4.8,
@@ -1864,6 +1894,29 @@ window.BotonGame = window.BotonGame || {};
 
     const eligible = st.buttons.filter((b) => BG.Rules.canSelectButtonToShoot(st, b));
     if (eligible.length === 0) return false;
+
+    if (isPenalty && st._aiPenaltyPlan) {
+      const plan = st._aiPenaltyPlan;
+      st._aiPenaltyPlan = null;
+      const taker = eligible[0];
+      const spread = plan.spread !== undefined ? plan.spread : 1.6;
+      const ty = clamp(plan.targetY + (Math.random() - 0.5) * 2 * spread, C.GOAL_Y1 + 2.2, C.GOAL_Y2 - 2.2);
+      const bdx = oppGoalX - st.ball.x;
+      const bdy = ty - st.ball.y;
+      const bd = hypot(bdx, bdy) || 1;
+      const aimX = st.ball.x - (bdx / bd) * (taker.r + C.BALL_R * 0.78);
+      const aimY = st.ball.y - (bdy / bd) * (taker.r + C.BALL_R * 0.78);
+      let dirX = aimX - taker.x;
+      let dirY = aimY - taker.y;
+      if (hypot(dirX, dirY) < 0.6) {
+        dirX = st.ball.x - taker.x;
+        dirY = st.ball.y - taker.y;
+      }
+      const jitter = (Math.random() - 0.5) * 2 * Math.max(0.005, cfg.aimJitter);
+      const ang = Math.atan2(dirY, dirX) + jitter;
+      const pow = clamp(plan.power || 0.76, 0.58, 0.88);
+      return BG.Rules.executeShot(st, taker.id, Math.cos(ang), Math.sin(ang), pow, 0);
+    }
 
     if ((isKickoff || isThrowIn) && st._aiPlannedTarget) {
       const plan = st._aiPlannedTarget;

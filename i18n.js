@@ -938,6 +938,10 @@
       pt: "Arraste seu cobrador ao redor do ponto central para escolher o ângulo e toque em ✅ Confirmar e Chutar.",
       en: "Drag your taker around the center spot to pick your angle and tap ✅ Confirm & Shoot.",
     },
+    "Mirá el perfil del pateador, ubicá tu golero sobre la línea (podés adelantarlo pisando la línea) y tocá ✅ Confirmar Golero.": {
+      pt: "Observe o perfil do cobrador, posicione seu goleiro na linha (pode adiantar pisando na linha) e toque em ✅ Confirmar Goleiro.",
+      en: "Read the taker's angle, place your keeper on the goal line (may step forward touching the line) and tap ✅ Confirm Goalkeeper.",
+    },
     "Arrastrá al golero sobre la línea del arco (puede adelantarse pisando la línea) y tocá ✅ Confirmar Golero.": {
       pt: "Arraste o goleiro sobre a linha do gol (pode adiantar-se pisando na linha) e toque em ✅ Confirmar Goleiro.",
       en: "Drag your keeper along the goal line (may step slightly forward touching the line) and tap ✅ Confirm Goalkeeper.",

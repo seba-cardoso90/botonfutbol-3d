@@ -329,13 +329,30 @@ window.BotonGame = window.BotonGame || {};
 
     parkUnusedButtons(st, [gk.id, shooter.id]);
     setBtn(gk, 0.55, C.CENTER_Y, { diametro: 16, altura: 15, peso: 15, elevacion_tiro: 1 });
-    setBtn(shooter, C.CENTER_X + 4.4, C.CENTER_Y, {
+
+    // La IA elige su palo ANTES de que vos ubiques a tu arquero y perfila el botón pateador
+    // (así podés leer su ángulo y taparle el palo con habilidad real, sin que cambie después)
+    const zones = [
+      C.GOAL_Y1 + 3.6 + Math.random() * 2.8,  // Palo superior
+      C.CENTER_Y + (Math.random() - 0.5) * 3.4, // Centro
+      C.GOAL_Y2 - 6.4 + Math.random() * 2.8,  // Palo inferior
+    ];
+    const chosenY = zones[Math.floor(Math.random() * zones.length)];
+    const profileShiftY = -(chosenY - C.CENTER_Y) * 0.22;
+
+    setBtn(shooter, C.CENTER_X + 4.9, C.CENTER_Y + profileShiftY, {
       tiro_distancia: 15 + (attemptIdx % 2),
       limado: 15,
       pulido: 16,
-      elevacion_tiro: attemptIdx === 1 ? 10 : 4,
+      elevacion_tiro: attemptIdx === 1 ? 5 : 3,
     });
     placeBall(st, C.CENTER_X, C.CENTER_Y);
+
+    st._aiPenaltyPlan = {
+      targetY: chosenY,
+      power: 0.78,
+      spread: 1.2,
+    };
 
     st.phase = "SHOOTOUT_GK_PLACE";
     st.phaseTeam = 0;
@@ -356,7 +373,7 @@ window.BotonGame = window.BotonGame || {};
     st.bannerText = ch.def.kind === "gk_save_quota"
       ? `🧤 TAPADA DECISIVA (Penal ${num}/${tot}) — Ubicá a tu Golero`
       : `🧤 DESAFÍO ARQUERO (${num}/${tot}) — Ubicá a tu Golero`;
-    st.bannerSubtext = "Arrastrá al golero sobre la línea del arco (puede adelantarse pisando la línea) y tocá ✅ Confirmar Golero.";
+    st.bannerSubtext = "Mirá el perfil del pateador, ubicá tu golero sobre la línea (podés adelantarlo pisando la línea) y tocá ✅ Confirmar Golero.";
   }
 
   function setupUserPenaltyKick(st, ch, customTitle, customSub) {
