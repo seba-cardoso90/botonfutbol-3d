@@ -3005,6 +3005,7 @@ window.BotonGame = window.BotonGame || {};
     selectShootoutShooter,
     canBeShootoutShooter,
     getEligibleShootoutShooters,
+    startPenaltyShootout,
     dragButtonInSetup,
     dragBallInGoalKick,
     autoArrangeForCurrentPhase,

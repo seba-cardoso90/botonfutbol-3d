@@ -1215,8 +1215,16 @@ window.BotonGame = window.BotonGame || {};
       aiDifficulty: 4,
       setup(st) {
         st.knockout = true;
+        st.firstKickoffTeam = 0;
         st.teams[0].score = 1;
         st.teams[1].score = 1;
+        for (const b of st.buttons) {
+          b.expelled = false;
+          b.vx = 0;
+          b.vy = 0;
+        }
+        BG.Rules.applyFormation(st, 0, "4-4-2");
+        BG.Rules.applyFormation(st, 1, "4-4-2");
         BG.Rules.startPenaltyShootout(st);
         if (st.shootout) {
           st.shootout.scores = [4, 4];
