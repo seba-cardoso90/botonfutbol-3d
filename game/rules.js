@@ -845,12 +845,13 @@ window.BotonGame = window.BotonGame || {};
         const barPrefix = tr.overCrossbar ? "Por encima del travesaño — " : "";
 
         if (lastTouch === attTeam) {
+          const genuineGoalChance = isGenuineOvertimeGoalAttempt(st, tr, attTeam);
           if (tr.overCrossbar) {
             addLog(st, "⬆️", `La pelota pasó por encima del travesaño. Saque de arco para ${st.teams[defTeam].name}.`);
             showToastBanner(st, "⬆️ POR ARRIBA DEL TRAVESAÑO", `Saque de arco para ${st.teams[defTeam].name}.`);
           }
           st.tracker = null;
-          startGoalKick(st, defTeam);
+          startGoalKick(st, defTeam, { genuineGoalChance });
           return;
         }
         if (shooterTeam === attTeam) {
@@ -1453,10 +1454,48 @@ window.BotonGame = window.BotonGame || {};
 
   // ==================== SAQUE DE ARCO (REACOMODO LIBRE DE AMBOS EQUIPOS) ====================
 
-  function startGoalKick(st, defTeam) {
+  function isGenuineOvertimeGoalAttempt(st, tr, attTeam) {
+    if (!tr) return false;
+    if (tr.shooterTeam !== attTeam) return false;
+    if (!tr.shooterCleanlyTouchedBall || tr.wasThrowIn) return false;
+    // En campo propio el gol no vale, por lo que nunca puede ser ocasión real de gol
+    if (!isInOpponentHalf(tr.ballStartX, attTeam, st.teamSides)) return false;
+    // Ocasión real de gol fallada: pasó sobre el travesaño, pegó en el palo o salió cerca de los postes (±8.5 cm)
+    if (tr.overCrossbar || tr.hitPost) return true;
+    const exitY = tr.outPos && typeof tr.outPos.y === "number" ? tr.outPos.y : st.ball.y;
+    return exitY >= C.GOAL_Y1 - 8.5 && exitY <= C.GOAL_Y2 + 8.5;
+  }
+
+  function startGoalKick(st, defTeam, opts) {
     if (st.overtimeFinalPlay) {
-      finishMatch(st, st.extraTimeActive ? "Saque de arco tras el alargue" : `Saque de arco tras los ${st.matchDurationMin || 15} minutos`);
-      return;
+      const attTeamCheck = 1 - defTeam;
+      const defScore = st.teams[defTeam] ? (st.teams[defTeam].score || 0) : 0;
+      const attScore = st.teams[attTeamCheck] ? (st.teams[attTeamCheck].score || 0) : 0;
+      const genuineGoalChance = !!(opts && opts.genuineGoalChance);
+      const loserGettingGoalKick = defScore < attScore;
+
+      if (loserGettingGoalKick && !genuineGoalChance) {
+        addLog(
+          st,
+          "🛡️",
+          `Fair Play (Última Jugada): el saque de arco para ${st.teams[defTeam].name} NO termina el partido porque no hubo ocasión real de gol.`
+        );
+        showToastBanner(
+          st,
+          "🛡️ SIGUE LA ÚLTIMA JUGADA",
+          `Sin ocasión real de gol → Saque de arco para ${st.teams[defTeam].name} y continúa el partido.`
+        );
+      } else {
+        const endReason = loserGettingGoalKick && genuineGoalChance
+          ? (st.extraTimeActive
+              ? "Ocasión de gol fallada en última jugada del alargue"
+              : "Ocasión de gol fallada en última jugada (saque de arco)")
+          : (st.extraTimeActive
+              ? "Saque de arco tras el alargue"
+              : `Saque de arco tras los ${st.matchDurationMin || 15} minutos`);
+        finishMatch(st, endReason);
+        return;
+      }
     }
 
     const attTeam = 1 - defTeam;
