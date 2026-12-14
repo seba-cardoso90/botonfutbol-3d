@@ -447,6 +447,15 @@ window.BotonGame = window.BotonGame || {};
     renderer.shadowMap.needsUpdate = true;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 
+    // Resiliencia WebGL en iPadOS Safari y Windows WebView2 al suspender/volver a la app
+    canvas.addEventListener("webglcontextlost", (ev) => {
+      ev.preventDefault();
+    }, false);
+    canvas.addEventListener("webglcontextrestored", () => {
+      layoutDirty = true;
+      if (renderer) renderer.shadowMap.needsUpdate = true;
+    }, false);
+
     sharedCardGeo = new THREE.BoxGeometry(1.1, 1.5, 0.15);
     sharedCardMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
 

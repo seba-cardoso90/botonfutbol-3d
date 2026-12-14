@@ -1,11 +1,11 @@
-const CACHE_NAME = "botonfutbol-3d-v1.8.1";
+const CACHE_NAME = "botonfutbol-3d-v1.8.2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./style.css?v=1.8.0",
   "./manifest.json",
   "./data/clubs.json?v=1.6.1",
-  "./i18n.js?v=1.8.1",
+  "./i18n.js?v=1.8.2",
   "./sound.js?v=1.4.0",
   "./standalone_adapter.js?v=1.6.1",
   "./game/vendor/three.min.js?v=1.1.0",
@@ -17,12 +17,12 @@ const CORE_ASSETS = [
   "./game/rules.js?v=1.7.4",
   "./game/ai.js?v=1.8.0",
   "./game/replays.js?v=1.1.0",
-  "./game/online.js?v=1.8.0",
+  "./game/online.js?v=1.8.2",
   "./game/championship.js?v=1.6.1",
   "./game/challenges.js?v=1.8.0",
   "./game/renderer.js?v=1.8.0",
-  "./game/renderer3d.js?v=1.8.0",
-  "./game/game_ui.js?v=1.8.0",
+  "./game/renderer3d.js?v=1.8.2",
+  "./game/game_ui.js?v=1.8.2",
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
@@ -71,7 +71,26 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Para JS/CSS/imágenes versionados: caché primero con actualización en segundo plano
+  // Para JS/CSS versionados (?v=...) e imágenes estáticas (escudos/fotos/texturas):
+  // Cache-First estricto (0 bytes de red en visitas repetidas; las actualizaciones cambian CACHE_NAME y ?v=)
+  const isImmutable = url.search.includes("v=") || /\.(png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname);
+  if (isImmutable) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // Otros recursos no versionados (manifest.json, etc.): caché primero con actualización en segundo plano
   event.respondWith(
     caches.match(req).then((cached) => {
       const netFetch = fetch(req)

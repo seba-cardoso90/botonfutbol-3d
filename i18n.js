@@ -2500,17 +2500,30 @@
     return pack[key] !== undefined ? pack[key] : (DICT.es[key] || key);
   }
 
+  const HAS_LETTERS_RE = /[A-Za-zÁÉÍÓÚáéíóúÑñÜü]/;
+  const trCache = new Map();
+  const MAX_TR_CACHE = 2000;
+
   function tr(rawStr) {
     if (typeof rawStr !== "string" || !rawStr) return rawStr;
     if (currentLang === "es") return rawStr;
+    // Salida instantánea para relojes ("04:12 / 10:00"), marcadores ("2"), porcentajes ("75%") o símbolos sin letras
+    if (!HAS_LETTERS_RE.test(rawStr)) return rawStr;
     const trimmed = rawStr.trim();
     if (!trimmed) return rawStr;
 
+    const cacheKey = currentLang + "\x00" + trimmed;
+    const cached = trCache.get(cacheKey);
     const lead = rawStr.slice(0, rawStr.indexOf(trimmed));
     const trail = rawStr.slice(rawStr.indexOf(trimmed) + trimmed.length);
+    if (cached !== undefined) {
+      return lead + cached + trail;
+    }
 
     const exact = EXACT_MAP[trimmed];
     if (exact && exact[currentLang] !== undefined) {
+      if (trCache.size >= MAX_TR_CACHE) trCache.clear();
+      trCache.set(cacheKey, exact[currentLang]);
       return lead + exact[currentLang] + trail;
     }
 
@@ -2521,6 +2534,8 @@
         out = out.replace(rules[i][0], rules[i][1]);
       }
     }
+    if (trCache.size >= MAX_TR_CACHE) trCache.clear();
+    trCache.set(cacheKey, out);
     return lead + out + trail;
   }
 
@@ -2657,6 +2672,7 @@
   function setLang(lang) {
     if (!DICT[lang]) return;
     currentLang = lang;
+    trCache.clear();
     try {
       localStorage.setItem(LANG_KEY, lang);
     } catch (_) {}

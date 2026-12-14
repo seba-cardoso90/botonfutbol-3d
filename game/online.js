@@ -76,13 +76,27 @@ window.BotonGame = window.BotonGame || {};
     window.addEventListener("beforeunload", notifyLeave);
   }
 
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    if (typeof AbortController === "undefined") {
+      return fetch(url, options);
+    }
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), timeoutMs || 12000);
+    try {
+      const merged = Object.assign({}, options || {}, { signal: ctrl.signal });
+      return await fetch(url, merged);
+    } finally {
+      clearTimeout(tid);
+    }
+  }
+
   async function apiPost(path, body) {
     try {
-      const res = await fetch(apiUrl(path), {
+      const res = await fetchWithTimeout(apiUrl(path), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body || {}),
-      });
+      }, 12000);
       const data = await res.json().catch(() => ({ success: false, error: "Error de red con el servidor online" }));
       if (!res.ok && data.success !== false) data.success = false;
       return data;
@@ -93,7 +107,7 @@ window.BotonGame = window.BotonGame || {};
 
   async function apiGet(path) {
     try {
-      const res = await fetch(apiUrl(path));
+      const res = await fetchWithTimeout(apiUrl(path), null, 12000);
       const data = await res.json().catch(() => ({ success: false, error: "Error de red con el servidor online" }));
       if (!res.ok && data.success !== false) data.success = false;
       return data;
@@ -337,13 +351,13 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function getAdaptivePollDelayMs() {
-    if (!session) return 1500;
-    if (typeof document !== "undefined" && document.hidden) return 2500;
-    if (session.status === "waiting") return 1400;
-    if (session.status === "finished") return 1500;
-    if (session.oppDisconnected) return 1000;
-    if (lastMyTurnFlag) return 1400;
-    return 550;
+    if (!session) return 1800;
+    if (typeof document !== "undefined" && document.hidden) return 3500;
+    if (session.status === "waiting") return 1600;
+    if (session.status === "finished") return 2200;
+    if (session.oppDisconnected) return 1200;
+    if (lastMyTurnFlag) return 1800;
+    return 700;
   }
 
   function startPolling(callbacks) {
@@ -371,8 +385,10 @@ window.BotonGame = window.BotonGame || {};
       }
       session.pollingBusy = true;
       try {
+        // Una vez iniciado el partido, usar modo compacto (&compact=1) para recibir solo deltas (~130 bytes vs ~2.5 KB)
+        const compactQ = session.status !== "waiting" ? "&compact=1" : "";
         const res = await apiGet(
-          `/api/game/rooms/state?code=${encodeURIComponent(session.code)}&since=${session.lastSeq}&token=${encodeURIComponent(session.playerToken || "")}`
+          `/api/game/rooms/state?code=${encodeURIComponent(session.code)}&since=${session.lastSeq}&token=${encodeURIComponent(session.playerToken || "")}${compactQ}`
         );
         if (!session || !session.pollActive) return;
         if (!res.success || !res.room) {
@@ -384,7 +400,7 @@ window.BotonGame = window.BotonGame || {};
         const room = res.room;
         const prevStatus = session.status;
         const prevOppDisc = !!session.oppDisconnected;
-        session.room = room;
+        session.room = Object.assign({}, session.room || {}, room);
         session.status = room.status;
         session.oppDisconnected = !!room.opponentDisconnected;
 

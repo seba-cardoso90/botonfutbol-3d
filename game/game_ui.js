@@ -41,6 +41,7 @@ window.BotonGame = window.BotonGame || {};
   let activeOnlineTab = "play";
   let onlineMyProfile = null;
   let onlineLobbyRefreshTimer = null;
+  let lastCrowdExcitement = -1;
 
   // Selecciones temporales de 11 inicial por slot de UI (sin sobrescribir predeterminado salvo que se guarde)
   const slotCustomLineups = {}; // { [slotKey]: { team, gk, outfield: [] } }
@@ -74,6 +75,7 @@ window.BotonGame = window.BotonGame || {};
     draggingButtonId: null,
     draggingBall: false,
     aiming: false,
+    aimIsTouch: false,
     aimButtonId: null,
     aimAnchorX: null,
     aimAnchorY: null,
@@ -214,6 +216,11 @@ window.BotonGame = window.BotonGame || {};
   }
 
   async function launchConfiguredMatch(opts) {
+    if (onlineLobbyRefreshTimer) {
+      clearInterval(onlineLobbyRefreshTimer);
+      onlineLobbyRefreshTimer = null;
+    }
+    lastCrowdExcitement = -1;
     const team1Name = opts.team1Name;
     const team2Name = opts.team2Name;
     const form1 = opts.form1 || "4.3.3 Saque inicial";
@@ -477,6 +484,10 @@ window.BotonGame = window.BotonGame || {};
     setFullscreen(false);
     document.body.classList.remove("match-active");
     stopLoop();
+    if (BG.Renderer3D && typeof BG.Renderer3D.resetSceneButtons === "function") {
+      BG.Renderer3D.resetSceneButtons();
+    }
+    lastCrowdExcitement = -1;
     matchState = null;
     el("gameChallengeOverlay")?.classList.add("hidden");
     el("gameArenaWrap")?.classList.add("hidden");
@@ -641,11 +652,14 @@ window.BotonGame = window.BotonGame || {};
       interaction.draggingButtonId = null;
       interaction.draggingBall = false;
       interaction.aiming = false;
-      interaction.aimBtnId = null;
+      interaction.aimButtonId = null;
+      interaction.aimAnchorX = null;
+      interaction.aimAnchorY = null;
+      interaction.aimPower01 = 0;
       syncHud();
     }
 
-    // Murmullo dinámico de tribuna: sube cuando la pelota se acerca a cualquiera de las áreas o en penales
+    // Murmullo dinámico de tribuna (throttled para evitar reprogramar WebAudio 60 veces/seg)
     if (window.BotonSound && typeof window.BotonSound.setCrowdExcitement === "function" && st.ball) {
       let exc = 0.14;
       if (st.shootout && st.shootout.active) {
@@ -658,7 +672,10 @@ window.BotonGame = window.BotonGame || {};
         if (st.phase === "RESOLVING") exc = Math.min(1, exc + 0.22);
       }
       if (st.phase === "FULL_TIME") exc = 0.18;
-      window.BotonSound.setCrowdExcitement(exc);
+      if (Math.abs(exc - lastCrowdExcitement) >= 0.025) {
+        lastCrowdExcitement = exc;
+        window.BotonSound.setCrowdExcitement(exc);
+      }
     }
 
     if (st.phase === "RESOLVING") {
@@ -2399,11 +2416,12 @@ window.BotonGame = window.BotonGame || {};
     refreshOnlineLeaderboard();
     if (!onlineLobbyRefreshTimer) {
       onlineLobbyRefreshTimer = setInterval(() => {
+        if (document.hidden || matchState) return;
         const onlineView = el("gameSubView_online");
-        if (onlineView && !onlineView.classList.contains("hidden")) {
+        if (onlineView && !onlineView.classList.contains("hidden") && activeOnlineTab === "lobby") {
           refreshOnlineLobby();
         }
-      }, 8000);
+      }, 14000);
     }
   }
 
