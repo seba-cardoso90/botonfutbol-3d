@@ -46,6 +46,66 @@ window.BotonGame = window.BotonGame || {};
   ]);
   const DEMO_FORMATS = new Set(["copa8"]);
   const DEMO_MAX_AI_LEVEL = 3;
+  const DEMO_ONLINE_DAILY_LIMIT = 3;
+  const DEMO_ONLINE_STORAGE_KEY = "botonfutbol_demo_online_daily_v1";
+
+  function todayDateKey() {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
+
+  function getDemoOnlineQuota() {
+    const today = todayDateKey();
+    let used = 0;
+    try {
+      const raw = localStorage.getItem(DEMO_ONLINE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && parsed.date === today) {
+        used = Math.max(0, Number(parsed.used) || 0);
+      }
+    } catch (_) {}
+    return {
+      date: today,
+      used,
+      limit: DEMO_ONLINE_DAILY_LIMIT,
+      remaining: Math.max(0, DEMO_ONLINE_DAILY_LIMIT - used),
+    };
+  }
+
+  function consumeDemoOnlineMatch() {
+    if (!isDemo()) return;
+    const q = getDemoOnlineQuota();
+    try {
+      localStorage.setItem(
+        DEMO_ONLINE_STORAGE_KEY,
+        JSON.stringify({ date: q.date, used: q.used + 1 })
+      );
+    } catch (_) {}
+  }
+
+  function canStartOnlineMatch(opts) {
+    if (isFull()) return { ok: true };
+    const o = opts || {};
+    if (o.mode === "ranked") {
+      return { ok: false, reason: "Modo Ranked ELO y Ranking Global" };
+    }
+    if (Number(o.seriesBestOf) === 3) {
+      return { ok: false, reason: "Series Online al Mejor de 3 (Bo3)" };
+    }
+    if (o.proMode) {
+      return { ok: false, reason: "Modo Pro Online (sin flecha)" };
+    }
+    const q = getDemoOnlineQuota();
+    if (q.remaining <= 0) {
+      return {
+        ok: false,
+        reason: `Cupo diario de Demo agotado (${q.used}/${q.limit} partidos online hoy)`,
+      };
+    }
+    return { ok: true, quota: q };
+  }
 
   function detectEdition() {
     // 1. Parámetro URL ?edition=demo o ?edition=full (ideal para probar ambos modos en 1 segundo)
@@ -107,7 +167,8 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function canUseOnline() {
-    return isFull();
+    // En la Demo Gratuita se habilitan hasta 3 partidos online amistosos por día
+    return true;
   }
 
   function canUseClubEditor() {
@@ -154,10 +215,14 @@ window.BotonGame = window.BotonGame || {};
     DEMO_CHALLENGES,
     DEMO_FORMATS,
     DEMO_MAX_AI_LEVEL,
+    DEMO_ONLINE_DAILY_LIMIT,
     getEdition,
     isDemo,
     isFull,
     isDesktopApp,
+    getDemoOnlineQuota,
+    consumeDemoOnlineMatch,
+    canStartOnlineMatch,
     canUseTheme,
     canUseChallenge,
     canUseFormat,

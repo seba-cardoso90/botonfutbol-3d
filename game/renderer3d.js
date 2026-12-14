@@ -823,7 +823,7 @@ window.BotonGame = window.BotonGame || {};
 
     // Insignia derecha: SUPLENTES y cambios usados
     const used = team.subsUsed || 0;
-    const maxS = team.maxSubs || 5;
+    const maxS = team.maxSubs || 3;
     const rightTxt = `BANCO (${benchCount}) • ${used}/${maxS} CAMBIOS`;
     ctx.fillStyle = pal.accent || "#7dd3fc";
     ctx.font = "700 17px Inter, sans-serif";

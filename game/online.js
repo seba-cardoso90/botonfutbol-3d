@@ -1,15 +1,21 @@
 /**
- * BotonGame - Cliente Multijugador Online (Salas con Código 1 vs 1 en Tiempo Real)
- * Sincroniza sorteo, acomodamiento de botones, cambios, tiempo límite de tiro y disparos deterministas
- * con el servidor Python (funciona en BotonApp y en BotónFútbol 3D vía Render con CORS).
- * Incluye latido de presencia y detección de desconexión con aviso + margen de 15s antes de victoria por abandono.
+ * BotonGame - Cliente Multijugador Online (Fase 1 Completa)
+ * - Salas 1 vs 1 en tiempo real (públicas en Lobby o privadas por código)
+ * - Matchmaking Rápido ("Buscar Rival") por modo (Amistoso / Ranked ELO)
+ * - Lobby Público de Salas Abiertas + contador online
+ * - Ranking Global ELO (5 divisiones) + reporte automático de resultado
+ * - Revancha instantánea y Series al Mejor de 3 (Bo3)
+ * - Detección de desconexión con cuenta regresiva de 15s
  */
 window.BotonGame = window.BotonGame || {};
 
 (function (BG) {
   "use strict";
 
-  let session = null; // { code, seat, playerToken, lastSeq, status, pollTimer, pollActive, onMatchStart, onRemoteAction, onStatus }
+  const PLAYER_ID_KEY = "botonfutbol_online_player_id_v1";
+  const NICKNAME_KEY = "botonfutbol_online_nick_v1";
+
+  let session = null;
   let unloadBound = false;
   let lastMyTurnFlag = false;
 
@@ -20,6 +26,37 @@ window.BotonGame = window.BotonGame || {};
 
   function apiUrl(path) {
     return `${getApiBase()}${path}`;
+  }
+
+  function getPlayerId() {
+    try {
+      let id = localStorage.getItem(PLAYER_ID_KEY);
+      if (id && id.length >= 8) return id;
+      const rnd = (typeof crypto !== "undefined" && crypto.randomUUID)
+        ? crypto.randomUUID().replace(/-/g, "").slice(0, 20)
+        : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+      id = `bf_${rnd}`;
+      localStorage.setItem(PLAYER_ID_KEY, id);
+      return id;
+    } catch (_) {
+      return `bf_${Date.now().toString(36)}`;
+    }
+  }
+
+  function getNickname() {
+    try {
+      const saved = (localStorage.getItem(NICKNAME_KEY) || "").trim();
+      if (saved) return saved.slice(0, 24);
+    } catch (_) {}
+    return "Jugador";
+  }
+
+  function setNickname(nick) {
+    const clean = String(nick || "").trim().slice(0, 24) || "Jugador";
+    try {
+      localStorage.setItem(NICKNAME_KEY, clean);
+    } catch (_) {}
+    return clean;
   }
 
   function bindUnloadBeaconOnce() {
@@ -70,19 +107,27 @@ window.BotonGame = window.BotonGame || {};
     return !!(res && (res.success || res.ok));
   }
 
-  async function createRoom({ team, formation, showAimArrow, label, lineup, matchDurationMin }) {
-    stopPolling();
-    bindUnloadBeaconOnce();
-    const res = await apiPost("/api/game/rooms/create", { team, formation, showAimArrow, label, lineup, matchDurationMin });
-    if (!res.success) return res;
-    session = {
+  async function getLobby() {
+    return apiGet("/api/game/rooms/lobby");
+  }
+
+  async function getLeaderboard(limit) {
+    const pid = encodeURIComponent(getPlayerId());
+    const nick = encodeURIComponent(getNickname());
+    const lim = Number(limit) || 50;
+    return apiGet(`/api/game/rooms/leaderboard?playerId=${pid}&nickname=${nick}&limit=${lim}`);
+  }
+
+  function makeSessionObj(res, defaultStatus) {
+    return {
       code: res.code,
       seat: res.seat,
       playerToken: res.playerToken,
       lastSeq: 0,
-      status: "waiting",
-      room: res.room,
+      status: (res.room && res.room.status) || defaultStatus || "waiting",
+      room: res.room || null,
       oppDisconnected: false,
+      rematchHandledCode: null,
       pollTimer: null,
       pollActive: false,
       pollingBusy: false,
@@ -90,42 +135,145 @@ window.BotonGame = window.BotonGame || {};
       onRemoteAction: null,
       onStatus: null,
     };
+  }
+
+  async function createRoom({
+    team,
+    formation,
+    showAimArrow,
+    label,
+    lineup,
+    matchDurationMin,
+    isPublic,
+    mode,
+    seriesBestOf,
+    proMode,
+    themeId,
+    teamRating,
+  }) {
+    stopPolling();
+    bindUnloadBeaconOnce();
+    const res = await apiPost("/api/game/rooms/create", {
+      team,
+      formation,
+      showAimArrow,
+      label: label || getNickname(),
+      lineup,
+      matchDurationMin,
+      isPublic: !!isPublic,
+      mode: mode || "casual",
+      seriesBestOf: Number(seriesBestOf) === 3 ? 3 : 1,
+      proMode: !!proMode,
+      themeId: themeId || "clasica",
+      playerId: getPlayerId(),
+      teamRating: Number(teamRating) || 75,
+    });
+    if (!res.success) return res;
+    session = makeSessionObj(res, "waiting");
     lastMyTurnFlag = false;
     return res;
   }
 
-  async function joinRoom({ code, team, formation, label, lineup }) {
+  async function joinRoom({ code, team, formation, label, lineup, teamRating }) {
     stopPolling();
     bindUnloadBeaconOnce();
-    const res = await apiPost("/api/game/rooms/join", { code, team, formation, label, lineup });
+    const res = await apiPost("/api/game/rooms/join", {
+      code,
+      team,
+      formation,
+      label: label || getNickname(),
+      lineup,
+      playerId: getPlayerId(),
+      teamRating: Number(teamRating) || 75,
+    });
     if (!res.success) return res;
-    session = {
-      code: res.code,
-      seat: res.seat,
-      playerToken: res.playerToken,
-      lastSeq: 0,
-      status: res.room.status || "playing",
-      room: res.room,
-      oppDisconnected: false,
-      pollTimer: null,
-      pollActive: false,
-      pollingBusy: false,
-      onMatchStart: null,
-      onRemoteAction: null,
-      onStatus: null,
-    };
+    session = makeSessionObj(res, "playing");
     lastMyTurnFlag = false;
     return res;
+  }
+
+  async function quickMatch({
+    team,
+    formation,
+    label,
+    lineup,
+    matchDurationMin,
+    mode,
+    seriesBestOf,
+    proMode,
+    showAimArrow,
+    themeId,
+    teamRating,
+  }) {
+    stopPolling();
+    bindUnloadBeaconOnce();
+    const res = await apiPost("/api/game/rooms/quickmatch", {
+      team,
+      formation,
+      label: label || getNickname(),
+      lineup,
+      matchDurationMin: Number(matchDurationMin) || 10,
+      mode: mode || "casual",
+      seriesBestOf: Number(seriesBestOf) === 3 ? 3 : 1,
+      proMode: !!proMode,
+      showAimArrow: showAimArrow !== false,
+      themeId: themeId || "clasica",
+      playerId: getPlayerId(),
+      teamRating: Number(teamRating) || 75,
+    });
+    if (!res.success) return res;
+    session = makeSessionObj(res, res.matched ? "playing" : "waiting");
+    lastMyTurnFlag = false;
+    return res;
+  }
+
+  async function reportMatchResult({ score0, score1, winnerSeat, forfeit }) {
+    if (!session || !session.code || !session.playerToken) {
+      return { success: false, error: "Sin sesión online activa" };
+    }
+    return apiPost("/api/game/rooms/report", {
+      code: session.code,
+      playerToken: session.playerToken,
+      score0,
+      score1,
+      winnerSeat,
+      forfeit: !!forfeit,
+    });
+  }
+
+  async function requestRematch() {
+    if (!session || !session.code || !session.playerToken) {
+      return { success: false, error: "Sin sesión online activa" };
+    }
+    return apiPost("/api/game/rooms/rematch", {
+      code: session.code,
+      playerToken: session.playerToken,
+    });
+  }
+
+  function adoptRematchSession(rematchInfo) {
+    if (!rematchInfo || !rematchInfo.nextCode || !rematchInfo.playerToken || !rematchInfo.room) return null;
+    stopPolling();
+    session = makeSessionObj(
+      {
+        code: rematchInfo.nextCode,
+        seat: rematchInfo.seat,
+        playerToken: rematchInfo.playerToken,
+        room: rematchInfo.room,
+      },
+      "playing"
+    );
+    lastMyTurnFlag = false;
+    return session;
   }
 
   function getAdaptivePollDelayMs() {
     if (!session) return 1500;
     if (typeof document !== "undefined" && document.hidden) return 2500;
-    if (session.status === "waiting") return 1500;
+    if (session.status === "waiting") return 1400;
+    if (session.status === "finished") return 1500;
     if (session.oppDisconnected) return 1000;
-    // Durante nuestro turno activo solo necesitamos latido de presencia y detectar cambios/desconexión
     if (lastMyTurnFlag) return 1400;
-    // Esperando acción del rival: alta responsividad con menor carga de red
     return 550;
   }
 
@@ -180,6 +328,16 @@ window.BotonGame = window.BotonGame || {};
             session.onStatus("opponent_disconnected", room.opponentForfeitInSec);
           } else if (prevOppDisc && !room.opponentDisconnected && room.forfeitLoser === null) {
             session.onStatus("opponent_reconnected", 0);
+          }
+          // Notificar si el rival pidió revancha o si ambos aceptaron y la nueva sala está lista
+          if (room.rematchNext && room.rematchNext.nextCode && session.rematchHandledCode !== room.rematchNext.nextCode) {
+            session.rematchHandledCode = room.rematchNext.nextCode;
+            session.onStatus("rematch_ready", room.rematchNext);
+            return;
+          }
+          const oppSeatKey = String(1 - session.seat);
+          if (room.rematchReady && room.rematchReady[oppSeatKey]) {
+            session.onStatus("rematch_opponent_ready", room.rematchReady);
           }
         }
 
@@ -342,9 +500,18 @@ window.BotonGame = window.BotonGame || {};
   }
 
   BG.Online = {
+    getPlayerId,
+    getNickname,
+    setNickname,
     pingServer,
+    getLobby,
+    getLeaderboard,
     createRoom,
     joinRoom,
+    quickMatch,
+    reportMatchResult,
+    requestRematch,
+    adoptRematchSession,
     startPolling,
     stopPolling,
     leaveRoom,

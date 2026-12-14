@@ -27,7 +27,7 @@ window.BotonGame = window.BotonGame || {};
   const MATCH_DURATION_SEC = 15 * 60; // 15 minutos corridos por defecto
   const SETUP_TIMER_SEC = 15.0;       // 15 segundos para acomodar en modo 1 vs 1
   const SHOT_TIMER_SEC = 10.0;        // 10 segundos límite por tiro en modo multijugador (1 vs 1 local u online)
-  const MAX_SUBS_PER_MATCH = 5;       // Máximo de cambios permitidos por equipo
+  const MAX_SUBS_PER_MATCH = 3;       // Máximo de cambios permitidos por equipo
 
   function normalizeDurationMin(val) {
     const n = Number(val);

@@ -36,6 +36,9 @@ window.BotonGame = window.BotonGame || {};
   let champPickerInitialized = false;
   let activeChallengeCategory = "all";
   let lastChallengeId = null;
+  let activeOnlineTab = "play";
+  let onlineMyProfile = null;
+  let onlineLobbyRefreshTimer = null;
 
   // Selecciones temporales de 11 inicial por slot de UI (sin sobrescribir predeterminado salvo que se guarde)
   const slotCustomLineups = {}; // { [slotKey]: { team, gk, outfield: [] } }
@@ -916,10 +919,10 @@ window.BotonGame = window.BotonGame || {};
       repBtn.classList.toggle("btn-outline", !playingRep);
     }
 
-    // Contador del botón Cambios (máx. 5 por partido por equipo)
+    // Contador del botón Cambios (máx. 3 por partido por equipo)
     const subsBtn = el("btnGameSubs");
     if (subsBtn) {
-      const maxS = BG.Rules.MAX_SUBS_PER_MATCH || 5;
+      const maxS = BG.Rules.MAX_SUBS_PER_MATCH || 3;
       const u0 = st.teams[0].subsUsed || 0;
       const u1 = st.teams[1].subsUsed || 0;
       if (st.mode === "2p") {
@@ -956,12 +959,6 @@ window.BotonGame = window.BotonGame || {};
         b.classList.toggle("btn-outline", st.cameraMode !== cm);
       }
     });
-
-    // Botón de aspecto de botones (Botón físico real vs Retrato)
-    const skinBtn = el("btnGameToggleSkin");
-    if (skinBtn) {
-      skinBtn.textContent = st.buttonSkin === "portrait" ? "🧑 Vista: Retratos" : "🔘 Vista: Uniforme";
-    }
 
     // Botón rápido de tema de mesa/estadio en el marcador
     const themeBtn = el("btnGameThemeCycle");
@@ -1079,6 +1076,60 @@ window.BotonGame = window.BotonGame || {};
     if (formQuickBar) {
       formQuickBar.classList.toggle("hidden", !isTeamArrangePhase || blocked);
       if (isTeamArrangePhase) populateSavedFormationsDropdown();
+    }
+
+    // Barra post-partido Online (ELO delta, Serie Bo3 y Revancha instantánea)
+    const onlinePostBar = el("gameOnlinePostBar");
+    if (onlinePostBar) {
+      const showOnlineEnd = !!(st.mode === "online" && st.phase === "FULL_TIME" && st.onlineRoom);
+      onlinePostBar.classList.toggle("hidden", !showOnlineEnd);
+      if (showOnlineEnd) {
+        if (!st.onlineReported && !st.onlineReporting) {
+          reportOnlineMatchFinished(st);
+        }
+        const sumEl = el("gameOnlinePostSummary");
+        const rmBtn = el("btnOnlineRematch");
+        const rep = st.onlineReport;
+        const seat = st.onlineRoom.seat;
+        if (sumEl) {
+          const parts = [];
+          if (rep && rep.mode === "ranked") {
+            const myDelta = seat === 0 ? rep.delta0 : rep.delta1;
+            const myElo = seat === 0 ? rep.elo0 : rep.elo1;
+            const myDiv = seat === 0 ? rep.div0 : rep.div1;
+            const sign = myDelta >= 0 ? "+" : "";
+            parts.push(`${myDiv ? myDiv.icon : "🏆"} ELO ${myElo} (${sign}${myDelta})`);
+          }
+          const bo = (rep && rep.seriesBestOf) || st.onlineRoom.seriesBestOf || 1;
+          if (bo === 3) {
+            const sc = (rep && rep.seriesScore) || st.onlineRoom.seriesScore || [0, 0];
+            const myW = sc[seat] || 0;
+            const oppW = sc[1 - seat] || 0;
+            const seriesDone = rep && rep.seriesWinner !== null && rep.seriesWinner !== undefined;
+            parts.push(seriesDone
+              ? `🏆 Serie Bo3 Final: ${myW}-${oppW}`
+              : `⚔️ Serie Bo3: ${myW}-${oppW}`);
+          }
+          sumEl.textContent = parts.length > 0 ? parts.join(" • ") : "🌐 Partido Online finalizado";
+        }
+        if (rmBtn) {
+          const bo = (rep && rep.seriesBestOf) || st.onlineRoom.seriesBestOf || 1;
+          const seriesDone = rep && rep.seriesWinner !== null && rep.seriesWinner !== undefined;
+          const isNextBo3 = bo === 3 && !seriesDone;
+          if (st.onlineRematchRequested) {
+            rmBtn.disabled = true;
+            rmBtn.textContent = "⏳ Esperando al rival...";
+          } else if (st.onlineOpponentWantsRematch) {
+            rmBtn.disabled = false;
+            rmBtn.textContent = isNextBo3 ? "🔥 Aceptar Siguiente Partido (Bo3)" : "🔥 ¡Aceptar Revancha!";
+          } else {
+            rmBtn.disabled = false;
+            rmBtn.textContent = isNextBo3
+              ? `⚔️ Jugar Partido ${(st.onlineRoom.seriesGameNum || 1) + 1}/3`
+              : "⚔️ Pedir Revancha";
+          }
+        }
+      }
     }
 
     // Barra post-partido de Campeonato cuando termina el encuentro
@@ -1490,8 +1541,9 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function toggleButtonSkin() {
+    // Opción retirada: se mantiene siempre el acabado uniforme del equipo para mejor legibilidad
     if (!matchState) return;
-    matchState.buttonSkin = matchState.buttonSkin === "portrait" ? "uniform" : "portrait";
+    matchState.buttonSkin = "uniform";
     syncHud();
   }
 
@@ -1616,8 +1668,33 @@ window.BotonGame = window.BotonGame || {};
     }
     if (BG.Edition.isDemo()) {
       el("demoEditionBanner")?.classList.remove("hidden");
-      el("btnGameSub_online")?.classList.add("is-locked-demo");
-      el("homeCardOnline")?.classList.add("is-locked-demo");
+      // En Demo se habilitan 3 partidos online amistosos/día; bloquear opciones exclusivas (Ranked, Bo3, Pro)
+      const modeSelOnline = el("gameOnlineMode");
+      if (modeSelOnline) {
+        Array.from(modeSelOnline.options).forEach((o) => {
+          if (o.value === "ranked") {
+            o.disabled = true;
+            if (!o.textContent.includes("🔒")) o.textContent = "🔒 " + o.textContent;
+          }
+        });
+        modeSelOnline.value = "casual";
+      }
+      const seriesSelOnline = el("gameOnlineSeries");
+      if (seriesSelOnline) {
+        Array.from(seriesSelOnline.options).forEach((o) => {
+          if (o.value === "3") {
+            o.disabled = true;
+            if (!o.textContent.includes("🔒")) o.textContent = "🔒 " + o.textContent;
+          }
+        });
+        seriesSelOnline.value = "1";
+      }
+      const proChk = el("gameOnlineProMode");
+      if (proChk) {
+        proChk.checked = false;
+        proChk.disabled = true;
+      }
+      syncOnlineDemoQuotaUi();
     } else {
       return;
     }
@@ -1687,6 +1764,16 @@ window.BotonGame = window.BotonGame || {};
     const chStats = BG.Challenges ? BG.Challenges.getStats() : { completed: 0, total: 28 };
     const chPill = el("homeChallengesPill");
     if (chPill) chPill.textContent = `${chStats.completed} / ${chStats.total}`;
+
+    const onlinePill = el("homeOnlinePill");
+    if (onlinePill) {
+      if (BG.Edition && BG.Edition.isDemo()) {
+        const q = BG.Edition.getDemoOnlineQuota();
+        onlinePill.textContent = `🆓 ${q.remaining}/${q.limit} hoy`;
+      } else {
+        onlinePill.textContent = "Lobby • Ranked";
+      }
+    }
 
     const champPill = el("homeChampPill");
     if (activeChamp && activeChamp.phase !== "finished") {
@@ -2005,6 +2092,10 @@ window.BotonGame = window.BotonGame || {};
       const titleEl = el("gameSubNavTitle");
       if (titleEl && SUBVIEW_TITLES[target]) titleEl.textContent = SUBVIEW_TITLES[target];
     }
+    if (onlineLobbyRefreshTimer) {
+      clearInterval(onlineLobbyRefreshTimer);
+      onlineLobbyRefreshTimer = null;
+    }
     if (target === "home") {
       renderHomeHub();
       renderTableThemeBar();
@@ -2018,7 +2109,7 @@ window.BotonGame = window.BotonGame || {};
     } else if (target === "challenges") {
       renderChallengesHub();
     } else if (target === "online") {
-      checkOnlineServerStatus();
+      initOnlineHubView();
     }
   }
 
@@ -2096,22 +2187,279 @@ window.BotonGame = window.BotonGame || {};
     syncHud();
   }
 
-  // ==================== MULTIJUGADOR ONLINE (SALAS CON CÓDIGO) ====================
+  // ==================== MULTIJUGADOR ONLINE (FASE 1: MATCHMAKING, LOBBY, RANKED ELO Y REVANCHA Bo3) ====================
+
+  function syncOnlineDemoQuotaUi() {
+    const pill = el("gameOnlineDemoQuotaPill");
+    if (!pill) return;
+    if (BG.Edition && BG.Edition.isDemo()) {
+      const q = BG.Edition.getDemoOnlineQuota();
+      pill.textContent = `🆓 Demo: ${q.remaining}/${q.limit} hoy`;
+      pill.classList.remove("hidden");
+    } else {
+      pill.classList.add("hidden");
+    }
+  }
+
+  function initOnlineHubView() {
+    if (BG.Online) {
+      const nickIn = el("gameOnlineNickname");
+      if (nickIn && !nickIn.value) nickIn.value = BG.Online.getNickname();
+    }
+    syncOnlineDemoQuotaUi();
+    setOnlineTab(activeOnlineTab || "play");
+    checkOnlineServerStatus();
+    refreshOnlineLobby();
+    refreshOnlineLeaderboard();
+    if (!onlineLobbyRefreshTimer) {
+      onlineLobbyRefreshTimer = setInterval(() => {
+        const onlineView = el("gameSubView_online");
+        if (onlineView && !onlineView.classList.contains("hidden")) {
+          refreshOnlineLobby();
+        }
+      }, 8000);
+    }
+  }
+
+  function setOnlineTab(tab) {
+    activeOnlineTab = ["play", "lobby", "ladder"].includes(tab) ? tab : "play";
+    ["play", "lobby", "ladder"].forEach((t) => {
+      el(`onlineTab_${t}`)?.classList.toggle("hidden", t !== activeOnlineTab);
+      const b = el(`btnOnlineTab_${t}`);
+      if (b) {
+        b.classList.toggle("btn-primary", t === activeOnlineTab);
+        b.classList.toggle("btn-outline", t !== activeOnlineTab);
+      }
+    });
+    if (activeOnlineTab === "lobby") refreshOnlineLobby();
+    if (activeOnlineTab === "ladder") refreshOnlineLeaderboard();
+  }
+
+  function saveOnlineNickname(val) {
+    if (!BG.Online) return;
+    const clean = BG.Online.setNickname(val);
+    const nickIn = el("gameOnlineNickname");
+    if (nickIn) nickIn.value = clean;
+    if (typeof window.showToast === "function") {
+      window.showToast(`👤 Apodo online: ${clean}`, "info");
+    }
+    refreshOnlineLeaderboard();
+  }
+
+  function getOnlinePlayerSetup() {
+    const team = el("gameOnlineHostTeam")?.value || "Mostar Velez";
+    const formation = el("gameOnlineHostForm")?.value || "4.3.3 Saque inicial";
+    const mode = el("gameOnlineMode")?.value || "casual";
+    const matchDurationMin = Number(el("gameOnlineDuration")?.value) || 10;
+    const seriesBestOf = Number(el("gameOnlineSeries")?.value) === 3 ? 3 : 1;
+    const isPublic = el("gameOnlinePublic") ? !!el("gameOnlinePublic").checked : true;
+    const proMode = el("gameOnlineProMode") ? !!el("gameOnlineProMode").checked : false;
+    const showAimArrow = !proMode;
+    const label = BG.Online ? BG.Online.getNickname() : team;
+    const lineup = getEffectiveLineupForSlot("onlineHost", team);
+    const themeId = BG.TableThemes ? BG.TableThemes.getActiveId() : "clasica";
+    const teamRating = typeof window.getTeamRating === "function" ? window.getTeamRating(team) : 75;
+    return { team, formation, mode, matchDurationMin, seriesBestOf, isPublic, proMode, showAimArrow, label, lineup, themeId, teamRating };
+  }
+
+  function ensureOnlineAllowed(opts) {
+    if (!BG.Edition || typeof BG.Edition.canStartOnlineMatch !== "function") return true;
+    const chk = BG.Edition.canStartOnlineMatch(opts);
+    if (!chk.ok) {
+      BG.Edition.openUpgradePrompt(chk.reason || "Multijugador Online Completo");
+      return false;
+    }
+    return true;
+  }
+
+  async function refreshOnlineLobby() {
+    if (!BG.Online || typeof BG.Online.getLobby !== "function") return;
+    const listEl = el("gameOnlineLobbyList");
+    const countEl = el("gameOnlineCountPill");
+    const res = await BG.Online.getLobby();
+    if (!res || !res.success) {
+      if (listEl) listEl.innerHTML = '<div class="text-muted" style="font-size:0.82rem;">🟡 El servidor online está despertando. Reintentá en unos segundos.</div>';
+      return;
+    }
+    if (countEl) countEl.textContent = `🟢 ${res.onlineCount || 0} online`;
+    const tabBtn = el("btnOnlineTab_lobby");
+    const rooms = Array.isArray(res.rooms) ? res.rooms : [];
+    if (tabBtn) tabBtn.textContent = rooms.length > 0 ? `📋 Salas Abiertas (${rooms.length})` : "📋 Salas Abiertas";
+    if (!listEl) return;
+
+    if (rooms.length === 0) {
+      listEl.innerHTML = `
+        <div style="grid-column:1/-1;text-align:center;padding:1.1rem 0.5rem;color:#94a3b8;font-size:0.84rem;">
+          🏟️ No hay salas públicas esperando en este instante.<br>
+          <span style="font-size:0.78rem;">Tocá <strong>«🔎 Buscar Rival Automático»</strong> en Jugar Online para abrir una sala pública al instante.</span>
+        </div>`;
+      return;
+    }
+
+    listEl.innerHTML = rooms.map((r) => {
+      const badge = getBadgeUrl(r.hostTeam);
+      const isRanked = r.mode === "ranked";
+      const div = r.hostDivision || { icon: "🥉", name: "Bronce" };
+      const modePill = isRanked
+        ? `<span class="home-mode-pill is-gold">🏆 Ranked</span>`
+        : `<span class="home-mode-pill is-green">⚡ Amistoso</span>`;
+      const boPill = r.seriesBestOf === 3 ? `<span class="home-mode-pill">⚔️ Bo3</span>` : "";
+      const proPill = r.proMode ? `<span class="home-mode-pill">🎯 Pro</span>` : "";
+      const waitTxt = r.waitingSec < 60 ? `${r.waitingSec}s` : `${Math.floor(r.waitingSec / 60)}m`;
+      return `<div class="online-lobby-card ${isRanked ? "is-ranked" : ""}">
+        <div class="online-lobby-head">
+          <div style="display:flex;align-items:center;gap:0.45rem;min-width:0;">
+            ${badge ? `<img src="${badge}" alt="" style="width:28px;height:28px;object-fit:contain;flex-shrink:0;">` : "🛡️"}
+            <div style="min-width:0;">
+              <div style="font-weight:800;font-size:0.86rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.hostLabel)}</div>
+              <div style="font-size:0.73rem;color:#7dd3fc;">${escapeHtml(r.hostTeam)} (${r.hostRating || 75}) • ${div.icon} ${r.hostElo || 1000}</div>
+            </div>
+          </div>
+          ${modePill}
+        </div>
+        <div class="online-lobby-meta">
+          <span>⏱️ ${r.matchDurationMin || 10} min</span>
+          <span>• 🔑 ${escapeHtml(r.code)}</span>
+          <span>• ⏳ ${waitTxt}</span>
+          ${boPill} ${proPill}
+        </div>
+        <button type="button" class="btn btn-success btn-xs" style="font-weight:800;width:100%;" onclick="BotonGame.UI.joinPublicLobbyRoom('${escapeHtml(r.code)}', '${escapeHtml(r.mode)}', ${r.seriesBestOf || 1}, ${r.proMode ? "true" : "false"})">
+          ▶ Unirme ahora
+        </button>
+      </div>`;
+    }).join("");
+  }
+
+  async function refreshOnlineLeaderboard() {
+    if (!BG.Online || typeof BG.Online.getLeaderboard !== "function") return;
+    const res = await BG.Online.getLeaderboard(50);
+    if (!res || !res.success) return;
+
+    const me = res.me;
+    if (me) {
+      onlineMyProfile = me;
+      const eloBadge = el("gameOnlineEloBadge");
+      if (eloBadge && me.division) {
+        eloBadge.textContent = `${me.division.icon} ${me.division.name} • ${me.elo} ELO`;
+      }
+      const myCard = el("gameOnlineMyStatsCard");
+      if (myCard) {
+        const div = me.division || { icon: "🥉", name: "Bronce" };
+        const rkTxt = me.rank ? `#${me.rank} Global` : "Sin clasificar (jugá tu 1er Ranked)";
+        myCard.innerHTML = `
+          <div class="online-my-stats">
+            <div>
+              <strong style="color:#f8fafc;">${div.icon} ${escapeHtml(me.nickname)}</strong>
+              <span style="color:#7dd3fc;margin-left:0.4rem;">${div.name} • ${me.elo} ELO</span>
+              <span style="color:#94a3b8;margin-left:0.4rem;font-size:0.74rem;">(${rkTxt})</span>
+            </div>
+            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;color:#cbd5e1;font-size:0.76rem;">
+              <span>📊 Ranked: <strong>${me.wins}G-${me.draws}E-${me.losses}P</strong></span>
+              <span>⚽ Goles: <strong>${me.goalsFor}:${me.goalsAgainst}</strong></span>
+              <span>🔥 Racha: <strong>${me.streak}</strong> (Mejor: ${me.bestStreak})</span>
+            </div>
+          </div>`;
+      }
+    }
+
+    const bodyEl = el("gameOnlineLeaderboardBody");
+    if (!bodyEl) return;
+    const board = Array.isArray(res.leaderboard) ? res.leaderboard : [];
+    if (board.length === 0) {
+      bodyEl.innerHTML = '<div class="text-muted" style="font-size:0.82rem;padding:0.65rem 0;">🏆 Todavía no hay partidos Ranked registrados. ¡Jugá el primero y encabezá la tabla global!</div>';
+      return;
+    }
+
+    const myPid = BG.Online.getPlayerId();
+    bodyEl.innerHTML = `
+      <div class="table-responsive">
+        <table class="data-table" style="font-size:0.8rem;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Jugador</th>
+              <th>División</th>
+              <th style="text-align:center;">ELO</th>
+              <th style="text-align:center;">G-E-P</th>
+              <th style="text-align:center;">% Vic.</th>
+              <th style="text-align:center;">GF:GC</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${board.map((p) => {
+              const isMe = p.playerId === myPid;
+              const div = p.division || { icon: "🥉", name: "Bronce" };
+              return `<tr style="${isMe ? "background:rgba(56,189,248,0.16);font-weight:700;" : ""}">
+                <td><strong>${p.rank <= 3 ? ["🥇", "🥈", "🥉"][p.rank - 1] : p.rank}</strong></td>
+                <td>${escapeHtml(p.nickname)}${isMe ? ' <span style="color:#38bdf8;font-size:0.7rem;">(Vos)</span>' : ""}</td>
+                <td>${div.icon} ${escapeHtml(div.name)}</td>
+                <td style="text-align:center;font-weight:900;color:#facc15;">${p.elo}</td>
+                <td style="text-align:center;">${p.wins}-${p.draws}-${p.losses}</td>
+                <td style="text-align:center;">${p.winRate}%</td>
+                <td style="text-align:center;">${p.goalsFor}:${p.goalsAgainst}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  async function quickMatchOnline() {
+    if (!BG.Online) return;
+    const setup = getOnlinePlayerSetup();
+    if (!ensureOnlineAllowed(setup)) return;
+
+    const btn = el("btnOnlineQuickMatch");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Buscando rival..."; }
+    try {
+      const res = await BG.Online.quickMatch(setup);
+      if (!res.success) {
+        if (typeof window.showToast === "function") window.showToast(res.error || "No se pudo iniciar la búsqueda", "error");
+        return;
+      }
+      const sess = BG.Online.getSession();
+      if (res.matched && res.room) {
+        await startOnlineMatchFromRoom(res.room, sess);
+        BG.Online.startPolling({
+          onRemoteAction: (act) => handleRemoteOnlineAction(act),
+          onStatus: (statusKind, payloadVal) => handleOnlineStatusEvent(statusKind, payloadVal),
+        });
+      } else {
+        if (el("gameOnlineWaitTitle")) {
+          el("gameOnlineWaitTitle").textContent = setup.mode === "ranked"
+            ? "🔎 Buscando rival Ranked — tu sala ya es visible en el Lobby (o compartí este código):"
+            : "🔎 Buscando rival — tu sala ya es visible en el Lobby (o compartí este código):";
+        }
+        if (el("gameOnlineCodeDisplay")) el("gameOnlineCodeDisplay").textContent = res.code;
+        el("gameOnlineLobbyBox")?.classList.remove("hidden");
+        BG.Online.startPolling({
+          onMatchStart: (room, s) => startOnlineMatchFromRoom(room, s),
+          onRemoteAction: (act) => handleRemoteOnlineAction(act),
+          onStatus: (statusKind, payloadVal) => handleOnlineStatusEvent(statusKind, payloadVal),
+        });
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "🔎 Buscar Rival Automático"; }
+    }
+  }
 
   async function createOnlineRoom() {
     if (!BG.Online) return;
-    const team = el("gameOnlineHostTeam")?.value;
-    const formation = el("gameOnlineHostForm")?.value || "4-4-2";
-    const matchDurationMin = Number(el("gameOnlineDuration")?.value) || 15;
-    const showAimArrow = el("gameOnlineArrow") ? !!el("gameOnlineArrow").checked : true;
+    const setup = getOnlinePlayerSetup();
+    if (!ensureOnlineAllowed(setup)) return;
+
     const btn = el("btnOnlineCreateRoom");
     if (btn) { btn.disabled = true; btn.textContent = "⏳ Creando sala..."; }
     try {
-      const lineup = getEffectiveLineupForSlot("onlineHost", team);
-      const res = await BG.Online.createRoom({ team, formation, showAimArrow, label: team, lineup, matchDurationMin });
+      const res = await BG.Online.createRoom(setup);
       if (!res.success) {
         if (typeof window.showToast === "function") window.showToast(res.error || "Error al crear sala", "error");
         return;
+      }
+      if (el("gameOnlineWaitTitle")) {
+        el("gameOnlineWaitTitle").textContent = setup.isPublic
+          ? "Sala pública creada (visible en Lobby) — También podés compartir este código:"
+          : "Sala privada creada — Compartí este código con tu rival:";
       }
       el("gameOnlineCodeDisplay").textContent = res.code;
       el("gameOnlineLobbyBox")?.classList.remove("hidden");
@@ -2121,23 +2469,54 @@ window.BotonGame = window.BotonGame || {};
         onStatus: (statusKind, payloadVal) => handleOnlineStatusEvent(statusKind, payloadVal),
       });
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = "🌐 Crear Sala y Generar Código"; }
+      if (btn) { btn.disabled = false; btn.textContent = "➕ Crear Sala con Código"; }
     }
   }
 
-  async function joinOnlineRoom() {
+  async function joinPublicLobbyRoom(code, roomMode, seriesBestOf, proMode) {
+    if (!ensureOnlineAllowed({ mode: roomMode, seriesBestOf, proMode })) return;
+    const codeIn = el("gameOnlineJoinCode");
+    if (codeIn) codeIn.value = code;
+    await joinOnlineRoom(code);
+  }
+
+  async function joinOnlineRoom(overrideCode) {
     if (!BG.Online) return;
-    const code = (el("gameOnlineJoinCode")?.value || "").trim().toUpperCase();
-    const team = el("gameOnlineGuestTeam")?.value;
-    const formation = el("gameOnlineGuestForm")?.value || "4-4-2";
+    const code = String(overrideCode || el("gameOnlineJoinCode")?.value || "").trim().toUpperCase();
+    if (!code) {
+      if (typeof window.showToast === "function") window.showToast("Ingresá el código de sala.", "error");
+      return;
+    }
+    const setup = getOnlinePlayerSetup();
+    if (!ensureOnlineAllowed({ mode: "casual", seriesBestOf: 1, proMode: false })) return;
+
     const btn = el("btnOnlineJoinRoom");
     if (btn) { btn.disabled = true; btn.textContent = "⏳ Conectando..."; }
     try {
-      const lineup = getEffectiveLineupForSlot("onlineGuest", team);
-      const res = await BG.Online.joinRoom({ code, team, formation, label: team, lineup });
+      const res = await BG.Online.joinRoom({
+        code,
+        team: setup.team,
+        formation: setup.formation,
+        label: setup.label,
+        lineup: setup.lineup,
+        teamRating: setup.teamRating,
+      });
       if (!res.success) {
         if (typeof window.showToast === "function") window.showToast(res.error || "No se pudo unir a la sala", "error");
         return;
+      }
+      // Si el usuario está en Demo y la sala era Ranked/Bo3/Pro, respetar igualmente el bloqueo
+      if (BG.Edition && BG.Edition.isDemo() && res.room) {
+        const chk = BG.Edition.canStartOnlineMatch({
+          mode: res.room.mode,
+          seriesBestOf: res.room.seriesBestOf,
+          proMode: res.room.proMode,
+        });
+        if (!chk.ok) {
+          await BG.Online.leaveRoom();
+          BG.Edition.openUpgradePrompt(chk.reason);
+          return;
+        }
       }
       const sess = BG.Online.getSession();
       await startOnlineMatchFromRoom(res.room, sess);
@@ -2146,7 +2525,7 @@ window.BotonGame = window.BotonGame || {};
         onStatus: (statusKind, payloadVal) => handleOnlineStatusEvent(statusKind, payloadVal),
       });
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = "⚽ Unirse al Partido"; }
+      if (btn) { btn.disabled = false; btn.textContent = "⚽ Unirme a Sala"; }
     }
   }
 
@@ -2171,29 +2550,118 @@ window.BotonGame = window.BotonGame || {};
   async function cancelOnlineRoom() {
     if (BG.Online) await BG.Online.leaveRoom();
     el("gameOnlineLobbyBox")?.classList.add("hidden");
+    refreshOnlineLobby();
   }
 
   async function startOnlineMatchFromRoom(room, sess) {
     el("gameOnlineLobbyBox")?.classList.add("hidden");
+    if (BG.Edition && BG.Edition.isDemo() && typeof BG.Edition.consumeDemoOnlineMatch === "function") {
+      BG.Edition.consumeDemoOnlineMatch();
+      syncOnlineDemoQuotaUi();
+    }
+    if (room.themeId && BG.TableThemes && (!BG.Edition || BG.Edition.canUseTheme(room.themeId))) {
+      BG.TableThemes.setActive(room.themeId);
+    }
     await launchConfiguredMatch({
       team1Name: room.host.team,
       team2Name: room.guest.team,
-      form1: room.host.formation || "4-4-2",
-      form2: room.guest.formation || "4-4-2",
+      form1: room.host.formation || "4.3.3 Saque inicial",
+      form2: room.guest.formation || "4.3.3 Saque inicial",
       lineup1: room.host.lineup || null,
       lineup2: room.guest.lineup || null,
       mode: "online",
-      matchDurationMin: room.matchDurationMin || 15,
+      matchDurationMin: room.matchDurationMin || 10,
       tossWinner: room.tossWinner,
       showAimArrow: room.showAimArrow,
-      onlineRoom: { code: room.code, seat: sess.seat, playerToken: sess.playerToken },
+      onlineRoom: {
+        code: room.code,
+        seat: sess.seat,
+        playerToken: sess.playerToken,
+        mode: room.mode || "casual",
+        seriesBestOf: room.seriesBestOf || 1,
+        seriesScore: room.seriesScore || [0, 0],
+        seriesGameNum: room.seriesGameNum || 1,
+        proMode: !!room.proMode,
+        hostLabel: room.host.label || room.host.team,
+        guestLabel: room.guest.label || room.guest.team,
+      },
     });
     if (typeof window.showToast === "function") {
-      window.showToast(`🌐 Conectado a sala ${room.code} (${sess.seat === 0 ? "Local" : "Visitante"})`, "success");
+      const modeTag = room.mode === "ranked" ? " • 🏆 Ranked" : "";
+      const boTag = room.seriesBestOf === 3 ? ` • ⚔️ Bo3 (${room.seriesGameNum || 1}/3)` : "";
+      window.showToast(`🌐 Conectado a sala ${room.code} (${sess.seat === 0 ? "Local" : "Visitante"})${modeTag}${boTag}`, "success");
     }
   }
 
-  function handleOnlineStatusEvent(statusKind, payloadVal) {
+  async function reportOnlineMatchFinished(st) {
+    if (!st || st.mode !== "online" || !st.onlineRoom || st.onlineReported || st.onlineReporting) return;
+    if (!BG.Online || typeof BG.Online.reportMatchResult !== "function") return;
+    st.onlineReporting = true;
+    try {
+      const s0 = st.teams[0].score || 0;
+      const s1 = st.teams[1].score || 0;
+      let winnerSeat = null;
+      if (typeof st.onlineForfeitWinnerSeat === "number") {
+        winnerSeat = st.onlineForfeitWinnerSeat;
+      } else if (st.shootout && st.shootout.winner !== null && st.shootout.winner !== undefined) {
+        winnerSeat = st.shootout.winner;
+      } else if (s0 > s1) {
+        winnerSeat = 0;
+      } else if (s1 > s0) {
+        winnerSeat = 1;
+      }
+      const res = await BG.Online.reportMatchResult({
+        score0: s0,
+        score1: s1,
+        winnerSeat,
+        forfeit: !!st.onlineEndedByDisconnect,
+      });
+      if (res && res.success && res.report) {
+        st.onlineReport = res.report;
+        st.onlineReported = true;
+        refreshOnlineLeaderboard();
+        syncHud();
+      }
+    } finally {
+      st.onlineReporting = false;
+    }
+  }
+
+  async function requestOnlineRematch() {
+    if (!matchState || matchState.mode !== "online" || !BG.Online) return;
+    const roomMeta = matchState.onlineRoom || {};
+    if (!ensureOnlineAllowed({ mode: roomMeta.mode || "casual", seriesBestOf: roomMeta.seriesBestOf || 1, proMode: !!roomMeta.proMode })) {
+      return;
+    }
+    matchState.onlineRematchRequested = true;
+    syncHud();
+    const res = await BG.Online.requestRematch();
+    if (!res || !res.success) {
+      matchState.onlineRematchRequested = false;
+      syncHud();
+      if (typeof window.showToast === "function") window.showToast((res && res.error) || "No se pudo solicitar revancha", "error");
+      return;
+    }
+    if (res.ready && res.room && res.nextCode && res.playerToken) {
+      const newSess = BG.Online.adoptRematchSession({
+        nextCode: res.nextCode,
+        seat: res.seat,
+        playerToken: res.playerToken,
+        room: res.room,
+      });
+      if (newSess) {
+        await startOnlineMatchFromRoom(res.room, newSess);
+        BG.Online.startPolling({
+          onRemoteAction: (act) => handleRemoteOnlineAction(act),
+          onStatus: (statusKind, payloadVal) => handleOnlineStatusEvent(statusKind, payloadVal),
+        });
+      }
+    } else if (typeof window.showToast === "function") {
+      window.showToast("⚔️ Revancha solicitada — esperando que tu rival acepte...", "info");
+    }
+  }
+
+  async function handleOnlineStatusEvent(statusKind, payloadVal) {
     if (statusKind === "disconnected") {
       if (typeof window.showToast === "function") window.showToast(payloadVal || "Sala desconectada", "error");
       return;
@@ -2213,6 +2681,23 @@ window.BotonGame = window.BotonGame || {};
       updateOnlineDisconnectBanner(matchState);
       if (typeof window.showToast === "function") {
         window.showToast("✅ Tu rival se reconectó. ¡Sigue el partido!", "success");
+      }
+    } else if (statusKind === "rematch_opponent_ready") {
+      if (!matchState.onlineOpponentWantsRematch) {
+        matchState.onlineOpponentWantsRematch = true;
+        syncHud();
+        if (typeof window.showToast === "function") {
+          window.showToast("🔥 ¡Tu rival pidió revancha! Tocá «Aceptar Revancha» para jugar.", "success");
+        }
+      }
+    } else if (statusKind === "rematch_ready" && payloadVal && BG.Online) {
+      const newSess = BG.Online.adoptRematchSession(payloadVal);
+      if (newSess) {
+        await startOnlineMatchFromRoom(payloadVal.room, newSess);
+        BG.Online.startPolling({
+          onRemoteAction: (act) => handleRemoteOnlineAction(act),
+          onStatus: (statusKind2, pv2) => handleOnlineStatusEvent(statusKind2, pv2),
+        });
       }
     }
   }
@@ -2245,6 +2730,8 @@ window.BotonGame = window.BotonGame || {};
       handleOnlineStatusEvent("opponent_reconnected", 0);
     } else if (act.type === "forfeit_disconnect") {
       const loserSeat = typeof p.loserSeat === "number" ? p.loserSeat : (1 - (st.onlineRoom ? st.onlineRoom.seat : 0));
+      st.onlineEndedByDisconnect = true;
+      st.onlineForfeitWinnerSeat = 1 - loserSeat;
       if (BG.Rules.finishMatchByDisconnect) BG.Rules.finishMatchByDisconnect(st, loserSeat);
       syncHud();
     }
@@ -3797,7 +4284,7 @@ window.BotonGame = window.BotonGame || {};
     const tIdx = allowed.includes(subsEditor.teamIdx) ? subsEditor.teamIdx : allowed[0];
     subsEditor.teamIdx = tIdx;
     const team = st.teams[tIdx];
-    const maxSubs = team.maxSubs || BG.Rules.MAX_SUBS_PER_MATCH || 5;
+    const maxSubs = team.maxSubs || BG.Rules.MAX_SUBS_PER_MATCH || 3;
     const used = team.subsUsed || 0;
     const remaining = Math.max(0, maxSubs - used);
 
@@ -4014,6 +4501,13 @@ window.BotonGame = window.BotonGame || {};
     toggleReplayPause,
     seekReplay,
     closeReplay,
+    setOnlineTab,
+    saveOnlineNickname,
+    refreshOnlineLobby,
+    refreshOnlineLeaderboard,
+    quickMatchOnline,
+    joinPublicLobbyRoom,
+    requestOnlineRematch,
     createOnlineRoom,
     joinOnlineRoom,
     copyOnlineCode,
