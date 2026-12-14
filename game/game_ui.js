@@ -344,10 +344,20 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function isTouchTabletOrIos() {
+    if (typeof navigator === "undefined") return false;
+    const ua = navigator.userAgent || "";
+    const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1);
+    const isAndroidTouch = /Android/i.test(ua) && (navigator.maxTouchPoints || 0) > 0;
+    return isIos || isAndroidTouch;
+  }
+
   function setFullscreen(active) {
     const wrap = el("gameArenaWrap");
     if (!wrap) return;
     wrap.classList.toggle("game-fullscreen", !!active);
+    document.documentElement.classList.toggle("arena-fs-lock", !!active);
+    document.body.classList.toggle("arena-fs-lock", !!active);
     document.body.style.overflow = active ? "hidden" : "";
     if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
     forceRenderNextFrame = true;
@@ -357,8 +367,11 @@ window.BotonGame = window.BotonGame || {};
       btn.classList.toggle("btn-success", !!active);
       btn.classList.toggle("btn-primary", !active);
     }
+    // En iPad/iOS y tablets táctiles, usar pantalla completa CSS (100dvh) en lugar de requestFullscreen() nativo,
+    // porque Safari/iPadOS interpreta el gesto de arrastrar el dedo hacia atrás/abajo como "salir de pantalla completa"
+    // y cancela el tiro (touchcancel). En PC de escritorio sí se activa la API Fullscreen del navegador.
     if (active) {
-      if (!document.fullscreenElement && wrap.requestFullscreen) {
+      if (!isTouchTabletOrIos() && !document.fullscreenElement && wrap.requestFullscreen) {
         wrap.requestFullscreen().catch(() => {});
       }
     } else if (document.fullscreenElement && document.exitFullscreen) {
@@ -1471,6 +1484,7 @@ window.BotonGame = window.BotonGame || {};
 
       if (st.phase === "PLAYING" && btn && BG.Rules.canSelectButtonToShoot(st, btn)) {
         interaction.aiming = true;
+        interaction.aimIsTouch = isTouch;
         interaction.aimButtonId = btn.id;
         interaction.aimAnchorX = btn.x;
         interaction.aimAnchorY = btn.y;
@@ -1490,6 +1504,7 @@ window.BotonGame = window.BotonGame || {};
         const preSel = preSelId ? st.buttons.find((b) => b.id === preSelId) : null;
         if (preSel && BG.Rules.canSelectButtonToShoot(st, preSel)) {
           interaction.aiming = true;
+          interaction.aimIsTouch = true;
           interaction.aimButtonId = preSel.id;
           interaction.aimAnchorX = wx;
           interaction.aimAnchorY = wy;
@@ -1541,7 +1556,10 @@ window.BotonGame = window.BotonGame || {};
           const dist = hypot(dx, dy);
           interaction.aimDirX = dx;
           interaction.aimDirY = dy;
-          interaction.aimPower01 = clamp(dist / 36, 0, 1);
+          // En pantallas táctiles (tablets/celulares), usar recorrido más compacto (22 cm vs 36 cm)
+          // para alcanzar 100% de potencia sin acercar el dedo a los bordes del sistema
+          const maxPullDist = interaction.aimIsTouch ? 22 : 36;
+          interaction.aimPower01 = clamp(dist / maxPullDist, 0, 1);
         }
         e.preventDefault();
         return;

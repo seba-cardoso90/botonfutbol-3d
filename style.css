@@ -876,12 +876,29 @@ body {
   font-size: 0.74rem;
 }
 
-/* Modo Pantalla Completa del Simulador: toda la mesa + controles en 100vw x 100vh sin scroll vertical */
+/* Bloqueo táctil de gestos del sistema / overscroll en modo Pantalla Completa (iPad / tablets) */
+html.arena-fs-lock,
+body.arena-fs-lock {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+  position: fixed;
+  width: 100%;
+  height: 100%;
+}
+
+/* Modo Pantalla Completa del Simulador: toda la mesa + controles en 100vw x 100dvh sin scroll ni gestos accidentales */
 #gameArenaWrap.game-fullscreen {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100dvh;
   z-index: 9999;
   background: radial-gradient(circle at 50% 45%, #0f1e3d 0%, #070f20 100%);
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
   display: flex;
   flex-direction: column;
   padding: 0.45rem 0.65rem;
