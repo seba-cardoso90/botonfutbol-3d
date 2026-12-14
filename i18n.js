@@ -922,6 +922,14 @@
       pt: "Arraste a bola dentro da sua área grande e posicione o cobrador; depois toque em ✅ Confirmar e Cobrar.",
       en: "Drag the ball anywhere inside your penalty box and position your taker; then tap ✅ Confirm & Take.",
     },
+    "Arrastrá tu sacador detrás de la línea lateral para elegir el ángulo y tocá ✅ Confirmar y Sacar.": {
+      pt: "Arraste seu cobrador atrás da linha lateral para escolher o ângulo e toque em ✅ Confirmar e Cobrar.",
+      en: "Drag your taker behind the sideline to pick your angle and tap ✅ Confirm & Take.",
+    },
+    "Arrastrá tu botón alrededor de la pelota para elegir el ángulo y tocá ✅ Confirmar y Patear.": {
+      pt: "Arraste seu botão ao redor da bola para escolher o ângulo e toque em ✅ Confirmar e Chutar.",
+      en: "Drag your button around the ball to pick your angle and tap ✅ Confirm & Shoot.",
+    },
     "Arrastrá la pelota en su punto o ubicá tu botón alrededor para elegir el ángulo; luego tocá ✅ Confirmar.": {
       pt: "Arraste a bola no seu ponto ou posicione seu botão ao redor para escolher o ângulo; depois toque em ✅ Confirmar.",
       en: "Adjust the ball on its spot or drag your shooter around it to pick your angle; then tap ✅ Confirm.",
@@ -1641,6 +1649,7 @@
       [/Lateral con cambio de frente/g, "Lateral com virada de jogo"],
       [/Penal con arquero adelantado/g, "Pênalti com goleiro adiantado"],
       [/Tapada Decisiva \(1 de 2\)/g, "Defesa Decisiva (1 de 2)"],
+      [/— Acomodá tu pateador/g, "— Posicione seu cobrador"],
       [/— Acomodá la pelota y el pateador/g, "— Ajeite a bola e o cobrador"],
       [/— Acomodá la pelota en el área/g, "— Ajeite a bola na área"],
       [/1er toque: pase medido al #9 • 2do toque: ¡GOL!/g, "1º toque: passe medido ao #9 • 2º toque: GOL!"],
@@ -1996,6 +2005,7 @@
       [/Lateral con cambio de frente/g, "Throw-In Switch of Play"],
       [/Penal con arquero adelantado/g, "Penalty vs Advanced Keeper"],
       [/Tapada Decisiva \(1 de 2\)/g, "Clutch Save (1 of 2)"],
+      [/— Acomodá tu pateador/g, "— Position Your Taker"],
       [/— Acomodá la pelota y el pateador/g, "— Set the Ball & Taker"],
       [/— Acomodá la pelota en el área/g, "— Set the Ball in the Box"],
       [/1er toque: pase medido al #9 • 2do toque: ¡GOL!/g, "1st touch: measured pass to #9 • 2nd touch: GOAL!"],

@@ -200,20 +200,23 @@ window.BotonGame = window.BotonGame || {};
       tx: st.ball.x,
       ty: st.ball.y,
       sideEdge: st.ball.y < C.CENTER_Y ? "top" : "bottom",
-      allowBallDrag: true,
+      // REGLA OFICIAL: Solo en Saque de Arco se mueve la pelota; en penal, tiro libre, córner y lateral se acomoda el botón pateador
+      allowBallDrag: shotType === "goalkick",
       ballOriginX: st.ball.x,
       ballOriginY: st.ball.y,
     };
 
     if (customBannerTitle) {
       st.bannerText = customBannerTitle;
-      st.bannerSubtext = customBannerSub || "Acomodá la pelota y tu pateador, y tocá ✅ Confirmar.";
+      st.bannerSubtext = customBannerSub || "Arrastrá tu pateador alrededor de la pelota para elegir el ángulo y tocá ✅ Confirmar.";
     } else if (shotType === "goalkick") {
       st.bannerText = `${def.icon} ${def.title} — Acomodá la pelota en el área`;
       st.bannerSubtext = "Arrastrá la pelota dentro de tu área grande y ubicá tu sacador; luego tocá ✅ Confirmar y Sacar.";
     } else {
-      st.bannerText = `${def.icon} ${def.title} — Acomodá la pelota y el pateador`;
-      st.bannerSubtext = "Arrastrá la pelota en su punto o ubicá tu botón alrededor para elegir el ángulo; luego tocá ✅ Confirmar.";
+      st.bannerText = `${def.icon} ${def.title} — Acomodá tu pateador`;
+      st.bannerSubtext = shotType === "throwin"
+        ? "Arrastrá tu sacador detrás de la línea lateral para elegir el ángulo y tocá ✅ Confirmar y Sacar."
+        : "Arrastrá tu botón alrededor de la pelota para elegir el ángulo y tocá ✅ Confirmar y Patear.";
     }
   }
 
@@ -382,7 +385,7 @@ window.BotonGame = window.BotonGame || {};
       st,
       { ...ch.def, shotType: "penalty" },
       shooter,
-      customTitle || `🎯 ${ch.def.title} — Acomodá la pelota y el pateador`,
+      customTitle || `🎯 ${ch.def.title} — Acomodá tu pateador`,
       customSub || "Arrastrá tu pateador alrededor del punto central para elegir el ángulo y tocá ✅ Confirmar y Patear."
     );
   }
