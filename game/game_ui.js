@@ -34,6 +34,8 @@ window.BotonGame = window.BotonGame || {};
   let champResultsFilter = "all"; // 'all' | 'mine'
   let champSelectedRivals = new Set(); // Equipos rivales elegidos antes de iniciar un campeonato
   let champPickerInitialized = false;
+  const ONLINE_MAX_PAUSES = 3;
+  const ONLINE_PAUSE_MAX_SEC = 30;
   let activeChallengeCategory = "all";
   let lastChallengeId = null;
   let activeOnlineTab = "play";
@@ -555,7 +557,35 @@ window.BotonGame = window.BotonGame || {};
     const st = matchState;
 
     // Si el partido está en pausa, congelar completamente reloj, física e IA (no se puede jugar en pausa)
-    if (st.isPaused) return;
+    if (st.isPaused) {
+      if (st.mode === "online" && typeof st.onlinePauseRemainingSec === "number") {
+        const prevCeil = Math.ceil(st.onlinePauseRemainingSec);
+        st.onlinePauseRemainingSec = Math.max(0, st.onlinePauseRemainingSec - dt);
+        const curCeil = Math.ceil(st.onlinePauseRemainingSec);
+        if (curCeil !== prevCeil) {
+          const cdEl = el("gamePauseCountdown");
+          if (cdEl) cdEl.textContent = `⏳ Se reanuda en ${curCeil}s`;
+        }
+        if (st.onlinePauseRemainingSec <= 0) {
+          const mySeat = st.onlineRoom ? st.onlineRoom.seat : 0;
+          const wasMine = st.onlinePauseBySeat === mySeat;
+          st.isPaused = false;
+          st.onlinePauseBySeat = null;
+          st.onlinePauseRemainingSec = null;
+          if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+            window.BotonSound.setCrowdActive(true);
+          }
+          if (wasMine && BG.Online && typeof BG.Online.sendResume === "function") {
+            BG.Online.sendResume(st, mySeat, true);
+          }
+          if (typeof window.showToast === "function") {
+            window.showToast("▶ Tiempo de pausa cumplido (30s) — ¡Sigue el partido!", "info");
+          }
+          syncHud();
+        }
+      }
+      return;
+    }
 
     // Si estamos viendo un Replay, avanzamos solo la reproducción sin tocar el reloj ni las reglas del partido
     if (BG.Replays && BG.Replays.isPlaying()) {
@@ -900,14 +930,64 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // Estado de pausa del partido (bloquea toda interacción hasta reanudar)
+    // Estado de pausa del partido (en Online: sincronizada entre ambos jugadores, máx. 3 pausas y 30s cada una)
     const pauseBtn = el("btnGamePauseClock");
+    const isOnlineMatch = st.mode === "online" && !!st.onlineRoom;
+    const mySeatOnline = isOnlineMatch ? st.onlineRoom.seat : 0;
+    const pausesArr = st.onlinePausesUsed || [0, 0];
+    const myPausesLeft = Math.max(0, ONLINE_MAX_PAUSES - (pausesArr[mySeatOnline] || 0));
+    const iPausedOnline = isOnlineMatch && st.isPaused && st.onlinePauseBySeat === mySeatOnline;
+    const oppPausedOnline = isOnlineMatch && st.isPaused && st.onlinePauseBySeat !== null && st.onlinePauseBySeat !== mySeatOnline;
+
     if (pauseBtn) {
-      pauseBtn.textContent = st.isPaused ? "▶ Reanudar" : "⏸ Pausar";
-      pauseBtn.classList.toggle("btn-success", !!st.isPaused);
-      pauseBtn.classList.toggle("btn-outline", !st.isPaused);
+      if (isOnlineMatch) {
+        if (iPausedOnline) {
+          pauseBtn.textContent = "▶ Reanudar";
+          pauseBtn.disabled = false;
+        } else if (oppPausedOnline) {
+          pauseBtn.textContent = "⏸ Pausa rival";
+          pauseBtn.disabled = true;
+        } else {
+          pauseBtn.textContent = `⏸ Pausar (${myPausesLeft}/${ONLINE_MAX_PAUSES})`;
+          pauseBtn.disabled = myPausesLeft <= 0 || st.phase === "FULL_TIME";
+        }
+      } else {
+        pauseBtn.textContent = st.isPaused ? "▶ Reanudar" : "⏸ Pausar";
+        pauseBtn.disabled = st.phase === "FULL_TIME";
+      }
+      pauseBtn.classList.toggle("btn-success", !!st.isPaused && !oppPausedOnline);
+      pauseBtn.classList.toggle("btn-outline", !st.isPaused || oppPausedOnline);
     }
-    el("gamePauseOverlay")?.classList.toggle("hidden", !st.isPaused);
+    const pauseOv = el("gamePauseOverlay");
+    if (pauseOv) {
+      pauseOv.classList.toggle("hidden", !st.isPaused);
+      const pTitle = el("gamePauseTitle");
+      const pDesc = el("gamePauseDesc");
+      const pCd = el("gamePauseCountdown");
+      const pResBtn = el("btnGameResumePause");
+      if (isOnlineMatch && st.isPaused) {
+        const bySeat = st.onlinePauseBySeat !== null && st.onlinePauseBySeat !== undefined ? st.onlinePauseBySeat : mySeatOnline;
+        const pauserName = (bySeat === 0 ? st.onlineRoom.hostLabel : st.onlineRoom.guestLabel) || (st.teams[bySeat] && st.teams[bySeat].name) || "Jugador";
+        const usedBy = pausesArr[bySeat] || 1;
+        const secLeft = Math.max(0, Math.ceil(typeof st.onlinePauseRemainingSec === "number" ? st.onlinePauseRemainingSec : ONLINE_PAUSE_MAX_SEC));
+        if (pTitle) pTitle.textContent = `⏸ PAUSA DE ${pauserName.toUpperCase()} (${usedBy}/${ONLINE_MAX_PAUSES})`;
+        if (pDesc) {
+          pDesc.textContent = iPausedOnline
+            ? "Ambos jugadores están en pausa (máx. 30s). Tocá Reanudar cuando estés listo."
+            : "Tu rival pausó el partido. Ambos relojes están detenidos hasta que reanude o se cumplan los 30s.";
+        }
+        if (pCd) {
+          pCd.classList.remove("hidden");
+          pCd.textContent = `⏳ Se reanuda en ${secLeft}s`;
+        }
+        if (pResBtn) pResBtn.classList.toggle("hidden", !iPausedOnline);
+      } else {
+        if (pTitle) pTitle.textContent = "⏸ PARTIDO EN PAUSA";
+        if (pDesc) pDesc.textContent = "El tiempo está detenido. No se pueden mover botones ni realizar disparos hasta reanudar.";
+        if (pCd) pCd.classList.add("hidden");
+        if (pResBtn) pResBtn.classList.remove("hidden");
+      }
+    }
 
     // Contador del botón Replays
     const repBtn = el("btnGameReplay");
@@ -1619,11 +1699,61 @@ window.BotonGame = window.BotonGame || {};
 
   function togglePauseClock() {
     if (!matchState || matchState.phase === "FULL_TIME") return;
-    matchState.isPaused = !matchState.isPaused;
-    if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
-      window.BotonSound.setCrowdActive(!matchState.isPaused);
+    const st = matchState;
+
+    // En modo Online: pausa sincronizada para ambos jugadores, máx. 3 pausas por jugador y máx. 30s cada una
+    if (st.mode === "online" && st.onlineRoom && BG.Online) {
+      const mySeat = st.onlineRoom.seat;
+      if (!st.onlinePausesUsed) st.onlinePausesUsed = [0, 0];
+
+      if (st.isPaused) {
+        if (st.onlinePauseBySeat !== mySeat) {
+          if (typeof window.showToast === "function") {
+            window.showToast("⏳ Solo quien pidió la pausa puede reanudar antes de los 30s.", "info");
+          }
+          return;
+        }
+        st.isPaused = false;
+        st.onlinePauseBySeat = null;
+        st.onlinePauseRemainingSec = null;
+        if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+          window.BotonSound.setCrowdActive(true);
+        }
+        BG.Online.sendResume(st, mySeat, false);
+        syncHud();
+        return;
+      }
+
+      const used = st.onlinePausesUsed[mySeat] || 0;
+      if (used >= ONLINE_MAX_PAUSES) {
+        if (typeof window.showToast === "function") {
+          window.showToast(`⛔ Ya agotaste tus ${ONLINE_MAX_PAUSES} pausas en este partido.`, "error");
+        }
+        return;
+      }
+
+      st.onlinePausesUsed[mySeat] = used + 1;
+      st.isPaused = true;
+      st.onlinePauseBySeat = mySeat;
+      st.onlinePauseRemainingSec = ONLINE_PAUSE_MAX_SEC;
+      interaction.aiming = false;
+      interaction.aimButtonId = null;
+      interaction.aimPower01 = 0;
+      interaction.draggingButtonId = null;
+      interaction.draggingBall = false;
+      if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+        window.BotonSound.setCrowdActive(false);
+      }
+      BG.Online.sendPause(st, mySeat, ONLINE_PAUSE_MAX_SEC, st.onlinePausesUsed[mySeat]);
+      syncHud();
+      return;
     }
-    if (matchState.isPaused) {
+
+    st.isPaused = !st.isPaused;
+    if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+      window.BotonSound.setCrowdActive(!st.isPaused);
+    }
+    if (st.isPaused) {
       interaction.aiming = false;
       interaction.aimButtonId = null;
       interaction.aimPower01 = 0;
@@ -2723,6 +2853,38 @@ window.BotonGame = window.BotonGame || {};
       syncHud();
     } else if (act.type === "substitution") {
       BG.Rules.makeSubstitution(st, p.teamIdx, p.outBtnId, -1, p.incomingPlayer);
+      syncHud();
+    } else if (act.type === "pause_match") {
+      const bySeat = typeof p.bySeat === "number" ? p.bySeat : act.seat;
+      const maxSec = Math.min(ONLINE_PAUSE_MAX_SEC, Math.max(5, Number(p.maxSec) || ONLINE_PAUSE_MAX_SEC));
+      if (!st.onlinePausesUsed) st.onlinePausesUsed = [0, 0];
+      st.onlinePausesUsed[bySeat] = Math.max(st.onlinePausesUsed[bySeat] || 0, Number(p.pausesUsed) || ((st.onlinePausesUsed[bySeat] || 0) + 1));
+      st.isPaused = true;
+      st.onlinePauseBySeat = bySeat;
+      st.onlinePauseRemainingSec = maxSec;
+      interaction.aiming = false;
+      interaction.aimButtonId = null;
+      interaction.aimPower01 = 0;
+      interaction.draggingButtonId = null;
+      interaction.draggingBall = false;
+      if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+        window.BotonSound.setCrowdActive(false);
+      }
+      const pauserName = (st.onlineRoom && (bySeat === 0 ? st.onlineRoom.hostLabel : st.onlineRoom.guestLabel)) || (st.teams[bySeat] && st.teams[bySeat].name) || "Rival";
+      if (typeof window.showToast === "function") {
+        window.showToast(`⏸ ${pauserName} pausó el partido (${st.onlinePausesUsed[bySeat]}/${ONLINE_MAX_PAUSES} • máx. ${maxSec}s).`, "info");
+      }
+      syncHud();
+    } else if (act.type === "resume_match") {
+      st.isPaused = false;
+      st.onlinePauseBySeat = null;
+      st.onlinePauseRemainingSec = null;
+      if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
+        window.BotonSound.setCrowdActive(true);
+      }
+      if (typeof window.showToast === "function") {
+        window.showToast("▶ Partido reanudado — ¡Sigue el juego!", "success");
+      }
       syncHud();
     } else if (act.type === "player_left" || act.type === "player_disconnected") {
       handleOnlineStatusEvent("opponent_disconnected", p.graceSec || 15);
@@ -4234,7 +4396,9 @@ window.BotonGame = window.BotonGame || {};
     const defaultTeam = allowed.includes(st.phaseTeam) ? st.phaseTeam : allowed[0];
 
     subsEditor.wasPausedBefore = !!st.isPaused;
-    st.isPaused = true;
+    if (st.mode !== "online") {
+      st.isPaused = true;
+    }
     subsEditor.open = true;
     subsEditor.teamIdx = defaultTeam;
     subsEditor.outBtnId = null;
@@ -4252,7 +4416,9 @@ window.BotonGame = window.BotonGame || {};
     subsEditor.benchIdx = null;
     el("gameSubsOverlay")?.classList.add("hidden");
     if (matchState) {
-      matchState.isPaused = !!subsEditor.wasPausedBefore;
+      if (matchState.mode !== "online") {
+        matchState.isPaused = !!subsEditor.wasPausedBefore;
+      }
       syncHud();
     }
   }

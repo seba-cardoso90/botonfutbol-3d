@@ -484,6 +484,23 @@ window.BotonGame = window.BotonGame || {};
     });
   }
 
+  function sendPause(st, bySeat, maxSec, pausesUsed) {
+    return sendAction("pause_match", {
+      bySeat,
+      maxSec: Number(maxSec) || 30,
+      pausesUsed: Number(pausesUsed) || 1,
+      clockSec: st ? st.clockSec : 0,
+    });
+  }
+
+  function sendResume(st, bySeat, autoExpired) {
+    return sendAction("resume_match", {
+      bySeat,
+      autoExpired: !!autoExpired,
+      clockSec: st ? st.clockSec : 0,
+    });
+  }
+
   function isMyTurn(st) {
     if (!st || st.mode !== "online" || !st.onlineRoom) return true;
     if (st.phase === "FULL_TIME" || st.phase === "RESOLVING") {
@@ -520,6 +537,8 @@ window.BotonGame = window.BotonGame || {};
     sendShot,
     sendTurnTimeout,
     sendSubstitution,
+    sendPause,
+    sendResume,
     applyPositionsSnapshot,
     isMyTurn,
     getSession,
