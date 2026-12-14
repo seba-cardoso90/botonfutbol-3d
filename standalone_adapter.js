@@ -466,6 +466,7 @@
   // ==================== PWA INSTALL + SERVICE WORKER ====================
   function isRunningStandalone() {
     return (
+      !!(window.BOTON_DESKTOP || window.BotonSteam || window.pywebview) ||
       window.navigator.standalone === true ||
       (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
     );

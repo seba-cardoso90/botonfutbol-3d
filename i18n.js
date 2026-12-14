@@ -1676,6 +1676,10 @@
     "Terminá 1 partido Ranked sin recibir goles": { pt: "Termine 1 partida Ranked sem sofrer gols", en: "Finish 1 Ranked match without conceding" },
     "🔥 Racha Ganadora": { pt: "🔥 Sequência Vencedora", en: "🔥 Winning Streak" },
     "Ganá 4 partidos Ranked en la semana": { pt: "Vença 4 partidas Ranked na semana", en: "Win 4 Ranked matches this week" },
+    "⚽ Partido Rápido": { pt: "⚽ Partida Rápida", en: "⚽ Quick Match" },
+    "🏆 Campeonatos (1 Jugador)": { pt: "🏆 Campeonatos (1 Jogador)", en: "🏆 Tournaments (1 Player)" },
+    "🎯 Desafíos (28)": { pt: "🎯 Desafios (28)", en: "🎯 Challenges (28)" },
+    "🌐 Multijugador Online": { pt: "🌐 Multiplayer Online", en: "🌐 Online Multiplayer" },
     "⚔️ Dueño de la Serie": { pt: "⚔️ Dono da Série", en: "⚔️ Series Master" },
     "Ganá 1 serie al Mejor de 3 (Bo3) Ranked": { pt: "Vença 1 série Melhor de 3 (Bo3) Ranked", en: "Win 1 Best-of-3 (Bo3) Ranked series" },
   };
