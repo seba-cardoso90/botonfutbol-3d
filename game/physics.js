@@ -95,6 +95,8 @@ window.BotonGame = window.BotonGame || {};
       edgeRollCurve: 0,
       spinPhase: 0,
       restingOnButtonId: null,
+      restingOffsetX: 0,
+      restingOffsetY: 0,
       handballType: null, // 'encima' | 'debajo' | null
     };
   }
@@ -292,9 +294,9 @@ window.BotonGame = window.BotonGame || {};
         }
       }
       if (host) {
-        ball.x = host.x;
-        ball.y = host.y;
-        ball.z = getButtonBlockHeight(host);
+        ball.x = host.x + (ball.restingOffsetX || 0);
+        ball.y = host.y + (ball.restingOffsetY || 0);
+        ball.z = ball.handballType === "debajo" ? 0 : getButtonBlockHeight(host);
         ball.vx = host.vx;
         ball.vy = host.vy;
         ball.vz = 0;
@@ -577,10 +579,17 @@ window.BotonGame = window.BotonGame || {};
     const rx = (ball.x - prevBallX) - (btn.x - bPrevX);
     const ry = (ball.y - prevBallY) - (btn.y - bPrevY);
 
+    const blockH = getButtonBlockHeight(btn);
     let tHit = -1;
     const c = ox * ox + oy * oy - minDistSq;
     if (c <= 0) {
-      tHit = 0;
+      // Si la pelota ya estaba sobre el cilindro horizontal del botón y desciende cruzando su cara superior,
+      // calcular el instante exacto tTop en que toca z = blockH para evitar tunneling o falsos rebotes laterales.
+      if (prevBallZ > blockH && ball.z <= blockH && prevBallZ - ball.z > 1e-6) {
+        tHit = clamp((prevBallZ - blockH) / (prevBallZ - ball.z), 0, 1);
+      } else {
+        tHit = 0;
+      }
     } else {
       const a = rx * rx + ry * ry;
       if (a > 1e-10) {
@@ -606,14 +615,13 @@ window.BotonGame = window.BotonGame || {};
     }
 
     const hitZ = prevBallZ + (ball.z - prevBallZ) * tHit;
-    const blockH = getButtonBlockHeight(btn);
     if (hitZ > blockH + 0.08) return null;
 
     const bxHit = bPrevX + (btn.x - bPrevX) * tHit;
     const byHit = bPrevY + (btn.y - bPrevY) * tHit;
     const hitX = prevBallX + (ball.x - prevBallX) * tHit;
     const hitY = prevBallY + (ball.y - prevBallY) * tHit;
-    return { tHit, bxHit, byHit, hitX, hitY, hitZ, blockH };
+    return { tHit, bxHit, byHit, hitX, hitY, hitZ, prevBallZ, blockH };
   }
 
   function resolveBallAgainstAllButtons(activeButtons, activeCount, ball, tracker, prevBallX, prevBallY, prevBallZ) {
@@ -672,26 +680,97 @@ window.BotonGame = window.BotonGame || {};
       return;
     }
 
-    // Caso 1: Pelota descendiendo sobre la cara superior del botón (posible "encima" = Mano)
+    const prevZ = hitOpt && hitOpt.prevBallZ !== undefined ? hitOpt.prevBallZ : hitZ;
+    const isShooter = !!(tracker && btn.id === tracker.shooterId);
+
+    // Caso 1: Pelota descendiendo sobre la copa superior del botón (posible Mano "encima")
     if (
-      hitZ >= blockH - 0.22 &&
       ball.vz <= 0 &&
-      dist < btn.r - ball.r * 0.12
+      prevZ >= blockH - 0.14 &&
+      hitZ >= blockH - 0.52 &&
+      dist < btn.r * 0.88 &&
+      (!isShooter || prevZ >= blockH)
     ) {
       const sp = hypot(ball.vx - btn.vx, ball.vy - btn.vy);
-      if (Math.abs(ball.vz) < 26 && sp < 36) {
+      const nearCenter = dist < btn.r * 0.58;
+      const catchesCup =
+        (Math.abs(ball.vz) < 72 && sp < 66) ||
+        (nearCenter && Math.abs(ball.vz) < 92 && sp < 78);
+      if (catchesCup) {
+        const maxOff = btn.r * 0.52;
+        const offScale = dist > maxOff ? maxOff / dist : 1;
         ball.restingOnButtonId = btn.id;
+        ball.restingOffsetX = dx * offScale;
+        ball.restingOffsetY = dy * offScale;
         ball.handballType = "encima";
+        ball.x = btn.x + ball.restingOffsetX;
+        ball.y = btn.y + ball.restingOffsetY;
         ball.z = blockH;
         ball.vz = 0;
         recordBallTouch(btn, tracker);
+        tracker.ballMoved = true;
         return;
       } else {
-        ball.z = blockH + 0.05;
-        ball.vz = Math.abs(ball.vz) * 0.42;
-        ball.vx *= 0.75;
-        ball.vy *= 0.75;
+        // Rebote amortiguado sobre la copa superior del botón (si pierde velocidad puede frenarse encima en el 2do pique)
+        ball.z = blockH + 0.04;
+        ball.vz = Math.abs(ball.vz) * 0.28;
+        ball.vx = btn.vx + (ball.vx - btn.vx) * 0.56;
+        ball.vy = btn.vy + (ball.vy - btn.vy) * 0.56;
         recordBallTouch(btn, tracker);
+        tracker.ballMoved = true;
+        return;
+      }
+    }
+
+    // Caso 1B: Mano "debajo" determinista (botón no-ejecutante con borde inclinado atrapa pelota rasa debajo)
+    // Nunca ocurre en el disparo directo del ejecutante ni en goleros de pared vertical (elevacion_tiro == 1).
+    if (!isShooter && !btn.isGK && hitZ <= 0.28 && ball.z <= 0.28) {
+      const btnSpeedPre = hypot(btn.vx, btn.vy);
+      const ballSpeedPre = hypot(ball.vx, ball.vy);
+      const elevAttr = (btn.attrs && btn.attrs.elevacion_tiro) || 1;
+      const nxPre = dx / dist;
+      const nyPre = dy / dist;
+      const rvxPre = ball.vx - btn.vx;
+      const rvyPre = ball.vy - btn.vy;
+      const approachVel = rvxPre * nxPre + rvyPre * nyPre;
+      const tangVel = Math.abs(rvxPre * (-nyPre) + rvyPre * nxPre);
+
+      // Subcaso B1: Un botón desplazado desliza frontalmente a velocidad moderada sobre una pelota casi quieta
+      const slideOverSlowBall =
+        elevAttr >= 6 &&
+        btnSpeedPre >= 15 &&
+        btnSpeedPre <= 58 &&
+        ballSpeedPre < 16 &&
+        approachVel <= -11 &&
+        tangVel < btnSpeedPre * 0.52;
+
+      // Subcaso B2: Pelota rasa tras un pique entra de frente bajo el borde biselado de un botón muy inclinado
+      const lowWedgeUnderRim =
+        !!(tracker && tracker.bounced >= 1) &&
+        elevAttr >= 10 &&
+        ballSpeedPre >= 14 &&
+        ballSpeedPre <= 44 &&
+        approachVel <= -10 &&
+        approachVel >= -34 &&
+        tangVel < 10 &&
+        Math.sin((ball.spinPhase || 0) * 2.1 + btn.r * 7.3 + (hitX + hitY) * 0.37) > 0.45;
+
+      if (slideOverSlowBall || lowWedgeUnderRim) {
+        const tuckDist = Math.min(btn.r * 0.56, Math.max(0.25, btn.r - ball.r * 0.35));
+        ball.restingOnButtonId = btn.id;
+        ball.restingOffsetX = nxPre * tuckDist;
+        ball.restingOffsetY = nyPre * tuckDist;
+        ball.handballType = "debajo";
+        ball.z = 0;
+        ball.vz = 0;
+        btn.vx *= 0.42;
+        btn.vy *= 0.42;
+        ball.x = btn.x + ball.restingOffsetX;
+        ball.y = btn.y + ball.restingOffsetY;
+        ball.vx = btn.vx;
+        ball.vy = btn.vy;
+        recordBallTouch(btn, tracker);
+        tracker.ballMoved = true;
         return;
       }
     }
@@ -720,7 +799,6 @@ window.BotonGame = window.BotonGame || {};
     const invBtn = 1 / btn.phys.mass;
     const invBall = 1 / ball.mass;
 
-    const isShooter = tracker && btn.id === tracker.shooterId;
     const powerBoost = isShooter ? btn.phys.shotPowerFactor : 0.96;
     const e = 0.72;
     const j = (-(1 + e) * velAlongNormal) / (invBtn + invBall);
@@ -1291,6 +1369,8 @@ window.BotonGame = window.BotonGame || {};
     btn.x = ball.x + nx * targetDist;
     btn.y = ball.y + ny * targetDist;
     ball.restingOnButtonId = null;
+    ball.restingOffsetX = 0;
+    ball.restingOffsetY = 0;
     ball.handballType = null;
     ball.z = 0;
     clampButtonsInsidePitch([btn], teamSides, null, ball);

@@ -586,6 +586,8 @@ window.BotonGame = window.BotonGame || {};
     st.shotCount++;
     st.teams[btn.team].shots++;
     st.ball.restingOnButtonId = null;
+    st.ball.restingOffsetX = 0;
+    st.ball.restingOffsetY = 0;
     st.ball.handballType = null;
 
     st.tracker = BG.Physics.createShotTracker(btn, st.buttons, st.ball, btn.team);
@@ -896,11 +898,16 @@ window.BotonGame = window.BotonGame || {};
         const bx = clamp(st.ball.x, 2, C.PITCH_W - 2);
         const by = clamp(st.ball.y, 2, C.PITCH_H - 2);
         const inOwnBox = isInsidePenaltyArea(bx, by, st.teamSides[hostBtn.team], 0.5);
+        const isUnder = st.ball.handballType === "debajo";
         st.ball.restingOnButtonId = null;
+        st.ball.restingOffsetX = 0;
+        st.ball.restingOffsetY = 0;
         st.ball.handballType = null;
         st.ball.z = 0;
-        addLog(st, "✋", `¡MANO de ${hostBtn.shortName} (${st.teams[hostBtn.team].name})!${inOwnBox ? " ¡PENAL!" : ""}`);
-        showToastBanner(st, inOwnBox ? "✋ MANO EN EL ÁREA — ¡PENAL!" : "✋ MANO — TIRO LIBRE", `Pelota sobre ${hostBtn.shortName}.`);
+        const posLabel = isUnder ? "debajo" : "encima";
+        const detailTxt = isUnder ? `Pelota debajo de ${hostBtn.shortName}.` : `Pelota encima de ${hostBtn.shortName}.`;
+        addLog(st, "✋", `¡MANO (${posLabel}) de ${hostBtn.shortName} (${st.teams[hostBtn.team].name})!${inOwnBox ? " ¡PENAL!" : ""}`);
+        showToastBanner(st, inOwnBox ? "✋ MANO EN EL ÁREA — ¡PENAL!" : "✋ MANO — TIRO LIBRE", detailTxt);
         st.tracker = null;
         if (inOwnBox) {
           startPenalty(st, freeKickTeam, hostBtn.team, "Mano dentro del área");
