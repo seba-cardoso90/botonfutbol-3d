@@ -770,10 +770,10 @@ window.BotonGame = window.BotonGame || {};
         const btn = st.buttons.find((b) => b.id === interaction.aimButtonId);
         if (btn) {
           const pctPow = Math.round(interaction.aimPower01 * 100);
-          const autoElev = Math.round(BG.Physics.computeAutoElevation(btn.attrs.elevacion_tiro, interaction.aimPower01) * 100);
+          const autoElev = Math.round(BG.Physics.computeAutoElevation(btn.attrs.angulo_borde, interaction.aimPower01) * 100);
           nextAimTxt = autoElev <= 0
-            ? `⚡ Fuerza ${pctPow}% • Raso 0% (Inclinación ${btn.attrs.elevacion_tiro}/20)`
-            : `⚡ Fuerza ${pctPow}% • 📐 Elev. auto ${autoElev}% (Inclinación ${btn.attrs.elevacion_tiro}/20)`;
+            ? `⚡ Fuerza ${pctPow}% • Raso 0% (Áng. borde ${btn.attrs.angulo_borde}/20)`
+            : `⚡ Fuerza ${pctPow}% • 📐 Elev. auto ${autoElev}% (Áng. borde ${btn.attrs.angulo_borde}/20)`;
         }
       }
       if (nextAimTxt !== lastAimHudKey) {
@@ -1361,7 +1361,7 @@ window.BotonGame = window.BotonGame || {};
     if (!card) return;
     const btn = st.buttons.find((b) => b.id === (st.selectedButtonId || interaction.hoverButtonId));
     if (!btn) {
-      card.innerHTML = `<div style="font-size:0.8rem;color:#94a3b8;">Tocá o arrastrá cualquiera de tus botones para ver sus atributos físicos (diámetro, altura, pulido, limado e inclinación/elevación).</div>`;
+      card.innerHTML = `<div style="font-size:0.8rem;color:#94a3b8;">Tocá o arrastrá cualquiera de tus botones para ver sus atributos físicos (diámetro, altura, peso, pulido, limado, velocidad, ángulo del borde y dureza).</div>`;
       return;
     }
     const sourceBadge =
@@ -1373,8 +1373,8 @@ window.BotonGame = window.BotonGame || {};
 
     const thumbUrl = st.buttonSkin === "physical" && btn.buttonTexture ? btn.buttonTexture : btn.foto;
     const a = btn.attrs;
-    const isFlatOnly = a.elevacion_tiro <= 1;
-    const elevAt75 = Math.round(BG.Physics.computeAutoElevation(a.elevacion_tiro, 0.75) * 100);
+    const isFlatOnly = a.angulo_borde <= 1;
+    const elevAt75 = Math.round(BG.Physics.computeAutoElevation(a.angulo_borde, 0.75) * 100);
     const elevHint = isFlatOnly
       ? "pared vertical (0% raso)"
       : `a 75% fuerza → ~${elevAt75}% elev.`;
@@ -1399,9 +1399,9 @@ window.BotonGame = window.BotonGame || {};
         <div class="game-stat-chip">Peso <strong>${a.peso}</strong></div>
         <div class="game-stat-chip">Pul <strong>${a.pulido}</strong></div>
         <div class="game-stat-chip">Lim <strong>${a.limado}</strong></div>
-        <div class="game-stat-chip" ${isFlatOnly ? 'style="border-color:rgba(251,191,36,0.55);color:#fde68a;" title="Elevación 1: borde recto, solo tiro raso"' : `title="Inclinación física ${a.elevacion_tiro}/20 (${elevHint})"`}>Elev <strong>${a.elevacion_tiro}</strong></div>
+        <div class="game-stat-chip" ${isFlatOnly ? 'style="border-color:rgba(251,191,36,0.55);color:#fde68a;" title="Ángulo del borde 1: pared vertical, solo tiro raso"' : `title="Ángulo del borde ${a.angulo_borde}/20 (${elevHint})"`}>Áng <strong>${a.angulo_borde}</strong></div>
         <div class="game-stat-chip">Vel <strong>${a.velocidad}</strong></div>
-        <div class="game-stat-chip">Dist <strong>${a.tiro_distancia}</strong></div>
+        <div class="game-stat-chip" title="Dureza y rebote del material (${a.dureza}/20)">Dur <strong>${a.dureza}</strong></div>
       </div>
     `;
   }
@@ -4513,7 +4513,7 @@ window.BotonGame = window.BotonGame || {};
             ${escapeHtml(p.name)}
             ${p.isFictional ? '<span class="game-fict-tag">Ficticio</span>' : '<span class="game-real-tag">Real</span>'}
           </div>
-          <div style="font-size:0.69rem;color:#94a3b8;">Pos: ${escapeHtml(p.pos)} • OVR ${p.puntaje} • Elev ${p.attrs.elevacion_tiro}/20</div>
+          <div style="font-size:0.69rem;color:#94a3b8;">Pos: ${escapeHtml(p.pos)} • OVR ${p.puntaje} • Áng ${p.attrs.angulo_borde}/20 • Dur ${p.attrs.dureza}/20</div>
         </div>
       </div>`;
 
@@ -4893,7 +4893,7 @@ window.BotonGame = window.BotonGame || {};
               <div style="font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 ${escapeHtml(b.name)} ${b.isGK ? "🧤" : ""} ${b.yellowCards > 0 && !b.expelled ? "🟨" : ""}
               </div>
-              <div style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(b.pos)} • OVR ${b.puntaje} • Elev ${b.attrs.elevacion_tiro}/20</div>
+              <div style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(b.pos)} • OVR ${b.puntaje} • Áng ${b.attrs.angulo_borde}/20 • Dur ${b.attrs.dureza}/20</div>
             </div>
           </div>
           <div style="flex-shrink:0;font-size:0.72rem;font-weight:700;">
@@ -4915,7 +4915,7 @@ window.BotonGame = window.BotonGame || {};
                 ${escapeHtml(p.name)} ${p.isGK ? "🧤" : ""}
                 ${p.isFictional ? '<span class="game-fict-tag">Ficticio</span>' : '<span class="game-real-tag">Real</span>'}
               </div>
-              <div style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(p.pos)} • OVR ${p.puntaje} • Elev ${p.attrs.elevacion_tiro}/20</div>
+              <div style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(p.pos)} • OVR ${p.puntaje} • Áng ${p.attrs.angulo_borde}/20 • Dur ${p.attrs.dureza}/20</div>
             </div>
           </div>
           <div style="flex-shrink:0;font-size:0.72rem;font-weight:700;">

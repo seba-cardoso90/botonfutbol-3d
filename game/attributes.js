@@ -111,18 +111,69 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
-  // Perfiles base por posición (escala 1-20, consistente con los datos reales de Botonapp)
+  // Perfiles base por posición (escala 1-20, 8 atributos físicos reales del botón)
   const POS_PROFILES = {
-    GK:  { diametro: 16.5, altura: 15.5, peso: 15.5, pulido: 13.5, limado: 12.0, elevacion_tiro: 3.0,  velocidad: 10.5, tiro_distancia: 10.0 },
-    DFC: { diametro: 15.0, altura: 14.5, peso: 15.0, pulido: 14.5, limado: 15.0, elevacion_tiro: 11.5, velocidad: 12.0, tiro_distancia: 12.5 },
-    LT:  { diametro: 13.5, altura: 13.0, peso: 13.5, pulido: 15.0, limado: 15.0, elevacion_tiro: 12.5, velocidad: 14.0, tiro_distancia: 13.0 },
-    MC:  { diametro: 14.0, altura: 13.0, peso: 13.5, pulido: 15.5, limado: 15.0, elevacion_tiro: 13.0, velocidad: 14.0, tiro_distancia: 13.5 },
-    ARM: { diametro: 12.0, altura: 13.5, peso: 13.0, pulido: 15.5, limado: 16.0, elevacion_tiro: 13.5, velocidad: 13.5, tiro_distancia: 14.0 },
-    EXT: { diametro: 12.0, altura: 12.0, peso: 12.0, pulido: 16.0, limado: 16.0, elevacion_tiro: 14.5, velocidad: 15.5, tiro_distancia: 14.5 },
+    GK:  { diametro: 16.5, altura: 15.5, peso: 15.5, pulido: 13.5, limado: 12.0, angulo_borde: 1.0,  velocidad: 10.5, dureza: 10.5 },
+    DFC: { diametro: 15.0, altura: 14.5, peso: 15.0, pulido: 14.5, limado: 15.0, angulo_borde: 11.5, velocidad: 12.0, dureza: 14.5 },
+    LT:  { diametro: 13.5, altura: 13.0, peso: 13.5, pulido: 15.0, limado: 15.0, angulo_borde: 12.5, velocidad: 14.0, dureza: 14.0 },
+    MC:  { diametro: 14.0, altura: 13.0, peso: 13.5, pulido: 15.5, limado: 15.0, angulo_borde: 13.0, velocidad: 14.0, dureza: 15.0 },
+    ARM: { diametro: 12.0, altura: 13.5, peso: 13.0, pulido: 15.5, limado: 16.0, angulo_borde: 3.5,  velocidad: 13.5, dureza: 12.0 },
+    EXT: { diametro: 12.0, altura: 12.0, peso: 12.0, pulido: 16.0, limado: 16.0, angulo_borde: 14.5, velocidad: 15.5, dureza: 14.0 },
   };
 
+  function attrsToPhysics(attrs, heightBoost) {
+    const a = attrs || {};
+    const diam = clamp(Number(a.diametro) || 13, 1, 20);
+    const alt = clamp(Number(a.altura) || 13, 1, 20);
+    const peso = clamp(Number(a.peso) || 13, 1, 20);
+    const pul = clamp(Number(a.pulido) || 15, 1, 20);
+    const lim = clamp(Number(a.limado) || 15, 1, 20);
+    const vel = clamp(Number(a.velocidad) || 13, 1, 20);
+    const ang = clamp(Number(a.angulo_borde !== undefined ? a.angulo_borde : a.elevacion_tiro) || 1, 1, 20);
+    const dur = clamp(Number(a.dureza) || 13, 1, 20);
+
+    // Ángulo del borde efectivo (0..1): si angulo_borde == 1 (pared vertical 90°), NO eleva la pelota (0).
+    const angNorm = ang <= 1.0 ? 0 : clamp((ang - 1) / 19, 0, 1);
+    const limadoBonus = 0.85 + 0.15 * ((lim - 1) / 19);
+    const maxLoftFactor = angNorm === 0 ? 0 : clamp(angNorm * limadoBonus, 0, 1);
+
+    // Diámetro real de botón: 3.4 cm (chico) a 5.6 cm (grande) -> radio 1.70..2.80 cm
+    const radius = 1.70 + ((diam - 1) / 19) * 1.10;
+    // Altura Z del botón: 0.55 cm (bajo) a 1.55 cm (alto/abombado)
+    const heightZ = (0.55 + ((alt - 1) / 19) * 0.95) * (heightBoost || 1.0);
+    // Masa del botón: 0.65 (liviano) a 1.75 (pesado)
+    const mass = 0.65 + ((peso - 1) / 19) * 1.10;
+    // Rozamiento: mayor pulido = menor fricción (desliza más lejos y suave)
+    const friction = 98 - ((pul - 1) / 19) * 46; // cm/s² aprox (52..98)
+    // Precisión / dispersión angular por limado (radianes máx de desvío leve)
+    const scatterRad = 0.042 - ((lim - 1) / 19) * 0.036; // 0.006..0.042 rad
+    // Velocidad máxima de lanzamiento de botón (cm/s)
+    const maxLaunchSpeed = 128 + ((vel - 1) / 19) * 58; // 128..186 cm/s
+    // Dureza / elasticidad real del material (acrílico rígido vs resina blanda):
+    // controla el coeficiente de restitución al chocar contra la pelota y contra otros botones
+    const dur01 = (dur - 1) / 19;
+    const ballRestitution = 0.56 + dur01 * 0.28; // 0.56..0.84 (12 ≈ 0.72)
+    const btnRestitution = 0.70 + dur01 * 0.22;  // 0.70..0.92 (10 ≈ 0.80)
+    // Transferencia de potencia a la pelota derivada 100% de la física real (Peso + Dureza + Velocidad + Pulido)
+    const powerIndex = clamp((peso * 0.34 + dur * 0.34 + vel * 0.20 + pul * 0.12 - 1) / 19, 0, 1);
+    const shotPowerFactor = 1.06 + powerIndex * 0.50; // 1.06..1.56
+
+    return {
+      radius,
+      heightZ,
+      mass,
+      friction,
+      scatterRad,
+      maxLaunchSpeed,
+      ballRestitution,
+      btnRestitution,
+      shotPowerFactor,
+      maxLoftFactor,
+    };
+  }
+
   /**
-   * Resuelve los atributos de un jugador para el simulador.
+   * Resuelve los 8 atributos físicos reales de un jugador para el simulador.
    * Prioriza 100% los datos reales de la DB; solo estima en memoria los faltantes.
    */
   function resolvePlayerAttributes(rawPlayer, forceRole) {
@@ -145,54 +196,35 @@ window.BotonGame = window.BotonGame || {};
       "peso",
       "pulido",
       "limado",
-      "elevacion_tiro",
+      "angulo_borde",
       "velocidad",
-      "tiro_distancia",
+      "dureza",
     ];
 
     const attrs = {};
     let realCount = 0;
 
     for (const f of fields) {
-      const realVal = validNum(rawPlayer[f]);
+      const rawFieldVal = f === "angulo_borde"
+        ? (rawPlayer.angulo_borde !== undefined && rawPlayer.angulo_borde !== null ? rawPlayer.angulo_borde : rawPlayer.elevacion_tiro)
+        : rawPlayer[f];
+      const realVal = validNum(rawFieldVal);
       if (realVal !== null) {
         attrs[f] = clamp(realVal, 1, 20);
         realCount++;
       } else {
         const jitter = seededRange(name, f, -1.6, 1.6);
         let val = base[f] + ratingDelta * 0.75 + jitter;
-        // Golero habitualmente sin inclinación/elevación (valor 1) salvo que tenga valor real cargado
-        if (isGK && f === "elevacion_tiro") {
+        // Golero habitualmente con borde vertical recto (ángulo 1) salvo que tenga valor real cargado
+        if (isGK && f === "angulo_borde") {
           val = 1.0;
         }
         attrs[f] = Math.round(clamp(val, 1, 20) * 10) / 10;
       }
     }
 
-    // Inclinación / elevación efectiva (0..1):
-    // Regla oficial: si elevacion_tiro == 1, NO eleva la pelota en absoluto (0).
-    const elevNorm = attrs.elevacion_tiro <= 1.0 ? 0 : clamp((attrs.elevacion_tiro - 1) / 19, 0, 1);
-    const limadoBonus = 0.85 + 0.15 * ((attrs.limado - 1) / 19);
-    const inclinacion = elevNorm === 0 ? 0 : clamp(elevNorm * limadoBonus, 0, 1);
-
-    // Parámetros físicos calibrados al tablero real (165 cm x 100 cm)
-    // Diámetro real de botón: 3.4 cm (chico) a 5.6 cm (grande) -> radio 1.70..2.80 cm
-    const radius = 1.70 + ((attrs.diametro - 1) / 19) * 1.10;
     const visualStyle = lookupPhysicalButtonStyle(name, isGK);
-    // Altura Z del botón: 0.55 cm (bajo) a 1.55 cm (alto/abombado)
-    const heightZ = (0.55 + ((attrs.altura - 1) / 19) * 0.95) * visualStyle.heightBoost;
-    // Masa del botón: 0.65 (liviano) a 1.75 (pesado)
-    const mass = 0.65 + ((attrs.peso - 1) / 19) * 1.10;
-    // Rozamiento: mayor pulido = menor fricción (desliza más lejos y suave)
-    const friction = 98 - ((attrs.pulido - 1) / 19) * 46; // cm/s² aprox (52..98)
-    // Precisión / dispersión angular por limado (radianes máx de desvío leve)
-    const scatterRad = (0.042 - ((attrs.limado - 1) / 19) * 0.036); // 0.006..0.042 rad
-    // Velocidad máxima de lanzamiento de botón (cm/s)
-    const maxLaunchSpeed = 128 + ((attrs.velocidad - 1) / 19) * 58; // 128..186 cm/s
-    // Transferencia de potencia a la pelota en remate (factor)
-    const shotPowerFactor = 1.08 + ((attrs.tiro_distancia - 1) / 19) * 0.48; // 1.08..1.56
-    // Factor de elevación máxima al impactar la pelota: 0 exacto si elevacion_tiro == 1
-    const maxLoftFactor = inclinacion; // 0.00..1.00
+    const phys = attrsToPhysics(attrs, visualStyle.heightBoost);
 
     return {
       raw: rawPlayer,
@@ -207,19 +239,10 @@ window.BotonGame = window.BotonGame || {};
       material: visualStyle.material,
       puntaje: Math.round(rating * 10) / 10,
       attrs,
-      inclinacion: Math.round(inclinacion * 100),
+      inclinacion: Math.round(phys.maxLoftFactor * 100),
       statsSource: realCount === fields.length ? "real" : realCount > 0 ? "partial" : "sim",
       realCount,
-      phys: {
-        radius,
-        heightZ,
-        mass,
-        friction,
-        scatterRad,
-        maxLaunchSpeed,
-        shotPowerFactor,
-        maxLoftFactor,
-      },
+      phys,
     };
   }
 
@@ -871,6 +894,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   BG.Attributes = {
+    attrsToPhysics,
     resolvePlayerAttributes,
     buildMatchRoster,
     buildSquadEleven,

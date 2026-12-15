@@ -654,13 +654,13 @@ window.BotonGame = window.BotonGame || {};
       if (!rec) {
         shadowDirty = true;
         // Altura 3D unificada 1:1 con la altura física de bloqueo (physics.getButtonBlockHeight)
-        // + bisel/rampa inclinada proporcional a 'elevacion_tiro' (1..20)
+        // + bisel/rampa inclinada proporcional a 'angulo_borde' (1..20)
         // para que la pelota nunca parezca atravesar un botón en vuelos rasos/medios!
         const hVis = BG.Physics.getButtonBlockHeight ? BG.Physics.getButtonBlockHeight(btn) : Math.max(1.10, btn.phys.heightZ * 1.68);
         const r = btn.r;
-        const elevScore = Number(btn.attrs && btn.attrs.elevacion_tiro) || 1;
-        const slope01 = Math.max(0, Math.min(1, (elevScore - 1) / 19));
-        // elev=1 (pared vertical, ej. golero) -> topR=0.90*r; elev=10 -> 0.73*r; elev=20 -> 0.56*r
+        const edgeScore = Number(btn.attrs && (btn.attrs.angulo_borde !== undefined ? btn.attrs.angulo_borde : btn.attrs.elevacion_tiro)) || 1;
+        const slope01 = Math.max(0, Math.min(1, (edgeScore - 1) / 19));
+        // angulo_borde=1 (pared vertical, ej. golero) -> topR=0.90*r; 10 -> 0.73*r; 20 -> 0.56*r
         const topR = r * (0.90 - slope01 * 0.34);
         const group = new THREE.Group();
 

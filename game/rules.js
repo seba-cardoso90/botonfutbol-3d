@@ -2536,9 +2536,11 @@ window.BotonGame = window.BotonGame || {};
     st.forcedShooterId = null;
 
     const elig = getEligibleShootoutShooters(st, attTeam);
-    // Sugerir al especialista disponible (mejor tiro_distancia + limado)
+    // Sugerir al especialista disponible (mejor dureza + peso + limado)
     const sortedElig = elig.slice().sort(
-      (a, b) => (b.attrs.tiro_distancia + b.attrs.limado) - (a.attrs.tiro_distancia + a.attrs.limado)
+      (a, b) =>
+        (b.attrs.dureza + b.attrs.peso * 0.5 + b.attrs.limado) -
+        (a.attrs.dureza + a.attrs.peso * 0.5 + a.attrs.limado)
     );
     const shooter = sortedElig[0] || pickNearestAvailableButton(st, attTeam, C.CENTER_X, C.CENTER_Y);
     const gk =

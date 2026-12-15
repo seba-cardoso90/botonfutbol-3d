@@ -328,7 +328,7 @@ window.BotonGame = window.BotonGame || {};
     const gk = t0.gk;
 
     parkUnusedButtons(st, [gk.id, shooter.id]);
-    setBtn(gk, 0.55, C.CENTER_Y, { diametro: 16, altura: 15, peso: 15, elevacion_tiro: 1 });
+    setBtn(gk, 0.55, C.CENTER_Y, { diametro: 16, altura: 15, peso: 15, angulo_borde: 1 });
 
     // La IA elige su zona ANTES de que vos ubiques a tu arquero y perfila el botón pateador
     // alineado geométricamente con ese remate. El tiro SIEMPRE va dentro de los 3 palos,
@@ -355,10 +355,10 @@ window.BotonGame = window.BotonGame || {};
       C.CENTER_X - (dxGoal / dGoal) * shootDist,
       C.CENTER_Y - (dyGoal / dGoal) * shootDist + subtleLeanY,
       {
-        tiro_distancia: 15 + (attemptIdx % 2),
+        dureza: 15 + (attemptIdx % 2),
         limado: 15,
         pulido: 16,
-        elevacion_tiro: attemptIdx === 1 ? 5 : 3,
+        angulo_borde: attemptIdx === 1 ? 5 : 3,
       }
     );
 
@@ -399,13 +399,13 @@ window.BotonGame = window.BotonGame || {};
     parkUnusedButtons(st, [shooter.id, gk.id]);
     const shAttrs = ch.def && ch.def.shooterAttrs
       ? ch.def.shooterAttrs
-      : { tiro_distancia: 16, limado: 17, pulido: 16, elevacion_tiro: 8 };
+      : { dureza: 16, limado: 17, pulido: 16, angulo_borde: 8 };
     setBtn(shooter, C.CENTER_X - 4.4, C.CENTER_Y, shAttrs);
 
     const gkOff = ch.gkOffsetY !== undefined ? ch.gkOffsetY : -2.2;
     const gkAttrs = ch.def && ch.def.gkAdvance
-      ? { diametro: 16, altura: 14, elevacion_tiro: 1 }
-      : { diametro: 15, altura: 15, elevacion_tiro: 1 };
+      ? { diametro: 16, altura: 14, angulo_borde: 1 }
+      : { diametro: 15, altura: 15, angulo_borde: 1 };
     setBtn(gk, C.PITCH_W - 0.55, C.CENTER_Y + gkOff, gkAttrs);
     if (ch.def && ch.def.gkAdvance) {
       // Arquero adelantado al máximo permitido manteniendo el borde tocando la línea de gol
@@ -448,8 +448,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [passer.id, striker.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 116, 36);
-        setBtn(passer, 111.0, 34.5, { elevacion_tiro: 3, tiro_distancia: 16, limado: 19, pulido: 18 });
-        setBtn(striker, 138, 56.5, { elevacion_tiro: 6, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(passer, 111.0, 34.5, { angulo_borde: 3, dureza: 16, limado: 19, pulido: 18 });
+        setBtn(striker, 138, 56.5, { angulo_borde: 6, dureza: 18, limado: 19, pulido: 18 });
         setBtn(defs[0], 136, 42.5);
         setBtn(defs[1], 145, 45.0);
         setBtn(gk, 164.2, 46.5);
@@ -462,9 +462,9 @@ window.BotonGame = window.BotonGame || {};
       icon: "📐",
       difficulty: 1,
       title: "Borde biselado: levantar la pelota",
-      desc: "Cuanto mayor es la inclinación del borde (Elevación 1–20), más se levanta la pelota al golpearla fuerte.",
+      desc: "Cuanto mayor es el Ángulo del borde (1–20), más se levanta la pelota al golpearla fuerte.",
       objective: "Acomodá el tiro libre y pasala por arriba del defensor en 1 tiro.",
-      hint: "Este botón tiene Elevación 18: con ~70% de potencia salta al defensor sin pasarse del travesaño.",
+      hint: "Este botón tiene Ángulo del borde 18: con ~70% de potencia salta al defensor sin pasarse del travesaño.",
       maxShots: 1,
       kind: "score",
       consecutiveUserTurns: true,
@@ -477,7 +477,7 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, def.id, gk.id]);
         placeBall(st, 132, 50);
-        setBtn(sh, 127.2, 50, { elevacion_tiro: 18, tiro_distancia: 17, limado: 19, pulido: 17 });
+        setBtn(sh, 127.2, 50, { angulo_borde: 18, dureza: 17, limado: 19, pulido: 17 });
         setBtn(def, 146.5, 50, { altura: 11 });
         setBtn(gk, 164.2, 54.0, { altura: 12 });
         st.selectedButtonId = sh.id;
@@ -505,8 +505,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [mid.id, fwd.id, def.id, gk.id]);
         placeBall(st, 68, 50);
-        setBtn(mid, 63.2, 50, { elevacion_tiro: 5, tiro_distancia: 17, limado: 19, pulido: 18 });
-        setBtn(fwd, 116, 52, { elevacion_tiro: 8, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(mid, 63.2, 50, { angulo_borde: 5, dureza: 17, limado: 19, pulido: 18 });
+        setBtn(fwd, 116, 52, { angulo_borde: 8, dureza: 18, limado: 19, pulido: 18 });
         setBtn(def, 118, 38);
         setBtn(gk, 164.2, 46.5);
         st.selectedButtonId = mid.id;
@@ -535,9 +535,9 @@ window.BotonGame = window.BotonGame || {};
         const aiGk = t1.gk;
         parkUnusedButtons(st, [myGk.id, mid.id, fwd.id, def.id, aiGk.id]);
         placeBall(st, 20, 50);
-        setBtn(myGk, 14.5, 50, { tiro_distancia: 18, limado: 19, pulido: 18, elevacion_tiro: 4 });
-        setBtn(mid, 76, 38.0, { tiro_distancia: 18, limado: 19, pulido: 18, elevacion_tiro: 5 });
-        setBtn(fwd, 124, 52.0, { tiro_distancia: 18, limado: 19, pulido: 18, elevacion_tiro: 8 });
+        setBtn(myGk, 14.5, 50, { dureza: 18, limado: 19, pulido: 18, angulo_borde: 4 });
+        setBtn(mid, 76, 38.0, { dureza: 18, limado: 19, pulido: 18, angulo_borde: 5 });
+        setBtn(fwd, 124, 52.0, { dureza: 18, limado: 19, pulido: 18, angulo_borde: 8 });
         setBtn(def, 94, 54.0);
         setBtn(aiGk, 164.2, 46.5);
         st.selectedButtonId = myGk.id;
@@ -566,8 +566,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [mid.id, partner.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 120, 62);
-        setBtn(mid, 115.0, 63.5, { elevacion_tiro: 3, tiro_distancia: 17, limado: 20, pulido: 18 });
-        setBtn(partner, 134, 34.0, { elevacion_tiro: 7, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(mid, 115.0, 63.5, { angulo_borde: 3, dureza: 17, limado: 20, pulido: 18 });
+        setBtn(partner, 134, 34.0, { angulo_borde: 7, dureza: 18, limado: 19, pulido: 18 });
         setBtn(defs[0], 132, 56.0);
         setBtn(defs[1], 136, 47.0);
         setBtn(defs[2], 148, 53.0);
@@ -598,8 +598,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, mate.id, def.id, gk.id]);
         placeBall(st, 142, 50);
-        setBtn(sh, 135.2, 45.2, { elevacion_tiro: 6, tiro_distancia: 17, limado: 20, pulido: 18 });
-        setBtn(mate, 137.8, 53.6, { elevacion_tiro: 5, tiro_distancia: 16 });
+        setBtn(sh, 135.2, 45.2, { angulo_borde: 6, dureza: 17, limado: 20, pulido: 18 });
+        setBtn(mate, 137.8, 53.6, { angulo_borde: 5, dureza: 16 });
         setBtn(def, 150.5, 44.0);
         setBtn(gk, 164.2, 46.5);
         st.forcedShooterId = sh.id;
@@ -616,7 +616,7 @@ window.BotonGame = window.BotonGame || {};
       title: "Por arriba de la barrera",
       desc: "Clavá este tiro libre elevando la pelota por encima de la barrera de 3 jugadores.",
       objective: "Meté gol en 1 tiro superando la barrera.",
-      hint: "Apuntá con ~70–85% de potencia: este botón tiene elevación 16 para pasar por arriba.",
+      hint: "Apuntá con ~70–85% de potencia: este botón tiene Ángulo del borde 16 para pasar por arriba.",
       maxShots: 1,
       kind: "score",
       consecutiveUserTurns: true,
@@ -629,7 +629,7 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, gk.id, ...wall.map((b) => b.id)]);
         placeBall(st, 126, 50);
-        setBtn(sh, 121.2, 50, { elevacion_tiro: 16, tiro_distancia: 17, limado: 18, pulido: 16 });
+        setBtn(sh, 121.2, 50, { angulo_borde: 16, dureza: 17, limado: 18, pulido: 16 });
         setBtn(wall[0], 139, 45.2, { altura: 13 });
         setBtn(wall[1], 139, 50.0, { altura: 14 });
         setBtn(wall[2], 139, 54.8, { altura: 13 });
@@ -658,7 +658,7 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, gk.id, ...wall.map((b) => b.id)]);
         placeBall(st, 130, 31);
-        setBtn(sh, 125.5, 28.4, { elevacion_tiro: 14, tiro_distancia: 17, limado: 18, pulido: 16 });
+        setBtn(sh, 125.5, 28.4, { angulo_borde: 14, dureza: 17, limado: 18, pulido: 16 });
         setBtn(wall[0], 140.5, 34.0, { altura: 13 });
         setBtn(wall[1], 138.8, 38.2, { altura: 14 });
         setBtn(wall[2], 137.2, 42.4, { altura: 13 });
@@ -672,9 +672,9 @@ window.BotonGame = window.BotonGame || {};
       icon: "⚡",
       difficulty: 1,
       title: "Raso al palo del arquero",
-      desc: "Tu pateador tiene borde recto (Elevación 1): imposible levantarla, buscá el hueco raso.",
+      desc: "Tu pateador tiene borde recto (Ángulo del borde 1): imposible levantarla, buscá el hueco raso.",
       objective: "Meté gol raso en 1 tiro sin tocar la barrera.",
-      hint: "Este botón (Elev. 1) siempre tira raso: acomodalo y encontrá la línea limpia junto al poste.",
+      hint: "Este botón (Áng. 1) siempre tira raso: acomodalo y encontrá la línea limpia junto al poste.",
       maxShots: 1,
       kind: "score",
       consecutiveUserTurns: true,
@@ -687,7 +687,7 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, gk.id, ...wall.map((b) => b.id)]);
         placeBall(st, 129, 57);
-        setBtn(sh, 124.2, 58.6, { elevacion_tiro: 1, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(sh, 124.2, 58.6, { angulo_borde: 1, dureza: 18, limado: 19, pulido: 18 });
         setBtn(wall[0], 141, 49.5);
         setBtn(wall[1], 141, 54.0);
         setBtn(wall[2], 141, 58.5);
@@ -717,8 +717,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, striker.id, gk.id, ...wall.map((b) => b.id)]);
         placeBall(st, 136, 5.5);
-        setBtn(sh, 133.2, 1.2, { elevacion_tiro: 11, tiro_distancia: 17, limado: 19, pulido: 17 });
-        setBtn(striker, 145, 55.0, { elevacion_tiro: 7, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(sh, 133.2, 1.2, { angulo_borde: 11, dureza: 17, limado: 19, pulido: 17 });
+        setBtn(striker, 145, 55.0, { angulo_borde: 7, dureza: 18, limado: 19, pulido: 18 });
         setBtn(wall[0], 146.5, 16.5);
         setBtn(wall[1], 150.0, 12.5);
         setBtn(gk, 164.2, 46.5);
@@ -733,7 +733,7 @@ window.BotonGame = window.BotonGame || {};
       title: "Zapatazo desde mitad de cancha",
       desc: "El arquero rival quedó adelantado tras un despeje: probá desde el círculo central.",
       objective: "Anotá desde más de 75 cm en 1 solo disparo.",
-      hint: "Tu cañonero tiene Dist 20 y Elevación 11: tirá fuerte y preciso al arco.",
+      hint: "Tu cañonero tiene Dureza 20 y Ángulo del borde 11: tirá fuerte y preciso al arco.",
       maxShots: 1,
       kind: "score",
       consecutiveUserTurns: true,
@@ -746,7 +746,7 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, gk.id, ...mids.map((b) => b.id)]);
         placeBall(st, 88, 50);
-        setBtn(sh, 83.2, 50, { elevacion_tiro: 11, tiro_distancia: 20, limado: 19, pulido: 19, velocidad: 18 });
+        setBtn(sh, 83.2, 50, { angulo_borde: 11, dureza: 20, limado: 19, pulido: 19, velocidad: 18 });
         setBtn(mids[0], 118, 43.5);
         setBtn(mids[1], 122, 56.5);
         setBtn(gk, 155.5, 47.0, { altura: 11 });
@@ -776,8 +776,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, mate.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 121, 50);
-        setBtn(sh, 116.2, 50, { elevacion_tiro: 17, tiro_distancia: 18, limado: 18, pulido: 17 });
-        setBtn(mate, 137, 31, { elevacion_tiro: 8, tiro_distancia: 17, limado: 18 });
+        setBtn(sh, 116.2, 50, { angulo_borde: 17, dureza: 18, limado: 18, pulido: 17 });
+        setBtn(mate, 137, 31, { angulo_borde: 8, dureza: 17, limado: 18 });
         setBtn(defs[0], 134, 43.5, { altura: 14 });
         setBtn(defs[1], 134, 48.0, { altura: 15 });
         setBtn(defs[2], 134, 52.5, { altura: 15 });
@@ -811,8 +811,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [taker.id, partner.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 164.0, 99.0);
-        setBtn(taker, 167.0, 102.2, { elevacion_tiro: 3, tiro_distancia: 15, limado: 19, pulido: 18 });
-        setBtn(partner, 146, 82.0, { elevacion_tiro: 8, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(taker, 167.0, 102.2, { angulo_borde: 3, dureza: 15, limado: 19, pulido: 18 });
+        setBtn(partner, 146, 82.0, { angulo_borde: 8, dureza: 18, limado: 19, pulido: 18 });
         setBtn(defs[0], 154, 66.0);
         setBtn(defs[1], 151, 52.0);
         setBtn(gk, 164.2, 54.0);
@@ -842,9 +842,9 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [taker.id, att1.id, att2.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 164.1, 1.0);
-        setBtn(taker, 167.0, -2.2, { elevacion_tiro: 12, tiro_distancia: 17, limado: 18, pulido: 17 });
-        setBtn(att1, 145, 53.5, { elevacion_tiro: 6, tiro_distancia: 18, limado: 19 });
-        setBtn(att2, 136, 42.0, { elevacion_tiro: 8, tiro_distancia: 17, limado: 18 });
+        setBtn(taker, 167.0, -2.2, { angulo_borde: 12, dureza: 17, limado: 18, pulido: 17 });
+        setBtn(att1, 145, 53.5, { angulo_borde: 6, dureza: 18, limado: 19 });
+        setBtn(att2, 136, 42.0, { angulo_borde: 8, dureza: 17, limado: 18 });
         setBtn(defs[0], 159.5, 38.0);
         setBtn(defs[1], 153.5, 45.0);
         setBtn(defs[2], 149.0, 26.0);
@@ -874,8 +874,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [taker.id, finisher.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 164.1, 99.0);
-        setBtn(taker, 167.2, 102.2, { elevacion_tiro: 4, tiro_distancia: 16, limado: 19, pulido: 17 });
-        setBtn(finisher, 135, 50.0, { elevacion_tiro: 8, tiro_distancia: 19, limado: 19, pulido: 18 });
+        setBtn(taker, 167.2, 102.2, { angulo_borde: 4, dureza: 16, limado: 19, pulido: 17 });
+        setBtn(finisher, 135, 50.0, { angulo_borde: 8, dureza: 19, limado: 19, pulido: 18 });
         setBtn(defs[0], 158.0, 62.0);
         setBtn(defs[1], 152.5, 56.0);
         setBtn(defs[2], 154.0, 41.0);
@@ -906,8 +906,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [taker.id, striker.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 134, 0.5);
-        setBtn(taker, 134, -3.5, { elevacion_tiro: 2, tiro_distancia: 15, limado: 18, pulido: 16 });
-        setBtn(striker, 138, 36.5, { elevacion_tiro: 7, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(taker, 134, -3.5, { angulo_borde: 2, dureza: 15, limado: 18, pulido: 16 });
+        setBtn(striker, 138, 36.5, { angulo_borde: 7, dureza: 18, limado: 19, pulido: 18 });
         setBtn(defs[0], 150, 32.0);
         setBtn(defs[1], 149, 54.0);
         setBtn(gk, 164.2, 47.0);
@@ -937,8 +937,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [taker.id, winger.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 126, 99.5);
-        setBtn(taker, 126, 103.5, { elevacion_tiro: 3, tiro_distancia: 17, limado: 19, pulido: 17 });
-        setBtn(winger, 135, 34.0, { elevacion_tiro: 8, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(taker, 126, 103.5, { angulo_borde: 3, dureza: 17, limado: 19, pulido: 17 });
+        setBtn(winger, 135, 34.0, { angulo_borde: 8, dureza: 18, limado: 19, pulido: 18 });
         setBtn(defs[0], 140, 74.0);
         setBtn(defs[1], 148, 52.0);
         setBtn(gk, 164.2, 53.5);
@@ -968,8 +968,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [mid.id, striker.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 110, 50);
-        setBtn(mid, 105.0, 50, { elevacion_tiro: 3, tiro_distancia: 17, limado: 20, pulido: 18 });
-        setBtn(striker, 138, 43.0, { elevacion_tiro: 7, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(mid, 105.0, 50, { angulo_borde: 3, dureza: 17, limado: 20, pulido: 18 });
+        setBtn(striker, 138, 43.0, { angulo_borde: 7, dureza: 18, limado: 19, pulido: 18 });
         setBtn(defs[0], 122, 44.5);
         setBtn(defs[1], 122, 55.5);
         setBtn(defs[2], 147, 47.0);
@@ -1004,8 +1004,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [att1.id, att2.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 125, 45.5);
-        setBtn(att1, 119.8, 44.5, { elevacion_tiro: 9, tiro_distancia: 18, limado: 18, pulido: 17 });
-        setBtn(att2, 132, 62.0, { elevacion_tiro: 6, tiro_distancia: 17, limado: 18 });
+        setBtn(att1, 119.8, 44.5, { angulo_borde: 9, dureza: 18, limado: 18, pulido: 17 });
+        setBtn(att2, 132, 62.0, { angulo_borde: 6, dureza: 17, limado: 18 });
         setBtn(defs[0], 142, 41.0);
         setBtn(defs[1], 144, 52.5);
         setBtn(defs[2], 151, 58.0);
@@ -1036,7 +1036,7 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [winger.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 146, 73.5);
-        setBtn(winger, 142.5, 77.8, { elevacion_tiro: 8, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(winger, 142.5, 77.8, { angulo_borde: 8, dureza: 18, limado: 19, pulido: 18 });
         setBtn(defs[0], 151, 61.5);
         setBtn(defs[1], 153, 47.0);
         setBtn(gk, 164.2, 55.2);
@@ -1066,8 +1066,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [a1.id, a2.id, def.id, gk.id]);
         placeBall(st, 96, 36);
-        setBtn(a1, 90.8, 34.8, { elevacion_tiro: 5, tiro_distancia: 17, limado: 19, pulido: 18 });
-        setBtn(a2, 120, 62.0, { elevacion_tiro: 7, tiro_distancia: 18, limado: 19, pulido: 18 });
+        setBtn(a1, 90.8, 34.8, { angulo_borde: 5, dureza: 17, limado: 19, pulido: 18 });
+        setBtn(a2, 120, 62.0, { angulo_borde: 7, dureza: 18, limado: 19, pulido: 18 });
         setBtn(def, 129, 44.5);
         setBtn(gk, 164.2, 47.0);
         st.selectedButtonId = a1.id;
@@ -1103,9 +1103,9 @@ window.BotonGame = window.BotonGame || {};
         setBtn(myDefs[0], 28, 44.0, { peso: 16, diametro: 14 });
         setBtn(myDefs[1], 30, 58.0, { peso: 16, diametro: 14 });
         setBtn(myDefs[2], 52, 34.0);
-        setBtn(aiAtt[0], 48.5, 49.0, { tiro_distancia: 17, limado: 17 });
-        setBtn(aiAtt[1], 36, 67.0, { tiro_distancia: 16 });
-        setBtn(aiAtt[2], 58, 56.0, { tiro_distancia: 16 });
+        setBtn(aiAtt[0], 48.5, 49.0, { dureza: 17, limado: 17 });
+        setBtn(aiAtt[1], 36, 67.0, { dureza: 16 });
+        setBtn(aiAtt[2], 58, 56.0, { dureza: 16 });
         setBtn(aiGk, 164.2, 50.0);
         st.selectedButtonId = myDefs[0].id;
       },
@@ -1133,9 +1133,9 @@ window.BotonGame = window.BotonGame || {};
         const aiGk = t1.gk;
         parkUnusedButtons(st, [myGk.id, mid.id, fwd.id, aiGk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 22, 50);
-        setBtn(myGk, 16.5, 50, { tiro_distancia: 19, limado: 18, pulido: 18, elevacion_tiro: 6 });
-        setBtn(mid, 84, 42.0, { tiro_distancia: 18, limado: 18, pulido: 18 });
-        setBtn(fwd, 126, 56.0, { tiro_distancia: 19, limado: 19, elevacion_tiro: 8 });
+        setBtn(myGk, 16.5, 50, { dureza: 19, limado: 18, pulido: 18, angulo_borde: 6 });
+        setBtn(mid, 84, 42.0, { dureza: 18, limado: 18, pulido: 18 });
+        setBtn(fwd, 126, 56.0, { dureza: 19, limado: 19, angulo_borde: 8 });
         setBtn(defs[0], 68, 56.0);
         setBtn(defs[1], 116, 42.0);
         setBtn(aiGk, 164.2, 50.0);
@@ -1170,14 +1170,14 @@ window.BotonGame = window.BotonGame || {};
       title: "Penal con arquero adelantado",
       desc: "El golero rival se adelantó al límite reglamentario pisando la línea para achicar el ángulo.",
       objective: "Superá al arquero adelantado y convertí en 1 tiro.",
-      hint: "Tu pateador tiene Elevación 13: acomodalo bien para picarla arriba o clavarla esquinada.",
+      hint: "Tu pateador tiene Ángulo del borde 13: acomodalo bien para picarla arriba o clavarla esquinada.",
       maxShots: 1,
       kind: "score",
       consecutiveUserTurns: true,
       shotType: "penalty",
       gkAdvance: true,
       gkOffsetY: 0.4,
-      shooterAttrs: { tiro_distancia: 17, limado: 18, pulido: 17, elevacion_tiro: 13 },
+      shooterAttrs: { dureza: 17, limado: 18, pulido: 17, angulo_borde: 13 },
       setup(st) {
         setupUserPenaltyKick(st, st.challenge);
       },

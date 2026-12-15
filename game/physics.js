@@ -536,7 +536,9 @@ window.BotonGame = window.BotonGame || {};
     const velAlongNormal = rvx * nx + rvy * ny;
     if (velAlongNormal > 0) return;
 
-    const e = 0.78;
+    const eA = a.phys && a.phys.btnRestitution !== undefined ? a.phys.btnRestitution : 0.78;
+    const eB = b.phys && b.phys.btnRestitution !== undefined ? b.phys.btnRestitution : 0.78;
+    const e = (eA + eB) * 0.5;
     const j = (-(1 + e) * velAlongNormal) / invSum;
     const ix = j * nx;
     const iy = j * ny;
@@ -723,11 +725,11 @@ window.BotonGame = window.BotonGame || {};
     }
 
     // Caso 1B: Mano "debajo" determinista (botón no-ejecutante con borde inclinado atrapa pelota rasa debajo)
-    // Nunca ocurre en el disparo directo del ejecutante ni en goleros de pared vertical (elevacion_tiro == 1).
+    // Nunca ocurre en el disparo directo del ejecutante ni en goleros de pared vertical (angulo_borde == 1).
     if (!isShooter && !btn.isGK && hitZ <= 0.28 && ball.z <= 0.28) {
       const btnSpeedPre = hypot(btn.vx, btn.vy);
       const ballSpeedPre = hypot(ball.vx, ball.vy);
-      const elevAttr = (btn.attrs && btn.attrs.elevacion_tiro) || 1;
+      const edgeAngleAttr = (btn.attrs && (btn.attrs.angulo_borde !== undefined ? btn.attrs.angulo_borde : btn.attrs.elevacion_tiro)) || 1;
       const nxPre = dx / dist;
       const nyPre = dy / dist;
       const rvxPre = ball.vx - btn.vx;
@@ -737,7 +739,7 @@ window.BotonGame = window.BotonGame || {};
 
       // Subcaso B1: Un botón desplazado desliza frontalmente a velocidad moderada sobre una pelota casi quieta
       const slideOverSlowBall =
-        elevAttr >= 6 &&
+        edgeAngleAttr >= 6 &&
         btnSpeedPre >= 15 &&
         btnSpeedPre <= 58 &&
         ballSpeedPre < 16 &&
@@ -747,7 +749,7 @@ window.BotonGame = window.BotonGame || {};
       // Subcaso B2: Pelota rasa tras un pique entra de frente bajo el borde biselado de un botón muy inclinado
       const lowWedgeUnderRim =
         !!(tracker && tracker.bounced >= 1) &&
-        elevAttr >= 10 &&
+        edgeAngleAttr >= 10 &&
         ballSpeedPre >= 14 &&
         ballSpeedPre <= 44 &&
         approachVel <= -10 &&
@@ -800,7 +802,7 @@ window.BotonGame = window.BotonGame || {};
     const invBall = 1 / ball.mass;
 
     const powerBoost = isShooter ? btn.phys.shotPowerFactor : 0.96;
-    const e = 0.72;
+    const e = btn.phys && btn.phys.ballRestitution !== undefined ? btn.phys.ballRestitution : 0.72;
     const j = (-(1 + e) * velAlongNormal) / (invBtn + invBall);
 
     ball.vx += (j * invBall * nx) * powerBoost;
@@ -809,18 +811,19 @@ window.BotonGame = window.BotonGame || {};
     btn.vx -= j * invBtn * nx * 0.55;
     btn.vy -= j * invBtn * ny * 0.55;
 
-    // Elevación 3D (eje Z) automática según inclinación física del botón ('elevacion_tiro' 1..20) + fuerza de impacto:
-    // - elevacion_tiro == 1: borde tipo "pared" -> 0° (siempre raso, nunca eleva la pelota)
-    // - elevacion_tiro == 10 con ~75% de fuerza -> ~45% (~40° de salida)
-    // - elevacion_tiro == 20 con alta fuerza -> ~96% (~86°, prácticamente vertical)
+    // Elevación 3D (eje Z) automática derivada del 'angulo_borde' (1..20) del botón + fuerza de impacto:
+    // - angulo_borde == 1: borde tipo "pared" -> 0° (siempre raso, nunca eleva la pelota)
+    // - angulo_borde == 10 con ~75% de fuerza -> ~45% (~40° de salida)
+    // - angulo_borde == 20 con alta fuerza -> ~96% (~86°, prácticamente vertical)
     let didLoft = false;
+    const edgeAngleVal = btn.attrs.angulo_borde !== undefined ? btn.attrs.angulo_borde : (btn.attrs.elevacion_tiro || 1);
     if (isShooter && btnSpeed > 14) {
-      if (btn.attrs.elevacion_tiro > 1.0) {
+      if (edgeAngleVal > 1.0) {
         const arrivalPower01 = clamp(btnSpeed / Math.max(40, btn.phys.maxLaunchSpeed), 0.06, 1.0);
         const effPower01 = btn._shotPower01 !== undefined
           ? clamp(btn._shotPower01 * 0.62 + arrivalPower01 * 0.38, 0.06, 1.0)
           : arrivalPower01;
-        const elev01 = computeAutoElevation(btn.attrs.elevacion_tiro, effPower01);
+        const elev01 = computeAutoElevation(edgeAngleVal, effPower01);
         if (elev01 > 0.005) {
           const angRad = elev01 * (Math.PI * 0.5);
           const launchSpeed = hypot(ball.vx, ball.vy);

@@ -455,10 +455,10 @@ window.BotonGame = window.BotonGame || {};
     const isLocked = !st.forcedShooterId && st.throwInLockedBtnId[btn.team] === btn.id && st.currentTurn === btn.team && st.phase === "PLAYING";
     const isMovableSetup = canDragInCurrentPhase(st, btn);
 
-    // Extrusión 2.5D proporcional a la ALTURA física del botón y ángulo del bisel (elevacion_tiro 1..20)
+    // Extrusión 2.5D proporcional a la ALTURA física del botón y ángulo del bisel (angulo_borde 1..20)
     const heightPx = Math.max(1.8, (btn.phys.heightZ * 1.05) * s);
-    const elevScore = Number(btn.attrs && btn.attrs.elevacion_tiro) || 1;
-    const slope01 = Math.max(0, Math.min(1, (elevScore - 1) / 19));
+    const edgeScore = Number(btn.attrs && (btn.attrs.angulo_borde !== undefined ? btn.attrs.angulo_borde : btn.attrs.elevacion_tiro)) || 1;
+    const slope01 = Math.max(0, Math.min(1, (edgeScore - 1) / 19));
     const capR = r * (0.93 - slope01 * 0.20);
     const cx = baseX;
     const cy = baseY - heightPx;
@@ -782,9 +782,9 @@ window.BotonGame = window.BotonGame || {};
       ctx.stroke();
     }
 
-    // Etiqueta de potencia y elevación automática (según inclinación física del botón + potencia)
+    // Etiqueta de potencia y elevación automática (según ángulo del borde del botón + potencia)
     const pctPow = Math.round(power * 100);
-    const autoElevPct = Math.round(BG.Physics.computeAutoElevation(btn.attrs.elevacion_tiro, power) * 100);
+    const autoElevPct = Math.round(BG.Physics.computeAutoElevation(btn.attrs.angulo_borde, power) * 100);
     const label = autoElevPct <= 0 ? `${pctPow}% • Raso (0%)` : `${pctPow}% • Elev. ${autoElevPct}%`;
     ctx.font = `700 ${Math.max(10, Math.round(2.4 * s))}px Inter, sans-serif`;
     const tw = ctx.measureText(label).width + 12;

@@ -977,8 +977,8 @@ window.BotonGame = window.BotonGame || {};
     if (cfg.lvl >= 2 && field.length > 0) {
       field.sort(
         (a, b) =>
-          (b.attrs.velocidad + b.attrs.tiro_distancia * 1.2 + b.attrs.pulido) -
-          (a.attrs.velocidad + a.attrs.tiro_distancia * 1.2 + a.attrs.pulido)
+          (b.attrs.velocidad + b.attrs.dureza * 0.7 + b.attrs.peso * 0.5 + b.attrs.pulido) -
+          (a.attrs.velocidad + a.attrs.dureza * 0.7 + a.attrs.peso * 0.5 + a.attrs.pulido)
       );
       kicker = field[0];
     }
@@ -1187,12 +1187,12 @@ window.BotonGame = window.BotonGame || {};
 
     const isPen = st.phase === "PENALTY_SHOOTER_PLACE" || isShootout;
     candidates.sort((a, b) => {
-      // Para penal y tiros libres directos, priorizar precisión (limado), potencia y elevación controlable (6..13)
+      // Para penal y tiros libres directos, priorizar precisión (limado), dureza/peso y ángulo de borde controlable (6..13)
       const scoreBtn = (btn) => {
         const elevIdeal = isPen
-          ? (btn.attrs.elevacion_tiro >= 2 && btn.attrs.elevacion_tiro <= 11 ? 14 : 4)
-          : (btn.attrs.elevacion_tiro >= 7 && btn.attrs.elevacion_tiro <= 14 ? 16 : 6);
-        return btn.attrs.tiro_distancia * 1.4 + btn.attrs.limado * 1.6 + btn.attrs.velocidad * 1.0 + elevIdeal;
+          ? (btn.attrs.angulo_borde >= 2 && btn.attrs.angulo_borde <= 11 ? 14 : 4)
+          : (btn.attrs.angulo_borde >= 7 && btn.attrs.angulo_borde <= 14 ? 16 : 6);
+        return (btn.attrs.dureza * 0.8 + btn.attrs.peso * 0.6) + btn.attrs.limado * 1.6 + btn.attrs.velocidad * 1.0 + elevIdeal;
       };
       return scoreBtn(b) - scoreBtn(a);
     });
@@ -1210,7 +1210,7 @@ window.BotonGame = window.BotonGame || {};
       aimGoalY = zones[Math.floor(Math.random() * zones.length)];
       st._aiPenaltyPlan = {
         targetY: aimGoalY,
-        power: best.attrs.elevacion_tiro >= 12 ? 0.70 : 0.80,
+        power: best.attrs.angulo_borde >= 12 ? 0.70 : 0.80,
         spread: cfg.lvl >= 4 ? 1.2 : 2.0,
       };
     } else if (cfg.lvl >= 3) {
@@ -1595,7 +1595,7 @@ window.BotonGame = window.BotonGame || {};
           return (btn.id === ctx.takerId ? 24 : 0) - dCorner;
         }
         const isCurrent = btn.id === ctx.takerId ? 16 : 0;
-        const elevBonus = btn.attrs.elevacion_tiro >= 7 && btn.attrs.elevacion_tiro <= 15 ? 10 : 3;
+        const elevBonus = btn.attrs.angulo_borde >= 7 && btn.attrs.angulo_borde <= 15 ? 10 : 3;
         const attrWeight = cfg.lvl >= 5 ? 1.15 : cfg.lvl === 4 ? 0.95 : 0.65;
         return isCurrent + (btn.attrs.pulido * 0.9 + btn.attrs.limado * 1.1 + elevBonus) * attrWeight - dCorner * 0.55;
       };
@@ -1836,7 +1836,7 @@ window.BotonGame = window.BotonGame || {};
         align * 165 +
         alignTier -
         dBall * 0.46 +
-        b.attrs.tiro_distancia * 1.6 -
+        (b.attrs.dureza * 0.9 + b.attrs.peso * 0.7) -
         (hitsRival ? 130 : 0) -
         (hitsMate ? 90 : 0) -
         gkPen;
@@ -1937,7 +1937,7 @@ window.BotonGame = window.BotonGame || {};
         C.GOAL_Y2 - 4.8,
         C.GOAL_Y2 - 2.4,
       ];
-      const pows = b.attrs.elevacion_tiro >= 12 ? [0.58, 0.72, 0.84, 0.94] : [0.68, 0.82, 0.94, 1.0];
+      const pows = b.attrs.angulo_borde >= 12 ? [0.58, 0.72, 0.84, 0.94] : [0.68, 0.82, 0.94, 1.0];
       for (const gy of goalYs) {
         pushAimCandidate(b, oppGoalX, gy, pows, false);
       }
@@ -2069,7 +2069,7 @@ window.BotonGame = window.BotonGame || {};
       }
 
       // 4. En niveles altos, si el lanzador tiene buena elevación, evaluar 2 centros cerrados al área chica / segundo palo
-      if (cfg.lvl >= 4 && b.attrs.elevacion_tiro >= 10) {
+      if (cfg.lvl >= 4 && b.attrs.angulo_borde >= 10) {
         const farPostY = fromTop ? C.GOAL_Y2 - 2.2 : C.GOAL_Y1 + 2.2;
         pushAimCandidate(b, oppGoalX - fwdSign * 4.5, farPostY, [0.46, 0.58], false);
         pushAimCandidate(b, oppGoalX - fwdSign * 7.5, C.CENTER_Y, [0.42, 0.54], false);
@@ -2184,9 +2184,9 @@ window.BotonGame = window.BotonGame || {};
           let gPow;
           if (bi === 0 || align >= 0.62) {
             if (isLongShot) {
-              gPow = b.attrs.elevacion_tiro >= 13 ? [0.68, 0.80, 0.90, 0.98] : [0.76, 0.88, 0.96, 1.0];
+              gPow = b.attrs.angulo_borde >= 13 ? [0.68, 0.80, 0.90, 0.98] : [0.76, 0.88, 0.96, 1.0];
             } else {
-              gPow = b.attrs.elevacion_tiro >= 12 ? [0.54, 0.68, 0.80, 0.92] : [0.64, 0.78, 0.92, 1.0];
+              gPow = b.attrs.angulo_borde >= 12 ? [0.54, 0.68, 0.80, 0.92] : [0.64, 0.78, 0.92, 1.0];
             }
           } else {
             gPow = isLongShot ? [0.80, 0.94] : [0.72, 0.88];
@@ -2504,7 +2504,7 @@ window.BotonGame = window.BotonGame || {};
         const hitsRival = pathHitsRival(st.buttons, aiTeam, b.x, b.y, st.ball.x, st.ball.y, b.r, cfg.foulMargin + 0.8, 3.0);
         const hitsMate = pathHitsOwnTeammate(st.buttons, aiTeam, b.id, b.x, b.y, st.ball.x, st.ball.y, b.r);
         const obs = analyzeBallLineObstacles(st.buttons, aiTeam, st.ball.x, st.ball.y, tgt.x, tgt.y);
-        const canLoftOver = b.attrs.elevacion_tiro > 1 && b.phys.maxLoftFactor >= 0.35;
+        const canLoftOver = b.attrs.angulo_borde > 1 && b.phys.maxLoftFactor >= 0.35;
         const obsPenalty = obs.count === 0 ? 0 : canLoftOver ? obs.count * 12 : obs.count * 45;
         const cardMult = (b.yellowCards || 0) >= 1 ? 1.8 : 1.0;
 
@@ -2515,9 +2515,9 @@ window.BotonGame = window.BotonGame || {};
         let score = tgt.priority + alignScore - distPenalty - (hitsRival ? cfg.foulPenalty * cardMult : 0) - (hitsMate ? 45 : 0) - obsPenalty - gkFarPenalty;
         if (tgt.kind === "goal") {
           const elevBonus = obs.count > 0
-            ? (b.attrs.elevacion_tiro >= 6 && b.attrs.elevacion_tiro <= 15 ? b.attrs.elevacion_tiro * 1.1 : -8)
-            : (b.attrs.elevacion_tiro <= 13 ? 8 : -10);
-          score += b.attrs.tiro_distancia * 1.1 + b.attrs.limado * 0.7 + elevBonus;
+            ? (b.attrs.angulo_borde >= 6 && b.attrs.angulo_borde <= 15 ? b.attrs.angulo_borde * 1.1 : -8)
+            : (b.attrs.angulo_borde <= 13 ? 8 : -10);
+          score += (b.attrs.dureza * 0.6 + b.attrs.peso * 0.5) + b.attrs.limado * 0.7 + elevBonus;
         }
         if (score > bestScore) {
           bestScore = score;
@@ -2536,10 +2536,10 @@ window.BotonGame = window.BotonGame || {};
       if (hypot(dirX, dirY) < 0.7) { dirX = st.ball.x - b.x; dirY = st.ball.y - b.y; }
       if (bestPlan.tgt.kind === "goal") {
         const distGoal = hypot(bestPlan.tgt.x - st.ball.x, bestPlan.tgt.y - st.ball.y);
-        const maxPow = b.attrs.elevacion_tiro >= 14 ? 0.80 : 0.98;
+        const maxPow = b.attrs.angulo_borde >= 14 ? 0.80 : 0.98;
         power = clamp(0.54 + bestPlan.distToBall * 0.0068 + distGoal * 0.0042, 0.54, maxPow);
       } else {
-        power = clamp(0.50 + bestPlan.distToBall * 0.007, 0.45, b.attrs.elevacion_tiro >= 15 ? 0.68 : 0.85);
+        power = clamp(0.50 + bestPlan.distToBall * 0.007, 0.45, b.attrs.angulo_borde >= 15 ? 0.68 : 0.85);
       }
     } else {
       const bdx = oppGoalX - st.ball.x;

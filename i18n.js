@@ -119,7 +119,7 @@
       pause_desc: "El tiempo está detenido. No se pueden mover botones ni realizar disparos hasta reanudar.",
       pause_resume: "▶ Reanudar Partido",
       inspector_title: "🔎 Ficha Física del Botón",
-      inspector_hint: "Elevación automática = Inclinación (1–20) + Fuerza",
+      inspector_hint: "Elevación automática = Ángulo del borde (1–20) + Fuerza",
       log_title: "📜 Relato de Jugadas",
       subs_title: "🔄 Cambios de Jugadores",
       subs_sub: "Máximo 3 cambios por partido por equipo • Los expulsados no pueden sustituirse.",
@@ -129,7 +129,7 @@
       help_1_t: "1. Apuntar y Disparar",
       help_1_p: "Tocá tu botón y arrastrá hacia atrás como una honda para regular dirección y potencia. En celular también podés tocar tu botón una vez y luego arrastrar desde cualquier espacio libre para no tapar la pelota con el dedo.",
       help_2_t: "2. Regla de Gol",
-      help_2_p: "Solo vale gol cuando la pelota parte desde campo rival (o en penales). Cada botón tiene inclinación física (1–20): a mayor inclinación y fuerza, más se eleva la pelota.",
+      help_2_p: "Solo vale gol cuando la pelota parte desde campo rival (o en penales). Cada botón tiene Ángulo del borde (1–20) y Dureza (1–20): a mayor ángulo y fuerza, más se eleva la pelota.",
       help_3_t: "3. Faltas y Distancia (3,6 y 7,2 cm)",
       help_3_p: "Golpear un rival sin tocar la pelota y desplazarlo ≥ 3,6 cm (borde a borde) es falta y amarilla; más de 7,2 cm es falta grave y roja directa. Dentro del área propia es penal. (Equivalente a los clásicos 2 y 4 dedos del fútbol de botones.)",
       help_4_t: "4. Pelotas Paradas y Alargue",
@@ -142,7 +142,7 @@
       help_tab_rules: "📜 Reglamento Oficial Completo",
       help_open_rules: "📜 Leer Reglamento Completo",
       rule_1_t: "1. Mesa, Botones y Física Real",
-      rule_1_p: "Se juega sobre una mesa oficial de 165 × 100 cm con arcos de 20 cm de ancho y travesaño a 7,8 cm. Cada botón tiene diámetro, altura, peso, pulido e inclinación propios: a mayor inclinación y potencia, más se eleva la pelota. El golero es un botón más grande y de borde recto (0% elevación) pensado para bloquear sin levantar el balón.",
+      rule_1_p: "Se juega sobre una mesa oficial de 165 × 100 cm con arcos de 20 cm de ancho y travesaño a 7,8 cm. Cada botón tiene 8 propiedades físicas reales (1–20): Diámetro, Altura, Peso, Pulido, Limado, Velocidad, Ángulo del borde y Dureza (elasticidad/rebote del material). A mayor ángulo del borde y fuerza, más se eleva la pelota. El golero es un botón más grande y de borde recto (Ángulo 1 = 0% elevación) pensado para bloquear sin levantar el balón.",
       rule_2_t: "2. Turnos, Gol Válido y Toque Directo",
       rule_2_p: "Los equipos alternan estrictamente 1 golpe por turno. El gol a favor solo es válido si la pelota parte desde campo rival (o en penal). Para validar un gol en el arco rival, el botón ejecutante debe tocar directamente la pelota (no vale empujar a un compañero o rival para que este la meta; en arco propio sí cuenta como gol en contra).",
       rule_3_t: "3. Faltas, Tarjetas y Suspensiones (3,6 y 7,2 cm)",
@@ -302,7 +302,7 @@
       pause_desc: "O relógio está parado. Não é possível mover botões nem chutar até retomar.",
       pause_resume: "▶ Retomar Partida",
       inspector_title: "🔎 Ficha Física do Botão",
-      inspector_hint: "Elevação automática = Inclinação (1–20) + Força",
+      inspector_hint: "Elevação automática = Ângulo da borda (1–20) + Força",
       log_title: "📜 Lances da Partida",
       subs_title: "🔄 Substituições",
       subs_sub: "Máximo de 3 substituições por partida por time • Expulsos não podem ser substituídos.",
@@ -312,7 +312,7 @@
       help_1_t: "1. Mirar e Chutar",
       help_1_p: "Toque no seu botão e arraste para trás como um estilingue para ajustar direção e força. No celular, você também pode tocar no botão uma vez e arrastar de qualquer espaço livre para não tampar a bola com o dedo.",
       help_2_t: "2. Regra do Gol",
-      help_2_p: "O gol só vale quando a bola parte do campo adversário (ou em pênaltis). Cada botão tem inclinação física própria (1–20): quanto maior a inclinação e a força, mais a bola sobe.",
+      help_2_p: "O gol só vale quando a bola parte do campo adversário (ou em pênaltis). Cada botão tem Ângulo da borda (1–20) e Dureza (1–20): quanto maior o ângulo e a força, mais a bola sobe.",
       help_3_t: "3. Faltas e Distância (3,6 e 7,2 cm)",
       help_3_p: "Acertar um rival sem tocar na bola e deslocá-lo ≥ 3,6 cm (borda a borda) é falta e cartão amarelo; mais de 7,2 cm é falta grave e vermelho direto. Dentro da própria área é pênalti. (Equivalente aos clássicos 2 e 4 dedos do futebol de botão.)",
       help_4_t: "4. Bolas Paradas e Prorrogação",
@@ -325,7 +325,7 @@
       help_tab_rules: "📜 Regulamento Oficial Completo",
       help_open_rules: "📜 Ler Regulamento Completo",
       rule_1_t: "1. Mesa, Botões e Física Real",
-      rule_1_p: "Joga-se em uma mesa oficial de 165 × 100 cm com gols de 20 cm de largura e travessão a 7,8 cm. Cada botão possui diâmetro, altura, peso, polimento e inclinação próprios: quanto maior a inclinação e a força, mais a bola sobe. O goleiro é um botão maior com borda vertical (0% elevação) feito para defender sem levantar a bola.",
+      rule_1_p: "Joga-se em uma mesa oficial de 165 × 100 cm com gols de 20 cm de largura e travessão a 7,8 cm. Cada botão possui 8 propriedades físicas reais (1–20): Diâmetro, Altura, Peso, Polimento, Limado, Velocidade, Ângulo da borda e Dureza (elasticidade/rebote do material). Quanto maior o ângulo e a força, mais a bola sobe. O goleiro é um botão maior com borda vertical (Ângulo 1 = 0% elevação) feito para defender sem levantar a bola.",
       rule_2_t: "2. Turnos, Gol Válido e Toque Direto",
       rule_2_p: "As equipes alternam estritamente 1 chute por turno. O gol a favor só vale quando a bola parte do campo adversário (ou em pênaltis). Para validar um gol no gol rival, o botão chutador deve tocar diretamente na bola (não vale empurrar um companheiro ou rival para que ele marque; no próprio gol conta como gol contra).",
       rule_3_t: "3. Faltas, Cartões e Suspensões (3,6 e 7,2 cm)",
@@ -485,7 +485,7 @@
       pause_desc: "The clock is stopped. Buttons cannot be moved or flicked until you resume.",
       pause_resume: "▶ Resume Match",
       inspector_title: "🔎 Button Physical Specs",
-      inspector_hint: "Auto loft = Edge slope (1–20) + Power",
+      inspector_hint: "Auto loft = Edge angle (1–20) + Power",
       log_title: "📜 Match Commentary",
       subs_title: "🔄 Substitutions",
       subs_sub: "Max 3 substitutions per team per match • Sent-off players cannot be replaced.",
@@ -495,7 +495,7 @@
       help_1_t: "1. Aim & Flick",
       help_1_p: "Touch or click your button and drag backward like a slingshot to set direction and power. On mobile, you can also tap your button once and drag anywhere on open pitch so your finger never blocks the ball.",
       help_2_t: "2. Goal Rule",
-      help_2_p: "Goals only count when shot from the opponent's half (or penalties). Each button has a physical edge slope (1–20): higher slope + power lifts the ball higher.",
+      help_2_p: "Goals only count when shot from the opponent's half (or penalties). Each button has Edge Angle (1–20) and Hardness (1–20): steeper edge + power lifts the ball higher.",
       help_3_t: "3. Fouls & Distance (3.6 & 7.2 cm)",
       help_3_p: "Hitting a rival without touching the ball and pushing them ≥ 3.6 cm (edge-to-edge) is a foul & yellow card; over 7.2 cm is a serious foul & straight red. Inside your own box it's a penalty. (Matches the classic 2- and 4-finger tabletop button football rule.)",
       help_4_t: "4. Set Pieces & Shootouts",
@@ -508,7 +508,7 @@
       help_tab_rules: "📜 Full Official Rulebook",
       help_open_rules: "📜 Read Full Rulebook",
       rule_1_t: "1. Table, Buttons & Real Physics",
-      rule_1_p: "Matches are played on an official 165 × 100 cm table with 20 cm wide goals and a 7.8 cm crossbar. Every button has unique diameter, height, weight, polish and edge slope: steeper slope + more power lifts the ball higher. The goalkeeper is a larger flat-walled button (0% loft) built to block shots without lifting the ball.",
+      rule_1_p: "Matches are played on an official 165 × 100 cm table with 20 cm wide goals and a 7.8 cm crossbar. Every button has 8 real physical traits (1–20): Diameter, Height, Weight, Polish, Filing, Speed, Edge Angle and Hardness (material elasticity/rebound). Steeper edge angle + more power lifts the ball higher. The goalkeeper is a larger flat-walled button (Edge Angle 1 = 0% loft) built to block shots without lifting the ball.",
       rule_2_t: "2. Turns, Valid Goals & Direct Touch",
       rule_2_p: "Teams strictly alternate 1 flick per turn. A goal only counts when the ball starts from the opponent's half (or on penalties). To score in the opponent's goal, the shooting button itself must touch the ball directly (bumping a teammate or rival into the ball cannot score for you — though an own goal still counts).",
       rule_3_t: "3. Fouls, Cards & Bans (3.6 & 7.2 cm)",
@@ -607,10 +607,10 @@
     "Alt": { pt: "Alt", en: "Hgt" },
     "Peso": { pt: "Peso", en: "Wgt" },
     "Pul": { pt: "Pol", en: "Pol" },
-    "Lim": { pt: "Lim", en: "Bev" },
-    "Elev": { pt: "Elev", en: "Loft" },
+    "Lim": { pt: "Lim", en: "Fil" },
+    "Áng": { pt: "Âng", en: "Edg" },
     "Vel": { pt: "Vel", en: "Spd" },
-    "Dist": { pt: "Dist", en: "Pwr" },
+    "Dur": { pt: "Dur", en: "Hrd" },
 
     // Formaciones por defecto
     "4.3.3 Saque inicial (Por defecto)": { pt: "4.3.3 Saída inicial (Padrão)", en: "4.3.3 Kickoff (Default)" },
@@ -740,9 +740,9 @@
     "Seleccioná un jugador en cancha (izquierda) y un suplente (derecha).": { pt: "Selecione um jogador em campo (esquerda) e um reserva (direita).", en: "Select a player on the pitch (left) and a substitute (right)." },
     "🔄 Confirmar Cambio": { pt: "🔄 Confirmar Substituição", en: "🔄 Confirm Substitution" },
     "El partido está por comenzar...": { pt: "A partida está prestes a começar...", en: "Match is about to begin..." },
-    "Tocá o arrastrá cualquiera de tus botones para ver sus atributos físicos (diámetro, altura, pulido, limado e inclinación/elevación).": {
-      pt: "Toque ou arraste qualquer botão seu para ver seus atributos físicos (diâmetro, altura, polimento, limado e inclinação/elevação).",
-      en: "Tap or drag any of your buttons to inspect its physical specs (diameter, height, polish, bevel & loft slope).",
+    "Tocá o arrastrá cualquiera de tus botones para ver sus atributos físicos (diámetro, altura, peso, pulido, limado, velocidad, ángulo del borde y dureza).": {
+      pt: "Toque ou arraste qualquer botão seu para ver seus atributos físicos (diâmetro, altura, peso, polimento, limado, velocidade, ângulo da borda e dureza).",
+      en: "Tap or drag any of your buttons to inspect its 8 physical specs (diameter, height, weight, polish, filing, speed, edge angle & hardness).",
     },
     "Memoria Táctica IA:": { pt: "Memória Tática da IA:", en: "AI Tactical Memory:" },
     "Lista para aprender tu estilo de juego (se activa en Niveles 4 y 5).": {
@@ -1147,9 +1147,9 @@
       pt: "Dosar a força é essencial: um rival fecha o gol, então toque suave para o seu #9 livre e finalize.",
       en: "Controlling power is key: a rival blocks the direct shot, so lay it softly to your open #9 and finish.",
     },
-    "Cuanto mayor es la inclinación del borde (Elevación 1–20), más se levanta la pelota al golpearla fuerte.": {
-      pt: "Quanto maior a inclinação da borda (Elevação 1–20), mais a bola sobe ao chutar forte.",
-      en: "The steeper the edge bevel (Loft 1–20), the higher the ball lifts on a firm strike.",
+    "Cuanto mayor es el Ángulo del borde (1–20), más se levanta la pelota al golpearla fuerte.": {
+      pt: "Quanto maior o Ângulo da borda (1–20), mais a bola sobe ao chutar forte.",
+      en: "The steeper the Edge Angle (1–20), the higher the ball lifts on a firm strike.",
     },
     "En el fútbol de botones oficial, un tiro directo desde campo propio NO vale gol. ¡Primero tenés que cruzar el medio!": {
       pt: "No futebol de botão oficial, chute direto do próprio campo NÃO vale gol. Primeiro cruze o meio-campo!",
@@ -1207,9 +1207,9 @@
       pt: "Falta fechada pela esquerda do ataque: o goleiro cobre o primeiro pau.",
       en: "Angled free kick from the left flank: the keeper guards the near post.",
     },
-    "Tu pateador tiene borde recto (Elevación 1): imposible levantarla, buscá el hueco raso.": {
-      pt: "Seu cobrador tem borda reta (Elevação 1): impossível levantar, busque o espaço rasteiro.",
-      en: "Your taker has a flat vertical edge (Loft 1): find the low gap along the grass.",
+    "Tu pateador tiene borde recto (Ángulo del borde 1): imposible levantarla, buscá el hueco raso.": {
+      pt: "Seu cobrador tem borda reta (Ângulo da borda 1): impossível levantar, busque o espaço rasteiro.",
+      en: "Your taker has a flat vertical wall (Edge Angle 1): find the low gap along the grass.",
     },
     "El arquero rival quedó adelantado tras un despeje: probá desde el círculo central.": {
       pt: "O goleiro rival ficou adiantado após um rebote: arrisque do círculo central.",
@@ -1277,9 +1277,9 @@
       pt: "Use pouca força (30–45%) para deixar a bola servida na frente do seu atacante.",
       en: "Use light power (30–45%) to lay the ball softly in front of your striker.",
     },
-    "Este botón tiene Elevación 18: con ~70% de potencia salta al defensor sin pasarse del travesaño.": {
-      pt: "Este botão tem Elevação 18: com ~70% de força passa por cima do zagueiro sem ir sobre o travessão.",
-      en: "This button has Loft 18: around 70% power clears the defender without sailing over the bar.",
+    "Este botón tiene Ángulo del borde 18: con ~70% de potencia salta al defensor sin pasarse del travesaño.": {
+      pt: "Este botão tem Ângulo da borda 18: com ~70% de força passa por cima do zagueiro sem ir sobre o travessão.",
+      en: "This button has Edge Angle 18: around 70% power clears the defender without sailing over the bar.",
     },
     "Pasá la pelota adelante de la línea central hacia tu compañero y recién ahí definí al arco.": {
       pt: "Passe a bola para frente da linha central até seu companheiro e só então finalize ao gol.",
@@ -1297,25 +1297,25 @@
       pt: "Evite bater no seu companheiro próximo: acerte a bola diretamente mirando o canto oposto.",
       en: "Avoid bumping your nearby teammate: strike the ball directly toward the far post.",
     },
-    "Apuntá con ~70–85% de potencia: este botón tiene elevación 16 para pasar por arriba.": {
-      pt: "Mire com ~70–85% de força: este botão tem elevação 16 para encobrir a barreira.",
-      en: "Aim with ~70–85% power: this button has Loft 16 to lift cleanly over the wall.",
+    "Apuntá con ~70–85% de potencia: este botón tiene Ángulo del borde 16 para pasar por arriba.": {
+      pt: "Mire com ~70–85% de força: este botão tem Ângulo da borda 16 para encobrir a barreira.",
+      en: "Aim with ~70–85% power: this button has Edge Angle 16 to lift cleanly over the wall.",
     },
     "Acomodá bien el pateador y apuntá cruzado al palo más lejano con potencia media-alta.": {
       pt: "Posicione bem o cobrador e mire cruzado no canto mais distante com força média-alta.",
       en: "Line up your taker well and aim across to the far post with medium-high power.",
     },
-    "Este botón (Elev. 1) siempre tira raso: acomodalo y encontrá la línea limpia junto al poste.": {
-      pt: "Este botão (Elev. 1) sempre chuta rasteiro: ajeite o ângulo e ache a linha limpa rente à trave.",
-      en: "This button (Loft 1) always shoots low: line it up and find the clean lane inside the post.",
+    "Este botón (Áng. 1) siempre tira raso: acomodalo y encontrá la línea limpia junto al poste.": {
+      pt: "Este botão (Âng. 1) sempre chuta rasteiro: ajeite o ângulo e ache a linha limpa rente à trave.",
+      en: "This button (Edge 1) always shoots low: line it up and find the clean lane inside the post.",
     },
     "Arrastrá tu pateador detrás de la línea superior para centrar cómodo hacia tu #9 o buscar el arco.": {
       pt: "Arraste seu cobrador para fora da linha lateral superior para cruzar ao seu #9 ou buscar o gol.",
       en: "Drag your taker behind the top touchline to cross comfortably to your #9 or shoot for goal.",
     },
-    "Tu cañonero tiene Dist 20 y Elevación 11: tirá fuerte y preciso al arco.": {
-      pt: "Seu artilheiro tem Dist 20 e Elevação 11: chute forte e preciso em direção ao gol.",
-      en: "Your striker has Range 20 and Loft 11: unleash a hard, accurate strike on target.",
+    "Tu cañonero tiene Dureza 20 y Ángulo del borde 11: tirá fuerte y preciso al arco.": {
+      pt: "Seu artilheiro tem Dureza 20 e Ângulo da borda 11: chute forte e preciso em direção ao gol.",
+      en: "Your striker has Hardness 20 and Edge Angle 11: unleash a crisp, accurate strike on target.",
     },
     "Podés buscar un globo por encima de la barrera o jugar una descarga rápida y definir.": {
       pt: "Você pode encobrir a barreira com cavadinha ou tocar rápido para o lado e finalizar.",
@@ -1369,9 +1369,9 @@
       pt: "Mire bem rente à trave direita ou esquerda com força controlada (65–80%).",
       en: "Aim tight inside either post with controlled power (65–80%).",
     },
-    "Tu pateador tiene Elevación 13: acomodalo bien para picarla arriba o clavarla esquinada.": {
-      pt: "Seu cobrador tem Elevação 13: posicione bem para encobrir ou colocar no cantinho.",
-      en: "Your taker has Loft 13: line up to chip over the keeper or tuck it into the corner.",
+    "Tu pateador tiene Ángulo del borde 13: acomodalo bien para picarla arriba o clavarla esquinada.": {
+      pt: "Seu cobrador tem Ângulo da borda 13: posicione bem para encobrir ou colocar no cantinho.",
+      en: "Your taker has Edge Angle 13: line up to chip over the keeper or tuck it into the corner.",
     },
     "Podés adelantar tu golero siempre que un borde toque la línea de gol para achicar el ángulo.": {
       pt: "Você pode adiantar seu goleiro mantendo uma borda na linha do gol para fechar o ângulo.",
@@ -2005,8 +2005,8 @@
       [/Sancionados esta fecha \(fuera del plantel hasta cumplir pena\):/g, "Suspensos nesta rodada (fora do elenco até cumprir pena):"],
       [/Sancionados esta fecha \(vuelven al cumplir pena\):/g, "Suspensos nesta rodada (voltam ao cumprir pena):"],
       [/🔄 Cambios \(([^)]+)\)/g, "🔄 Subst. ($1)"],
-      [/⚡ Fuerza (\d+)% • Raso 0% \(Inclinación ([^)]+)\)/g, "⚡ Força $1% • Rasteiro 0% (Inclinação $2)"],
-      [/⚡ Fuerza (\d+)% • 📐 Elev\. auto (\d+)% \(Inclinación ([^)]+)\)/g, "⚡ Força $1% • 📐 Elev. auto $2% (Inclinação $3)"],
+      [/⚡ Fuerza (\d+)% • Raso 0% \(Áng\. borde ([^)]+)\)/g, "⚡ Força $1% • Rasteiro 0% (Âng. borda $2)"],
+      [/⚡ Fuerza (\d+)% • 📐 Elev\. auto (\d+)% \(Áng\. borde ([^)]+)\)/g, "⚡ Força $1% • 📐 Elev. auto $2% (Âng. borda $3)"],
       [/a 75% fuerza → ~(\d+)% elev\./g, "a 75% força → ~$1% elev."],
       [/pared vertical \(0% raso\)/g, "parede vertical (0% rasteiro)"],
       [/Turno de (.+)/g, "Vez de $1"],
@@ -2443,8 +2443,8 @@
       [/Sancionados esta fecha \(fuera del plantel hasta cumplir pena\):/g, "Suspended this match (unavailable until ban is served):"],
       [/Sancionados esta fecha \(vuelven al cumplir pena\):/g, "Suspended this match (return after ban):"],
       [/🔄 Cambios \(([^)]+)\)/g, "🔄 Subs ($1)"],
-      [/⚡ Fuerza (\d+)% • Raso 0% \(Inclinación ([^)]+)\)/g, "⚡ Power $1% • Flat 0% (Slope $2)"],
-      [/⚡ Fuerza (\d+)% • 📐 Elev\. auto (\d+)% \(Inclinación ([^)]+)\)/g, "⚡ Power $1% • 📐 Auto Loft $2% (Slope $3)"],
+      [/⚡ Fuerza (\d+)% • Raso 0% \(Áng\. borde ([^)]+)\)/g, "⚡ Power $1% • Flat 0% (Edge $2)"],
+      [/⚡ Fuerza (\d+)% • 📐 Elev\. auto (\d+)% \(Áng\. borde ([^)]+)\)/g, "⚡ Power $1% • 📐 Auto Loft $2% (Edge $3)"],
       [/a 75% fuerza → ~(\d+)% elev\./g, "at 75% power → ~$1% loft"],
       [/pared vertical \(0% raso\)/g, "vertical edge (0% flat)"],
       [/Turno de (.+)/g, "$1's turn"],
