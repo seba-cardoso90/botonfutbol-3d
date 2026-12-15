@@ -2199,19 +2199,83 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function autoBuildCornerAttack(st, attTeam, allowInBox, defSide) {
+    const attSide = st.teamSides[attTeam];
+    const ownGoalX = attSide === -1 ? 0 : C.PITCH_W;
+    const oppGoalX = defSide === -1 ? 0 : C.PITCH_W;
+    const fwdSign = attSide === -1 ? 1 : -1;
+    const fromTop = st.ball.y < C.CENTER_Y;
+    const nearSign = fromTop ? -1 : 1; // -1 arriba (y=0), +1 abajo (y=100)
+
+    // 1. El golero SIEMPRE regresa seguro a proteger su propio arco (jamás queda colgado fuera del arco)
+    const gk = st.buttons.find((b) => b.team === attTeam && b.isGK && !b.expelled);
+    if (gk) {
+      gk.x = clamp(ownGoalX + fwdSign * 1.4, gk.r + 0.2, C.PITCH_W - gk.r - 0.2);
+      gk.y = C.CENTER_Y;
+    }
+
+    // 2. Estructura equilibrada: 2 zagueros en bloque propio + 2 volantes de cobertura + 1 ejecutante + 5 atacantes
     const field = st.buttons.filter((b) => b.team === attTeam && !b.isGK && !b.expelled);
-    field.forEach((b, idx) => {
-      if (allowInBox && idx < 5) {
-        b.x = defSide === -1 ? 13 + (idx % 2) * 9 : C.PITCH_W - 13 - (idx % 2) * 9;
-        b.y = clamp(30 + idx * 10, b.r + 1, C.PITCH_H - b.r - 1);
-      } else if (idx < 6) {
-        b.x = defSide === -1 ? C.PEN_W + b.r + 2.5 + (idx % 2) * 6 : C.PITCH_W - C.PEN_W - b.r - 2.5 - (idx % 2) * 6;
-        b.y = clamp(22 + idx * 11, b.r + 1, C.PITCH_H - b.r - 1);
-      } else {
-        b.x = C.CENTER_X + (defSide === -1 ? 10 : -10);
-        b.y = clamp(20 + (idx - 6) * 20, b.r + 1, C.PITCH_H - b.r - 1);
-      }
+    const ordered = field.slice().sort((a, b) => {
+      const scoreDef = (btn) => {
+        const p = String(btn.pos || "").toUpperCase();
+        if (p.includes("DF")) return 0;
+        if (p.includes("MC") || p.includes("MD") || p.includes("MI")) return 1;
+        return 2;
+      };
+      return scoreDef(a) - scoreDef(b);
     });
+
+    const boxEdgeX = oppGoalX - fwdSign * (C.PEN_W + 4.8);
+    const attSpots = allowInBox
+      ? [
+          // 1. Opción de córner corto / diagonal abierta para pase limpio
+          { x: oppGoalX - fwdSign * 17.5, y: fromTop ? 19 : C.PITCH_H - 19 },
+          // 2. Primer palo
+          { x: oppGoalX - fwdSign * 12.5, y: fromTop ? C.GOAL_Y1 + 2.5 : C.GOAL_Y2 - 2.5 },
+          // 3. Punto penal (centro del área)
+          { x: oppGoalX - fwdSign * 19.5, y: C.CENTER_Y },
+          // 4. Segundo palo
+          { x: oppGoalX - fwdSign * 13.5, y: fromTop ? C.GOAL_Y2 - 1.5 : C.GOAL_Y1 + 1.5 },
+          // 5. Media luna / rebote frontal listo para remate directo
+          { x: boxEdgeX, y: C.CENTER_Y - nearSign * 6.5 },
+          // 6. Volante cercano al córner (candidato natural a ejecutar sin vaciar el área)
+          { x: oppGoalX - fwdSign * 10.5, y: fromTop ? 9.5 : C.PITCH_H - 9.5 },
+        ]
+      : [
+          // Todos fuera del área rival, bien escalonados y perfilados al arco
+          { x: oppGoalX - fwdSign * (C.PEN_W + 4.2), y: fromTop ? 21 : C.PITCH_H - 21 },
+          { x: oppGoalX - fwdSign * (C.PEN_W + 4.5), y: fromTop ? 36 : C.PITCH_H - 36 },
+          { x: oppGoalX - fwdSign * (C.PEN_W + 4.8), y: C.CENTER_Y },
+          { x: oppGoalX - fwdSign * (C.PEN_W + 4.5), y: fromTop ? 64 : C.PITCH_H - 64 },
+          { x: oppGoalX - fwdSign * (C.PEN_W + 13.5), y: C.CENTER_Y - nearSign * 10 },
+          // 6. Volante cercano al córner (fuera del área grande y candidato natural a ejecutar)
+          { x: oppGoalX - fwdSign * 10.5, y: fromTop ? 9.5 : C.PITCH_H - 9.5 },
+        ];
+
+    const defSpots = [
+      // 2 centrales profundos en campo propio cerrando cualquier contragolpe directo
+      { x: ownGoalX + fwdSign * 34, y: 36 },
+      { x: ownGoalX + fwdSign * 34, y: 64 },
+      // 2 coberturas de equilibrio detrás de mitad de cancha
+      { x: ownGoalX + fwdSign * 60, y: 26 },
+      { x: ownGoalX + fwdSign * 60, y: 74 },
+    ];
+
+    const nDef = Math.min(4, Math.max(2, ordered.length - 5));
+    const defBtns = ordered.slice(0, nDef);
+    const attBtns = ordered.slice(nDef);
+
+    defBtns.forEach((b, i) => {
+      const sp = defSpots[i] || { x: ownGoalX + fwdSign * 48, y: C.CENTER_Y };
+      b.x = clamp(sp.x, b.r + 1, C.PITCH_W - b.r - 1);
+      b.y = clamp(sp.y, b.r + 1, C.PITCH_H - b.r - 1);
+    });
+    attBtns.forEach((b, i) => {
+      const sp = attSpots[i] || { x: oppGoalX - fwdSign * (C.PEN_W + 10), y: fromTop ? 12 : C.PITCH_H - 12 };
+      b.x = clamp(sp.x, b.r + 1, C.PITCH_W - b.r - 1);
+      b.y = clamp(sp.y, b.r + 1, C.PITCH_H - b.r - 1);
+    });
+
     if (!allowInBox) evictTeamFromPenaltyArea(st.buttons, attTeam, defSide);
     const cornerAttExcl = st.setupContext && (st.setupContext.takerId || st.setupContext.shooterId);
     clampNonShooterButtonsInsidePitch(st, cornerAttExcl);
