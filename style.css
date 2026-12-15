@@ -399,6 +399,81 @@ body {
   color: #cbd5e1;
 }
 
+.help-tabs {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  padding-bottom: 0.5rem;
+  flex-wrap: wrap;
+}
+.help-tab-btn {
+  padding: 0.42rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.55);
+  color: #cbd5e1;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.help-tab-btn:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #f8fafc;
+}
+.help-tab-btn.active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(59, 130, 246, 0.26));
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #f8fafc;
+}
+.help-rulebook {
+  margin-top: 0.75rem;
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 0.35rem;
+}
+.rulebook-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 0.65rem;
+}
+.rulebook-card {
+  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.66);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.rulebook-card.is-highlight {
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(30, 41, 59, 0.82);
+}
+.rulebook-card h4 {
+  font-family: var(--font-heading);
+  color: #38bdf8;
+  font-size: 0.92rem;
+  margin: 0 0 0.35rem;
+}
+.rulebook-card.is-highlight h4 {
+  color: #fde047;
+}
+.rulebook-card p {
+  font-size: 0.79rem;
+  line-height: 1.48;
+  color: #cbd5e1;
+  margin: 0;
+}
+.rulebook-trad-note {
+  margin-top: 0.7rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #bae6fd;
+}
+
 @media (max-width: 780px) {
   .setup-grid { grid-template-columns: 1fr; }
   .vs-divider-box { padding-top: 0; }

@@ -381,7 +381,7 @@ window.BotonGame = window.BotonGame || {};
     ctx.font = `600 ${Math.max(9, Math.round(2.1 * s))}px Inter, sans-serif`;
     ctx.fillStyle = "rgba(253, 224, 71, 0.9)";
     ctx.textAlign = "center";
-    ctx.fillText("4 dedos", cx, cy - rad - 3);
+    ctx.fillText("7.2 cm", cx, cy - rad - 3);
     ctx.restore();
   }
 

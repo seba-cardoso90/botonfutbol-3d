@@ -1234,6 +1234,7 @@ window.BotonGame = window.BotonGame || {};
 
     const dedos = worstDisp / CONST.DEDO_CM;
     const roundedDedos = Math.round(dedos * 10) / 10;
+    const roundedCm = Math.round(worstDisp * 10) / 10;
     const suspensionMatches = dedos > 4.0 ? Math.max(1, Math.floor(dedos / 4.0)) : 0;
     const contactPos =
       (worstRival && tracker.rivalContactPos && tracker.rivalContactPos[worstRival.id]) ||
@@ -1247,6 +1248,7 @@ window.BotonGame = window.BotonGame || {};
         foul: true,
         card: "red",
         reason,
+        cm: roundedCm,
         dedos: roundedDedos,
         suspensionMatches,
         exitedPitch: worstExitedPitch,
@@ -1260,6 +1262,7 @@ window.BotonGame = window.BotonGame || {};
         foul: true,
         card: "yellow",
         reason,
+        cm: roundedCm,
         dedos: roundedDedos,
         suspensionMatches: 0,
         exitedPitch: worstExitedPitch,
@@ -1268,9 +1271,9 @@ window.BotonGame = window.BotonGame || {};
         contactPos,
       };
     }
-    // Si el desplazamiento borde-a-borde fue menor a 2 dedos, NO es falta ni penal
+    // Si el desplazamiento borde-a-borde fue menor a 3.6 cm (2 dedos), NO es falta ni penal
     // (incluso si el botón rival tocó o empujó la pelota tras el contacto leve)
-    return { foul: false, dedos: roundedDedos };
+    return { foul: false, cm: roundedCm, dedos: roundedDedos };
   }
 
   function separateButtonFromBallTangentially(btn, ball, teamSides) {

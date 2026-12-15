@@ -418,7 +418,25 @@
     document.getElementById("modalClubEditor")?.close();
   }
 
-  function openHelpModal() {
+  function switchHelpTab(tab) {
+    const isRules = tab === "rules";
+    const paneQ = document.getElementById("helpPaneQuick");
+    const paneR = document.getElementById("helpPaneRules");
+    const btnQ = document.getElementById("helpTabBtnQuick");
+    const btnR = document.getElementById("helpTabBtnRules");
+    const footerBtn = document.getElementById("btnHelpToggleRules");
+    if (paneQ) paneQ.classList.toggle("hidden", isRules);
+    if (paneR) {
+      paneR.classList.toggle("hidden", !isRules);
+      if (isRules) paneR.scrollTop = 0;
+    }
+    if (btnQ) btnQ.classList.toggle("active", !isRules);
+    if (btnR) btnR.classList.toggle("active", isRules);
+    if (footerBtn) footerBtn.classList.toggle("hidden", isRules);
+  }
+
+  function openHelpModal(initialTab) {
+    switchHelpTab(initialTab === "rules" ? "rules" : "quick");
     document.getElementById("modalGameHelp")?.showModal();
   }
 
@@ -630,6 +648,7 @@
     deleteCustomClub,
     openHelpModal,
     closeHelpModal,
+    switchHelpTab,
     openFeedbackModal,
     closeFeedbackModal,
     copyFeedbackReport,

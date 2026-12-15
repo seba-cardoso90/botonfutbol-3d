@@ -652,6 +652,7 @@ window.BotonGame = window.BotonGame || {};
     const foulRes = BG.Physics.evaluateFoul(st.buttons, tr);
     if (foulRes.foul && shooterBtn) {
       st.teams[shooterTeam].fouls++;
+      const foulCm = foulRes.cm !== undefined ? foulRes.cm : Math.round((foulRes.dedos || 0) * C.DEDO_CM * 10) / 10;
       if (foulRes.card === "red") {
         shooterBtn.expelled = true;
         st.teams[shooterTeam].reds++;
@@ -667,9 +668,9 @@ window.BotonGame = window.BotonGame || {};
           minute: minNow,
           suspensionMatches: suspCount,
         });
-        st.lastShotOutcome = { kind: "red", important: true, title: `🟥 Roja a ${shooterBtn.shortName} (${foulRes.dedos} dedos)` };
-        addLog(st, "🟥", `¡ROJA DIRECTA! ${shooterBtn.shortName} (${st.teams[shooterTeam].name}) desplazó ${foulRes.dedos} dedos${exitNote} sin pelota.${suspNote} Expulsado.`);
-        showToastBanner(st, "🟥 EXPULSIÓN Y FALTA", `${shooterBtn.shortName} desplazó ${foulRes.dedos} dedos${exitNote} (>4).${suspNote}`);
+        st.lastShotOutcome = { kind: "red", important: true, title: `🟥 Roja a ${shooterBtn.shortName} (${foulCm} cm)` };
+        addLog(st, "🟥", `¡ROJA DIRECTA! ${shooterBtn.shortName} (${st.teams[shooterTeam].name}) — falta grave: desplazó ${foulCm} cm${exitNote} sin pelota (> 7.2 cm).${suspNote} Expulsado.`);
+        showToastBanner(st, "🟥 EXPULSIÓN Y FALTA GRAVE", `${shooterBtn.shortName} desplazó ${foulCm} cm${exitNote} (> 7.2 cm).${suspNote}`);
       } else if (foulRes.card === "yellow") {
         shooterBtn.yellowCards++;
         st.teams[shooterTeam].yellows++;
@@ -687,7 +688,7 @@ window.BotonGame = window.BotonGame || {};
             suspensionMatches: 1,
           });
           st.lastShotOutcome = { kind: "red", important: true, title: `🟨🟥 Doble Amarilla: ${shooterBtn.shortName}` };
-          addLog(st, "🟨🟥", `¡DOBLE AMARILLA! ${shooterBtn.shortName} expulsado (${foulRes.dedos} dedos${exitNote} sin pelota).`);
+          addLog(st, "🟨🟥", `¡DOBLE AMARILLA! ${shooterBtn.shortName} expulsado (desplazó ${foulCm} cm${exitNote} sin pelota).`);
           showToastBanner(st, "🟨🟥 SEGUNDA AMARILLA", `${shooterBtn.shortName} expulsado.`);
         } else {
           st.matchEvents.push({
@@ -700,8 +701,8 @@ window.BotonGame = window.BotonGame || {};
             suspensionMatches: 0,
           });
           st.lastShotOutcome = { kind: "foul", important: false, title: `🟨 Amarilla a ${shooterBtn.shortName}` };
-          addLog(st, "🟨", `Falta y Amarilla a ${shooterBtn.shortName} (${st.teams[shooterTeam].name}) — ${foulRes.dedos} dedos${exitNote} sin pelota.`);
-          showToastBanner(st, "🟨 FALTA Y AMARILLA", `${shooterBtn.shortName} desplazó ${foulRes.dedos} dedos${exitNote}.`);
+          addLog(st, "🟨", `Falta y Amarilla a ${shooterBtn.shortName} (${st.teams[shooterTeam].name}) — desplazó ${foulCm} cm${exitNote} sin pelota (≥ 3.6 cm).`);
+          showToastBanner(st, "🟨 FALTA Y AMARILLA", `${shooterBtn.shortName} desplazó ${foulCm} cm${exitNote} (≥ 3.6 cm).`);
         }
       } else {
         // Falta reglamentaria sin tarjeta: golpeó a un rival provocando que el rival tocara la pelota (sin que el ejecutante la toque)
@@ -1230,7 +1231,7 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = shooter ? shooter.id : null;
       resetSetupTimer(st);
       st.bannerText = `Tiro Libre en campo propio (${reason}) — ${st.teams[attTeam].name}`;
-      st.bannerSubtext = "Paso 1/2: Jugadores apartados a 4 dedos. Elegí y arrastrá tu pateador (podés acomodarlo fuera de la línea si es cerca de la banda).";
+      st.bannerSubtext = "Paso 1/2: Jugadores a distancia reglamentaria (7.2 cm). Elegí y arrastrá tu pateador (podés acomodarlo fuera de la línea si es cerca de la banda).";
     }
   }
 
@@ -1277,7 +1278,7 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = null;
       resetSetupTimer(st);
       st.bannerText = `Tiro Libre — Acomoda ${st.teams[ctx.defTeam].name}`;
-      st.bannerSubtext = "Paso 2/3: Arrastrá tus botones (barrera, golero y marcas a ≥4 dedos de la pelota) y pulsá Confirmar.";
+      st.bannerSubtext = "Paso 2/3: Arrastrá tus botones (barrera, golero y marcas a distancia reglamentaria ≥ 7.2 cm) y pulsá Confirmar.";
     } else if (st.phase === "FK_RIVAL_DEF_PLACE") {
       pushTeamAwayFromBall(st.buttons, ctx.defTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, ctx.shooterId);
       clampNonShooterButtonsInsidePitch(st, ctx.shooterId);
@@ -1311,7 +1312,7 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = null;
       resetSetupTimer(st);
       st.bannerText = `Tiro Libre — Defensa (${st.teams[ctx.defTeam].name})`;
-      st.bannerSubtext = "Paso 2/2: Podés mover 1 botón a elección a cualquier punto de la cancha (a ≥4 dedos) y Confirmar.";
+      st.bannerSubtext = "Paso 2/2: Podés mover 1 botón a elección a cualquier punto de la cancha (a ≥ 7.2 cm) y Confirmar.";
     } else if (st.phase === "FK_OWN_DEF_ONE") {
       pushButtonsAwayFromBall(st.buttons, st.ball.x, st.ball.y, 4 * C.DEDO_CM, ctx.shooterId, st.teamSides);
       const fkOwnShooter = st.buttons.find((b) => b.id === ctx.shooterId);
@@ -1371,7 +1372,7 @@ window.BotonGame = window.BotonGame || {};
     addLog(st, "🚩", `${label} — ejecuta ${st.teams[attTeam].name}.`);
     showToastBanner(st, "🚩 CÓRNER", label);
     st.bannerText = `Córner — Acomoda ${st.teams[defTeam].name}`;
-    st.bannerSubtext = `Paso 1/3: ${label}. Acomodá tu defensa (a ≥4 dedos de la pelota) y pulsá Confirmar.`;
+    st.bannerSubtext = `Paso 1/3: ${label}. Acomodá tu defensa (a distancia reglamentaria ≥ 7.2 cm) y pulsá Confirmar.`;
   }
 
   function advanceCornerPhase(st) {
@@ -1568,7 +1569,7 @@ window.BotonGame = window.BotonGame || {};
       st.selectedButtonId = null;
       resetSetupTimer(st);
       st.bannerText = `Saque de Arco — Acomoda ${st.teams[ctx.attTeam].name}`;
-      st.bannerSubtext = "Paso 2/2: Acomodá libremente tus botones (fuera del área rival y a ≥4 dedos; tu golero puede quedar 50% en su arco).";
+      st.bannerSubtext = "Paso 2/2: Acomodá libremente tus botones (fuera del área rival y a ≥ 7.2 cm; tu golero puede quedar 50% en su arco).";
     } else if (st.phase === "GOAL_KICK_OPP_PLACE") {
       evictTeamFromPenaltyArea(st.buttons, ctx.attTeam, ctx.defSide);
       pushTeamAwayFromBall(st.buttons, ctx.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
