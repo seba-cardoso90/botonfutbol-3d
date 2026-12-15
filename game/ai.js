@@ -29,6 +29,9 @@ window.BotonGame = window.BotonGame || {};
       short: "Principiante",
       useSim: false,
       aimJitter: 0.115,
+      powerJitter: 0.14,
+      slipChance: 0.32,
+      slipMult: 1.9,
       foulMargin: 0.6,
       foulPenalty: 140,
       goalSamples: 2,
@@ -46,7 +49,10 @@ window.BotonGame = window.BotonGame || {};
       name: "Nivel 2 • Amateur",
       short: "Amateur",
       useSim: false,
-      aimJitter: 0.015,
+      aimJitter: 0.042,
+      powerJitter: 0.09,
+      slipChance: 0.22,
+      slipMult: 1.65,
       foulMargin: 2.5,
       foulPenalty: 1150,
       goalSamples: 7,
@@ -64,7 +70,10 @@ window.BotonGame = window.BotonGame || {};
       name: "Nivel 3 • Competitivo",
       short: "Competitivo",
       useSim: true,
-      aimJitter: 0.012,
+      aimJitter: 0.022,
+      powerJitter: 0.06,
+      slipChance: 0.15,
+      slipMult: 1.55,
       foulMargin: 2.0,
       foulPenalty: 1300,
       goalSamples: 5,
@@ -83,7 +92,10 @@ window.BotonGame = window.BotonGame || {};
       name: "Nivel 4 • Profesional",
       short: "Profesional",
       useSim: true,
-      aimJitter: 0.0042,
+      aimJitter: 0.011,
+      powerJitter: 0.038,
+      slipChance: 0.10,
+      slipMult: 1.45,
       foulMargin: 2.2,
       foulPenalty: 1600,
       goalSamples: 7,
@@ -102,7 +114,10 @@ window.BotonGame = window.BotonGame || {};
       name: "Nivel 5 • Maestro",
       short: "Maestro",
       useSim: true,
-      aimJitter: 0.0007,
+      aimJitter: 0.0055,
+      powerJitter: 0.024,
+      slipChance: 0.06,
+      slipMult: 1.4,
       foulMargin: 2.4,
       foulPenalty: 2000,
       goalSamples: 9,
@@ -129,12 +144,15 @@ window.BotonGame = window.BotonGame || {};
         : 75;
 
     // Diferencial real por nivel del club (1..100, estilo FIFA: un club 93 juega mucho más fino que un 55 en cualquier dificultad)
+    // Nunca llega a error cero: incluso un club top en Nivel 5 conserva una pequeña cuota humana de imprecisión.
     const clubDelta = clamp((clubRating - 75) / 20, -1.5, 1.25);
     const jitterMult = clubDelta >= 0
-      ? Math.max(0.45, 1 - clubDelta * 0.44)
-      : 1 + Math.abs(clubDelta) * 1.45;
-    const weakClubJitterFloor = clubRating < 72 ? ((72 - clubRating) / 100) * 0.045 : 0;
-    const effJitter = base.aimJitter * jitterMult + weakClubJitterFloor;
+      ? Math.max(0.58, 1 - clubDelta * 0.34)
+      : 1 + Math.abs(clubDelta) * 1.35;
+    const weakClubJitterFloor = clubRating < 72 ? ((72 - clubRating) / 100) * 0.042 : 0;
+    const effJitter = Math.max(0.0032, base.aimJitter * jitterMult + weakClubJitterFloor);
+    const effPowerJitter = clamp((base.powerJitter || 0.03) * jitterMult + weakClubJitterFloor * 0.65, 0.014, 0.20);
+    const effSlipChance = clamp((base.slipChance || 0.08) * (clubDelta >= 0 ? Math.max(0.70, 1 - clubDelta * 0.22) : 1 + Math.abs(clubDelta) * 0.30), 0.04, 0.45);
 
     const candMult = clubDelta >= 0 ? 1 + clubDelta * 0.25 : Math.max(0.45, 1 + clubDelta * 0.45);
     const effMaxCand = base.maxCandidates > 0 ? Math.max(16, Math.round(base.maxCandidates * candMult)) : 0;
@@ -150,9 +168,29 @@ window.BotonGame = window.BotonGame || {};
       clubRating,
       ...base,
       aimJitter: effJitter,
+      powerJitter: effPowerJitter,
+      slipChance: effSlipChance,
       maxCandidates: effMaxCand,
       refineSteps: effRefine,
       defensiveLookahead: effLookahead,
+    };
+  }
+
+  /**
+   * Aplica imprecisión humana realista (distribución triangular + pequeña chance de leve fallo de toque)
+   * escalada por nivel de IA y rating del club: cuanto mayor el nivel, menor la probabilidad y magnitud del error,
+   * pero nunca un juego 100% robótico/infalible.
+   */
+  function applyHumanShotError(angleRad, power01, cfg, extraScale) {
+    const scale = extraScale !== undefined ? extraScale : 1.0;
+    const isSlip = Math.random() < (cfg.slipChance || 0.06);
+    const mult = scale * (isSlip ? (cfg.slipMult || 1.4) : 1.0);
+    // Distribución triangular (-1..+1 centrada en 0): la mayoría de los tiros salen finos y los errores graves son menos frecuentes
+    const angNoise = (Math.random() + Math.random() - 1) * (cfg.aimJitter || 0.006) * mult;
+    const powNoise = (Math.random() + Math.random() - 1) * (cfg.powerJitter || 0.025) * mult;
+    return {
+      angle: angleRad + angNoise,
+      power: clamp(power01 + powNoise, 0.16, 1.0),
     };
   }
 
@@ -1427,9 +1465,11 @@ window.BotonGame = window.BotonGame || {};
     const aiField = st.buttons.filter((b) => b.team === aiTeam && !b.isGK && !b.expelled);
     const rivals = st.buttons.filter((b) => b.team !== aiTeam && !b.expelled);
 
-    // 2. Cobertura anti-contragolpe: si el humano dejó atacantes en campo propio de la IA (o cerca de mitad de cancha),
-    // ajustar los 2 volantes de equilibrio para cortar exactamente esas líneas de contra sin cruzar al campo rival.
-    if (cfg.lvl >= 2) {
+    // 2. Cobertura anti-contragolpe progresiva según nivel:
+    //    Nv.1-2: estructura base equilibrada sin marca dinámica;
+    //    Nv.3: cubre 1 delantero rival adelantado;
+    //    Nv.4-5: cubre hasta 2 delanteros rivales adelantados en campo propio.
+    if (cfg.lvl >= 3) {
       const ownHalfBtns = aiField
         .filter((b) => (side === -1 ? b.x < C.CENTER_X : b.x > C.CENTER_X))
         .sort((a, b) => (b.x - a.x) * fwdSign); // primero los 2 volantes más adelantados dentro del propio campo
@@ -1437,7 +1477,8 @@ window.BotonGame = window.BotonGame || {};
         .filter((r) => !r.isGK && (r.x - ownGoalX) * fwdSign < C.CENTER_X + 12)
         .sort((a, b) => (a.x - b.x) * fwdSign); // más peligrosos cerca del arco de la IA primero
 
-      const coverCount = Math.min(2, ownHalfBtns.length, counterThreats.length);
+      const maxCovers = cfg.lvl >= 4 ? 2 : 1;
+      const coverCount = Math.min(maxCovers, ownHalfBtns.length, counterThreats.length);
       for (let i = 0; i < coverCount; i++) {
         const cov = ownHalfBtns[i];
         const thr = counterThreats[i];
@@ -1451,21 +1492,27 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // 3. Optimizar los bolsillos de los atacantes en campo rival para alejarlos de los defensores humanos
-    if (cfg.lvl >= 3) {
+    // 3. Optimizar los bolsillos de los atacantes en campo rival (búsqueda progresiva: Nv.4 parcial, Nv.5 completa)
+    if (cfg.lvl >= 4) {
       const oppHalfBtns = aiField
         .filter((b) => (side === -1 ? b.x >= C.CENTER_X : b.x <= C.CENTER_X))
         // Excluir el botón más cercano a la bandera del córner (será el ejecutante)
         .sort((a, b) => hypot(a.x - st.ball.x, a.y - st.ball.y) - hypot(b.x - st.ball.x, b.y - st.ball.y));
       const receivers = oppHalfBtns.slice(1);
 
-      const offsets = [
-        [0, 0],
-        [-4.5, 0], [4.5, 0],
-        [0, -5.0], [0, 5.0],
-        [-4.0, -4.5], [-4.0, 4.5],
-        [4.0, -4.5], [4.0, 4.5],
-      ];
+      const offsets = cfg.lvl >= 5
+        ? [
+            [0, 0],
+            [-4.5, 0], [4.5, 0],
+            [0, -5.0], [0, 5.0],
+            [-4.0, -4.5], [-4.0, 4.5],
+            [4.0, -4.5], [4.0, 4.5],
+          ]
+        : [
+            [0, 0],
+            [-4.5, 0], [4.5, 0],
+            [0, -4.5], [0, 4.5],
+          ];
 
       for (const att of receivers) {
         let bestX = att.x;
@@ -1540,13 +1587,17 @@ window.BotonGame = window.BotonGame || {};
 
     if (pool.length === 0) return;
 
-    // Preferir el botón ya cercano al córner o con mejor precisión/limado/elevación controlable
+    // En niveles bajos (Nv.1-2) elige el botón más cercano al córner; en Nv.3-5 busca el especialista en centros
     pool.sort((a, b) => {
       const scoreTaker = (btn) => {
         const dCorner = hypot(btn.x - st.ball.x, btn.y - st.ball.y);
+        if (cfg.lvl <= 2) {
+          return (btn.id === ctx.takerId ? 24 : 0) - dCorner;
+        }
         const isCurrent = btn.id === ctx.takerId ? 16 : 0;
         const elevBonus = btn.attrs.elevacion_tiro >= 7 && btn.attrs.elevacion_tiro <= 15 ? 10 : 3;
-        return isCurrent + btn.attrs.pulido * 0.9 + btn.attrs.limado * 1.1 + elevBonus - dCorner * 0.55;
+        const attrWeight = cfg.lvl >= 5 ? 1.15 : cfg.lvl === 4 ? 0.95 : 0.65;
+        return isCurrent + (btn.attrs.pulido * 0.9 + btn.attrs.limado * 1.1 + elevBonus) * attrWeight - dCorner * 0.55;
       };
       return scoreTaker(b) - scoreTaker(a);
     });
@@ -1637,8 +1688,12 @@ window.BotonGame = window.BotonGame || {};
     }
 
     if (best) {
-      taker.x = best.px;
-      taker.y = best.py;
+      // Pequeña imperfección progresiva en el perfilado del lanzador (mayor en Nv.1-2, mínima pero humana en Nv.5)
+      const setupSpread = cfg.lvl >= 5 ? 0.12 : cfg.lvl === 4 ? 0.25 : cfg.lvl === 3 ? 0.45 : cfg.lvl === 2 ? 0.75 : 1.15;
+      const offX = (Math.random() - 0.5) * 2 * setupSpread;
+      const offY = (Math.random() - 0.5) * 2 * setupSpread;
+      taker.x = clamp(best.px + offX, -C.MARGIN_X + taker.r + 0.5, C.PITCH_W + C.MARGIN_X - taker.r - 0.5);
+      taker.y = clamp(best.py + offY, -C.MARGIN_Y + taker.r + 0.5, C.PITCH_H + C.MARGIN_Y - taker.r - 0.5);
       st._aiPlannedTarget = { type: "corner", x: best.x, y: best.y };
     }
   }
@@ -2294,9 +2349,8 @@ window.BotonGame = window.BotonGame || {};
       return executeHeuristicAiShot(st, cfg);
     }
 
-    const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
-    const finalAng = chosenCand.angle + jitter;
-    return BG.Rules.executeShot(st, chosenCand.btnId, Math.cos(finalAng), Math.sin(finalAng), chosenCand.power, 0);
+    const executed = applyHumanShotError(chosenCand.angle, chosenCand.power, cfg, isCorner ? 1.12 : 1.0);
+    return BG.Rules.executeShot(st, chosenCand.btnId, Math.cos(executed.angle), Math.sin(executed.angle), executed.power, 0);
   }
 
   // ==================== MOTOR HEURÍSTICO CLÁSICO (NIVELES 1 Y 2) ====================
@@ -2354,14 +2408,14 @@ window.BotonGame = window.BotonGame || {};
         dirX = st.ball.x - taker.x;
         dirY = st.ball.y - taker.y;
       }
-      const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
-      const ang = Math.atan2(dirY, dirX) + jitter;
-      const pow = isKickoff
+      const baseAng = Math.atan2(dirY, dirX);
+      const basePow = isKickoff
         ? clamp(0.54 + bd * 0.0045, 0.56, 0.78)
         : isCorner
         ? clamp(0.24 + bd * 0.0046, 0.26, 0.60)
         : clamp(0.24 + bd * 0.0048, 0.26, 0.58);
-      return BG.Rules.executeShot(st, taker.id, Math.cos(ang), Math.sin(ang), pow, 0);
+      const executed = applyHumanShotError(baseAng, basePow, cfg, isCorner ? 1.15 : 1.0);
+      return BG.Rules.executeShot(st, taker.id, Math.cos(executed.angle), Math.sin(executed.angle), executed.power, 0);
     }
 
     if (isGoalKick) {
@@ -2515,9 +2569,8 @@ window.BotonGame = window.BotonGame || {};
       return BG.Rules.executeShot(st, mover.id, Math.cos(ang), Math.sin(ang), power, 0);
     }
 
-    const jitter = (Math.random() - 0.5) * 2 * cfg.aimJitter;
-    const ang = Math.atan2(dirY, dirX) + jitter;
-    return BG.Rules.executeShot(st, b.id, Math.cos(ang), Math.sin(ang), power, 0);
+    const executed = applyHumanShotError(Math.atan2(dirY, dirX), power, cfg, 1.0);
+    return BG.Rules.executeShot(st, b.id, Math.cos(executed.angle), Math.sin(executed.angle), executed.power, 0);
   }
 
   BG.AI = {
