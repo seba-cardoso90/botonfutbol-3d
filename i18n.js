@@ -1751,9 +1751,9 @@
     "Nivel Máximo alcanzado": { pt: "Nível Máximo alcançado", en: "Max Level reached" },
     "✓ Lista": { pt: "✓ Concluída", en: "✓ Done" },
     "🗓️ Constancia Semanal": { pt: "🗓️ Consistência Semanal", en: "🗓️ Weekly Consistency" },
-    "Sin castigo si faltás: 3 días (+25 ⭐) • 5 días (+50 ⭐)": {
-      pt: "Sem punição se faltar: 3 dias (+25 ⭐) • 5 dias (+50 ⭐)",
-      en: "No penalty if you miss a day: 3 days (+25 ⭐) • 5 days (+50 ⭐)",
+    "Jugá a tu ritmo esta semana: 3 días (+25 ⭐) • 5 días (+50 ⭐)": {
+      pt: "Jogue no seu ritmo esta semana: 3 dias (+25 ⭐) • 5 dias (+50 ⭐)",
+      en: "Play at your own pace this week: 3 days (+25 ⭐) • 5 days (+50 ⭐)",
     },
     "Completá 1 partido hoy (en cualquier modo)": { pt: "Complete 1 partida hoje (em qualquer modo)", en: "Complete 1 match today (any mode)" },
     "Convertí 2 goles hoy (en cualquier modo)": { pt: "Marque 2 gols hoje (em qualquer modo)", en: "Score 2 goals today (any mode)" },

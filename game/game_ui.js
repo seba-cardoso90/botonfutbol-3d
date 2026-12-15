@@ -2011,7 +2011,7 @@ window.BotonGame = window.BotonGame || {};
           <strong style="color:#f8fafc;">🗓️ Constancia Semanal</strong>
           <span class="home-mode-pill ${wk.daysActive >= 3 ? "is-green" : ""}">${Math.min(5, wk.daysActive)}/5 días</span>
         </div>
-        <div style="font-size:0.72rem;color:#cbd5e1;">Sin castigo si faltás: 3 días (+25 ⭐) • 5 días (+50 ⭐)</div>
+        <div style="font-size:0.72rem;color:#cbd5e1;">Jugá a tu ritmo esta semana: 3 días (+25 ⭐) • 5 días (+50 ⭐)</div>
         <div class="online-progress-track"><div class="online-progress-fill" style="width:${wkPct}%;"></div></div>
       </div>`;
   }
