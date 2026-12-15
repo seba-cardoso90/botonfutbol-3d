@@ -35,7 +35,8 @@ window.BotonGame = window.BotonGame || {};
     if (p === "LT" || p.includes("LAT")) return "LT";
     if (p === "MC" || p.includes("MED") || p.includes("VOL")) return "MC";
     if (p === "ARM" || p.includes("ENG") || p.includes("MP")) return "ARM";
-    if (p === "EXT" || p.includes("DEL") || p.includes("ATA") || p === "DL") return "EXT";
+    if (p === "EXT" || p.includes("EXTR") || p.includes("PUNTERO") || p.includes("WING")) return "EXT";
+    if (p === "DL" || p.includes("DEL") || p.includes("ATA") || p.includes("PUNTA") || p === "CF" || p === "ST") return "DL";
     return "MC";
   }
 
@@ -112,13 +113,15 @@ window.BotonGame = window.BotonGame || {};
   }
 
   // Perfiles base por posición (escala 1-20, 8 atributos físicos reales del botón)
+  // Regla de angulo_borde: Golero = 1; "9" (DL) = bajo (~5); resto de jugadores >= 10.
   const POS_PROFILES = {
     GK:  { diametro: 16.5, altura: 15.5, peso: 15.5, pulido: 13.5, limado: 12.0, angulo_borde: 1.0,  velocidad: 10.5, dureza: 10.5 },
-    DFC: { diametro: 15.0, altura: 14.5, peso: 15.0, pulido: 14.5, limado: 15.0, angulo_borde: 11.5, velocidad: 12.0, dureza: 14.5 },
-    LT:  { diametro: 13.5, altura: 13.0, peso: 13.5, pulido: 15.0, limado: 15.0, angulo_borde: 12.5, velocidad: 14.0, dureza: 14.0 },
-    MC:  { diametro: 14.0, altura: 13.0, peso: 13.5, pulido: 15.5, limado: 15.0, angulo_borde: 13.0, velocidad: 14.0, dureza: 15.0 },
-    ARM: { diametro: 12.0, altura: 13.5, peso: 13.0, pulido: 15.5, limado: 16.0, angulo_borde: 3.5,  velocidad: 13.5, dureza: 12.0 },
+    DFC: { diametro: 15.0, altura: 14.5, peso: 15.0, pulido: 14.5, limado: 15.0, angulo_borde: 12.5, velocidad: 12.0, dureza: 14.5 },
+    LT:  { diametro: 13.5, altura: 13.0, peso: 13.5, pulido: 15.0, limado: 15.0, angulo_borde: 13.0, velocidad: 14.0, dureza: 14.0 },
+    MC:  { diametro: 14.0, altura: 13.0, peso: 13.5, pulido: 15.5, limado: 15.0, angulo_borde: 14.0, velocidad: 14.0, dureza: 15.0 },
+    ARM: { diametro: 12.0, altura: 13.5, peso: 13.0, pulido: 15.5, limado: 16.0, angulo_borde: 12.0, velocidad: 13.5, dureza: 12.0 },
     EXT: { diametro: 12.0, altura: 12.0, peso: 12.0, pulido: 16.0, limado: 16.0, angulo_borde: 14.5, velocidad: 15.5, dureza: 14.0 },
+    DL:  { diametro: 12.5, altura: 14.0, peso: 16.0, pulido: 15.5, limado: 15.5, angulo_borde: 5.5,  velocidad: 11.5, dureza: 16.5 },
   };
 
   function attrsToPhysics(attrs, heightBoost) {
@@ -204,6 +207,10 @@ window.BotonGame = window.BotonGame || {};
     const attrs = {};
     let realCount = 0;
 
+    const isNumberNine =
+      !isGK &&
+      (pos === "DL" || (String(rawPlayer.numero_actual || "").trim() === "9" && pos !== "DFC" && pos !== "LT"));
+
     for (const f of fields) {
       const rawFieldVal = f === "angulo_borde"
         ? (rawPlayer.angulo_borde !== undefined && rawPlayer.angulo_borde !== null ? rawPlayer.angulo_borde : rawPlayer.elevacion_tiro)
@@ -215,9 +222,17 @@ window.BotonGame = window.BotonGame || {};
       } else {
         const jitter = seededRange(name, f, -1.6, 1.6);
         let val = base[f] + ratingDelta * 0.75 + jitter;
-        // Golero habitualmente con borde vertical recto (ángulo 1) salvo que tenga valor real cargado
-        if (isGK && f === "angulo_borde") {
-          val = 1.0;
+        if (f === "angulo_borde") {
+          if (isGK) {
+            // Golero: siempre borde vertical recto (1)
+            val = 1.0;
+          } else if (isNumberNine) {
+            // Centrodelantero / "9": ángulo bajo (tiro potente y raso/semi-raso)
+            val = clamp(5.0 + jitter * 1.4, 2.0, 7.5);
+          } else {
+            // Resto de jugadores de campo: ángulo del borde siempre >= 10
+            val = clamp(base[f] + ratingDelta * 0.45 + jitter, 10.0, 20.0);
+          }
         }
         attrs[f] = Math.round(clamp(val, 1, 20) * 10) / 10;
       }
@@ -388,7 +403,8 @@ window.BotonGame = window.BotonGame || {};
       LT: "Lateral",
       MC: "Volante",
       ARM: "Enganche",
-      EXT: "Delantero",
+      EXT: "Extremo",
+      DL: "Delantero (9)",
     };
     const ROLE_SHORT = {
       GK: "GK",
@@ -396,7 +412,8 @@ window.BotonGame = window.BotonGame || {};
       LT: "LT",
       MC: "MC",
       ARM: "ARM",
-      EXT: "DEL",
+      EXT: "EXT",
+      DL: "DL",
     };
 
     const inferRole = (s, idx) => {
@@ -406,7 +423,7 @@ window.BotonGame = window.BotonGame || {};
       const fy = Number(s.fy) || 0.5;
       if (relX < 0.36) return (fy < 0.24 || fy > 0.76) ? "LT" : "DFC";
       if (relX < 0.72) return (fy >= 0.4 && fy <= 0.6 && relX > 0.52) ? "ARM" : "MC";
-      return "EXT";
+      return (fy >= 0.38 && fy <= 0.62) ? "DL" : "EXT";
     };
 
     return slots11.map((s, idx) => {
@@ -449,12 +466,13 @@ window.BotonGame = window.BotonGame || {};
     const p = normalizePos(playerPos);
     if (p === slotRole) return 100;
     const compat = {
-      DFC: { LT: 72, MC: 45, ARM: 20, EXT: 10, GK: 5 },
-      LT:  { DFC: 70, MC: 62, EXT: 48, ARM: 35, GK: 5 },
-      MC:  { ARM: 82, LT: 60, DFC: 52, EXT: 55, GK: 5 },
-      ARM: { MC: 84, EXT: 74, LT: 45, DFC: 25, GK: 5 },
-      EXT: { ARM: 74, MC: 52, LT: 45, DFC: 15, GK: 5 },
-      GK:  { DFC: 20, MC: 10, LT: 10, ARM: 5, EXT: 5 },
+      DFC: { LT: 72, MC: 45, ARM: 20, EXT: 10, DL: 10, GK: 5 },
+      LT:  { DFC: 70, MC: 62, EXT: 48, ARM: 35, DL: 25, GK: 5 },
+      MC:  { ARM: 82, LT: 60, DFC: 52, EXT: 55, DL: 45, GK: 5 },
+      ARM: { MC: 84, EXT: 74, DL: 68, LT: 45, DFC: 25, GK: 5 },
+      EXT: { DL: 88, ARM: 74, MC: 52, LT: 45, DFC: 15, GK: 5 },
+      DL:  { EXT: 88, ARM: 72, MC: 48, LT: 30, DFC: 15, GK: 5 },
+      GK:  { DFC: 20, MC: 10, LT: 10, ARM: 5, EXT: 5, DL: 5 },
     };
     return (compat[p] && compat[p][slotRole]) || 10;
   }
