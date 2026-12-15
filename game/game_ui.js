@@ -647,6 +647,7 @@ window.BotonGame = window.BotonGame || {};
       if (BG.Achievements && typeof BG.Achievements.onMatchFinished === "function") {
         BG.Achievements.onMatchFinished(st);
       }
+      awardProgressionForMatch(st);
     }
     if (autoAdvanced) {
       interaction.draggingButtonId = null;
@@ -709,6 +710,7 @@ window.BotonGame = window.BotonGame || {};
           if (BG.Achievements && typeof BG.Achievements.onMatchFinished === "function") {
             BG.Achievements.onMatchFinished(st);
           }
+          awardProgressionForMatch(st);
         }
         if (st.lastShotOutcome && st.lastShotOutcome.kind === "goal" && !st.challenge && st.mode === "ai" && trackerBeforeResolve && trackerBeforeResolve.shooterTeam === (1 - st.aiTeam)) {
           if (BG.Achievements && typeof BG.Achievements.onGoalScoredByUser === "function") {
@@ -1939,9 +1941,85 @@ window.BotonGame = window.BotonGame || {};
     });
   }
 
+  function awardProgressionForMatch(st) {
+    if (!st || st.challenge || st._progressionAwarded || !BG.Progression) return;
+    st._progressionAwarded = true;
+    const mySeat = st.mode === "online" && st.onlineRoom
+      ? (st.onlineRoom.seat === 1 ? 1 : 0)
+      : (st.mode === "ai" ? (1 - st.aiTeam) : 0);
+    const sMine = (st.teams[mySeat] && st.teams[mySeat].score) || 0;
+    const sOpp = (st.teams[1 - mySeat] && st.teams[1 - mySeat].score) || 0;
+    const penWin = st.shootout && st.shootout.winner === mySeat;
+    const won = sMine > sOpp || !!penWin;
+    const res = BG.Progression.recordMatchCompleted({
+      mode: st.mode,
+      won,
+      goalsScored: sMine,
+    });
+    if (res && typeof window.showToast === "function") {
+      const parts = [];
+      if (res.prestigeGain > 0) parts.push(`+${res.prestigeGain} ⭐ Prestigio`);
+      if (res.xpGain > 0) parts.push(`+${res.xpGain} XP`);
+      if (res.leveledUp) parts.push(`🎖️ ¡Subiste a Nivel ${res.newLevel}!`);
+      if (res.dailyCompleted) parts.push(`📅 Misión Diaria completada`);
+      if (res.consistencyAward) parts.push(`🗓️ Constancia ${res.consistencyAward.days}d`);
+      if (parts.length > 0) {
+        window.showToast(parts.join(" • "), "success");
+      }
+    }
+  }
+
+  function openPrestigeShop() {
+    switchSetupView("online");
+    setOnlineTab("rewards");
+  }
+
+  function renderHomeProgressionStrip() {
+    const strip = el("gameHomeProgressionStrip");
+    if (!strip || !BG.Progression) return;
+    const lvl = BG.Progression.getLevelInfo();
+    const prest = BG.Progression.getPrestige();
+    const daily = BG.Progression.getDailyMission();
+    const wk = BG.Progression.getWeeklyConsistency();
+    const dailyPct = Math.min(100, Math.round((daily.progress / Math.max(1, daily.target)) * 100));
+    const wkPct = Math.min(100, Math.round((Math.min(5, wk.daysActive) / 5) * 100));
+
+    strip.innerHTML = `
+      <div class="home-prog-card is-gold">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+          <strong style="color:#fde68a;">🎖️ Entrenador Nv. ${lvl.level}</strong>
+          <span class="home-mode-pill is-gold">⭐ ${prest} Prestigio</span>
+        </div>
+        <div class="online-progress-track"><div class="online-progress-fill" style="width:${lvl.pct}%;"></div></div>
+        <div style="font-size:0.71rem;color:#94a3b8;display:flex;justify-content:space-between;">
+          <span>${lvl.level >= 50 ? "Nivel Máximo alcanzado" : `XP: ${lvl.inLevelXp}/${lvl.nextLevelXp}`}</span>
+          <span>Offline + Online unificado</span>
+        </div>
+      </div>
+
+      <div class="home-prog-card ${daily.completed ? "is-done" : ""}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+          <strong style="color:#f8fafc;">${daily.icon} Misión Diaria: ${escapeHtml(daily.title)}</strong>
+          <span class="home-mode-pill ${daily.completed ? "is-green" : "is-gold"}">${daily.completed ? "✓ Lista" : `+${daily.prestige} ⭐`}</span>
+        </div>
+        <div style="font-size:0.73rem;color:#cbd5e1;">${escapeHtml(daily.desc)}</div>
+        <div class="online-progress-track"><div class="online-progress-fill" style="width:${dailyPct}%;"></div></div>
+      </div>
+
+      <div class="home-prog-card ${wk.claimed5 ? "is-done" : ""}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+          <strong style="color:#f8fafc;">🗓️ Constancia Semanal</strong>
+          <span class="home-mode-pill ${wk.daysActive >= 3 ? "is-green" : ""}">${Math.min(5, wk.daysActive)}/5 días</span>
+        </div>
+        <div style="font-size:0.72rem;color:#cbd5e1;">Sin castigo si faltás: 3 días (+25 ⭐) • 5 días (+50 ⭐)</div>
+        <div class="online-progress-track"><div class="online-progress-fill" style="width:${wkPct}%;"></div></div>
+      </div>`;
+  }
+
   function renderHomeHub() {
     const hero = el("gameHomeHero");
     if (!hero) return;
+    renderHomeProgressionStrip();
 
     if (!activeChamp && BG.Championship) {
       activeChamp = BG.Championship.loadSaved();
@@ -2001,7 +2079,7 @@ window.BotonGame = window.BotonGame || {};
         <div>
           <div class="home-hero-kicker">⚽ FÚTBOL DE BOTONES 3D</div>
           <div class="home-hero-title">¡Listo para saltar a la mesa!</div>
-          <div class="home-hero-sub">48 clubes con física real, 5 estadios, Carrera 3 Ligas + Copa Nacional y 28 Desafíos.</div>
+          <div class="home-hero-sub">48 clubes con física real, 8 estadios, Carrera 3 Ligas + Copa Nacional y 28 Desafíos.</div>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
           <button type="button" class="btn btn-success" style="font-weight:900;padding:0.65rem 1.45rem;" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Partido Rápido</button>
@@ -2110,10 +2188,12 @@ window.BotonGame = window.BotonGame || {};
       const lockedDemo = BG.Edition && !BG.Edition.canUseTheme(t.id);
       const lockedCosmetic = !lockedDemo && t.unlockCosmeticId && BG.TableThemes && !BG.TableThemes.isThemeUnlocked(t.id);
       const locked = lockedDemo || lockedCosmetic;
+      const cosDef = lockedCosmetic && BG.Progression ? BG.Progression.getCatalog().find((c) => c.id === t.unlockCosmeticId) : null;
+      const cosCost = cosDef ? cosDef.cost : 150;
       const tagTxt = lockedDemo
         ? "Versión Completa"
         : lockedCosmetic
-          ? "Desbloquear con 150 ⭐ Prestigio Online"
+          ? `Desbloquear con ${cosCost} ⭐ Prestigio`
           : escapeHtml(t.tag);
       return `<button type="button" class="theme-modal-card ${isAct ? "is-active" : ""} ${locked ? "is-locked-demo" : ""}" onclick="BotonGame.UI.selectTableTheme('${t.id}')">
         <span class="theme-modal-swatch" style="background:${t.swatch[1]};border-color:${t.swatch[0]};"></span>
@@ -2135,8 +2215,10 @@ window.BotonGame = window.BotonGame || {};
     }
     const target = BG.TableThemes.get(id);
     if (target && target.unlockCosmeticId && !BG.TableThemes.isThemeUnlocked(id)) {
+      const cosDef = BG.Progression ? BG.Progression.getCatalog().find((c) => c.id === target.unlockCosmeticId) : null;
+      const cosCost = cosDef ? cosDef.cost : 150;
       if (typeof window.showToast === "function") {
-        window.showToast("🔒 Desbloqueá «Salón de Campeones» en Online → 🏅 Vitrina & Cosméticos (150 ⭐ Prestigio).", "info");
+        window.showToast(`🔒 Desbloqueá «${target.name}» en ⭐ Tienda de Prestigio (${cosCost} ⭐).`, "info");
       }
       return;
     }
@@ -2595,9 +2677,29 @@ window.BotonGame = window.BotonGame || {};
   function renderOnlineRewardsPanel(res) {
     const cosBox = el("gameOnlineCosmeticsBox");
     const histBox = el("gameOnlineTrophyHistoryBox");
-    const me = res.me || { prestige: 0, unlockedCosmetics: ["ball_classic", "title_none"], equippedBall: "ball_classic", equippedTitle: "title_none", elo: 1000, peakElo: 1000 };
-    const unlocked = new Set(Array.isArray(me.unlockedCosmetics) ? me.unlockedCosmetics : ["ball_classic", "title_none"]);
-    const catalog = Array.isArray(res.cosmetics) ? res.cosmetics : [];
+    const safeRes = res || {};
+    const progSt = BG.Progression ? BG.Progression.getState() : null;
+    const progLvl = BG.Progression ? BG.Progression.getLevelInfo() : { level: 1, xp: 0, inLevelXp: 0, nextLevelXp: 80, pct: 0 };
+    const srvMe = safeRes.me || null;
+    const unifiedPrestige = progSt ? Math.max(progSt.prestige || 0, (srvMe && srvMe.prestige) || 0) : ((srvMe && srvMe.prestige) || 0);
+    const unlockedSet = new Set(["ball_classic", "trail_classic", "title_none"]);
+    if (progSt && Array.isArray(progSt.unlockedCosmetics)) progSt.unlockedCosmetics.forEach((x) => unlockedSet.add(x));
+    if (srvMe && Array.isArray(srvMe.unlockedCosmetics)) srvMe.unlockedCosmetics.forEach((x) => unlockedSet.add(x));
+
+    const eqBall = (progSt && progSt.equippedBall) || (srvMe && srvMe.equippedBall) || "ball_classic";
+    const eqTrail = (progSt && progSt.equippedTrail) || (srvMe && srvMe.equippedTrail) || "trail_classic";
+    const eqTitle = (progSt && progSt.equippedTitle) || (srvMe && srvMe.equippedTitle) || "title_none";
+    const peakElo = srvMe ? Math.max(srvMe.elo || 1000, srvMe.peakElo || 1000) : 1000;
+    const catalog = (Array.isArray(safeRes.cosmetics) && safeRes.cosmetics.length > 0)
+      ? safeRes.cosmetics
+      : (BG.Progression ? BG.Progression.getCatalog() : []);
+
+    const themeIdForCosmetic = (item) => {
+      if (item.themeId) return item.themeId;
+      if (item.id === "theme_callejera") return "callejera";
+      if (item.id === "theme_final_copa") return "final_copa";
+      return "campeones";
+    };
 
     if (cosBox) {
       const renderGroup = (title, items) => `
@@ -2605,25 +2707,27 @@ window.BotonGame = window.BotonGame || {};
           <div style="font-weight:800;font-size:0.84rem;color:#e2e8f0;margin-bottom:0.45rem;">${title}</div>
           <div class="online-cosmetics-grid">
             ${items.map((item) => {
-              const isUnl = unlocked.has(item.id);
-              const isEq = (item.kind === "ball" && me.equippedBall === item.id)
-                || (item.kind === "title" && me.equippedTitle === item.id)
-                || (item.kind === "theme" && BG.TableThemes && BG.TableThemes.getActiveId() === "campeones");
-              const freeGold = item.freeAtDiv === "gold" && Math.max(me.elo || 1000, me.peakElo || 1000) >= 1200;
+              const isUnl = unlockedSet.has(item.id);
+              const tId = item.kind === "theme" ? themeIdForCosmetic(item) : "";
+              const isEq = (item.kind === "ball" && eqBall === item.id)
+                || (item.kind === "trail" && eqTrail === item.id)
+                || (item.kind === "title" && eqTitle === item.id)
+                || (item.kind === "theme" && BG.TableThemes && BG.TableThemes.getActiveId() === tId);
+              const freeGold = item.freeAtDiv === "gold" && peakElo >= 1200;
               const effCost = freeGold ? 0 : (item.cost || 0);
               let btnHtml = "";
               if (isUnl) {
                 if (item.kind === "theme") {
                   btnHtml = isEq
                     ? `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Mesa Activa</button>`
-                    : `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('campeones');BotonGame.UI.refreshOnlineLeaderboard();">🏟️ Activar Mesa</button>`;
+                    : `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('${tId}');BotonGame.UI.refreshOnlineLeaderboard();">🏟️ Activar Mesa</button>`;
                 } else {
                   btnHtml = isEq
                     ? `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Equipado</button>`
                     : `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.equipOnlineCosmetic('${item.id}')">✨ Equipar</button>`;
                 }
               } else {
-                const canAfford = (me.prestige || 0) >= effCost;
+                const canAfford = unifiedPrestige >= effCost;
                 btnHtml = `<button type="button" class="btn ${canAfford ? "btn-success" : "btn-outline"} btn-xs" style="width:100%;" ${canAfford ? "" : "disabled"} onclick="BotonGame.UI.unlockOnlineCosmetic('${item.id}')">${effCost === 0 ? "🎁 Reclamar Gratis" : `🔓 Desbloquear (${effCost} ⭐)`}</button>`;
               }
               return `<div class="online-cosmetic-card ${isEq ? "is-equipped" : ""}">
@@ -2639,20 +2743,24 @@ window.BotonGame = window.BotonGame || {};
 
       cosBox.innerHTML = `
         <div class="online-my-stats" style="margin-bottom:0.8rem;">
-          <div><strong style="color:#facc15;">⭐ Saldo disponible: ${me.prestige || 0} Puntos de Prestigio</strong></div>
-          <div style="font-size:0.74rem;color:#cbd5e1;">Ganás Prestigio jugando Ranked, completando Misiones Semanales, en el Desafío de Fin de Semana y al cerrar cada Temporada mensual.</div>
+          <div>
+            <strong style="color:#facc15;">⭐ Saldo disponible: ${unifiedPrestige} Puntos de Prestigio</strong>
+            <span style="color:#7dd3fc;margin-left:0.5rem;font-weight:700;">🎖️ Entrenador Nv. ${progLvl.level}</span>
+          </div>
+          <div style="font-size:0.74rem;color:#cbd5e1;">Ganás Prestigio unificado jugando Offline (Carrera, Desafíos, Misión Diaria y Constancia) y Online (Ranked, Misiones Semanales, Fin de Semana y Temporadas trimestrales).</div>
         </div>
         ${renderGroup("⚽ Pelotas 3D Oficiales", catalog.filter((c) => c.kind === "ball"))}
+        ${renderGroup("✨ Estelas 3D de Pelota en Vuelo", catalog.filter((c) => c.kind === "trail"))}
         ${renderGroup("🏷️ Títulos Competitivos (visibles en Lobby y Ranking)", catalog.filter((c) => c.kind === "title"))}
-        ${renderGroup("🏟️ Mesa Especial de Prestigio", catalog.filter((c) => c.kind === "theme"))}`;
+        ${renderGroup("🏟️ Mesas Especiales de Prestigio", catalog.filter((c) => c.kind === "theme"))}`;
     }
 
     if (histBox) {
-      const history = Array.isArray(res.history) ? res.history : [];
+      const history = Array.isArray(safeRes.history) ? safeRes.history : [];
       histBox.innerHTML = `
-        <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.4rem;">🏆 Vitrina Histórica de Temporadas Mensuales</div>
+        <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.4rem;">🏆 Vitrina Histórica de Temporadas Trimestrales</div>
         ${history.length === 0
-          ? `<div class="text-muted" style="font-size:0.78rem;">Todavía no cerró tu primera temporada mensual. Al finalizar el mes recibirás tu medalla de división aquí y arrancarás el nuevo mes en el piso de tu división.</div>`
+          ? `<div class="text-muted" style="font-size:0.78rem;">Todavía no cerró tu primera temporada trimestral (3 meses). Al finalizar el trimestre recibirás tu medalla y premio de Prestigio aquí, y todos arrancarán la nueva temporada en 1000 ELO.</div>`
           : `<div class="online-trophy-grid">${history.map((h) => `
               <div class="online-trophy-card">
                 <div style="font-weight:800;color:#fde68a;">${h.divisionIcon} Temporada ${h.seasonNum} (${escapeHtml(h.seasonId)})</div>
@@ -2663,30 +2771,70 @@ window.BotonGame = window.BotonGame || {};
   }
 
   async function unlockOnlineCosmetic(cosmeticId) {
-    if (!BG.Online || typeof BG.Online.unlockCosmetic !== "function") return;
-    const res = await BG.Online.unlockCosmetic(cosmeticId);
+    const peak = onlineMyProfile ? Math.max(onlineMyProfile.elo || 1000, onlineMyProfile.peakElo || 1000) : 1000;
+    const res = BG.Progression
+      ? await BG.Progression.unlockCosmetic(cosmeticId, peak)
+      : (BG.Online ? await BG.Online.unlockCosmetic(cosmeticId) : null);
     if (!res || !res.success) {
       if (typeof window.showToast === "function") window.showToast((res && res.error) || "No se pudo desbloquear", "error");
       return;
     }
     if (typeof window.showToast === "function") window.showToast("🎉 ¡Cosmético desbloqueado!", "success");
     renderTableThemeBar();
-    await refreshOnlineLeaderboard();
+    renderHomeProgressionStrip();
+    renderOnlineRewardsPanel({ me: onlineMyProfile });
+    refreshOnlineLeaderboard();
   }
 
   async function equipOnlineCosmetic(cosmeticId) {
-    if (!BG.Online || typeof BG.Online.equipCosmetic !== "function") return;
-    const res = await BG.Online.equipCosmetic(cosmeticId);
+    const res = BG.Progression
+      ? await BG.Progression.equipCosmetic(cosmeticId)
+      : (BG.Online ? await BG.Online.equipCosmetic(cosmeticId) : null);
     if (!res || !res.success) {
       if (typeof window.showToast === "function") window.showToast((res && res.error) || "No se pudo equipar", "error");
       return;
     }
     if (typeof window.showToast === "function") window.showToast("✨ Cosmético equipado", "success");
     forceRenderNextFrame = true;
-    await refreshOnlineLeaderboard();
+    renderOnlineRewardsPanel({ me: onlineMyProfile });
+    refreshOnlineLeaderboard();
+  }
+
+  function renderOnlineWeeklyHighlights(hl) {
+    const box = el("gameOnlineWeeklyHighlights");
+    if (!box) return;
+    if (!hl || (!hl.topClimber && !hl.topScorer && !hl.mostActive)) {
+      box.innerHTML = "";
+      return;
+    }
+    const card = (kicker, item, valText) => {
+      if (!item) return "";
+      const div = item.division || { icon: "🥉", name: "Bronce" };
+      return `<div class="online-highlight-card">
+        <div style="font-size:0.7rem;color:#7dd3fc;font-weight:800;text-transform:uppercase;">${kicker}</div>
+        <div style="font-weight:900;color:#f8fafc;margin-top:0.15rem;">${div.icon} ${escapeHtml(item.nickname)}</div>
+        <div style="color:#fde68a;font-weight:800;font-size:0.8rem;margin-top:0.12rem;">${valText}</div>
+      </div>`;
+    };
+    box.innerHTML = `
+      <div style="font-weight:800;font-size:0.8rem;color:#94a3b8;margin-bottom:0.4rem;">🌟 Destacados de la Semana por Perfil</div>
+      <div class="online-highlights-grid">
+        ${card("📈 Mayor Subida ELO", hl.topClimber, hl.topClimber ? `+${hl.topClimber.value} ELO` : "")}
+        ${card("⚽ Goleador de la Semana", hl.topScorer, hl.topScorer ? `${hl.topScorer.value} goles` : "")}
+        ${card("🎮 Más Activo de la Semana", hl.mostActive, hl.mostActive ? `${hl.mostActive.value} partidos` : "")}
+      </div>`;
   }
 
   async function refreshOnlineLeaderboard() {
+    // Renderizar tienda/progresión offline de inmediato aunque el servidor tarde o no haya internet
+    renderOnlineRewardsPanel({ me: onlineMyProfile });
+    const localPrest = BG.Progression ? BG.Progression.getPrestige() : 0;
+    const pBadgeInit = el("gameOnlinePrestigeBadge");
+    if (pBadgeInit && !onlineMyProfile) pBadgeInit.textContent = `⭐ ${localPrest} Prestigio`;
+
+    if (BG.Progression && typeof BG.Progression.syncWithServer === "function") {
+      await BG.Progression.syncWithServer();
+    }
     if (!BG.Online || typeof BG.Online.getLeaderboard !== "function") return;
     const res = await BG.Online.getLeaderboard(50);
     if (!res || !res.success) return;
@@ -2698,8 +2846,8 @@ window.BotonGame = window.BotonGame || {};
       const sBan = el("gameOnlineSeasonBanner");
       if (sBan) {
         sBan.innerHTML = `
-          <div><strong style="color:#fde68a;">📅 ${escapeHtml(season.label)}</strong> <span style="color:#94a3b8;">(Faltan ${season.daysLeft} días para el cierre)</span></div>
-          <div style="color:#cbd5e1;font-size:0.73rem;">Al cierre mensual: recibís tu medalla y arrancás en el piso de tu división (si no jugás en todo el mes, bajás 1 división).</div>`;
+          <div><strong style="color:#fde68a;">📅 ${escapeHtml(season.label)}</strong> <span style="color:#94a3b8;">(Temporada de 3 meses • Faltan ${season.daysLeft} días)</span></div>
+          <div style="color:#cbd5e1;font-size:0.73rem;">Al cierre trimestral: recibís tu medalla en la Vitrina + bono de Prestigio y todos inician la nueva temporada en 1000 ELO.</div>`;
       }
     }
 
@@ -2707,12 +2855,15 @@ window.BotonGame = window.BotonGame || {};
     if (me) {
       onlineMyProfile = me;
       renderTableThemeBar();
+      renderHomeProgressionStrip();
       const eloBadge = el("gameOnlineEloBadge");
       if (eloBadge && me.division) {
         eloBadge.textContent = `${me.division.icon} ${me.division.name} • ${me.elo} ELO`;
       }
       const pBadge = el("gameOnlinePrestigeBadge");
-      if (pBadge) pBadge.textContent = `⭐ ${me.prestige || 0} Prestigio`;
+      const effPrest = BG.Progression ? Math.max(BG.Progression.getPrestige(), me.prestige || 0) : (me.prestige || 0);
+      if (pBadge) pBadge.textContent = `⭐ ${effPrest} Prestigio`;
+      const lvlInfo = BG.Progression ? BG.Progression.getLevelInfo() : (me.levelInfo || { level: 1 });
       const myCard = el("gameOnlineMyStatsCard");
       if (myCard) {
         const div = me.division || { icon: "🥉", name: "Bronce" };
@@ -2723,10 +2874,11 @@ window.BotonGame = window.BotonGame || {};
             <div>
               <strong style="color:#f8fafc;">${div.icon} ${escapeHtml(me.nickname)}</strong>${titleTag}
               <span style="color:#7dd3fc;margin-left:0.4rem;">${div.name} • ${me.elo} ELO</span>
+              <span style="color:#fde68a;margin-left:0.4rem;font-size:0.74rem;font-weight:800;">🎖️ Nv. ${lvlInfo.level}</span>
               <span style="color:#94a3b8;margin-left:0.4rem;font-size:0.74rem;">(${rkTxt})</span>
             </div>
             <div style="display:flex;gap:0.75rem;flex-wrap:wrap;color:#cbd5e1;font-size:0.76rem;">
-              <span>⭐ Prestigio: <strong style="color:#facc15;">${me.prestige || 0}</strong></span>
+              <span>⭐ Prestigio: <strong style="color:#facc15;">${effPrest}</strong></span>
               <span>📊 Ranked: <strong>${me.wins}G-${me.draws}E-${me.losses}P</strong></span>
               <span>⚽ Goles: <strong>${me.goalsFor}:${me.goalsAgainst}</strong></span>
               <span>🔥 Racha: <strong>${me.streak}</strong> (Mejor: ${me.bestStreak})</span>
@@ -2735,6 +2887,7 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
+    renderOnlineWeeklyHighlights(res.weeklyHighlights);
     renderOnlineMissionsPanel(res);
     renderOnlineRewardsPanel(res);
 
@@ -4878,6 +5031,7 @@ window.BotonGame = window.BotonGame || {};
     init,
     onBootstrapLoaded,
     switchSetupView,
+    openPrestigeShop,
     startNewMatch,
     backToSetup,
     toggleFullscreen,

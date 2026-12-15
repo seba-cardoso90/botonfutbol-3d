@@ -244,6 +244,84 @@ window.BotonGame = window.BotonGame || {};
         goldCorners: true,
       },
     },
+    {
+      id: "callejera",
+      icon: "🌆",
+      name: "Cancha Callejera",
+      shortName: "Callejera",
+      tag: "Prestigio • Ágil",
+      desc: "Concreto urbano con líneas neón vibrantes y rebote veloz de potrero callejero.",
+      unlockCosmeticId: "theme_callejera",
+      frictionMult: 0.95,
+      ballFrictionMult: 0.93,
+      swatch: ["#1f2937", "#334155", "#38bdf8"],
+      sceneBg: 0x090d16,
+      tableSideHex: 0x1e2430,
+      topRoughness: 0.42,
+      topMetalness: 0.08,
+      hemiSky: 0xe0f2fe,
+      hemiGround: 0x1e293b,
+      hemiIntensity: 0.72,
+      dirColor: 0xf8fafc,
+      dirIntensity: 1.0,
+      fillColor: 0x38bdf8,
+      fillIntensity: 0.34,
+      canvas: {
+        outerTop: "#111827",
+        outerMid: "#1f2937",
+        outerBot: "#0b1120",
+        woodGrain: false,
+        trimColor: "rgba(56, 189, 248, 0.85)",
+        turfCenter: "#3b475c",
+        turfMid: "#2f3a4d",
+        turfEdge: "#1e2636",
+        stripeColor: "rgba(56, 189, 248, 0.045)",
+        lineColor: "rgba(125, 211, 252, 0.94)",
+        dotColor: "#38bdf8",
+        floodlights: true,
+        feltNoise: true,
+        goldCorners: false,
+      },
+    },
+    {
+      id: "final_copa",
+      icon: "🏆",
+      name: "Estadio Final de Copa",
+      shortName: "Final Copa",
+      tag: "Prestigio • Gala",
+      desc: "Estadio monumental de final internacional con marco carmesí, oro y césped de gala.",
+      unlockCosmeticId: "theme_final_copa",
+      frictionMult: 0.92,
+      ballFrictionMult: 0.90,
+      swatch: ["#7f1d1d", "#15803d", "#fde047"],
+      sceneBg: 0x12060a,
+      tableSideHex: 0x450a0a,
+      topRoughness: 0.17,
+      topMetalness: 0.16,
+      hemiSky: 0xfffbeb,
+      hemiGround: 0x3b0a0a,
+      hemiIntensity: 0.78,
+      dirColor: 0xfff7ed,
+      dirIntensity: 1.08,
+      fillColor: 0xfbbf24,
+      fillIntensity: 0.30,
+      canvas: {
+        outerTop: "#450a0a",
+        outerMid: "#7f1d1d",
+        outerBot: "#2a0606",
+        woodGrain: false,
+        trimColor: "rgba(253, 224, 71, 0.94)",
+        turfCenter: "#169c53",
+        turfMid: "#117a40",
+        turfEdge: "#0b572d",
+        stripeColor: "rgba(254, 249, 195, 0.048)",
+        lineColor: "rgba(255, 255, 255, 0.97)",
+        dotColor: "#fde047",
+        floodlights: true,
+        feltNoise: false,
+        goldCorners: true,
+      },
+    },
   ];
 
   const BALL_SKINS = {
@@ -277,6 +355,21 @@ window.BotonGame = window.BotonGame || {};
       c2dRim: "#14532d",
       c2dCore: "#365314",
     },
+    ball_ice: {
+      id: "ball_ice",
+      topHex: 0x7dd3fc,
+      emissiveHex: 0x0284c7,
+      emissiveIntensity: 0.30,
+      roughness: 0.14,
+      metalness: 0.28,
+      rimHex: 0x0c4a6e,
+      coreHex: 0xe0f2fe,
+      c2dLight: "#e0f2fe",
+      c2dMid: "#38bdf8",
+      c2dEdge: "#0369a1",
+      c2dRim: "#0c4a6e",
+      c2dCore: "#f0f9ff",
+    },
     ball_retro: {
       id: "ball_retro",
       topHex: 0xd98a3c,
@@ -307,6 +400,28 @@ window.BotonGame = window.BotonGame || {};
       c2dRim: "#422006",
       c2dCore: "#ca8a04",
     },
+    ball_obsidian: {
+      id: "ball_obsidian",
+      topHex: 0x1e293b,
+      emissiveHex: 0x0f172a,
+      emissiveIntensity: 0.20,
+      roughness: 0.14,
+      metalness: 0.52,
+      rimHex: 0xfacc15,
+      coreHex: 0xfde047,
+      c2dLight: "#475569",
+      c2dMid: "#1e293b",
+      c2dEdge: "#020617",
+      c2dRim: "#facc15",
+      c2dCore: "#fde047",
+    },
+  };
+
+  const TRAIL_SKINS = {
+    trail_classic: { id: "trail_classic", lowHex: 0xe0f2fe, airHex: 0xfde047, overHex: 0xfb923c, opacity: 0.85 },
+    trail_cyan:    { id: "trail_cyan",    lowHex: 0x38bdf8, airHex: 0x22d3ee, overHex: 0xfb923c, opacity: 0.95 },
+    trail_gold:    { id: "trail_gold",    lowHex: 0xfde047, airHex: 0xfacc15, overHex: 0xf97316, opacity: 0.96 },
+    trail_fire:    { id: "trail_fire",    lowHex: 0xfb923c, airHex: 0xf97316, overHex: 0xef4444, opacity: 0.98 },
   };
 
   const BY_ID = new Map(THEMES.map((t) => [t.id, t]));
@@ -332,7 +447,9 @@ window.BotonGame = window.BotonGame || {};
       return false;
     }
     if (t.unlockCosmeticId) {
-      return !!(BG.Online && typeof BG.Online.hasCosmetic === "function" && BG.Online.hasCosmetic(t.unlockCosmeticId));
+      const hasProg = !!(BG.Progression && typeof BG.Progression.hasCosmetic === "function" && BG.Progression.hasCosmetic(t.unlockCosmeticId));
+      const hasOnl = !!(BG.Online && typeof BG.Online.hasCosmetic === "function" && BG.Online.hasCosmetic(t.unlockCosmeticId));
+      return hasProg || hasOnl;
     }
     return true;
   }
@@ -348,10 +465,22 @@ window.BotonGame = window.BotonGame || {};
     let skinId = "ball_classic";
     if (st && st.mode === "online" && st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedBall) {
       skinId = st.onlineRoom.host.equippedBall;
+    } else if (BG.Progression && typeof BG.Progression.getEquippedBall === "function") {
+      skinId = BG.Progression.getEquippedBall();
     } else if (BG.Online && typeof BG.Online.getEquippedBall === "function") {
       skinId = BG.Online.getEquippedBall();
     }
     return BALL_SKINS[skinId] || BALL_SKINS.ball_classic;
+  }
+
+  function getActiveTrailSkin(st) {
+    let skinId = "trail_classic";
+    if (st && st.mode === "online" && st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedTrail) {
+      skinId = st.onlineRoom.host.equippedTrail;
+    } else if (BG.Progression && typeof BG.Progression.getEquippedTrail === "function") {
+      skinId = BG.Progression.getEquippedTrail();
+    }
+    return TRAIL_SKINS[skinId] || TRAIL_SKINS.trail_classic;
   }
 
   function getActive() {
@@ -502,12 +631,14 @@ window.BotonGame = window.BotonGame || {};
   BG.TableThemes = {
     THEMES,
     BALL_SKINS,
+    TRAIL_SKINS,
     getAll,
     get,
     isThemeUnlocked,
     getActiveId,
     getActive,
     getActiveBallSkin,
+    getActiveTrailSkin,
     setActive,
     paintTableSurface,
   };

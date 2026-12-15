@@ -3247,3 +3247,39 @@ body.match-active .game-controls-strip {
   border: 1px solid rgba(250, 204, 21, 0.3);
   font-size: 0.78rem;
 }
+.home-progression-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+.home-prog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  padding: 0.65rem 0.82rem;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.66);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 0.78rem;
+}
+.home-prog-card.is-gold {
+  border-color: rgba(250, 204, 21, 0.38);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.1), rgba(15, 23, 42, 0.7));
+}
+.home-prog-card.is-done {
+  border-color: rgba(52, 211, 153, 0.5);
+  background: rgba(16, 185, 129, 0.1);
+}
+.online-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.55rem;
+}
+.online-highlight-card {
+  padding: 0.62rem 0.8rem;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(30, 41, 59, 0.72));
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  font-size: 0.77rem;
+}

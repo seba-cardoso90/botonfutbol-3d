@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.8.3">
+  <link rel="stylesheet" href="style.css?v=1.9.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.8.3</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -68,6 +68,7 @@
           <!-- PANTALLA DE INICIO: MENÚ PRINCIPAL LIMPIO Y DINÁMICO -->
           <div id="gameSubView_home" class="home-hub">
             <div id="gameHomeHero" class="home-hero-card"></div>
+            <div id="gameHomeProgressionStrip" class="home-progression-strip"></div>
 
             <div class="home-mode-grid">
               <button type="button" class="home-mode-card is-accent-blue" onclick="BotonGame.UI.switchSetupView('quick')">
@@ -117,6 +118,7 @@
 
             <div class="home-footer-bar">
               <button type="button" id="btnHomeTheme" class="btn btn-outline btn-sm" onclick="BotonGame.UI.openThemeModal()">🎨 Estadio: Madera Clásica</button>
+              <button type="button" id="btnHomeShop" class="btn btn-outline btn-sm" style="border-color:rgba(250,204,21,0.42);color:#fde68a;" onclick="BotonGame.UI.openPrestigeShop()">⭐ Tienda de Prestigio</button>
               <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
               <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
             </div>
@@ -358,6 +360,7 @@
                 </div>
                 <div id="gameOnlineSeasonBanner" class="online-season-banner"></div>
                 <div id="gameOnlineMyStatsCard" style="margin-bottom:0.75rem;"></div>
+                <div id="gameOnlineWeeklyHighlights" style="margin-bottom:0.75rem;"></div>
                 <div id="gameOnlineLeaderboardBody">
                   <div class="text-muted" style="font-size:0.82rem;padding:0.6rem 0;">⏳ Cargando ranking global...</div>
                 </div>
@@ -387,7 +390,7 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
                   <div>
                     <div style="font-weight:800;font-size:0.95rem;color:#facc15;">🏅 Vitrina de Temporadas y Tienda de Prestigio</div>
-                    <div style="font-size:0.76rem;color:#94a3b8;">100% cosmético y competitivo: canjeá Prestigio por pelotas 3D, títulos junto a tu apodo y la mesa Salón de Campeones.</div>
+                    <div style="font-size:0.76rem;color:#94a3b8;">100% cosmético y unificado (Offline + Online): canjeá Prestigio por pelotas 3D, estelas en vuelo, títulos y estadios especiales.</div>
                   </div>
                   <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLeaderboard()">🔄 Actualizar</button>
                 </div>
@@ -915,20 +918,21 @@
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
   <script src="game/edition.js?v=1.7.0"></script>
+  <script src="game/progression.js?v=1.9.0"></script>
   <script src="game/achievements.js?v=1.6.0"></script>
-  <script src="game/themes.js?v=1.8.0"></script>
+  <script src="game/themes.js?v=1.9.0"></script>
   <script src="game/attributes.js?v=1.2.1"></script>
   <script src="game/physics.js?v=1.3.0"></script>
   <script src="game/rules.js?v=1.7.4"></script>
   <script src="game/ai.js?v=1.8.0"></script>
   <script src="game/replays.js?v=1.1.0"></script>
-  <script src="game/online.js?v=1.8.2"></script>
+  <script src="game/online.js?v=1.9.0"></script>
   <script src="game/championship.js?v=1.6.1"></script>
-  <script src="game/challenges.js?v=1.8.0"></script>
+  <script src="game/challenges.js?v=1.9.0"></script>
   <script src="game/renderer.js?v=1.8.0"></script>
-  <script src="game/renderer3d.js?v=1.8.2"></script>
-  <script src="game/game_ui.js?v=1.8.2"></script>
-  <script src="i18n.js?v=1.8.3"></script>
+  <script src="game/renderer3d.js?v=1.9.0"></script>
+  <script src="game/game_ui.js?v=1.9.0"></script>
+  <script src="i18n.js?v=1.9.0"></script>
   <script src="sound.js?v=1.4.0"></script>
   <script src="standalone_adapter.js?v=1.8.3"></script>
 </body>

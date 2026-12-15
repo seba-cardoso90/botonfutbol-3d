@@ -1459,12 +1459,16 @@ window.BotonGame = window.BotonGame || {};
         gAttr.needsUpdate = true;
         ballTrailLine.geometry.setDrawRange(0, nPts);
         ballGroundTrailLine.geometry.setDrawRange(0, maxTrailY > 0.8 ? nPts : 0);
+        const tSkin = (BG.TableThemes && typeof BG.TableThemes.getActiveTrailSkin === "function")
+          ? BG.TableThemes.getActiveTrailSkin(st)
+          : { lowHex: 0xe0f2fe, airHex: 0xfde047, overHex: 0xfb923c, opacity: 0.85 };
         const trailHex = (isOverBarNow || maxTrailY > C.GOAL_CROSSBAR_Z)
-          ? 0xfb923c
+          ? tSkin.overHex
           : maxTrailY > 2.2
-            ? 0xfde047
-            : 0xe0f2fe;
+            ? tSkin.airHex
+            : tSkin.lowHex;
         ballTrailLine.material.color.setHex(trailHex);
+        ballTrailLine.material.opacity = tSkin.opacity || 0.85;
       } else {
         ballTrailLine.geometry.setDrawRange(0, 0);
         ballGroundTrailLine.geometry.setDrawRange(0, 0);

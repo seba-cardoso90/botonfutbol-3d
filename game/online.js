@@ -147,13 +147,29 @@ window.BotonGame = window.BotonGame || {};
   function syncLocalCosmeticsFromProfile(prof) {
     if (!prof) return;
     const obj = {
-      unlocked: Array.isArray(prof.unlockedCosmetics) ? prof.unlockedCosmetics : ["ball_classic", "title_none"],
+      unlocked: Array.isArray(prof.unlockedCosmetics) ? prof.unlockedCosmetics : ["ball_classic", "trail_classic", "title_none"],
       equippedBall: prof.equippedBall || "ball_classic",
+      equippedTrail: prof.equippedTrail || "trail_classic",
       equippedTitle: prof.equippedTitle || "title_none",
     };
     try {
       localStorage.setItem(COSMETICS_KEY, JSON.stringify(obj));
     } catch (_) {}
+    if (BG.Progression && typeof BG.Progression.mergeServerProfile === "function") {
+      BG.Progression.mergeServerProfile(prof);
+    }
+  }
+
+  async function syncProgression(payload) {
+    const body = Object.assign({
+      playerId: getPlayerId(),
+      nickname: getNickname(),
+    }, payload || {});
+    const res = await apiPost("/api/game/rooms/progression/sync", body);
+    if (res && res.success && res.profile) {
+      syncLocalCosmeticsFromProfile(res.profile);
+    }
+    return res;
   }
 
   function hasCosmetic(id) {
@@ -616,6 +632,7 @@ window.BotonGame = window.BotonGame || {};
     getEquippedBall,
     unlockCosmetic,
     equipCosmetic,
+    syncProgression,
     createRoom,
     joinRoom,
     quickMatch,

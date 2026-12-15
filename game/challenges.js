@@ -1398,6 +1398,16 @@ window.BotonGame = window.BotonGame || {};
     st.bannerText = title;
     st.bannerSubtext = sub;
     markAttempt(ch.id, won);
+    if (won && BG.Progression && typeof BG.Progression.recordChallengeWon === "function") {
+      const pr = BG.Progression.recordChallengeWon(ch.id);
+      if (pr && (pr.prestigeGain > 0 || pr.xpGain > 0) && typeof window.showToast === "function") {
+        const parts = [];
+        if (pr.prestigeGain > 0) parts.push(`+${pr.prestigeGain} ⭐ Prestigio`);
+        if (pr.xpGain > 0) parts.push(`+${pr.xpGain} XP`);
+        if (pr.leveledUp) parts.push(`🎖️ ¡Nivel ${pr.newLevel}!`);
+        window.showToast(`🎯 Desafío superado: ${parts.join(" • ")}`, "success");
+      }
+    }
     if (won && BG.Achievements && typeof BG.Achievements.onChallengeCompleted === "function") {
       BG.Achievements.onChallengeCompleted(ch.id);
     }
