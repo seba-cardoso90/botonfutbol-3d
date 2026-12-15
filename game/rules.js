@@ -885,7 +885,7 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // 5. Verificar MANO (pelota encima o debajo de un botón)
+    // 5. Verificar MANO (pelota detenida encima de un botón)
     if (st.ball.restingOnButtonId || st.ball.handballType) {
       const hostBtn = st.buttons.find((b) => b.id === st.ball.restingOnButtonId);
       if (tr.wasThrowIn) {
@@ -898,16 +898,13 @@ window.BotonGame = window.BotonGame || {};
         const bx = clamp(st.ball.x, 2, C.PITCH_W - 2);
         const by = clamp(st.ball.y, 2, C.PITCH_H - 2);
         const inOwnBox = isInsidePenaltyArea(bx, by, st.teamSides[hostBtn.team], 0.5);
-        const isUnder = st.ball.handballType === "debajo";
         st.ball.restingOnButtonId = null;
         st.ball.restingOffsetX = 0;
         st.ball.restingOffsetY = 0;
         st.ball.handballType = null;
         st.ball.z = 0;
-        const posLabel = isUnder ? "debajo" : "encima";
-        const detailTxt = isUnder ? `Pelota debajo de ${hostBtn.shortName}.` : `Pelota encima de ${hostBtn.shortName}.`;
-        addLog(st, "✋", `¡MANO (${posLabel}) de ${hostBtn.shortName} (${st.teams[hostBtn.team].name})!${inOwnBox ? " ¡PENAL!" : ""}`);
-        showToastBanner(st, inOwnBox ? "✋ MANO EN EL ÁREA — ¡PENAL!" : "✋ MANO — TIRO LIBRE", detailTxt);
+        addLog(st, "✋", `¡MANO de ${hostBtn.shortName} (${st.teams[hostBtn.team].name})!${inOwnBox ? " ¡PENAL!" : ""}`);
+        showToastBanner(st, inOwnBox ? "✋ MANO EN EL ÁREA — ¡PENAL!" : "✋ MANO — TIRO LIBRE", `Pelota encima de ${hostBtn.shortName}.`);
         st.tracker = null;
         if (inOwnBox) {
           startPenalty(st, freeKickTeam, hostBtn.team, "Mano dentro del área");

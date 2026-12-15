@@ -97,7 +97,7 @@ window.BotonGame = window.BotonGame || {};
       restingOnButtonId: null,
       restingOffsetX: 0,
       restingOffsetY: 0,
-      handballType: null, // 'encima' | 'debajo' | null
+      handballType: null, // 'encima' | null
     };
   }
 
@@ -296,7 +296,7 @@ window.BotonGame = window.BotonGame || {};
       if (host) {
         ball.x = host.x + (ball.restingOffsetX || 0);
         ball.y = host.y + (ball.restingOffsetY || 0);
-        ball.z = ball.handballType === "debajo" ? 0 : getButtonBlockHeight(host);
+        ball.z = getButtonBlockHeight(host);
         ball.vx = host.vx;
         ball.vy = host.vy;
         ball.vz = 0;
@@ -718,59 +718,6 @@ window.BotonGame = window.BotonGame || {};
         ball.vz = Math.abs(ball.vz) * 0.28;
         ball.vx = btn.vx + (ball.vx - btn.vx) * 0.56;
         ball.vy = btn.vy + (ball.vy - btn.vy) * 0.56;
-        recordBallTouch(btn, tracker);
-        tracker.ballMoved = true;
-        return;
-      }
-    }
-
-    // Caso 1B: Mano "debajo" determinista (botón no-ejecutante con borde inclinado atrapa pelota rasa debajo)
-    // Nunca ocurre en el disparo directo del ejecutante ni en goleros de pared vertical (angulo_borde == 1).
-    if (!isShooter && !btn.isGK && hitZ <= 0.28 && ball.z <= 0.28) {
-      const btnSpeedPre = hypot(btn.vx, btn.vy);
-      const ballSpeedPre = hypot(ball.vx, ball.vy);
-      const edgeAngleAttr = (btn.attrs && (btn.attrs.angulo_borde !== undefined ? btn.attrs.angulo_borde : btn.attrs.elevacion_tiro)) || 1;
-      const nxPre = dx / dist;
-      const nyPre = dy / dist;
-      const rvxPre = ball.vx - btn.vx;
-      const rvyPre = ball.vy - btn.vy;
-      const approachVel = rvxPre * nxPre + rvyPre * nyPre;
-      const tangVel = Math.abs(rvxPre * (-nyPre) + rvyPre * nxPre);
-
-      // Subcaso B1: Un botón desplazado desliza frontalmente a velocidad moderada sobre una pelota casi quieta
-      const slideOverSlowBall =
-        edgeAngleAttr >= 6 &&
-        btnSpeedPre >= 15 &&
-        btnSpeedPre <= 58 &&
-        ballSpeedPre < 16 &&
-        approachVel <= -11 &&
-        tangVel < btnSpeedPre * 0.52;
-
-      // Subcaso B2: Pelota rasa tras un pique entra de frente bajo el borde biselado de un botón muy inclinado
-      const lowWedgeUnderRim =
-        !!(tracker && tracker.bounced >= 1) &&
-        edgeAngleAttr >= 10 &&
-        ballSpeedPre >= 14 &&
-        ballSpeedPre <= 44 &&
-        approachVel <= -10 &&
-        approachVel >= -34 &&
-        tangVel < 10 &&
-        Math.sin((ball.spinPhase || 0) * 2.1 + btn.r * 7.3 + (hitX + hitY) * 0.37) > 0.45;
-
-      if (slideOverSlowBall || lowWedgeUnderRim) {
-        const tuckDist = Math.min(btn.r * 0.56, Math.max(0.25, btn.r - ball.r * 0.35));
-        ball.restingOnButtonId = btn.id;
-        ball.restingOffsetX = nxPre * tuckDist;
-        ball.restingOffsetY = nyPre * tuckDist;
-        ball.handballType = "debajo";
-        ball.z = 0;
-        ball.vz = 0;
-        btn.vx *= 0.42;
-        btn.vy *= 0.42;
-        ball.x = btn.x + ball.restingOffsetX;
-        ball.y = btn.y + ball.restingOffsetY;
-        ball.vx = btn.vx;
-        ball.vy = btn.vy;
         recordBallTouch(btn, tracker);
         tracker.ballMoved = true;
         return;
