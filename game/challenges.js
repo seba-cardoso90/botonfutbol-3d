@@ -616,7 +616,7 @@ window.BotonGame = window.BotonGame || {};
       title: "Por arriba de la barrera",
       desc: "Clavá este tiro libre elevando la pelota por encima de la barrera de 3 jugadores.",
       objective: "Meté gol en 1 tiro superando la barrera.",
-      hint: "Apuntá con ~70–85% de potencia: este botón tiene Ángulo del borde 16 para pasar por arriba.",
+      hint: "Apuntá con ~50–65% de potencia: este botón tiene Ángulo del borde 16 para pasar por arriba.",
       maxShots: 1,
       kind: "score",
       consecutiveUserTurns: true,

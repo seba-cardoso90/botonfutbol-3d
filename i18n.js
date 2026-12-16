@@ -1354,9 +1354,9 @@
       pt: "Evite bater no seu companheiro próximo: acerte a bola diretamente mirando o canto oposto.",
       en: "Avoid bumping your nearby teammate: strike the ball directly toward the far post.",
     },
-    "Apuntá con ~70–85% de potencia: este botón tiene Ángulo del borde 16 para pasar por arriba.": {
-      pt: "Mire com ~70–85% de força: este botão tem Ângulo da borda 16 para encobrir a barreira.",
-      en: "Aim with ~70–85% power: this button has Edge Angle 16 to lift cleanly over the wall.",
+    "Apuntá con ~50–65% de potencia: este botón tiene Ángulo del borde 16 para pasar por arriba.": {
+      pt: "Mire com ~50–65% de força: este botão tem Ângulo da borda 16 para encobrir a barreira.",
+      en: "Aim with ~50–65% power: this button has Edge Angle 16 to lift cleanly over the wall.",
     },
     "Acomodá bien el pateador y apuntá cruzado al palo más lejano con potencia media-alta.": {
       pt: "Posicione bem o cobrador e mire cruzado no canto mais distante com força média-alta.",

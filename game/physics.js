@@ -160,7 +160,8 @@ window.BotonGame = window.BotonGame || {};
     if (e <= 1.0) return 0;
     const slope01 = clamp((e - 1) / 19, 0, 1);
     const p = clamp(Number(power01) || 0, 0, 1);
-    return clamp(slope01 * (0.28 + 0.88 * p), 0, 0.96);
+    // Ángulo realista de bisel (0° a ~56° máx): mantiene avance horizontal incluso a potencia alta
+    return clamp(slope01 * (0.16 + 0.44 * p), 0, 0.62);
   }
 
   /**
@@ -181,7 +182,8 @@ window.BotonGame = window.BotonGame || {};
     const rand = (pseudo - Math.floor(pseudo)) * 2 - 1; // -1..1
     const angle = Math.atan2(ny, nx) + rand * scatter;
 
-    const speed = btn.phys.maxLaunchSpeed * (0.14 + 0.86 * Math.pow(p, 1.08));
+    // Curva progresiva: toques suaves y precisos a baja/media fuerza + alcance total de cancha a alta fuerza
+    const speed = btn.phys.maxLaunchSpeed * (0.11 + 0.89 * Math.pow(p, 1.14));
     btn.vx = Math.cos(angle) * speed;
     btn.vy = Math.sin(angle) * speed;
     btn._shotPower01 = p;
@@ -774,8 +776,8 @@ window.BotonGame = window.BotonGame || {};
         if (elev01 > 0.005) {
           const angRad = elev01 * (Math.PI * 0.5);
           const launchSpeed = hypot(ball.vx, ball.vy);
-          const horizScale = Math.max(0.10, Math.cos(angRad));
-          const vz = clamp(launchSpeed * Math.sin(angRad) * 0.62, 0, 120);
+          const horizScale = Math.max(0.42, Math.cos(angRad));
+          const vz = clamp(launchSpeed * Math.sin(angRad) * 0.56, 0, 105);
           ball.vx *= horizScale;
           ball.vy *= horizScale;
           if (vz > 2.0) {

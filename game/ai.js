@@ -1937,7 +1937,7 @@ window.BotonGame = window.BotonGame || {};
         C.GOAL_Y2 - 4.8,
         C.GOAL_Y2 - 2.4,
       ];
-      const pows = b.attrs.angulo_borde >= 12 ? [0.58, 0.72, 0.84, 0.94] : [0.68, 0.82, 0.94, 1.0];
+      const pows = b.attrs.angulo_borde >= 13 ? [0.48, 0.60, 0.72, 0.86] : [0.64, 0.78, 0.90, 0.98];
       for (const gy of goalYs) {
         pushAimCandidate(b, oppGoalX, gy, pows, false);
       }
@@ -2184,9 +2184,9 @@ window.BotonGame = window.BotonGame || {};
           let gPow;
           if (bi === 0 || align >= 0.62) {
             if (isLongShot) {
-              gPow = b.attrs.angulo_borde >= 13 ? [0.68, 0.80, 0.90, 0.98] : [0.76, 0.88, 0.96, 1.0];
+              gPow = b.attrs.angulo_borde >= 13 ? [0.62, 0.74, 0.86, 0.96] : [0.72, 0.84, 0.94, 1.0];
             } else {
-              gPow = b.attrs.angulo_borde >= 12 ? [0.54, 0.68, 0.80, 0.92] : [0.64, 0.78, 0.92, 1.0];
+              gPow = b.attrs.angulo_borde >= 12 ? [0.48, 0.60, 0.74, 0.88] : [0.58, 0.72, 0.86, 0.98];
             }
           } else {
             gPow = isLongShot ? [0.80, 0.94] : [0.72, 0.88];
@@ -2536,10 +2536,10 @@ window.BotonGame = window.BotonGame || {};
       if (hypot(dirX, dirY) < 0.7) { dirX = st.ball.x - b.x; dirY = st.ball.y - b.y; }
       if (bestPlan.tgt.kind === "goal") {
         const distGoal = hypot(bestPlan.tgt.x - st.ball.x, bestPlan.tgt.y - st.ball.y);
-        const maxPow = b.attrs.angulo_borde >= 14 ? 0.80 : 0.98;
-        power = clamp(0.54 + bestPlan.distToBall * 0.0068 + distGoal * 0.0042, 0.54, maxPow);
+        const maxPow = b.attrs.angulo_borde >= 14 ? (distGoal > 55 ? 0.86 : 0.72) : 0.96;
+        power = clamp(0.50 + bestPlan.distToBall * 0.0062 + distGoal * 0.0040, 0.48, maxPow);
       } else {
-        power = clamp(0.50 + bestPlan.distToBall * 0.007, 0.45, b.attrs.angulo_borde >= 15 ? 0.68 : 0.85);
+        power = clamp(0.48 + bestPlan.distToBall * 0.0068, 0.44, b.attrs.angulo_borde >= 15 ? 0.76 : 0.88);
       }
     } else {
       const bdx = oppGoalX - st.ball.x;
