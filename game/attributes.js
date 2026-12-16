@@ -113,11 +113,11 @@ window.BotonGame = window.BotonGame || {};
   }
 
   // Perfiles base por posición (escala 1-20, 8 atributos físicos reales del botón)
-  // Regla de angulo_borde: Golero = 1; "9" (DL) = bajo (~5); resto de jugadores >= 10.
+  // Regla de angulo_borde: Golero = 1; "9" (DL) = bajo (2..7.5); Laterales (LT) = 9..11; resto de campo = 10..18.5 (nunca 20).
   const POS_PROFILES = {
     GK:  { diametro: 16.5, altura: 15.5, peso: 15.5, pulido: 13.5, limado: 12.0, angulo_borde: 1.0,  velocidad: 10.5, dureza: 10.5 },
     DFC: { diametro: 15.0, altura: 14.5, peso: 15.0, pulido: 14.5, limado: 15.0, angulo_borde: 12.5, velocidad: 12.0, dureza: 14.5 },
-    LT:  { diametro: 13.5, altura: 13.0, peso: 13.5, pulido: 15.0, limado: 15.0, angulo_borde: 13.0, velocidad: 14.0, dureza: 14.0 },
+    LT:  { diametro: 13.5, altura: 13.0, peso: 13.5, pulido: 15.0, limado: 15.0, angulo_borde: 10.0, velocidad: 14.0, dureza: 14.0 },
     MC:  { diametro: 14.0, altura: 13.0, peso: 13.5, pulido: 15.5, limado: 15.0, angulo_borde: 14.0, velocidad: 14.0, dureza: 15.0 },
     ARM: { diametro: 12.0, altura: 13.5, peso: 13.0, pulido: 15.5, limado: 16.0, angulo_borde: 12.0, velocidad: 13.5, dureza: 12.0 },
     EXT: { diametro: 12.0, altura: 12.0, peso: 12.0, pulido: 16.0, limado: 16.0, angulo_borde: 14.5, velocidad: 15.5, dureza: 14.0 },
@@ -229,9 +229,12 @@ window.BotonGame = window.BotonGame || {};
           } else if (isNumberNine) {
             // Centrodelantero / "9": ángulo bajo (tiro potente y raso/semi-raso)
             val = clamp(5.0 + jitter * 1.4, 2.0, 7.5);
+          } else if (pos === "LT") {
+            // Laterales: ángulo bajo-medio en el entorno de 9 a 11
+            val = clamp(10.0 + jitter * 0.75, 8.8, 11.2);
           } else {
-            // Resto de jugadores de campo: ángulo del borde siempre >= 10
-            val = clamp(base[f] + ratingDelta * 0.45 + jitter, 10.0, 20.0);
+            // Resto de jugadores de campo (DFC, MC, ARM, EXT): piso mínimo 10, nunca 20 (máx. 18.5)
+            val = clamp(base[f] + ratingDelta * 0.45 + jitter, 10.0, 18.5);
           }
         }
         attrs[f] = Math.round(clamp(val, 1, 20) * 10) / 10;

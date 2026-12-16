@@ -419,24 +419,32 @@
   }
 
   function switchHelpTab(tab) {
-    const isRules = tab === "rules";
+    const active = tab === "rules" ? "rules" : tab === "attrs" ? "attrs" : "quick";
     const paneQ = document.getElementById("helpPaneQuick");
     const paneR = document.getElementById("helpPaneRules");
+    const paneA = document.getElementById("helpPaneAttrs");
     const btnQ = document.getElementById("helpTabBtnQuick");
     const btnR = document.getElementById("helpTabBtnRules");
+    const btnA = document.getElementById("helpTabBtnAttrs");
     const footerBtn = document.getElementById("btnHelpToggleRules");
-    if (paneQ) paneQ.classList.toggle("hidden", isRules);
+    if (paneQ) paneQ.classList.toggle("hidden", active !== "quick");
     if (paneR) {
-      paneR.classList.toggle("hidden", !isRules);
-      if (isRules) paneR.scrollTop = 0;
+      paneR.classList.toggle("hidden", active !== "rules");
+      if (active === "rules") paneR.scrollTop = 0;
     }
-    if (btnQ) btnQ.classList.toggle("active", !isRules);
-    if (btnR) btnR.classList.toggle("active", isRules);
-    if (footerBtn) footerBtn.classList.toggle("hidden", isRules);
+    if (paneA) {
+      paneA.classList.toggle("hidden", active !== "attrs");
+      if (active === "attrs") paneA.scrollTop = 0;
+    }
+    if (btnQ) btnQ.classList.toggle("active", active === "quick");
+    if (btnR) btnR.classList.toggle("active", active === "rules");
+    if (btnA) btnA.classList.toggle("active", active === "attrs");
+    if (footerBtn) footerBtn.classList.toggle("hidden", active !== "quick");
   }
 
   function openHelpModal(initialTab) {
-    switchHelpTab(initialTab === "rules" ? "rules" : "quick");
+    const tab = initialTab === "rules" ? "rules" : initialTab === "attrs" ? "attrs" : "quick";
+    switchHelpTab(tab);
     document.getElementById("modalGameHelp")?.showModal();
   }
 
