@@ -1227,6 +1227,14 @@ window.BotonGame = window.BotonGame || {};
     if (isShootout && BG.Rules.selectShootoutShooter) {
       BG.Rules.selectShootoutShooter(st, best);
     }
+    // Si en penal de partido la IA cambia de pateador, devolver al anterior a la posición táctica de 'best'
+    if (st.phase === "PENALTY_SHOOTER_PLACE" && st.setupContext.shooterId && st.setupContext.shooterId !== best.id) {
+      const prevSh = st.buttons.find((b) => b.id === st.setupContext.shooterId && !b.expelled);
+      if (prevSh) {
+        prevSh.x = best.x;
+        prevSh.y = best.y;
+      }
+    }
     // En penales, dar un perfil visual sutil y legible del pateador sin forzar ángulos extremos
     const visualProfileY = isPen ? -(aimGoalY - C.CENTER_Y) * 0.08 : 0;
     best.x = clamp(st.ball.x - (dx / d) * dist, -C.MARGIN_X + best.r + 0.5, C.PITCH_W + C.MARGIN_X - best.r - 0.5);
@@ -1698,34 +1706,213 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function keepAiOutsidePenaltyCorridor(btn, defSide, ball) {
+    if (!btn) return;
+    const padY = btn.r + 0.7;
+    const yTop = C.GOAL_Y1 - 6 - padY;
+    const yBot = C.GOAL_Y2 + 6 + padY;
+    const backX = defSide === -1 ? C.CENTER_X + btn.r + 1.4 : C.CENTER_X - btn.r - 1.4;
+    const inCorridorX = defSide === -1 ? btn.x < backX : btn.x > backX;
+    const inCorridorY = btn.y > yTop && btn.y < yBot;
+    if (inCorridorX && inCorridorY) {
+      if (Math.abs(btn.y - yTop) <= Math.abs(yBot - btn.y) && yTop >= btn.r + 0.8) {
+        btn.y = yTop;
+      } else if (yBot <= C.PITCH_H - btn.r - 0.8) {
+        btn.y = yBot;
+      } else {
+        btn.x = clamp(backX, btn.r + 0.8, C.PITCH_W - btn.r - 0.8);
+      }
+    }
+    const bx = ball ? ball.x : C.CENTER_X;
+    const by = ball ? ball.y : C.CENTER_Y;
+    const minBallD = btn.r + C.BALL_R + 6.0;
+    const dx = btn.x - bx;
+    const dy = btn.y - by;
+    const d = hypot(dx, dy);
+    if (d < minBallD) {
+      const ang = d > 1e-4 ? Math.atan2(dy, dx) : (defSide === -1 ? 0 : Math.PI);
+      btn.x = clamp(bx + Math.cos(ang) * minBallD, btn.r + 0.8, C.PITCH_W - btn.r - 0.8);
+      btn.y = clamp(by + Math.sin(ang) * minBallD, btn.r + 0.8, C.PITCH_H - btn.r - 0.8);
+    }
+  }
+
+  function findPenaltyOpenSpot(st, btn, baseX, baseY, defSide, placedList, spreadX, spreadY) {
+    const rivalTeam = 1 - btn.team;
+    const rivals = st.buttons.filter((b) => !b.expelled && b.team === rivalTeam);
+    const offsets = [
+      [0, 0],
+      [spreadX * 0.6, 0],
+      [-spreadX * 0.6, 0],
+      [0, spreadY * 0.7],
+      [0, -spreadY * 0.7],
+      [spreadX, spreadY * 0.6],
+      [-spreadX, spreadY * 0.6],
+      [spreadX, -spreadY * 0.6],
+      [-spreadX, -spreadY * 0.6],
+    ];
+    const tmp = { r: btn.r, x: baseX, y: baseY };
+    let bestX = baseX;
+    let bestY = baseY;
+    let bestScore = -1e9;
+    for (const [ox, oy] of offsets) {
+      tmp.x = clamp(baseX + ox, btn.r + 1.2, C.PITCH_W - btn.r - 1.2);
+      tmp.y = clamp(baseY + oy, btn.r + 1.2, C.PITCH_H - btn.r - 1.2);
+      keepAiOutsidePenaltyCorridor(tmp, defSide, st.ball);
+      let minRival = 999;
+      for (const rv of rivals) {
+        const d = hypot(tmp.x - rv.x, tmp.y - rv.y) - (btn.r + rv.r);
+        if (d < minRival) minRival = d;
+      }
+      let minMate = 999;
+      for (const mt of placedList) {
+        const d = hypot(tmp.x - mt.x, tmp.y - mt.y) - (btn.r + mt.r);
+        if (d < minMate) minMate = d;
+      }
+      const distOrig = hypot(tmp.x - baseX, tmp.y - baseY);
+      const overlapPen = (minRival < 1.2 ? -400 : 0) + (minMate < 1.2 ? -350 : 0);
+      const sc = Math.min(minRival, 14) * 3.2 + Math.min(minMate, 10) * 1.8 - distOrig * 0.9 + overlapPen;
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestX = tmp.x;
+        bestY = tmp.y;
+      }
+    }
+    return { x: bestX, y: bestY };
+  }
+
   /**
-   * Posiciona al Golero de la IA en un Penal usando lectura táctica + memoria de penales del humano.
+   * Posiciona al Golero y al equipo defensor de la IA en un Penal (con lectura táctica + memoria + equilibrio).
    */
   function arrangeAiPenaltyGk(st, cfg) {
     BG.Rules.autoArrangeForCurrentPhase(st);
-    const gk = st.buttons.find((b) => b.id === st.setupContext.gkId);
-    if (!gk) return;
-    // Regla oficial: el golero puede adelantarse manteniendo al menos una ínfima parte sobre la línea de gol
-    const maxAdv = Math.max(0.1, gk.r - 0.18);
-    const adv = cfg.lvl >= 3 ? maxAdv * (0.55 + Math.random() * 0.42) : 0.25;
-    gk.x = st.setupContext.defSide === -1 ? adv : C.PITCH_W - adv;
+    const ctx = st.setupContext;
+    if (!ctx) return;
+    const gk = st.buttons.find((b) => b.id === ctx.gkId);
+    if (gk) {
+      // Regla oficial: el golero puede adelantarse manteniendo al menos una ínfima parte sobre la línea de gol
+      const maxAdv = Math.max(0.1, gk.r - 0.18);
+      const adv = cfg.lvl >= 3 ? maxAdv * (0.55 + Math.random() * 0.42) : 0.25;
+      gk.x = ctx.defSide === -1 ? adv : C.PITCH_W - adv;
 
-    const aw = getActiveWeights(cfg);
-    let targetY = C.CENTER_Y;
-    if (cfg.lvl >= 4 && aw.mem && aw.adapt > 0.05) {
-      const topH = aw.mem.humanPenaltyPosts.top || 1;
-      const botH = aw.mem.humanPenaltyPosts.bottom || 1;
-      const cenH = aw.mem.humanPenaltyPosts.center || 1;
-      const total = topH + botH + cenH;
-      // Desplazarse hacia el sector que el humano elige con mayor frecuencia en penales
-      const bias = ((botH - topH) / total) * 7.5 * aw.adapt;
-      targetY = C.CENTER_Y + bias + (Math.random() - 0.5) * 3.2;
-    } else {
-      const spread = cfg.lvl >= 4 ? 4.8 : 8.5;
-      targetY = C.CENTER_Y + (Math.random() - 0.5) * spread;
+      const aw = getActiveWeights(cfg);
+      let targetY = C.CENTER_Y;
+      if (cfg.lvl >= 4 && aw.mem && aw.adapt > 0.05) {
+        const topH = aw.mem.humanPenaltyPosts.top || 1;
+        const botH = aw.mem.humanPenaltyPosts.bottom || 1;
+        const cenH = aw.mem.humanPenaltyPosts.center || 1;
+        const total = topH + botH + cenH;
+        // Desplazarse hacia el sector que el humano elige con mayor frecuencia en penales
+        const bias = ((botH - topH) / total) * 7.5 * aw.adapt;
+        targetY = C.CENTER_Y + bias + (Math.random() - 0.5) * 3.2;
+      } else {
+        const spread = cfg.lvl >= 4 ? 4.8 : 8.5;
+        targetY = C.CENTER_Y + (Math.random() - 0.5) * spread;
+      }
+      const postClearY = gk.r + C.POST_R + 0.12;
+      gk.y = clamp(targetY, C.GOAL_Y1 + postClearY, C.GOAL_Y2 - postClearY);
     }
-    const postClearY = gk.r + C.POST_R + 0.12;
-    gk.y = clamp(targetY, C.GOAL_Y1 + postClearY, C.GOAL_Y2 - postClearY);
+
+    // Solo en penales durante el partido (NO en tanda de penales): ajustar fino a los 10 jugadores de campo
+    if (st.phase !== "PENALTY_GK_PLACE") return;
+    const aiTeam = st.aiTeam;
+    const defSide = ctx.defSide;
+    const inSign = defSide === -1 ? 1 : -1;
+    const goalX = defSide === -1 ? 0 : C.PITCH_W;
+    const jitter = cfg.lvl >= 5 ? 1.2 : cfg.lvl === 4 ? 2.0 : cfg.lvl === 3 ? 2.8 : 4.2;
+
+    const field = st.buttons.filter((b) => b.team === aiTeam && !b.expelled && b.id !== ctx.gkId);
+    const placed = gk ? [gk] : [];
+    for (const b of field) {
+      // En niveles altos (3-5), ajustar reboteadores y puntas de contra a huecos despejados
+      const jx = (Math.random() - 0.5) * 2 * jitter;
+      const jy = (Math.random() - 0.5) * 2 * jitter;
+      const rawX = clamp(b.x + jx, b.r + 1.2, C.PITCH_W - b.r - 1.2);
+      const rawY = clamp(b.y + jy, b.r + 1.2, C.PITCH_H - b.r - 1.2);
+      if (cfg.lvl >= 3) {
+        const spot = findPenaltyOpenSpot(st, b, rawX, rawY, defSide, placed, 5.5, 5.5);
+        b.x = spot.x;
+        b.y = spot.y;
+      } else {
+        b.x = rawX;
+        b.y = rawY;
+        keepAiOutsidePenaltyCorridor(b, defSide, st.ball);
+      }
+      // Asegurar que los 2 centrales más cercanos al arco queden firmes en el borde del área para el rebote
+      const distGoal = Math.abs(b.x - goalX);
+      if (cfg.lvl >= 4 && distGoal < 22) {
+        b.x = clamp(goalX + inSign * (12.5 + Math.random() * 4.5), b.r + 1.2, C.PITCH_W - b.r - 1.2);
+        keepAiOutsidePenaltyCorridor(b, defSide, st.ball);
+      }
+      placed.push(b);
+    }
+  }
+
+  /**
+   * Acomoda al equipo atacante de la IA en Paso 3/3 de un Penal durante el partido:
+   * - Golero propio siempre en su arco.
+   * - 4 defensores protegiendo el campo propio (marcando contraatacantes rivales si el humano los adelantó).
+   * - 5 atacantes buscando huecos libres alrededor del área rival para capturar cualquier rebote.
+   */
+  function arrangeAiSmartPenaltyAttack(st, cfg) {
+    BG.Rules.autoArrangeForCurrentPhase(st);
+    const ctx = st.setupContext;
+    if (!ctx) return;
+
+    const aiTeam = st.aiTeam;
+    const attSide = st.teamSides[aiTeam];
+    const defSide = ctx.defSide;
+    const ownGoalX = attSide === -1 ? 0 : C.PITCH_W;
+    const ownSign = attSide === -1 ? 1 : -1;
+
+    const shooter = st.buttons.find((b) => b.id === ctx.shooterId && !b.expelled);
+    const ownGk = st.buttons.find((b) => b.team === aiTeam && b.isGK && !b.expelled && b.id !== ctx.shooterId);
+    if (ownGk) {
+      ownGk.x = ownGoalX + ownSign * 0.5;
+      ownGk.y = C.CENTER_Y;
+    }
+
+    const others = st.buttons.filter((b) => b.team === aiTeam && !b.expelled && !b.isGK && b.id !== ctx.shooterId);
+    const placed = [];
+    if (ownGk) placed.push(ownGk);
+    if (shooter) placed.push(shooter);
+
+    // Detectar delanteros rivales que el humano haya dejado adelantados en el campo propio de la IA
+    const rivalCounters = st.buttons
+      .filter((b) => !b.expelled && b.team !== aiTeam && !b.isGK && (attSide === -1 ? b.x < C.CENTER_X - 4 : b.x > C.CENTER_X + 4))
+      .sort((a, b) => Math.abs(a.x - ownGoalX) - Math.abs(b.x - ownGoalX));
+
+    const ownHalfDefs = others.filter((b) => (attSide === -1 ? b.x < C.CENTER_X : b.x > C.CENTER_X));
+    const rivalHalfAtts = others.filter((b) => !(attSide === -1 ? b.x < C.CENTER_X : b.x > C.CENTER_X));
+    const jitter = cfg.lvl >= 5 ? 1.1 : cfg.lvl === 4 ? 1.9 : cfg.lvl === 3 ? 2.6 : 4.0;
+
+    // 1. Defensores en campo propio: cubrir líneas de tiro de los contraatacantes rivales + eje central
+    ownHalfDefs.forEach((b, idx) => {
+      let tx = b.x + (Math.random() - 0.5) * 2 * jitter;
+      let ty = b.y + (Math.random() - 0.5) * 2 * jitter;
+      if (cfg.lvl >= 3 && rivalCounters[idx]) {
+        const threat = rivalCounters[idx];
+        // Ubicarse entre el delantero rival y el arco propio (cubriendo línea directa de gol)
+        const guardFrac = cfg.lvl >= 5 ? 0.58 : 0.50;
+        tx = ownGoalX + (threat.x - ownGoalX) * guardFrac;
+        ty = C.CENTER_Y + (threat.y - C.CENTER_Y) * guardFrac;
+        tx = attSide === -1 ? clamp(tx, 14, C.CENTER_X - 10) : clamp(tx, C.CENTER_X + 10, C.PITCH_W - 14);
+        ty = clamp(ty, b.r + 4, C.PITCH_H - b.r - 4);
+      }
+      const spot = findPenaltyOpenSpot(st, b, tx, ty, defSide, placed, 5.0, 5.0);
+      b.x = spot.x;
+      b.y = spot.y;
+      placed.push(b);
+    });
+
+    // 2. Atacantes caza-rebotes alrededor del área rival: buscar huecos abiertos lejos de los defensores rivales
+    rivalHalfAtts.forEach((b) => {
+      const tx = b.x + (Math.random() - 0.5) * 2 * jitter;
+      const ty = b.y + (Math.random() - 0.5) * 2 * jitter;
+      const spot = findPenaltyOpenSpot(st, b, tx, ty, defSide, placed, cfg.lvl >= 4 ? 7.5 : 5.5, cfg.lvl >= 4 ? 6.5 : 5.0);
+      b.x = spot.x;
+      b.y = spot.y;
+      placed.push(b);
+    });
   }
 
   function performAiStep(st) {
@@ -1750,7 +1937,7 @@ window.BotonGame = window.BotonGame || {};
       if ((st.phase === "PENALTY_GK_PLACE" || st.phase === "SHOOTOUT_GK_PLACE") && st.setupContext) {
         arrangeAiPenaltyGk(st, cfg);
       } else if (st.phase === "PENALTY_ATT_PLACE" && st.setupContext) {
-        BG.Rules.autoArrangeForCurrentPhase(st);
+        arrangeAiSmartPenaltyAttack(st, cfg);
       } else if (st.phase === "PENALTY_SHOOTER_PLACE" || st.phase === "SHOOTOUT_SHOOTER_PLACE" || st.phase === "FK_RIVAL_SHOOTER") {
         arrangeAiPenaltyOrFreeKickShooter(st, cfg);
       } else if (st.phase === "FK_RIVAL_DEF_PLACE") {

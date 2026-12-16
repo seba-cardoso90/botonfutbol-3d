@@ -946,8 +946,8 @@ window.BotonGame = window.BotonGame || {};
     const gk = st.buttons.find((b) => b.team === defTeam && b.isGK && !b.expelled) ||
       pickNearestAvailableButton(st, defTeam, defSide === -1 ? 2 : C.PITCH_W - 2, C.CENTER_Y);
 
-    // Apartar a TODA la defensa y demás atacantes fuera del pasillo de tiro
-    clearPenaltyCorridor(st, attTeam, defTeam, shooter ? shooter.id : null, gk ? gk.id : null);
+    // Apartar a TODA la defensa y demás atacantes fuera del pasillo de tiro (manteniendo ambos goleros en sus arcos)
+    clearPenaltyCorridor(st, attTeam, defTeam, shooter ? shooter.id : null, gk ? gk.id : null, false);
 
     if (shooter) {
       placeShooterBehindBallTowardGoal(shooter, C.CENTER_X, C.CENTER_Y, defSide);
@@ -1035,25 +1035,51 @@ window.BotonGame = window.BotonGame || {};
     btn.y = clamp(targetY, C.GOAL_Y1 + postClearY, C.GOAL_Y2 - postClearY);
   }
 
+  function penaltyRoleAttackScore(btn) {
+    const p = String((btn && btn.pos) || "").toUpperCase();
+    if (p === "DL") return 60;
+    if (p === "EXT") return 54;
+    if (p === "ARM") return 46;
+    if (p === "MC") return 34;
+    if (p === "LT") return 20;
+    if (p === "DFC") return 10;
+    return 30;
+  }
+
   function autoBuildPenaltyDefense(st, defTeam, defSide, gkId) {
     const gk = st.buttons.find((b) => b.id === gkId && !b.expelled);
     if (gk) {
       gk.x = defSide === -1 ? 0.25 : C.PITCH_W - 0.25;
       gk.y = C.CENTER_Y;
     }
-    const field = st.buttons.filter((b) => b.team === defTeam && !b.expelled && b.id !== gkId);
+    const inSign = defSide === -1 ? 1 : -1;
+    const goalX = defSide === -1 ? 0 : C.PITCH_W;
+    // Ordenar de más defensivo (DFC/LT) a más ofensivo (EXT/DL) para asignar puestos reales
+    const field = st.buttons
+      .filter((b) => b.team === defTeam && !b.expelled && b.id !== gkId)
+      .sort((a, b) => penaltyRoleAttackScore(a) - penaltyRoleAttackScore(b));
+
+    // 4 defensores protegiendo rebotes del área + 3 volantes de transición/salida + 3 atacantes de contra (en mitad rival, libre de pasillo)
+    const slots = [
+      { x: goalX + inSign * 14, y: 27.5 },            // DFC 1: borde superior área/pasillo (primer rebote)
+      { x: goalX + inSign * 14, y: 72.5 },            // DFC 2: borde inferior área/pasillo (primer rebote)
+      { x: goalX + inSign * 29, y: 24.5 },            // LT 1: cierre banda superior del área
+      { x: goalX + inSign * 29, y: 75.5 },            // LT 2: cierre banda inferior del área
+      { x: goalX + inSign * 48, y: 26.5 },            // MC 1: cobertura rebote medio superior
+      { x: goalX + inSign * 48, y: 73.5 },            // MC 2: cobertura rebote medio inferior
+      { x: C.CENTER_X + inSign * 18, y: 50.0 },       // MC/ARM pivote central para salida rápida (campo rival)
+      { x: C.CENTER_X + inSign * 34, y: 22.0 },       // EXT 1: contraataque banda superior
+      { x: C.CENTER_X + inSign * 34, y: 78.0 },       // EXT 2: contraataque banda inferior
+      { x: C.CENTER_X + inSign * 45, y: 50.0 },       // DL (#9): punta de lanza en campo rival
+    ];
+
     field.forEach((b, idx) => {
-      const top = idx % 2 === 0;
-      const rank = Math.floor(idx / 2);
-      if (rank < 3) {
-        // Borde superior/inferior del pasillo cerca del área propia listos para despejar el rebote
-        b.x = defSide === -1 ? 16 + rank * 16 : C.PITCH_W - 16 - rank * 16;
-        b.y = top ? Math.max(b.r + 1.5, C.GOAL_Y1 - 11) : Math.min(C.PITCH_H - b.r - 1.5, C.GOAL_Y2 + 11);
-      } else {
-        // Dos opciones abiertas cerca del mediocampo para salir de contra
-        b.x = defSide === -1 ? C.CENTER_X + 14 + (rank - 3) * 14 : C.CENTER_X - 14 - (rank - 3) * 14;
-        b.y = top ? 22 : C.PITCH_H - 22;
-      }
+      const s = slots[idx] || {
+        x: C.CENTER_X + inSign * (24 + (idx % 3) * 10),
+        y: idx % 2 === 0 ? 18 : 82,
+      };
+      b.x = clamp(s.x, b.r + 1.0, C.PITCH_W - b.r - 1.0);
+      b.y = clamp(s.y, b.r + 1.0, C.PITCH_H - b.r - 1.0);
       enforceOutsidePenaltyCorridor(b, defSide, st.ball);
     });
     BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
@@ -1062,50 +1088,89 @@ window.BotonGame = window.BotonGame || {};
   function autoBuildPenaltyAttack(st, attTeam, defSide, shooterId) {
     const field = st.buttons.filter((b) => b.team === attTeam && !b.expelled && b.id !== shooterId);
     const gk = field.find((b) => b.isGK);
-    const others = field.filter((b) => !b.isGK);
+    // Ordenar de más defensivo (DFC/LT) a más ofensivo (EXT/DL) para repartir defensa propia y caza-rebotes
+    const others = field
+      .filter((b) => !b.isGK)
+      .sort((a, b) => penaltyRoleAttackScore(a) - penaltyRoleAttackScore(b));
     const attSide = st.teamSides[attTeam];
+    const ownGoalX = attSide === -1 ? 0 : C.PITCH_W;
+    const ownSign = attSide === -1 ? 1 : -1;
+    const rivalGoalX = defSide === -1 ? 0 : C.PITCH_W;
+    const atkSign = defSide === -1 ? 1 : -1;
+
     if (gk) {
-      gk.x = attSide === -1 ? 0.5 : C.PITCH_W - 0.5;
+      gk.x = ownGoalX + ownSign * 0.5;
       gk.y = C.CENTER_Y;
     }
-    others.forEach((b, idx) => {
-      const top = idx % 2 === 0;
-      const rank = Math.floor(idx / 2);
-      if (rank < 3) {
-        // Al acecho del rebote sobre los costados del área rival, fuera del pasillo amarillo
-        b.x = defSide === -1 ? 20 + rank * 18 : C.PITCH_W - 20 - rank * 18;
-        b.y = top ? Math.max(b.r + 1.5, C.GOAL_Y1 - 13) : Math.min(C.PITCH_H - b.r - 1.5, C.GOAL_Y2 + 13);
-      } else {
-        // Cobertura defensiva en campo propio por si hay contragolpe
-        b.x = attSide === -1 ? 30 + (rank - 3) * 16 : C.PITCH_W - 30 - (rank - 3) * 16;
-        b.y = top ? 28 : C.PITCH_H - 28;
-      }
+
+    // 4 defensores resguardando campo propio (incluido eje central!) + 5 atacantes al acecho del rebote
+    const defCount = Math.min(4, Math.max(2, Math.floor(others.length * 0.45)));
+    const defenders = others.slice(0, defCount);
+    const attackers = others.slice(defCount);
+
+    const defSlots = [
+      { x: ownGoalX + ownSign * 25, y: 39.0 },        // DFC 1: eje central defensivo superior
+      { x: ownGoalX + ownSign * 25, y: 61.0 },        // DFC 2: eje central defensivo inferior
+      { x: ownGoalX + ownSign * 44, y: 21.0 },        // LT 1: cobertura banda superior
+      { x: ownGoalX + ownSign * 44, y: 79.0 },        // LT 2: cobertura banda inferior
+    ];
+    defenders.forEach((b, idx) => {
+      const s = defSlots[idx] || { x: ownGoalX + ownSign * 34, y: idx % 2 === 0 ? 30 : 70 };
+      b.x = clamp(s.x, b.r + 1.0, C.PITCH_W - b.r - 1.0);
+      b.y = clamp(s.y, b.r + 1.0, C.PITCH_H - b.r - 1.0);
+      enforceOutsidePenaltyCorridor(b, defSide, st.ball);
+    });
+
+    // Colocar a los más ofensivos (DL/EXT/ARM) más cerca del área rival para rematar rebotes
+    const attOrdered = attackers.slice().reverse();
+    const attSlots = [
+      { x: rivalGoalX + atkSign * 17, y: 25.5 },      // Punta 1: primer rebote superior
+      { x: rivalGoalX + atkSign * 17, y: 74.5 },      // Punta 2: primer rebote inferior
+      { x: rivalGoalX + atkSign * 35, y: 23.5 },      // Extremo/ARM 1: segundo rebote superior
+      { x: rivalGoalX + atkSign * 35, y: 76.5 },      // Extremo/ARM 2: segundo rebote inferior
+      { x: rivalGoalX + atkSign * 56, y: 26.5 },      // Volante llegada: apoyo desde segunda línea
+      { x: rivalGoalX + atkSign * 56, y: 73.5 },      // Volante apoyo 2 (si hubiera 6)
+    ];
+    attOrdered.forEach((b, idx) => {
+      const s = attSlots[idx] || { x: rivalGoalX + atkSign * (24 + idx * 8), y: idx % 2 === 0 ? 22 : 78 };
+      b.x = clamp(s.x, b.r + 1.0, C.PITCH_W - b.r - 1.0);
+      b.y = clamp(s.y, b.r + 1.0, C.PITCH_H - b.r - 1.0);
       enforceOutsidePenaltyCorridor(b, defSide, st.ball);
     });
     BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
   }
 
-  function clearPenaltyCorridor(st, attTeam, defTeam, shooterId, gkId) {
+  function clearPenaltyCorridor(st, attTeam, defTeam, shooterId, gkId, isShootout) {
     const attSide = st.teamSides[attTeam];
-    let dIdx = 0;
-    let aIdx = 0;
-    for (const b of st.buttons) {
-      if (b.expelled || b.id === shooterId || b.id === gkId) continue;
-      if (b.team === defTeam) {
-        const top = dIdx % 2 === 0;
-        const col = Math.floor(dIdx / 2);
-        b.x = attSide === -1 ? 24 + col * 10 : C.PITCH_W - 24 - col * 10;
-        b.y = top ? 8 : C.PITCH_H - 8;
-        dIdx++;
-      } else {
-        const top = aIdx % 2 === 0;
-        const col = Math.floor(aIdx / 2);
-        b.x = attSide === -1 ? 14 + col * 10 : C.PITCH_W - 14 - col * 10;
-        b.y = top ? 18 : C.PITCH_H - 18;
-        aIdx++;
+    const defSide = st.teamSides[defTeam];
+    if (isShootout) {
+      let dIdx = 0;
+      let aIdx = 0;
+      for (const b of st.buttons) {
+        if (b.expelled || b.id === shooterId || b.id === gkId) continue;
+        if (b.team === defTeam) {
+          const top = dIdx % 2 === 0;
+          const col = Math.floor(dIdx / 2);
+          b.x = attSide === -1 ? 24 + col * 10 : C.PITCH_W - 24 - col * 10;
+          b.y = top ? 8 : C.PITCH_H - 8;
+          dIdx++;
+        } else {
+          const top = aIdx % 2 === 0;
+          const col = Math.floor(aIdx / 2);
+          b.x = attSide === -1 ? 14 + col * 10 : C.PITCH_W - 14 - col * 10;
+          b.y = top ? 18 : C.PITCH_H - 18;
+          aIdx++;
+        }
       }
+      BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+      return;
     }
-    BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+
+    // En penal durante el partido: acomodar inicialmente ambos equipos en posición táctica válida
+    // fuera del pasillo amarillo (y con el golero atacante en su propio arco), listos para que luego
+    // cada equipo ajuste fino en Paso 2/3 y Paso 3/3.
+    autoBuildPenaltyDefense(st, defTeam, defSide, gkId);
+    autoBuildPenaltyAttack(st, attTeam, defSide, shooterId);
   }
 
   function advancePenaltyPhase(st) {
@@ -1160,7 +1225,19 @@ window.BotonGame = window.BotonGame || {};
       st.bannerText = `¡PENAL! — Acomoda Atacantes (${st.teams[ctx.attTeam].name})`;
       st.bannerSubtext = "Paso 3/3: Acomodá al resto de tu equipo fuera del pasillo amarillo por si el penal es errado y la jugada continúa.";
     } else if (st.phase === "PENALTY_ATT_PLACE") {
+      // Separar cualquier botón encimado al cerrar el acomodamiento sin mover al pateador ni al golero defensor
+      const sh = st.buttons.find((b) => b.id === ctx.shooterId && !b.expelled);
+      const gk = st.buttons.find((b) => b.id === ctx.gkId && !b.expelled);
+      const savedSh = sh ? { x: sh.x, y: sh.y } : null;
+      const savedGk = gk ? { x: gk.x, y: gk.y } : null;
+      BG.Physics.resolveStaticOverlaps(st.buttons, st.ball);
+      for (const b of st.buttons) {
+        if (b.expelled || b.id === ctx.shooterId || b.id === ctx.gkId) continue;
+        enforceOutsidePenaltyCorridor(b, ctx.defSide, st.ball);
+      }
       BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
+      if (sh && savedSh) { sh.x = savedSh.x; sh.y = savedSh.y; }
+      if (gk && savedGk) { gk.x = savedGk.x; gk.y = savedGk.y; }
       st.phase = "PLAYING";
       st.phaseTeam = ctx.attTeam;
       st.currentTurn = ctx.attTeam;
@@ -2544,7 +2621,7 @@ window.BotonGame = window.BotonGame || {};
       st.buttons.find((b) => b.team === defTeam && b.isGK && !b.expelled) ||
       pickNearestAvailableButton(st, defTeam, defSide === -1 ? 2 : C.PITCH_W - 2, C.CENTER_Y);
 
-    clearPenaltyCorridor(st, attTeam, defTeam, shooter ? shooter.id : null, gk ? gk.id : null);
+    clearPenaltyCorridor(st, attTeam, defTeam, shooter ? shooter.id : null, gk ? gk.id : null, true);
 
     let shooterOrigPos = null;
     if (shooter) {
