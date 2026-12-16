@@ -793,7 +793,7 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  function registerEventsIntoStats(champ, events) {
+  function registerEventsIntoStats(champ, events, isCupMatch) {
     for (const ev of events || []) {
       const team = ev.teamName;
       const player = ev.playerName || "Jugador";
@@ -801,8 +801,13 @@ window.BotonGame = window.BotonGame || {};
       const key = `${team}::${player}`;
 
       if (ev.type === "goal") {
-        if (!champ.scorers[key]) champ.scorers[key] = { team, player, goals: 0 };
+        if (!champ.scorers[key]) champ.scorers[key] = { team, player, goals: 0, leagueGoals: 0, cupGoals: 0 };
         champ.scorers[key].goals++;
+        if (isCupMatch) {
+          champ.scorers[key].cupGoals = (champ.scorers[key].cupGoals || 0) + 1;
+        } else {
+          champ.scorers[key].leagueGoals = (champ.scorers[key].leagueGoals || 0) + 1;
+        }
       } else if (ev.type === "yellow") {
         if (!champ.cards[key]) champ.cards[key] = { team, player, yellows: 0, reds: 0, suspAccum: 0 };
         champ.cards[key].yellows++;
@@ -864,14 +869,46 @@ window.BotonGame = window.BotonGame || {};
     const gA = poisson(lambdaA);
     const events = [];
 
+    const scorerWeight = (p) => {
+      const pos = String((p && (p.posicion_actual || p.posicion_ideal)) || "").trim().toUpperCase();
+      let base = 1.4;
+      if (pos === "DL" || pos.includes("DEL") || pos.includes("ATA") || pos === "CF" || pos === "ST") base = 3.8;
+      else if (pos === "EXT" || pos.includes("EXTR") || pos.includes("PUNTERO") || pos.includes("WING")) base = 2.9;
+      else if (pos === "ARM" || pos.includes("ENG") || pos === "MP") base = 2.5;
+      else if (pos === "MC" || pos.includes("MED") || pos.includes("VOL")) base = 1.6;
+      else if (pos === "LT" || pos.includes("LAT")) base = 0.75;
+      else if (pos === "DFC" || pos.includes("DEF") || pos === "DC") base = 0.50;
+      else if (pos === "GK" || pos.includes("ARQ") || pos.includes("GOL")) base = 0.06;
+      // Leve afinidad goleadora determinista por jugador (0.65..1.65) para repartir goles de forma natural
+      const nm = String((p && (p.nombre_completo || p.nombre)) || "");
+      let h = 2166136261;
+      for (let i = 0; i < nm.length; i++) {
+        h ^= nm.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const affinity = 0.65 + (((h >>> 0) % 1000) / 1000) * 1.0;
+      return base * affinity;
+    };
+
     const pickScorer = (pool) => {
-      const attackers = pool.filter((p) => {
-        const pos = String(p.posicion_actual || "").toUpperCase();
-        return pos.includes("DEL") || pos.includes("EXT") || pos.includes("ARM") || pos.includes("MED") || pos.includes("MC");
-      });
-      const src = attackers.length > 0 && Math.random() < 0.8 ? attackers : pool;
-      const p = src[Math.floor(Math.random() * src.length)];
-      return (p && (p.nombre_completo || p.nombre)) || "Jugador";
+      if (!pool || pool.length === 0) return "Jugador";
+      let totalW = 0;
+      const weights = new Array(pool.length);
+      for (let i = 0; i < pool.length; i++) {
+        const w = scorerWeight(pool[i]);
+        weights[i] = w;
+        totalW += w;
+      }
+      let r = Math.random() * totalW;
+      for (let i = 0; i < pool.length; i++) {
+        r -= weights[i];
+        if (r <= 0) {
+          const p = pool[i];
+          return (p && (p.nombre_completo || p.nombre)) || "Jugador";
+        }
+      }
+      const last = pool[pool.length - 1];
+      return (last && (last.nombre_completo || last.nombre)) || "Jugador";
     };
 
     const durMin = Math.max(5, Number(champ && champ.matchDurationMin) || 15);
@@ -900,7 +937,7 @@ window.BotonGame = window.BotonGame || {};
     // Cumplir suspensiones previas antes de sumar las nuevas de este partido
     decrementSuspensionsForTeam(champ, match.home);
     decrementSuspensionsForTeam(champ, match.away);
-    registerEventsIntoStats(champ, events);
+    registerEventsIntoStats(champ, events, !!match.isCup);
 
     match.played = true;
     match.homeScore = gH;
@@ -933,7 +970,7 @@ window.BotonGame = window.BotonGame || {};
     // Primero cumplir suspensiones de esta fecha para los 2 clubes del usuario
     decrementSuspensionsForTeam(champ, target.home);
     decrementSuspensionsForTeam(champ, target.away);
-    registerEventsIntoStats(champ, matchEvents || []);
+    registerEventsIntoStats(champ, matchEvents || [], !!target.isCup);
 
     target.played = true;
     target.homeScore = homeScore;
@@ -1420,9 +1457,66 @@ window.BotonGame = window.BotonGame || {};
     return { totals, effPct, bestLabel, seasons };
   }
 
-  function getTopScorers(champ, limit) {
-    return Object.values((champ && champ.scorers) || {})
-      .sort((a, b) => b.goals - a.goals || a.player.localeCompare(b.player))
+  function getTopScorers(champ, limit, competitionFilter) {
+    const mode = competitionFilter === "league" || competitionFilter === "cup" ? competitionFilter : "all";
+    if (!champ) return [];
+
+    // En Carrera 3 Ligas, reconstruir/verificar desglose exacto Liga vs Copa desde los partidos jugados
+    // (100% retrocompatible con carreras guardadas antes de separar leagueGoals / cupGoals)
+    if (champ.kind === "career_leagues" && champ.divisions) {
+      const byKey = {};
+      const addGoal = (team, player, isCup) => {
+        if (!team) return;
+        const pl = player || "Jugador";
+        const key = `${team}::${pl}`;
+        if (!byKey[key]) byKey[key] = { team, player: pl, goals: 0, leagueGoals: 0, cupGoals: 0 };
+        byKey[key].goals++;
+        if (isCup) byKey[key].cupGoals++;
+        else byKey[key].leagueGoals++;
+      };
+      for (const meta of DIVISION_META) {
+        const div = champ.divisions[meta.key];
+        for (const rd of (div && div.rounds) || []) {
+          for (const m of (rd && rd.matches) || []) {
+            if (!m || !m.played || !Array.isArray(m.events)) continue;
+            for (const ev of m.events) {
+              if (ev && ev.type === "goal") addGoal(ev.teamName, ev.playerName, false);
+            }
+          }
+        }
+      }
+      if (champ.nationalCup && Array.isArray(champ.nationalCup.rounds)) {
+        for (const rd of champ.nationalCup.rounds) {
+          for (const m of (rd && rd.matches) || []) {
+            if (!m || !m.played || !Array.isArray(m.events)) continue;
+            for (const ev of m.events) {
+              if (ev && ev.type === "goal") addGoal(ev.teamName, ev.playerName, true);
+            }
+          }
+        }
+      }
+      const list = Object.values(byKey);
+      if (list.length > 0) {
+        return list
+          .map((s) => ({
+            ...s,
+            displayGoals: mode === "league" ? s.leagueGoals : mode === "cup" ? s.cupGoals : s.goals,
+          }))
+          .filter((s) => s.displayGoals > 0)
+          .sort((a, b) => b.displayGoals - a.displayGoals || b.goals - a.goals || a.player.localeCompare(b.player))
+          .slice(0, limit || 20);
+      }
+    }
+
+    return Object.values(champ.scorers || {})
+      .map((s) => {
+        const lg = typeof s.leagueGoals === "number" ? s.leagueGoals : s.goals;
+        const cg = typeof s.cupGoals === "number" ? s.cupGoals : 0;
+        const dg = mode === "league" ? lg : mode === "cup" ? cg : s.goals;
+        return { ...s, leagueGoals: lg, cupGoals: cg, displayGoals: dg };
+      })
+      .filter((s) => s.displayGoals > 0)
+      .sort((a, b) => b.displayGoals - a.displayGoals || b.goals - a.goals || a.player.localeCompare(b.player))
       .slice(0, limit || 20);
   }
 
