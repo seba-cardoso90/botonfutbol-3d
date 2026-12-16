@@ -153,13 +153,14 @@ window.BotonGame = window.BotonGame || {};
     // Velocidad máxima de lanzamiento de botón (cm/s)
     const maxLaunchSpeed = 128 + ((vel - 1) / 19) * 58; // 128..186 cm/s
     // Dureza / elasticidad real del material (acrílico rígido vs resina blanda):
-    // controla el coeficiente de restitución al chocar contra la pelota y contra otros botones
+    // calibrada para un traslado vistoso y legible de la pelota (sin duplicar potencia ni generar misiles irreales)
     const dur01 = (dur - 1) / 19;
-    const ballRestitution = 0.56 + dur01 * 0.28; // 0.56..0.84 (12 ≈ 0.72)
-    const btnRestitution = 0.70 + dur01 * 0.22;  // 0.70..0.92 (10 ≈ 0.80)
-    // Transferencia de potencia a la pelota derivada 100% de la física real (Peso + Dureza + Velocidad + Pulido)
+    const ballRestitution = 0.54 + dur01 * 0.18; // 0.54..0.72 (suave y controlado -> golpe seco clásico)
+    const btnRestitution = 0.62 + dur01 * 0.16;  // 0.62..0.78 (choque firme de mesa sin rebotes tipo pinball)
+    // Transferencia de potencia emergente de la física real (Peso + Dureza + Velocidad + Pulido),
+    // balanceada junto a ballRestitution para mantener tiros sutiles, fluidos y bien diferenciados por botón
     const powerIndex = clamp((peso * 0.34 + dur * 0.34 + vel * 0.20 + pul * 0.12 - 1) / 19, 0, 1);
-    const shotPowerFactor = 1.06 + powerIndex * 0.50; // 1.06..1.56
+    const shotPowerFactor = 1.02 + powerIndex * 0.26; // 1.02..1.28
 
     return {
       radius,
