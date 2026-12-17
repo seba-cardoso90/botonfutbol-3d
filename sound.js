@@ -604,7 +604,8 @@
     syncLabels();
     ["btnSoundToggle", "btnArenaSound"].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener("click", toggle);
+      // Evitar doble disparo si el botón ya usa onclick="BotonSound.toggle()" en el HTML
+      if (el && !el.getAttribute("onclick")) el.addEventListener("click", toggle);
     });
     hookGameAudio();
   });
