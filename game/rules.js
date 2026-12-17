@@ -2628,12 +2628,10 @@ window.BotonGame = window.BotonGame || {};
 
   function showToastBanner(st, title, sub, durationOpt) {
     const t = String(title || "").toUpperCase();
-    let sec = typeof durationOpt === "number" ? durationOpt : 1.35;
+    let sec = typeof durationOpt === "number" ? durationOpt : 3.2;
     if (durationOpt === undefined) {
       if (t.includes("FINAL") || t.includes("GANÓ") || t.includes("VICTORIA") || t.includes("FIN POR")) {
-        sec = 2.6;
-      } else if ((t.includes("GOL") && !t.includes("SIN VALIDEZ")) || t.includes("EXPULSIÓN") || t.includes("SEGUNDA AMARILLA")) {
-        sec = 1.75;
+        sec = 3.8;
       }
     }
     st.goalBanner = { title, sub, timer: sec };

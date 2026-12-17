@@ -213,6 +213,7 @@
       inst_ok: "Entendido",
       upd_msg: "✨ Hay una nueva versión lista",
       upd_btn: "🔄 Actualizar ahora",
+      toast_dismiss_hint: "Tocá para cerrar",
     },
 
     pt: {
@@ -417,6 +418,7 @@
       inst_ok: "Entendi",
       upd_msg: "✨ Nova versão disponível",
       upd_btn: "🔄 Atualizar agora",
+      toast_dismiss_hint: "Toque para fechar",
     },
 
     en: {
@@ -621,6 +623,7 @@
       inst_ok: "Got it",
       upd_msg: "✨ New version available",
       upd_btn: "🔄 Update now",
+      toast_dismiss_hint: "Click to dismiss",
     },
   };
 
@@ -1985,6 +1988,7 @@
     "Malla brillante celeste neón de alta visibilidad.": { pt: "Rede brilhante azul néon de alta visibilidade.", en: "High-visibility neon cyan glowing mesh." },
     "Arco Dorado de Final": { pt: "Gol Dourado da Final", en: "Gold Cup Goal" },
     "Postes dorado metálico y red blanca tensa de gala.": { pt: "Traves dourado metálico e rede branca esticada de gala.", en: "Metallic gold posts and crisp gala white net." },
+    "Tocá para cerrar": { pt: "Toque para fechar", en: "Click to dismiss" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================

@@ -746,6 +746,13 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function dismissEventBanner() {
+    if (!matchState || !matchState.goalBanner) return;
+    matchState.goalBanner = null;
+    forceRenderNextFrame = true;
+    updateFloatingEventBanner(matchState);
+  }
+
   function updateFloatingEventBanner(st) {
     const use3D = isUsing3D();
     const box = el("gameHudToast3D");
@@ -1455,12 +1462,14 @@ window.BotonGame = window.BotonGame || {};
     };
 
     const onDown = (e) => {
-      if (!matchState || isInputBlocked(matchState)) return;
+      if (!matchState) return;
       const st = matchState;
-      if (st.goalBanner && st.phase !== "FULL_TIME") {
+      if (st.goalBanner) {
         st.goalBanner = null;
         forceRenderNextFrame = true;
+        updateFloatingEventBanner(st);
       }
+      if (isInputBlocked(st)) return;
       const isTouch = !!(e.touches || e.pointerType === "touch");
       const { wx, wy } = getWorldPoint(e);
 
@@ -5595,6 +5604,7 @@ window.BotonGame = window.BotonGame || {};
     closeThemeModal,
     openBallPickerModal,
     closeBallPickerModal,
+    dismissEventBanner,
     setBallPickerTab,
     cycleBallSkin,
     setChallengeCategory,

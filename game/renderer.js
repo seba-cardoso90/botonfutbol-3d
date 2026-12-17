@@ -842,7 +842,7 @@ window.BotonGame = window.BotonGame || {};
     ctx.save();
     ctx.globalAlpha = alpha;
     const boxW = Math.min(fullW * 0.72, 520 * vp.dpr);
-    const boxH = 74 * vp.dpr;
+    const boxH = 86 * vp.dpr;
     const bx = (fullW - boxW) / 2;
     const by = (fullH - boxH) / 2;
 
@@ -859,11 +859,15 @@ window.BotonGame = window.BotonGame || {};
     ctx.font = `800 ${Math.round(20 * vp.dpr)}px Outfit, Inter, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(trCanvas(st.goalBanner.title || ""), fullW / 2, by + boxH * 0.36);
+    ctx.fillText(trCanvas(st.goalBanner.title || ""), fullW / 2, by + boxH * 0.30);
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = `500 ${Math.round(12.5 * vp.dpr)}px Inter, sans-serif`;
-    ctx.fillText(trCanvas(st.goalBanner.sub || ""), fullW / 2, by + boxH * 0.72);
+    ctx.fillText(trCanvas(st.goalBanner.sub || ""), fullW / 2, by + boxH * 0.62);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = `600 ${Math.round(10 * vp.dpr)}px Inter, sans-serif`;
+    ctx.fillText(trCanvas("Tocá para cerrar"), fullW / 2, by + boxH * 0.86);
     ctx.restore();
   }
 
