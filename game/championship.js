@@ -500,6 +500,7 @@ window.BotonGame = window.BotonGame || {};
         .map((x) => x.name);
       const divBuckets = { A: [], B: [], C: [] };
       const pref = ["A", "B", "C"].includes(startDivision) ? startDivision : ["A", "B", "C"][Math.floor(Math.random() * 3)];
+      champ.startDivision = pref;
       divBuckets[pref].push(userTeam);
       let cursor = 0;
       for (const meta of DIVISION_META) {
@@ -1281,7 +1282,7 @@ window.BotonGame = window.BotonGame || {};
     champ.runnerUp = runnerA;
     champ.phase = "season_end";
     if (BG.Achievements && typeof BG.Achievements.onCareerSeasonEnded === "function") {
-      BG.Achievements.onCareerSeasonEnded(summary, champ.userTeam);
+      BG.Achievements.onCareerSeasonEnded(summary, champ.userTeam, champ);
     }
   }
 

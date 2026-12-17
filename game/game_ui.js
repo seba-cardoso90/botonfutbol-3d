@@ -82,6 +82,8 @@ window.BotonGame = window.BotonGame || {};
     aimButtonId: null,
     aimAnchorX: null,
     aimAnchorY: null,
+    aimStartClientX: null,
+    aimStartClientY: null,
     aimDirX: 0,
     aimDirY: 0,
     aimPower01: 0,
@@ -719,7 +721,12 @@ window.BotonGame = window.BotonGame || {};
           }
           awardProgressionForMatch(st);
         }
-        if (st.lastShotOutcome && st.lastShotOutcome.kind === "goal" && !st.challenge && st.mode === "ai" && trackerBeforeResolve && trackerBeforeResolve.shooterTeam === (1 - st.aiTeam)) {
+        if (!st.challenge && BG.Achievements && typeof BG.Achievements.onShotResolvedByUser === "function") {
+          const userTeamAch = st.mode === "ai"
+            ? (1 - st.aiTeam)
+            : (st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : null);
+          BG.Achievements.onShotResolvedByUser(st, trackerBeforeResolve, st.lastShotOutcome, userTeamAch);
+        } else if (st.lastShotOutcome && st.lastShotOutcome.kind === "goal" && !st.challenge && st.mode === "ai" && trackerBeforeResolve && trackerBeforeResolve.shooterTeam === (1 - st.aiTeam)) {
           if (BG.Achievements && typeof BG.Achievements.onGoalScoredByUser === "function") {
             BG.Achievements.onGoalScoredByUser();
           }
@@ -1543,11 +1550,15 @@ window.BotonGame = window.BotonGame || {};
       }
 
       if (st.phase === "PLAYING" && btn && BG.Rules.canSelectButtonToShoot(st, btn)) {
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
         interaction.aiming = true;
         interaction.aimIsTouch = isTouch;
         interaction.aimButtonId = btn.id;
         interaction.aimAnchorX = btn.x;
         interaction.aimAnchorY = btn.y;
+        interaction.aimStartClientX = clientX;
+        interaction.aimStartClientY = clientY;
         interaction.aimDirX = 0;
         interaction.aimDirY = 0;
         interaction.aimPower01 = 0;
@@ -1557,17 +1568,21 @@ window.BotonGame = window.BotonGame || {};
         return;
       }
 
-      // En pantallas táctiles: si ya hay un botón seleccionado (o pateador obligado),
-      // permitir arrastrar desde CUALQUIER zona libre de la mesa para apuntar sin tapar la pelota con el dedo!
-      if (isTouch && st.phase === "PLAYING" && !btn) {
+      // En PC y pantallas táctiles: si ya hay un botón seleccionado (o pateador obligado en córner/lateral/tiro libre),
+      // permitir arrastrar desde CUALQUIER zona libre de la mesa para apuntar con recorrido completo aunque el botón esté contra un borde
+      if (st.phase === "PLAYING" && !btn) {
         const preSelId = st.forcedShooterId || st.selectedButtonId;
         const preSel = preSelId ? st.buttons.find((b) => b.id === preSelId) : null;
         if (preSel && BG.Rules.canSelectButtonToShoot(st, preSel)) {
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const clientY = e.touches ? e.touches[0].clientY : e.clientY;
           interaction.aiming = true;
-          interaction.aimIsTouch = true;
+          interaction.aimIsTouch = isTouch;
           interaction.aimButtonId = preSel.id;
           interaction.aimAnchorX = wx;
           interaction.aimAnchorY = wy;
+          interaction.aimStartClientX = clientX;
+          interaction.aimStartClientY = clientY;
           interaction.aimDirX = 0;
           interaction.aimDirY = 0;
           interaction.aimPower01 = 0;
@@ -1616,9 +1631,30 @@ window.BotonGame = window.BotonGame || {};
           const dist = hypot(dx, dy);
           interaction.aimDirX = dx;
           interaction.aimDirY = dy;
-          // En pantallas táctiles (tablets/celulares), usar recorrido más compacto (22 cm vs 36 cm)
-          // para alcanzar 100% de potencia sin acercar el dedo a los bordes del sistema
-          const maxPullDist = interaction.aimIsTouch ? 22 : 36;
+          const baseMaxPull = interaction.aimIsTouch ? 22 : 34;
+          let maxPullDist = baseMaxPull;
+
+          // Si el jugador apunta cerca del borde de la ventana/pantalla (ej: lateral abajo o córner),
+          // ajustar proporcionalmente el recorrido máximo hacia ese borde para poder alcanzar 100% de potencia sin quedarse sin pantalla.
+          const sx = interaction.aimStartClientX;
+          const sy = interaction.aimStartClientY;
+          const cx = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
+          const cy = e.touches && e.touches[0] ? e.touches[0].clientY : e.clientY;
+          if (typeof sx === "number" && typeof sy === "number" && typeof cx === "number" && typeof cy === "number" && typeof window !== "undefined") {
+            const pdx = cx - sx;
+            const pdy = cy - sy;
+            const pLen = hypot(pdx, pdy);
+            if (pLen > 4 && dist > 0.2) {
+              const ux = pdx / pLen;
+              const uy = pdy / pLen;
+              const M = 12;
+              const tX = ux > 0.001 ? (window.innerWidth - M - sx) / ux : ux < -0.001 ? (M - sx) / ux : Infinity;
+              const tY = uy > 0.001 ? (window.innerHeight - M - sy) / uy : uy < -0.001 ? (M - sy) / uy : Infinity;
+              const availPx = Math.max(24, Math.min(tX, tY));
+              const availWorldCm = availPx * (dist / pLen);
+              maxPullDist = Math.min(baseMaxPull, Math.max(7.5, availWorldCm * 0.94));
+            }
+          }
           interaction.aimPower01 = clamp(dist / maxPullDist, 0, 1);
         }
         e.preventDefault();
@@ -1654,6 +1690,8 @@ window.BotonGame = window.BotonGame || {};
         interaction.aimButtonId = null;
         interaction.aimAnchorX = null;
         interaction.aimAnchorY = null;
+        interaction.aimStartClientX = null;
+        interaction.aimStartClientY = null;
         interaction.aimPower01 = 0;
 
         if (pow >= 0.06) {
@@ -1673,6 +1711,8 @@ window.BotonGame = window.BotonGame || {};
       interaction.aimButtonId = null;
       interaction.aimAnchorX = null;
       interaction.aimAnchorY = null;
+      interaction.aimStartClientX = null;
+      interaction.aimStartClientY = null;
       interaction.aimPower01 = 0;
     };
 
@@ -2079,7 +2119,7 @@ window.BotonGame = window.BotonGame || {};
     const catalog = BG.Progression.getCatalog ? BG.Progression.getCatalog() : [];
     const unlockedSet = new Set(Array.isArray(progSt.unlockedCosmetics) ? progSt.unlockedCosmetics : []);
     const unlockedCount = catalog.filter((c) => unlockedSet.has(c.id)).length;
-    const achStats = BG.Achievements && BG.Achievements.getStats ? BG.Achievements.getStats() : { count: 0, total: 20 };
+    const achStats = BG.Achievements && BG.Achievements.getStats ? BG.Achievements.getStats() : { count: 0, total: 40 };
 
     const eqBallItem = catalog.find((c) => c.id === progSt.equippedBall);
     const eqGoalFxItem = catalog.find((c) => c.id === progSt.equippedGoalFx);

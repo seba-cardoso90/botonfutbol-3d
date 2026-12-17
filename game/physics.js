@@ -117,6 +117,7 @@ window.BotonGame = window.BotonGame || {};
       ballFrictionMult: activeTheme ? (activeTheme.ballFrictionMult || 1.0) : 1.0,
       enableAudio: false,
       hitPost: false,
+      hitCrossbar: false,
       buttonFirstExit: {}, // { [btnId]: { x, y, edge } } punto exacto contra la banda donde salió por primera vez
       exitedButtons: new Set(), // Botones que ya salieron de la cancha en este tiro (efectos posteriores no valen)
       ballStartX: ball.x,
@@ -988,6 +989,7 @@ window.BotonGame = window.BotonGame || {};
           obj.x = obj.x >= 0 ? obj.r + CONST.POST_R : -(obj.r + CONST.POST_R);
           if (tracker) {
             tracker.hitPost = true;
+            tracker.hitCrossbar = true;
             if (tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playPostHit === "function") {
               window.BotonSound.playPostHit(Math.min(1, spBar / 90));
             }
@@ -999,6 +1001,7 @@ window.BotonGame = window.BotonGame || {};
           obj.x = obj.x <= CONST.PITCH_W ? CONST.PITCH_W - (obj.r + CONST.POST_R) : CONST.PITCH_W + (obj.r + CONST.POST_R);
           if (tracker) {
             tracker.hitPost = true;
+            tracker.hitCrossbar = true;
             if (tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playPostHit === "function") {
               window.BotonSound.playPostHit(Math.min(1, spBar / 90));
             }

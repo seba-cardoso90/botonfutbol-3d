@@ -197,6 +197,8 @@ window.BotonGame = window.BotonGame || {};
       matchEvents: [],
       replays: [],
       lastShotOutcome: null,
+      teamCrossbars: [0, 0],
+      teamMaxDeficit: [0, 0],
       bannerText: "Sorteo inicial",
       bannerSubtext: "",
       goalBanner: null,
@@ -764,6 +766,10 @@ window.BotonGame = window.BotonGame || {};
       } else if (isOwnGoal) {
         // REGLA OFICIAL: Gol en contra suma al marcador del equipo contrario y se reanuda sacando del medio
         st.teams[goalAttTeam].score++;
+        if (st.teamMaxDeficit) {
+          st.teamMaxDeficit[0] = Math.max(st.teamMaxDeficit[0] || 0, st.teams[1].score - st.teams[0].score);
+          st.teamMaxDeficit[1] = Math.max(st.teamMaxDeficit[1] || 0, st.teams[0].score - st.teams[1].score);
+        }
         triggerGoalFxEvent(st, tr.goalSide, goalAttTeam);
         const ownName = shooterBtn ? `#${shooterBtn.number} ${shooterBtn.shortName}` : st.teams[goalDefTeam].name;
         st.matchEvents.push({
@@ -799,6 +805,10 @@ window.BotonGame = window.BotonGame || {};
         return;
       } else if (validHalf) {
         st.teams[goalAttTeam].score++;
+        if (st.teamMaxDeficit) {
+          st.teamMaxDeficit[0] = Math.max(st.teamMaxDeficit[0] || 0, st.teams[1].score - st.teams[0].score);
+          st.teamMaxDeficit[1] = Math.max(st.teamMaxDeficit[1] || 0, st.teams[0].score - st.teams[1].score);
+        }
         triggerGoalFxEvent(st, tr.goalSide, goalAttTeam);
         const scorerName = shooterBtn ? `#${shooterBtn.number} ${shooterBtn.shortName}` : st.teams[goalAttTeam].name;
         const suffix = shotType === "penalty" ? " (de Penal)" : "";
@@ -811,7 +821,12 @@ window.BotonGame = window.BotonGame || {};
           minute: minNow,
           suspensionMatches: 0,
         });
-        st.lastShotOutcome = { kind: "goal", important: true, title: `⚽ ¡GOL de ${scorerName}${suffix}! (${st.teams[0].score}-${st.teams[1].score})` };
+        st.lastShotOutcome = {
+          kind: "goal",
+          important: true,
+          isOvertimeFinalPlay: !!st.overtimeFinalPlay,
+          title: `⚽ ¡GOL de ${scorerName}${suffix}! (${st.teams[0].score}-${st.teams[1].score})`,
+        };
         addLog(st, "⚽", `¡GOOOOL${suffix} de ${st.teams[goalAttTeam].name}! Anotó ${scorerName}. (${st.teams[0].score} - ${st.teams[1].score})`);
         showToastBanner(st, `⚽ ¡GOOOL DE ${st.teams[goalAttTeam].name.toUpperCase()}!`, `${scorerName}${suffix} • ${st.teams[0].name} ${st.teams[0].score} - ${st.teams[1].score} ${st.teams[1].name}`);
         st.tracker = null;

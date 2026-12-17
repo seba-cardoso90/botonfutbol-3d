@@ -430,6 +430,10 @@ window.BotonGame = window.BotonGame || {};
     state.localSpentPrestige = (state.localSpentPrestige || 0) + cost;
     state.localCosmeticTouched = true;
     saveState();
+    if (BG.Achievements && typeof BG.Achievements.onCosmeticUnlocked === "function") {
+      const nonDefault = state.unlockedCosmetics.filter((id) => !DEFAULT_UNLOCKED.includes(id)).length;
+      BG.Achievements.onCosmeticUnlocked(nonDefault);
+    }
 
     // Sincronización en segundo plano sin bloquear la UI
     if (
