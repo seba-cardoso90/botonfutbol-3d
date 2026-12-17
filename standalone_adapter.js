@@ -606,7 +606,7 @@
   async function init() {
     loadCustomClubs();
     try {
-      const res = await nativeFetch("data/clubs.json?v=1.6.1");
+      const res = await nativeFetch("data/clubs.json?v=1.9.17");
       if (res.ok) {
         const json = await res.json();
         baseClubs = Array.isArray(json.clubs) ? json.clubs : [];

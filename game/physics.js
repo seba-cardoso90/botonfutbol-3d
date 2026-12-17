@@ -175,7 +175,7 @@ window.BotonGame = window.BotonGame || {};
     const nx = dirX / len;
     const ny = dirY / len;
 
-    // Leve dispersión determinista según 'limado' del botón
+    // Leve dispersión angular según 'limado' y consistencia de potencia según 'limado + pulido'
     const p = clamp(power01, 0.05, 1.0);
     const seed = seedOpt !== undefined ? seedOpt : (elevationOrSeed || 1);
     const scatter = btn.phys.scatterRad * (0.35 + 0.65 * p);
@@ -183,10 +183,15 @@ window.BotonGame = window.BotonGame || {};
     const rand = (pseudo - Math.floor(pseudo)) * 2 - 1; // -1..1
     const angle = Math.atan2(ny, nx) + rand * scatter;
 
-    const speed = btn.phys.maxLaunchSpeed * (0.14 + 0.86 * Math.pow(p, 1.08));
+    const pseudoPow = Math.sin(seed * 39.346 + btn.y * 53.117 + btn.x * 11.73) * 43758.5453;
+    const randPow = (pseudoPow - Math.floor(pseudoPow)) * 2 - 1; // -1..1
+    const pScat = (btn.phys.powerScatter || 0) * (0.4 + 0.6 * p);
+    const pEff = clamp(p * (1 + randPow * pScat), 0.05, 1.0);
+
+    const speed = btn.phys.maxLaunchSpeed * (0.14 + 0.86 * Math.pow(pEff, 1.08));
     btn.vx = Math.cos(angle) * speed;
     btn.vy = Math.sin(angle) * speed;
-    btn._shotPower01 = p;
+    btn._shotPower01 = pEff;
     btn._shotSeed = seed;
   }
 

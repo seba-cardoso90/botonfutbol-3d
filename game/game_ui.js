@@ -1385,7 +1385,7 @@ window.BotonGame = window.BotonGame || {};
           ${thumbUrl ? `<img src="${thumbUrl}" alt="" class="game-specs-avatar">` : `<div class="game-specs-avatar game-specs-avatar-num" style="background:${st.teams[btn.team].palette.primary};">#${btn.number}</div>`}
           <div class="game-specs-identity">
             <div class="game-specs-name">#${escapeHtml(btn.number)} ${escapeHtml(btn.name)} ${btn.isGK ? "🧤" : ""}</div>
-            <div class="game-specs-meta">${escapeHtml(st.teams[btn.team].name)} • ${btn.pos}</div>
+            <div class="game-specs-meta">${escapeHtml(st.teams[btn.team].name)} • ${btn.pos}${btn.puntaje ? ` • ⭐ ${btn.puntaje}` : ""}</div>
           </div>
         </div>
         <div class="game-specs-subrow">

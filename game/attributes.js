@@ -112,16 +112,77 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
-  // Perfiles base por posición (escala 1-20, 8 atributos físicos reales del botón)
-  // Regla de angulo_borde: Golero = 1; "9" (DL) = bajo (2..7.5); Laterales (LT) = 9..11; resto de campo = 10..18.5 (nunca 20).
-  const POS_PROFILES = {
-    GK:  { diametro: 16.5, altura: 15.5, peso: 15.5, pulido: 13.5, limado: 12.0, angulo_borde: 1.0,  velocidad: 10.5, dureza: 10.5 },
-    DFC: { diametro: 15.0, altura: 14.5, peso: 15.0, pulido: 14.5, limado: 15.0, angulo_borde: 12.5, velocidad: 12.0, dureza: 14.5 },
-    LT:  { diametro: 13.5, altura: 13.0, peso: 13.5, pulido: 15.0, limado: 15.0, angulo_borde: 10.0, velocidad: 14.0, dureza: 14.0 },
-    MC:  { diametro: 14.0, altura: 13.0, peso: 13.5, pulido: 15.5, limado: 15.0, angulo_borde: 14.0, velocidad: 14.0, dureza: 15.0 },
-    ARM: { diametro: 12.0, altura: 13.5, peso: 13.0, pulido: 15.5, limado: 16.0, angulo_borde: 12.0, velocidad: 13.5, dureza: 12.0 },
-    EXT: { diametro: 12.0, altura: 12.0, peso: 12.0, pulido: 16.0, limado: 16.0, angulo_borde: 14.5, velocidad: 15.5, dureza: 14.0 },
-    DL:  { diametro: 12.5, altura: 14.0, peso: 16.0, pulido: 15.5, limado: 15.5, angulo_borde: 5.5,  velocidad: 11.5, dureza: 16.5 },
+  // Matriz oficial de ideales y ponderaciones por posición (Botones - Simulación Liga v2.xltm / Botonapp)
+  // Valor = 100 - SUM(ABS(Attr_i - Ideal_pos_i) * Ponderación_pos_i)
+  const POSITION_WEIGHTS = {
+    LT: {
+      angulo_borde: [10, 1.8], altura: [12, 0.7], diametro: [16, 0.8], peso: [12, 1.0],
+      pulido: [20, 1.0], velocidad: [15, 1.2], dureza: [15, 0.9], limado: [20, 1.0],
+    },
+    DFC: {
+      angulo_borde: [11, 1.0], altura: [15, 1.6], diametro: [15, 1.6], peso: [14, 1.4],
+      pulido: [20, 1.0], velocidad: [12, 0.8], dureza: [14, 1.0], limado: [20, 1.0],
+    },
+    MC: {
+      angulo_borde: [15, 1.5], altura: [12, 0.9], diametro: [14, 1.0], peso: [14, 1.0],
+      pulido: [20, 1.0], velocidad: [14, 1.1], dureza: [16, 1.1], limado: [20, 1.0],
+    },
+    EXT: {
+      angulo_borde: [13, 1.8], altura: [10, 0.75], diametro: [12, 0.8], peso: [8, 1.0],
+      pulido: [20, 1.0], velocidad: [15, 1.1], dureza: [14, 0.8], limado: [20, 1.0],
+    },
+    DL: {
+      angulo_borde: [6, 1.1], altura: [15, 1.4], diametro: [12, 1.2], peso: [20, 1.3],
+      pulido: [20, 1.2], velocidad: [6, 0.8], dureza: [18, 1.2], limado: [20, 1.0],
+    },
+    GK: {
+      angulo_borde: [1, 0.8], altura: [20, 2.0], diametro: [20, 2.6], peso: [15, 1.0],
+      pulido: [20, 1.0], velocidad: [5, 0.6], dureza: [8, 0.7], limado: [20, 1.0],
+    },
+    ARM: {
+      angulo_borde: [11, 1.6], altura: [15, 1.0], diametro: [12, 0.6], peso: [12, 1.0],
+      pulido: [20, 3.0], velocidad: [10, 1.5], dureza: [10, 1.2], limado: [20, 1.0],
+    },
+  };
+
+  function calculateOfficialPlayerValue(attrs, pos) {
+    const cfg = POSITION_WEIGHTS[normalizePos(pos)] || POSITION_WEIGHTS.MC;
+    let pen = 0;
+    for (const [k, [ideal, w]] of Object.entries(cfg)) {
+      const val = Number(attrs && attrs[k]);
+      if (!Number.isFinite(val)) return null;
+      pen += Math.abs(val - ideal) * w;
+    }
+    const val = 100 - pen;
+    return Math.round((val < 1 ? 1 : val) * 10) / 10;
+  }
+
+  function getAttrBounds(pos, attr, ideal, isNumberNine) {
+    if (attr === "angulo_borde") {
+      if (pos === "GK") return [1.0, 1.0];
+      if (pos === "DL" || isNumberNine) return [2.0, 8.0];
+      if (pos === "LT") return [8.8, 11.2];
+      return [10.0, 18.5];
+    }
+    const lo = 3.0;
+    let hi = 20.0;
+    if (attr === "velocidad" && (pos === "GK" || pos === "DL")) {
+      hi = Math.min(9.5, ideal + 3.5);
+    } else if (attr !== "pulido" && attr !== "limado" && ideal < 20) {
+      hi = Math.min(20.0, ideal + 2.2);
+    }
+    return [lo, hi];
+  }
+
+  const SYNTH_PRIORITY = {
+    limado: 1.50,
+    pulido: 1.40,
+    dureza: 1.05,
+    velocidad: 1.00,
+    peso: 0.95,
+    altura: 0.90,
+    diametro: 0.90,
+    angulo_borde: 0.65,
   };
 
   function attrsToPhysics(attrs, heightBoost) {
@@ -148,8 +209,12 @@ window.BotonGame = window.BotonGame || {};
     const mass = 0.65 + ((peso - 1) / 19) * 1.10;
     // Rozamiento: mayor pulido = menor fricción (desliza más lejos y suave)
     const friction = 98 - ((pul - 1) / 19) * 46; // cm/s² aprox (52..98)
-    // Precisión / dispersión angular por limado (radianes máx de desvío leve)
-    const scatterRad = 0.042 - ((lim - 1) / 19) * 0.036; // 0.006..0.042 rad
+    // Precisión angular (Limado) y consistencia de potencia (Limado + Pulido):
+    // diferencia clara y realista entre botones elite (~0.25° / ±1%) y clubes modestos (~2.2° / ±5.5%)
+    const limMiss = clamp(1 - (lim - 1) / 19, 0, 1);
+    const scatterRad = 0.0025 + Math.pow(limMiss, 1.15) * 0.072; // 0.0025..0.0745 rad (~0.14°..4.3°)
+    const qualMiss = clamp(1 - ((lim * 0.6 + pul * 0.4) - 1) / 19, 0, 1);
+    const powerScatter = 0.006 + Math.pow(qualMiss, 1.15) * 0.095; // ±0.6%..±10.1%
     // Velocidad máxima de lanzamiento de botón (cm/s)
     const maxLaunchSpeed = 128 + ((vel - 1) / 19) * 58; // 128..186 cm/s
     // Dureza / elasticidad del material: influencia sutil centrada en la física clásica (0.72 pelota / 0.78 botón)
@@ -166,6 +231,7 @@ window.BotonGame = window.BotonGame || {};
       mass,
       friction,
       scatterRad,
+      powerScatter,
       maxLaunchSpeed,
       ballRestitution,
       btnRestitution,
@@ -176,7 +242,8 @@ window.BotonGame = window.BotonGame || {};
 
   /**
    * Resuelve los 8 atributos físicos reales de un jugador para el simulador.
-   * Prioriza 100% los datos reales de la DB; solo estima en memoria los faltantes.
+   * Prioriza 100% los datos reales de la DB; sintetiza los faltantes siguiendo
+   * la matriz oficial POSITION_WEIGHTS para reflejar exactamente el puntaje del jugador/club.
    */
   function resolvePlayerAttributes(rawPlayer, forceRole) {
     const name = rawPlayer.nombre_completo || rawPlayer.nombre || "Jugador";
@@ -187,10 +254,12 @@ window.BotonGame = window.BotonGame || {};
       typeof window.getTeamRating === "function" && rawPlayer.club_actual
         ? window.getTeamRating(rawPlayer.club_actual)
         : 74;
-    const rating = validNum(rawPlayer.puntaje) || validNum(rawPlayer.valor) || clubBaseRating || 74;
-    // Factor de ajuste por puntaje real/club (1..100 -> -4.0 a +4.4 sobre escala física 1-20)
-    const ratingDelta = clamp((rating - 74) / 4.8, -4.0, 4.4);
-    const base = POS_PROFILES[pos] || POS_PROFILES.MC;
+    const targetRating = clamp(
+      validNum(rawPlayer.puntaje) || validNum(rawPlayer.valor) || clubBaseRating || 74,
+      25,
+      99
+    );
+    const cfg = POSITION_WEIGHTS[pos] || POSITION_WEIGHTS.MC;
 
     const fields = [
       "diametro",
@@ -204,7 +273,9 @@ window.BotonGame = window.BotonGame || {};
     ];
 
     const attrs = {};
+    const missingFields = [];
     let realCount = 0;
+    let realPenalty = 0;
 
     const isNumberNine =
       !isGK &&
@@ -218,28 +289,91 @@ window.BotonGame = window.BotonGame || {};
       if (realVal !== null) {
         attrs[f] = clamp(realVal, 1, 20);
         realCount++;
+        const [ideal, w] = cfg[f];
+        realPenalty += Math.abs(attrs[f] - ideal) * w;
       } else {
-        const jitter = seededRange(name, f, -1.6, 1.6);
-        let val = base[f] + ratingDelta * 0.75 + jitter;
-        if (f === "angulo_borde") {
-          if (isGK) {
-            // Golero: siempre borde vertical recto (1)
-            val = 1.0;
-          } else if (isNumberNine) {
-            // Centrodelantero / "9": ángulo bajo (tiro potente y raso/semi-raso)
-            val = clamp(5.0 + jitter * 1.4, 2.0, 7.5);
-          } else if (pos === "LT") {
-            // Laterales: ángulo bajo-medio en el entorno de 9 a 11
-            val = clamp(10.0 + jitter * 0.75, 8.8, 11.2);
-          } else {
-            // Resto de jugadores de campo (DFC, MC, ARM, EXT): piso mínimo 10, nunca 20 (máx. 18.5)
-            val = clamp(base[f] + ratingDelta * 0.45 + jitter, 10.0, 18.5);
-          }
-        }
-        attrs[f] = Math.round(clamp(val, 1, 20) * 10) / 10;
+        missingFields.push(f);
       }
     }
 
+    if (missingFields.length > 0) {
+      const budget = clamp(100 - targetRating - realPenalty, 0.5, 88.0);
+      const dirs = {};
+      const shares = {};
+      const boundsMap = {};
+      const idealsMap = {};
+
+      for (const f of missingFields) {
+        const [ideal] = cfg[f];
+        const bounds = getAttrBounds(pos, f, ideal, isNumberNine);
+        boundsMap[f] = bounds;
+        idealsMap[f] = ideal;
+        attrs[f] = clamp(ideal, bounds[0], bounds[1]);
+
+        if (bounds[0] === bounds[1]) {
+          dirs[f] = 0;
+          shares[f] = 0;
+          continue;
+        }
+        let d;
+        if (ideal >= bounds[1] - 0.2) {
+          d = -1;
+        } else if (ideal <= bounds[0] + 0.2) {
+          d = 1;
+        } else if (
+          f === "pulido" ||
+          f === "limado" ||
+          ((f === "dureza" || f === "velocidad" || f === "peso") && ideal >= 11 && targetRating < 86)
+        ) {
+          d = -1;
+        } else {
+          d = seededRange(name, f + ":dir", 0, 1) < 0.55 ? -1 : 1;
+        }
+        dirs[f] = d;
+        shares[f] = (SYNTH_PRIORITY[f] || 1.0) * seededRange(name, f + ":sh", 0.65, 1.35);
+      }
+
+      // Descontar eventual penalidad inicial por recorte de bounds (ej. #9 sin pos DL)
+      let baseClampPen = 0;
+      for (const f of missingFields) {
+        const [, w] = cfg[f];
+        baseClampPen += Math.abs(attrs[f] - idealsMap[f]) * w;
+      }
+
+      let rem = Math.max(0, budget - baseClampPen);
+      for (let pass = 0; pass < 4 && rem > 0.05; pass++) {
+        const active = [];
+        let totShare = 0;
+        for (const f of missingFields) {
+          if (dirs[f] === 0 || shares[f] <= 0) continue;
+          const [lo, hi] = boundsMap[f];
+          const cur = attrs[f];
+          const room = dirs[f] < 0 ? cur - lo : hi - cur;
+          if (room > 0.05) {
+            const [, w] = cfg[f];
+            active.push({ f, w, room });
+            totShare += shares[f];
+          }
+        }
+        if (active.length === 0 || totShare <= 0) break;
+        let used = 0;
+        for (const item of active) {
+          const penAlloc = rem * (shares[item.f] / totShare);
+          const step = Math.min(item.room, penAlloc / item.w);
+          attrs[item.f] += dirs[item.f] * step;
+          used += step * item.w;
+        }
+        rem -= used;
+        if (used < 0.01) break;
+      }
+
+      for (const f of missingFields) {
+        const [lo, hi] = boundsMap[f];
+        attrs[f] = Math.round(clamp(attrs[f], lo, hi) * 10) / 10;
+      }
+    }
+
+    const computedRating = calculateOfficialPlayerValue(attrs, pos) || Math.round(targetRating * 10) / 10;
     const visualStyle = lookupPhysicalButtonStyle(name, isGK);
     const phys = attrsToPhysics(attrs, visualStyle.heightBoost);
 
@@ -254,7 +388,7 @@ window.BotonGame = window.BotonGame || {};
       buttonTexture: visualStyle.buttonTexture,
       rimColor: visualStyle.rimColor,
       material: visualStyle.material,
-      puntaje: Math.round(rating * 10) / 10,
+      puntaje: computedRating,
       attrs,
       inclinacion: Math.round(phys.maxLoftFactor * 100),
       statsSource: realCount === fields.length ? "real" : realCount > 0 ? "partial" : "sim",
@@ -914,6 +1048,8 @@ window.BotonGame = window.BotonGame || {};
   }
 
   BG.Attributes = {
+    POSITION_WEIGHTS,
+    calculateOfficialPlayerValue,
     attrsToPhysics,
     resolvePlayerAttributes,
     buildMatchRoster,
