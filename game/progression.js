@@ -54,10 +54,29 @@ window.BotonGame = window.BotonGame || {};
   const COSMETICS_BY_ID = new Map(COSMETICS_CATALOG.map((c) => [c.id, c]));
 
   const DAILY_MISSION_POOL = [
-    { id: "d_play_1",  icon: "⚽", title: "Partido del Día",    desc: "Completá 1 partido hoy (en cualquier modo)", metric: "matches", target: 1, prestige: 15, xp: 35 },
-    { id: "d_goals_2", icon: "🎯", title: "Afinar Puntería",    desc: "Convertí 2 goles hoy (en cualquier modo)",   metric: "goals",   target: 2, prestige: 15, xp: 40 },
-    { id: "d_win_1",   icon: "🏆", title: "Victoria del Día",   desc: "Ganá 1 partido hoy (IA, Torneo u Online)",   metric: "wins",    target: 1, prestige: 20, xp: 45 },
-    { id: "d_clean_1", icon: "🧤", title: "Arco en Cero Hoy",   desc: "Completá 1 partido hoy o superá 1 desafío",  metric: "activity",target: 1, prestige: 15, xp: 35 },
+    { id: "d_play_1",      icon: "⚽", title: "Partido del Día",       desc: "Completá 1 partido hoy (en cualquier modo)",           metric: "matches",       target: 1, prestige: 15, xp: 35 },
+    { id: "d_goals_2",     icon: "🎯", title: "Afinar Puntería",       desc: "Convertí 2 goles hoy (en cualquier modo)",             metric: "goals",         target: 2, prestige: 15, xp: 40 },
+    { id: "d_goals_3",     icon: "🔥", title: "Festival de Goles",     desc: "Convertí 3 goles hoy en tus partidos",                 metric: "goals",         target: 3, prestige: 20, xp: 45 },
+    { id: "d_win_1",       icon: "🏆", title: "Victoria del Día",      desc: "Ganá 1 partido hoy (IA, Torneo u Online)",             metric: "wins",          target: 1, prestige: 20, xp: 45 },
+    { id: "d_clean_1",     icon: "🧤", title: "Muralla en el Arco",    desc: "Terminá 1 partido hoy con el arco en cero",            metric: "cleanSheets",   target: 1, prestige: 25, xp: 55 },
+    { id: "d_play_2",      icon: "🏟️", title: "Doble Jornada",         desc: "Disputá 2 partidos hoy en cualquier modo",             metric: "matches",       target: 2, prestige: 20, xp: 45 },
+    { id: "d_challenge_1", icon: "🎯", title: "Práctica Rápida",       desc: "Superá 1 Desafío hoy",                                 metric: "challenges",    target: 1, prestige: 15, xp: 40 },
+    { id: "d_new_club",    icon: "🔄", title: "Estreno de Club",       desc: "Jugá 1 partido con un club distinto al anterior",      metric: "newClub",       target: 1, prestige: 15, xp: 40 },
+    { id: "d_career_1",    icon: "📋", title: "Jornada de Campeonato", desc: "Jugá 1 partido de Liga o Copa Nacional",               metric: "careerMatches", target: 1, prestige: 20, xp: 45 },
+    { id: "d_alt_table",   icon: "🎨", title: "Cambio de Escenario",   desc: "Jugá 1 partido en una mesa distinta a Madera Clásica", metric: "altTable",      target: 1, prestige: 15, xp: 40 },
+    { id: "d_activity_1",  icon: "⚡", title: "Ritmo de Mesa",         desc: "Completá 1 partido hoy o superá 1 desafío",            metric: "activity",      target: 1, prestige: 15, xp: 35 },
+    { id: "d_online_1",    icon: "🌐", title: "Mano a Mano Online",    desc: "Jugá 1 partido Online (Ranked o Amistoso)",            metric: "onlineMatches", target: 1, prestige: 25, xp: 55 },
+  ];
+  const DAILY_BY_ID = new Map(DAILY_MISSION_POOL.map((d) => [d.id, d]));
+
+  const UNIFIED_WEEKLY_POOL = [
+    { id: "wu_play_5",   icon: "⚽", title: "Semana Futbolera",     desc: "Jugá 5 partidos esta semana (Offline u Online)", metric: "matches",       target: 5,  prestige: 35, xp: 90 },
+    { id: "wu_goals_10", icon: "🎯", title: "Artillero Semanal",    desc: "Convertí 10 goles acumulados esta semana",        metric: "goals",         target: 10, prestige: 40, xp: 100 },
+    { id: "wu_wins_3",   icon: "🏆", title: "Trío de Triunfos",     desc: "Ganá 3 partidos esta semana en cualquier modo",   metric: "wins",          target: 3,  prestige: 40, xp: 100 },
+    { id: "wu_clean_2",  icon: "🧤", title: "Defensa Sólida",       desc: "Lográ 2 vallas invictas esta semana",             metric: "cleanSheets",   target: 2,  prestige: 45, xp: 110 },
+    { id: "wu_clubs_3",  icon: "🔄", title: "Rotación de Plantel",  desc: "Jugá con 3 clubes distintos esta semana",         metric: "distinctClubs", target: 3,  prestige: 40, xp: 100 },
+    { id: "wu_career_3", icon: "📋", title: "Estrella de Torneo",   desc: "Ganá 3 partidos en Campeonato o Carrera",         metric: "careerWins",    target: 3,  prestige: 50, xp: 120 },
+    { id: "wu_chal_3",   icon: "🎯", title: "Entrenamiento Activo", desc: "Superá 3 Desafíos esta semana",                   metric: "challenges",    target: 3,  prestige: 35, xp: 90 },
   ];
 
   function todayStr() {
@@ -79,9 +98,39 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function pickDailyMissionDef(dayKey) {
-    let hash = 0;
-    for (let i = 0; i < dayKey.length; i++) hash = (hash * 31 + dayKey.charCodeAt(i)) >>> 0;
-    return DAILY_MISSION_POOL[hash % DAILY_MISSION_POOL.length];
+    const parts = String(dayKey || "").split("-");
+    let epochDay = 0;
+    if (parts.length === 3) {
+      epochDay = Math.floor(Date.UTC(Number(parts[0]) || 2026, (Number(parts[1]) || 1) - 1, Number(parts[2]) || 1) / 86400000);
+    } else {
+      for (let i = 0; i < dayKey.length; i++) epochDay = (epochDay * 31 + dayKey.charCodeAt(i)) >>> 0;
+    }
+    const len = DAILY_MISSION_POOL.length;
+    const idx = ((epochDay * 5 + 3) % len + len) % len;
+    return DAILY_MISSION_POOL[idx];
+  }
+
+  function pickUnifiedWeeklyDefs(weekId) {
+    const base = UNIFIED_WEEKLY_POOL[0]; // wu_play_5 siempre activa
+    const pool = UNIFIED_WEEKLY_POOL.slice(1);
+    let h = 0;
+    const str = String(weekId || "2026-W01");
+    for (let i = 0; i < str.length; i++) h = (h * 33 + str.charCodeAt(i)) >>> 0;
+    const idx1 = h % pool.length;
+    const idx2 = (idx1 + 1 + ((h >>> 4) % (pool.length - 1))) % pool.length;
+    return [base, pool[idx1], pool[idx2]];
+  }
+
+  function emptyWeeklyStats() {
+    return { matches: 0, goals: 0, wins: 0, cleanSheets: 0, clubsUsed: [], careerMatches: 0, careerWins: 0, challenges: 0 };
+  }
+
+  function defaultDailyFor(day) {
+    return { day, missionId: pickDailyMissionDef(day).id, progress: 0, completed: false, rerolled: false };
+  }
+
+  function defaultWeeklyFor(wk) {
+    return { weekId: wk, activeDays: [], claimed3: false, claimed5: false, stats: emptyWeeklyStats(), missionsClaimed: [] };
   }
 
   function computeLevelInfo(totalXp) {
@@ -108,8 +157,9 @@ window.BotonGame = window.BotonGame || {};
       pendingXpDelta: 0,
       offlineCapDay: day,
       offlineCapUsed: 0,
-      daily: { day, progress: 0, completed: false },
-      weekly: { weekId: currentIsoWeekId(), activeDays: [], claimed3: false, claimed5: false },
+      daily: defaultDailyFor(day),
+      weekly: defaultWeeklyFor(currentIsoWeekId()),
+      lastClubUsed: "",
       awardedChallenges: [],
       unlockedCosmetics: DEFAULT_UNLOCKED.slice(),
       equippedBall: "ball_classic",
@@ -122,6 +172,27 @@ window.BotonGame = window.BotonGame || {};
       lastServerPrestige: null,
       localCosmeticTouched: false,
     };
+  }
+
+  function normalizeWeeklyBucket(wkObj, wkId) {
+    const base = defaultWeeklyFor(wkId);
+    if (!wkObj || wkObj.weekId !== wkId) return base;
+    base.activeDays = Array.isArray(wkObj.activeDays) ? wkObj.activeDays : [];
+    base.claimed3 = !!wkObj.claimed3;
+    base.claimed5 = !!wkObj.claimed5;
+    base.missionsClaimed = Array.isArray(wkObj.missionsClaimed) ? wkObj.missionsClaimed : [];
+    const s = wkObj.stats && typeof wkObj.stats === "object" ? wkObj.stats : {};
+    base.stats = Object.assign(emptyWeeklyStats(), {
+      matches: Number(s.matches) || 0,
+      goals: Number(s.goals) || 0,
+      wins: Number(s.wins) || 0,
+      cleanSheets: Number(s.cleanSheets) || 0,
+      clubsUsed: Array.isArray(s.clubsUsed) ? s.clubsUsed.slice(0, 30) : [],
+      careerMatches: Number(s.careerMatches) || 0,
+      careerWins: Number(s.careerWins) || 0,
+      challenges: Number(s.challenges) || 0,
+    });
+    return base;
   }
 
   function loadState() {
@@ -159,17 +230,20 @@ window.BotonGame = window.BotonGame || {};
 
     const day = todayStr();
     if (!st.daily || st.daily.day !== day) {
-      st.daily = { day, progress: 0, completed: false };
+      st.daily = defaultDailyFor(day);
+    } else {
+      if (!st.daily.missionId || !DAILY_BY_ID.has(st.daily.missionId)) {
+        st.daily.missionId = pickDailyMissionDef(day).id;
+      }
+      st.daily.rerolled = !!st.daily.rerolled;
     }
     if (st.offlineCapDay !== day) {
       st.offlineCapDay = day;
       st.offlineCapUsed = 0;
     }
     const wk = currentIsoWeekId();
-    if (!st.weekly || st.weekly.weekId !== wk) {
-      st.weekly = { weekId: wk, activeDays: [], claimed3: false, claimed5: false };
-    }
-    if (!Array.isArray(st.weekly.activeDays)) st.weekly.activeDays = [];
+    st.weekly = normalizeWeeklyBucket(st.weekly, wk);
+    if (typeof st.lastClubUsed !== "string") st.lastClubUsed = "";
     if (!Array.isArray(st.awardedChallenges)) st.awardedChallenges = [];
     return st;
   }
@@ -186,6 +260,9 @@ window.BotonGame = window.BotonGame || {};
           unlocked: state.unlockedCosmetics,
           equippedBall: state.equippedBall,
           equippedTrail: state.equippedTrail,
+          equippedGoalFx: state.equippedGoalFx,
+          equippedButtonFinish: state.equippedButtonFinish,
+          equippedGoalStyle: state.equippedGoalStyle,
           equippedTitle: state.equippedTitle,
         })
       );
@@ -196,7 +273,10 @@ window.BotonGame = window.BotonGame || {};
     const day = todayStr();
     let changed = false;
     if (!state.daily || state.daily.day !== day) {
-      state.daily = { day, progress: 0, completed: false };
+      state.daily = defaultDailyFor(day);
+      changed = true;
+    } else if (!state.daily.missionId || !DAILY_BY_ID.has(state.daily.missionId)) {
+      state.daily.missionId = pickDailyMissionDef(day).id;
       changed = true;
     }
     if (state.offlineCapDay !== day) {
@@ -205,8 +285,8 @@ window.BotonGame = window.BotonGame || {};
       changed = true;
     }
     const wk = currentIsoWeekId();
-    if (!state.weekly || state.weekly.weekId !== wk) {
-      state.weekly = { weekId: wk, activeDays: [], claimed3: false, claimed5: false };
+    if (!state.weekly || state.weekly.weekId !== wk || !state.weekly.stats) {
+      state.weekly = normalizeWeeklyBucket(state.weekly, wk);
       changed = true;
     }
     if (changed) saveState();
@@ -270,10 +350,15 @@ window.BotonGame = window.BotonGame || {};
     return consistencyAward;
   }
 
+  function getActiveDailyDef() {
+    ensureFreshPeriods();
+    return DAILY_BY_ID.get(state.daily.missionId) || pickDailyMissionDef(state.daily.day);
+  }
+
   function advanceDailyMission(metrics) {
     ensureFreshPeriods();
     if (state.daily.completed) return null;
-    const def = pickDailyMissionDef(state.daily.day);
+    const def = getActiveDailyDef();
     const inc = Number(metrics[def.metric] || 0);
     if (inc <= 0) return null;
     state.daily.progress = Math.min(def.target, (state.daily.progress || 0) + inc);
@@ -287,7 +372,81 @@ window.BotonGame = window.BotonGame || {};
     return null;
   }
 
-  function recordMatchCompleted({ mode, won, goalsScored }) {
+  function rerollDailyMission() {
+    ensureFreshPeriods();
+    if (state.daily.completed) {
+      return { success: false, error: "La misión diaria ya está completada." };
+    }
+    if (state.daily.rerolled) {
+      return { success: false, error: "Ya cambiaste la misión diaria de hoy." };
+    }
+    const curDef = getActiveDailyDef();
+    const curIdx = DAILY_MISSION_POOL.findIndex((d) => d.id === curDef.id);
+    const len = DAILY_MISSION_POOL.length;
+    let nextDef = curDef;
+    for (let step = 3; step <= len + 3; step += 1) {
+      const cand = DAILY_MISSION_POOL[((curIdx >= 0 ? curIdx : 0) + step) % len];
+      if (cand.id !== curDef.id && !(curDef.id === "d_online_1" && cand.id === "d_online_1")) {
+        nextDef = cand;
+        break;
+      }
+    }
+    state.daily.missionId = nextDef.id;
+    state.daily.progress = 0;
+    state.daily.rerolled = true;
+    saveState();
+    return { success: true, mission: getDailyMission() };
+  }
+
+  function metricValueFromWeeklyStats(stats, metric) {
+    if (!stats) return 0;
+    if (metric === "distinctClubs") return Array.isArray(stats.clubsUsed) ? stats.clubsUsed.length : 0;
+    return Number(stats[metric] || 0);
+  }
+
+  function advanceUnifiedWeekly(metrics) {
+    ensureFreshPeriods();
+    const stW = state.weekly.stats || (state.weekly.stats = emptyWeeklyStats());
+    if (!Array.isArray(stW.clubsUsed)) stW.clubsUsed = [];
+    if (!Array.isArray(state.weekly.missionsClaimed)) state.weekly.missionsClaimed = [];
+
+    if (metrics.matches) stW.matches += Number(metrics.matches) || 0;
+    if (metrics.goals) stW.goals += Number(metrics.goals) || 0;
+    if (metrics.wins) stW.wins += Number(metrics.wins) || 0;
+    if (metrics.cleanSheets) stW.cleanSheets += Number(metrics.cleanSheets) || 0;
+    if (metrics.careerMatches) stW.careerMatches += Number(metrics.careerMatches) || 0;
+    if (metrics.careerWins) stW.careerWins += Number(metrics.careerWins) || 0;
+    if (metrics.challenges) stW.challenges += Number(metrics.challenges) || 0;
+    if (metrics.clubName && !stW.clubsUsed.includes(metrics.clubName) && stW.clubsUsed.length < 30) {
+      stW.clubsUsed.push(metrics.clubName);
+    }
+
+    const activeDefs = pickUnifiedWeeklyDefs(state.weekly.weekId);
+    const completedList = [];
+    let totalP = 0;
+    let totalXp = 0;
+    let leveled = false;
+    let maxLvl = computeLevelInfo(state.xp).level;
+
+    activeDefs.forEach((m) => {
+      if (state.weekly.missionsClaimed.includes(m.id)) return;
+      const val = metricValueFromWeeklyStats(stW, m.metric);
+      if (val >= m.target) {
+        state.weekly.missionsClaimed.push(m.id);
+        const r = addUnifiedRewards(m.prestige, m.xp, { respectDailyCap: false });
+        totalP += r.prestigeGain;
+        totalXp += r.xpGain;
+        if (r.leveledUp) leveled = true;
+        maxLvl = Math.max(maxLvl, r.newLevel);
+        completedList.push({ def: m, prestige: m.prestige, xp: m.xp });
+      }
+    });
+
+    saveState();
+    return { completedList, prestigeGain: totalP, xpGain: totalXp, leveledUp: leveled, newLevel: maxLvl };
+  }
+
+  function recordMatchCompleted({ mode, won, goalsScored, goalsConceded, clubName, isChampionship, tableThemeId }) {
     ensureFreshPeriods();
     const isOnline = mode === "online";
     let baseRes = { prestigeGain: 0, xpGain: 0, leveledUp: false, newLevel: computeLevelInfo(state.xp).level, levelBonus: 0 };
@@ -297,20 +456,57 @@ window.BotonGame = window.BotonGame || {};
       const xBase = won ? 55 : 35;
       baseRes = addUnifiedRewards(pBase, xBase, { respectDailyCap: true });
     }
+    const goalsFor = Math.max(0, Number(goalsScored) || 0);
+    const cleanClub = typeof clubName === "string" ? clubName.trim() : "";
+    const isCleanSheet = goalsConceded !== undefined && goalsConceded !== null && Number(goalsConceded) === 0;
+    const isNewClub = !!(cleanClub && state.lastClubUsed && cleanClub !== state.lastClubUsed);
+    const isAltTable = !!(tableThemeId && tableThemeId !== "clasica");
+    const isCareer = !!isChampionship;
+
     const dailyCompleted = advanceDailyMission({
       matches: 1,
-      goals: Math.max(0, Number(goalsScored) || 0),
+      goals: goalsFor,
       wins: won ? 1 : 0,
+      cleanSheets: isCleanSheet ? 1 : 0,
+      newClub: isNewClub ? 1 : 0,
+      careerMatches: isCareer ? 1 : 0,
+      altTable: isAltTable ? 1 : 0,
+      onlineMatches: isOnline ? 1 : 0,
       activity: 1,
     });
+    const weeklyMissionsRes = advanceUnifiedWeekly({
+      matches: 1,
+      goals: goalsFor,
+      wins: won ? 1 : 0,
+      cleanSheets: isCleanSheet ? 1 : 0,
+      clubName: cleanClub,
+      careerMatches: isCareer ? 1 : 0,
+      careerWins: isCareer && won ? 1 : 0,
+    });
+    if (cleanClub) {
+      state.lastClubUsed = cleanClub;
+    }
     const consistencyAward = markTodayActive();
     syncWithServer();
     return {
-      prestigeGain: baseRes.prestigeGain + (dailyCompleted ? dailyCompleted.prestige : 0) + (consistencyAward ? consistencyAward.prestige : 0),
-      xpGain: baseRes.xpGain + (dailyCompleted ? dailyCompleted.xp : 0) + (consistencyAward ? consistencyAward.xp : 0),
-      leveledUp: baseRes.leveledUp || !!(dailyCompleted && dailyCompleted.leveledUp) || !!(consistencyAward && consistencyAward.leveledUp),
+      prestigeGain:
+        baseRes.prestigeGain +
+        (dailyCompleted ? dailyCompleted.prestige : 0) +
+        weeklyMissionsRes.prestigeGain +
+        (consistencyAward ? consistencyAward.prestige : 0),
+      xpGain:
+        baseRes.xpGain +
+        (dailyCompleted ? dailyCompleted.xp : 0) +
+        weeklyMissionsRes.xpGain +
+        (consistencyAward ? consistencyAward.xp : 0),
+      leveledUp:
+        baseRes.leveledUp ||
+        !!(dailyCompleted && dailyCompleted.leveledUp) ||
+        weeklyMissionsRes.leveledUp ||
+        !!(consistencyAward && consistencyAward.leveledUp),
       newLevel: computeLevelInfo(state.xp).level,
       dailyCompleted,
+      weeklyMissionsCompleted: weeklyMissionsRes.completedList,
       consistencyAward,
     };
   }
@@ -324,15 +520,29 @@ window.BotonGame = window.BotonGame || {};
     } else {
       baseRes = addUnifiedRewards(0, 15, { respectDailyCap: false });
     }
-    const dailyCompleted = advanceDailyMission({ activity: 1 });
+    const dailyCompleted = advanceDailyMission({ challenges: 1, activity: 1 });
+    const weeklyMissionsRes = advanceUnifiedWeekly({ challenges: 1 });
     const consistencyAward = markTodayActive();
     syncWithServer();
     return {
-      prestigeGain: baseRes.prestigeGain + (dailyCompleted ? dailyCompleted.prestige : 0) + (consistencyAward ? consistencyAward.prestige : 0),
-      xpGain: baseRes.xpGain + (dailyCompleted ? dailyCompleted.xp : 0) + (consistencyAward ? consistencyAward.xp : 0),
-      leveledUp: baseRes.leveledUp || !!(dailyCompleted && dailyCompleted.leveledUp) || !!(consistencyAward && consistencyAward.leveledUp),
+      prestigeGain:
+        baseRes.prestigeGain +
+        (dailyCompleted ? dailyCompleted.prestige : 0) +
+        weeklyMissionsRes.prestigeGain +
+        (consistencyAward ? consistencyAward.prestige : 0),
+      xpGain:
+        baseRes.xpGain +
+        (dailyCompleted ? dailyCompleted.xp : 0) +
+        weeklyMissionsRes.xpGain +
+        (consistencyAward ? consistencyAward.xp : 0),
+      leveledUp:
+        baseRes.leveledUp ||
+        !!(dailyCompleted && dailyCompleted.leveledUp) ||
+        weeklyMissionsRes.leveledUp ||
+        !!(consistencyAward && consistencyAward.leveledUp),
       newLevel: computeLevelInfo(state.xp).level,
       dailyCompleted,
+      weeklyMissionsCompleted: weeklyMissionsRes.completedList,
       consistencyAward,
     };
   }
@@ -379,16 +589,26 @@ window.BotonGame = window.BotonGame || {};
       if (state.equippedTrail === "trail_classic" && prof.equippedTrail && state.unlockedCosmetics.includes(prof.equippedTrail)) {
         state.equippedTrail = prof.equippedTrail;
       }
+      if (state.equippedGoalFx === "goal_classic" && prof.equippedGoalFx && state.unlockedCosmetics.includes(prof.equippedGoalFx)) {
+        state.equippedGoalFx = prof.equippedGoalFx;
+      }
+      if (state.equippedButtonFinish === "finish_classic" && prof.equippedButtonFinish && state.unlockedCosmetics.includes(prof.equippedButtonFinish)) {
+        state.equippedButtonFinish = prof.equippedButtonFinish;
+      }
+      if (state.equippedGoalStyle === "net_classic" && prof.equippedGoalStyle && state.unlockedCosmetics.includes(prof.equippedGoalStyle)) {
+        state.equippedGoalStyle = prof.equippedGoalStyle;
+      }
     }
     saveState();
   }
 
-  async function syncWithServer() {
+  async function syncWithServer(opts) {
     if (syncInFlight || !BG.Online || typeof BG.Online.syncProgression !== "function") return null;
-    if (state.pendingPrestigeDelta <= 0 && state.pendingXpDelta <= 0) return null;
+    const forceCos = !!(opts && opts.forceCosmetics);
+    if (!forceCos && state.pendingPrestigeDelta <= 0 && state.pendingXpDelta <= 0) return null;
     syncInFlight = true;
-    const sendP = state.pendingPrestigeDelta;
-    const sendX = state.pendingXpDelta;
+    const sendP = Math.max(0, state.pendingPrestigeDelta || 0);
+    const sendX = Math.max(0, state.pendingXpDelta || 0);
     try {
       const res = await BG.Online.syncProgression({
         prestigeDelta: sendP,
@@ -396,12 +616,17 @@ window.BotonGame = window.BotonGame || {};
         unlockedCosmetics: state.unlockedCosmetics,
         equippedBall: state.equippedBall,
         equippedTrail: state.equippedTrail,
+        equippedGoalFx: state.equippedGoalFx,
+        equippedButtonFinish: state.equippedButtonFinish,
+        equippedGoalStyle: state.equippedGoalStyle,
         equippedTitle: state.equippedTitle,
       });
       if (res && res.success && res.profile) {
-        state.pendingPrestigeDelta = Math.max(0, state.pendingPrestigeDelta - sendP);
-        state.pendingXpDelta = Math.max(0, state.pendingXpDelta - sendX);
-        mergeServerProfile(res.profile, { flushedPrestige: sendP });
+        const creditedP = typeof res.creditedPrestige === "number" ? res.creditedPrestige : sendP;
+        const creditedX = typeof res.creditedXp === "number" ? res.creditedXp : sendX;
+        state.pendingPrestigeDelta = Math.max(0, state.pendingPrestigeDelta - creditedP);
+        state.pendingXpDelta = Math.max(0, state.pendingXpDelta - creditedX);
+        mergeServerProfile(res.profile, { flushedPrestige: creditedP });
       }
       return res;
     } catch (_) {
@@ -435,15 +660,11 @@ window.BotonGame = window.BotonGame || {};
       BG.Achievements.onCosmeticUnlocked(nonDefault);
     }
 
-    // Sincronización en segundo plano sin bloquear la UI
-    if (
-      BG.Online &&
-      typeof BG.Online.unlockCosmetic === "function" &&
-      (item.kind === "ball" || item.kind === "trail" || item.kind === "theme")
-    ) {
+    // Sincronización en segundo plano para todas las categorías sin bloquear la UI
+    if (BG.Online && typeof BG.Online.unlockCosmetic === "function") {
       (async () => {
         try {
-          await syncWithServer();
+          await syncWithServer({ forceCosmetics: true });
           const res = await BG.Online.unlockCosmetic(cosmeticId);
           if (res && res.success && res.profile) {
             state.localSpentPrestige = Math.max(0, (state.localSpentPrestige || 0) - cost);
@@ -474,11 +695,11 @@ window.BotonGame = window.BotonGame || {};
     state.localCosmeticTouched = true;
     saveState();
 
-    // Replicar en segundo plano para pelotas/estelas Online sin frenar el clic
+    // Replicar en segundo plano para todas las categorías 3D sin frenar el clic
     if (
       BG.Online &&
       typeof BG.Online.equipCosmetic === "function" &&
-      (item.kind === "ball" || item.kind === "trail")
+      (item.kind === "ball" || item.kind === "trail" || item.kind === "goal_fx" || item.kind === "btn_finish" || item.kind === "goal_style")
     ) {
       BG.Online.equipCosmetic(cosmeticId).catch(() => {});
     }
@@ -487,12 +708,30 @@ window.BotonGame = window.BotonGame || {};
 
   function getDailyMission() {
     ensureFreshPeriods();
-    const def = pickDailyMissionDef(state.daily.day);
+    const def = getActiveDailyDef();
     return {
       ...def,
       progress: Math.min(state.daily.progress || 0, def.target),
       completed: !!state.daily.completed,
+      rerolled: !!state.daily.rerolled,
+      canReroll: !state.daily.completed && !state.daily.rerolled,
     };
+  }
+
+  function getUnifiedWeeklyMissions() {
+    ensureFreshPeriods();
+    const stW = state.weekly.stats || emptyWeeklyStats();
+    const claimed = Array.isArray(state.weekly.missionsClaimed) ? state.weekly.missionsClaimed : [];
+    return pickUnifiedWeeklyDefs(state.weekly.weekId).map((m) => {
+      const done = claimed.includes(m.id);
+      const rawVal = metricValueFromWeeklyStats(stW, m.metric);
+      const progress = done ? m.target : Math.min(rawVal, m.target);
+      return {
+        ...m,
+        progress,
+        completed: done,
+      };
+    });
   }
 
   function getWeeklyConsistency() {
@@ -517,6 +756,8 @@ window.BotonGame = window.BotonGame || {};
     },
     getLevelInfo: () => computeLevelInfo(state.xp),
     getDailyMission,
+    rerollDailyMission,
+    getUnifiedWeeklyMissions,
     getWeeklyConsistency,
     getCatalog: () => COSMETICS_CATALOG.slice(),
     hasCosmetic: (id) => state.unlockedCosmetics.includes(id),

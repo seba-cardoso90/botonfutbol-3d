@@ -134,28 +134,43 @@ window.BotonGame = window.BotonGame || {};
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           return {
-            unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : ["ball_classic", "title_none"],
+            unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "title_none"],
             equippedBall: parsed.equippedBall || "ball_classic",
+            equippedTrail: parsed.equippedTrail || "trail_classic",
+            equippedGoalFx: parsed.equippedGoalFx || "goal_classic",
+            equippedButtonFinish: parsed.equippedButtonFinish || "finish_classic",
+            equippedGoalStyle: parsed.equippedGoalStyle || "net_classic",
             equippedTitle: parsed.equippedTitle || "title_none",
           };
         }
       }
     } catch (_) {}
-    return { unlocked: ["ball_classic", "title_none"], equippedBall: "ball_classic", equippedTitle: "title_none" };
+    return {
+      unlocked: ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "title_none"],
+      equippedBall: "ball_classic",
+      equippedTrail: "trail_classic",
+      equippedGoalFx: "goal_classic",
+      equippedButtonFinish: "finish_classic",
+      equippedGoalStyle: "net_classic",
+      equippedTitle: "title_none",
+    };
   }
 
-  function syncLocalCosmeticsFromProfile(prof) {
+  function syncLocalCosmeticsFromProfile(prof, skipProgressionMerge) {
     if (!prof) return;
     const obj = {
-      unlocked: Array.isArray(prof.unlockedCosmetics) ? prof.unlockedCosmetics : ["ball_classic", "trail_classic", "title_none"],
+      unlocked: Array.isArray(prof.unlockedCosmetics) ? prof.unlockedCosmetics : ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "title_none"],
       equippedBall: prof.equippedBall || "ball_classic",
       equippedTrail: prof.equippedTrail || "trail_classic",
+      equippedGoalFx: prof.equippedGoalFx || "goal_classic",
+      equippedButtonFinish: prof.equippedButtonFinish || "finish_classic",
+      equippedGoalStyle: prof.equippedGoalStyle || "net_classic",
       equippedTitle: prof.equippedTitle || "title_none",
     };
     try {
       localStorage.setItem(COSMETICS_KEY, JSON.stringify(obj));
     } catch (_) {}
-    if (BG.Progression && typeof BG.Progression.mergeServerProfile === "function") {
+    if (!skipProgressionMerge && BG.Progression && typeof BG.Progression.mergeServerProfile === "function") {
       BG.Progression.mergeServerProfile(prof);
     }
   }
@@ -167,7 +182,7 @@ window.BotonGame = window.BotonGame || {};
     }, payload || {});
     const res = await apiPost("/api/game/rooms/progression/sync", body);
     if (res && res.success && res.profile) {
-      syncLocalCosmeticsFromProfile(res.profile);
+      syncLocalCosmeticsFromProfile(res.profile, true);
     }
     return res;
   }
@@ -200,7 +215,7 @@ window.BotonGame = window.BotonGame || {};
       cosmeticId,
     });
     if (res && res.success && res.profile) {
-      syncLocalCosmeticsFromProfile(res.profile);
+      syncLocalCosmeticsFromProfile(res.profile, true);
     }
     return res;
   }
@@ -212,7 +227,7 @@ window.BotonGame = window.BotonGame || {};
       cosmeticId,
     });
     if (res && res.success && res.profile) {
-      syncLocalCosmeticsFromProfile(res.profile);
+      syncLocalCosmeticsFromProfile(res.profile, true);
     }
     return res;
   }

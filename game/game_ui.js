@@ -41,6 +41,7 @@ window.BotonGame = window.BotonGame || {};
   let lastChallengeId = null;
   let activeOnlineTab = "play";
   let onlineMyProfile = null;
+  let lastOnlineBoardRes = null;
   let onlineLobbyRefreshTimer = null;
   let lastCrowdExcitement = -1;
   let ballModalCloseBound = false;
@@ -1257,6 +1258,10 @@ window.BotonGame = window.BotonGame || {};
             if (myGiant) parts.push("⚔️ Cazagigantes");
             if (myMissions.length > 0) parts.push(`🎯 +${myMissions.length} Misión`);
             if (myWk.length > 0) parts.push(`🏅 Premio Fin de Semana`);
+          } else if (rep && rep.mode === "casual") {
+            const myPrest = seat === 0 ? (rep.prestige0 || 0) : (rep.prestige1 || 0);
+            if (myPrest > 0) parts.push(`⚡ Amistoso Online • +${myPrest} ⭐ Prestigio`);
+            else parts.push("⚡ Amistoso Online finalizado");
           }
           const bo = (rep && rep.seriesBestOf) || st.onlineRoom.seriesBestOf || 1;
           if (bo === 3) {
@@ -2008,10 +2013,18 @@ window.BotonGame = window.BotonGame || {};
     const sOpp = (st.teams[1 - mySeat] && st.teams[1 - mySeat].score) || 0;
     const penWin = st.shootout && st.shootout.winner === mySeat;
     const won = sMine > sOpp || !!penWin;
+    const myClubName = (st.teams[mySeat] && st.teams[mySeat].name) || "";
+    const themeId = (BG.TableThemes && typeof BG.TableThemes.getActiveId === "function")
+      ? BG.TableThemes.getActiveId()
+      : "clasica";
     const res = BG.Progression.recordMatchCompleted({
       mode: st.mode,
       won,
       goalsScored: sMine,
+      goalsConceded: sOpp,
+      clubName: myClubName,
+      isChampionship: !!st.championshipCtx,
+      tableThemeId: themeId,
     });
     if (res && typeof window.showToast === "function") {
       const parts = [];
@@ -2019,6 +2032,9 @@ window.BotonGame = window.BotonGame || {};
       if (res.xpGain > 0) parts.push(`+${res.xpGain} XP`);
       if (res.leveledUp) parts.push(`🎖️ ¡Subiste a Nivel ${res.newLevel}!`);
       if (res.dailyCompleted) parts.push(`📅 Misión Diaria completada`);
+      if (res.weeklyMissionsCompleted && res.weeklyMissionsCompleted.length > 0) {
+        parts.push(`🎯 +${res.weeklyMissionsCompleted.length} Misión Semanal`);
+      }
       if (res.consistencyAward) parts.push(`🗓️ Constancia ${res.consistencyAward.days}d`);
       if (parts.length > 0) {
         window.showToast(parts.join(" • "), "success");
@@ -2055,6 +2071,21 @@ window.BotonGame = window.BotonGame || {};
     return `<div class="cosmetic-swatch swatch-title">${item.icon || "🎨"}</div>`;
   }
 
+  function rerollDailyMission() {
+    if (!BG.Progression || typeof BG.Progression.rerollDailyMission !== "function") return;
+    const r = BG.Progression.rerollDailyMission();
+    if (!r || !r.success) {
+      if (typeof window.showToast === "function") {
+        window.showToast((r && r.error) || "No se pudo cambiar la misión diaria.", "info");
+      }
+      return;
+    }
+    renderHomeProgressionStrip();
+    if (typeof window.showToast === "function" && r.mission) {
+      window.showToast(`🔄 Nueva misión diaria: ${r.mission.title} (+${r.mission.prestige} ⭐)`, "info");
+    }
+  }
+
   function renderHomeProgressionStrip() {
     const strip = el("gameHomeProgressionStrip");
     if (!strip || !BG.Progression) return;
@@ -2063,7 +2094,6 @@ window.BotonGame = window.BotonGame || {};
     const daily = BG.Progression.getDailyMission();
     const wk = BG.Progression.getWeeklyConsistency();
     const dailyPct = Math.min(100, Math.round((daily.progress / Math.max(1, daily.target)) * 100));
-    const wkPct = Math.min(100, Math.round((Math.min(5, wk.daysActive) / 5) * 100));
 
     const nextMilestoneLv = lvl.level >= 50 ? 50 : Math.ceil((lvl.level + 1) / 5) * 5;
     const nextMilestoneBonus = nextMilestoneLv <= 5 ? 30 : nextMilestoneLv <= 10 ? 50 : nextMilestoneLv <= 15 ? 75 : 100;
@@ -2077,6 +2107,10 @@ window.BotonGame = window.BotonGame || {};
       const isBonus = d === 3 || d === 5;
       return `<div class="week-pip ${lit ? "is-lit" : ""} ${isBonus ? "is-bonus" : ""}">D${d}${bonusTxt}</div>`;
     }).join("");
+
+    const rerollBtnHtml = daily.canReroll
+      ? `<button type="button" class="btn-reroll-daily" onclick="BotonGame.UI.rerollDailyMission()" title="Cambiar misión diaria (1 vez por día)">🔄 Cambiar</button>`
+      : "";
 
     strip.innerHTML = `
       <div class="home-prog-card is-gold">
@@ -2094,9 +2128,15 @@ window.BotonGame = window.BotonGame || {};
       <div class="home-prog-card ${daily.completed ? "is-done" : ""}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
           <strong style="color:#f8fafc;">${daily.icon} Misión Diaria: ${escapeHtml(daily.title)}</strong>
-          <span class="home-mode-pill ${daily.completed ? "is-green" : "is-gold"}">${daily.completed ? "✓ Lista" : `+${daily.prestige} ⭐`}</span>
+          <div style="display:flex;align-items:center;gap:0.32rem;flex-shrink:0;">
+            ${rerollBtnHtml}
+            <span class="home-mode-pill ${daily.completed ? "is-green" : "is-gold"}">${daily.completed ? "✓ Lista" : `+${daily.prestige} ⭐`}</span>
+          </div>
         </div>
-        <div style="font-size:0.73rem;color:#cbd5e1;">${escapeHtml(daily.desc)}</div>
+        <div style="font-size:0.73rem;color:#cbd5e1;display:flex;justify-content:space-between;gap:0.4rem;align-items:center;">
+          <span>${escapeHtml(daily.desc)}</span>
+          <span style="font-size:0.7rem;color:#94a3b8;white-space:nowrap;">${daily.progress}/${daily.target}</span>
+        </div>
         <div class="online-progress-track"><div class="online-progress-fill" style="width:${dailyPct}%;"></div></div>
       </div>
 
@@ -2108,6 +2148,34 @@ window.BotonGame = window.BotonGame || {};
         <div style="font-size:0.72rem;color:#cbd5e1;">Jugá a tu ritmo esta semana: 3 días (+25 ⭐) • 5 días (+50 ⭐)</div>
         <div class="week-pips-row">${pipsHtml}</div>
       </div>`;
+
+    const wkBox = el("gameHomeWeeklyMissions");
+    if (wkBox && typeof BG.Progression.getUnifiedWeeklyMissions === "function") {
+      const wMissions = BG.Progression.getUnifiedWeeklyMissions();
+      const doneCnt = wMissions.filter((m) => m.completed).length;
+      wkBox.innerHTML = `
+        <div class="home-wm-header">
+          <strong>🗓️ Misiones Semanales (Offline + Online)</strong>
+          <span class="home-mode-pill ${doneCnt === wMissions.length ? "is-green" : ""}">${doneCnt}/${wMissions.length} listas</span>
+        </div>
+        <div class="home-weekly-missions-grid">
+          ${wMissions.map((m) => {
+            const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
+            return `<div class="home-wm-card ${m.completed ? "is-done" : ""}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.35rem;">
+                <strong style="font-size:0.79rem;color:#f8fafc;">${m.icon} ${escapeHtml(m.title)}</strong>
+                <span class="home-mode-pill ${m.completed ? "is-green" : "is-gold"}">${m.completed ? "✓ Lista" : `+${m.prestige} ⭐`}</span>
+              </div>
+              <div style="font-size:0.71rem;color:#cbd5e1;">${escapeHtml(m.desc)}</div>
+              <div class="online-progress-track"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
+              <div style="font-size:0.69rem;color:#94a3b8;display:flex;justify-content:space-between;">
+                <span>Progreso: <strong>${m.progress}/${m.target}</strong></span>
+                <span>+${m.xp} XP</span>
+              </div>
+            </div>`;
+          }).join("")}
+        </div>`;
+    }
   }
 
   function renderHomeRewardsShowcase() {
@@ -2917,6 +2985,7 @@ window.BotonGame = window.BotonGame || {};
       }
     });
     if (activeOnlineTab === "lobby") refreshOnlineLobby();
+    if (activeOnlineTab === "missions") renderOnlineMissionsPanel(lastOnlineBoardRes || {});
     if (["ladder", "missions", "rewards"].includes(activeOnlineTab)) refreshOnlineLeaderboard();
   }
 
@@ -3018,10 +3087,41 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function renderOnlineMissionsPanel(res) {
+    const safeRes = res || {};
+    const uniBox = el("gameUnifiedWeeklyMissionsBox");
+    if (uniBox && BG.Progression && typeof BG.Progression.getUnifiedWeeklyMissions === "function") {
+      const wMissions = BG.Progression.getUnifiedWeeklyMissions();
+      const doneCnt = wMissions.filter((m) => m.completed).length;
+      uniBox.innerHTML = `
+        <div style="margin-bottom:0.85rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
+            <strong style="font-size:0.86rem;color:#bae6fd;">🗓️ Misiones Semanales Unificadas (Offline + Online)</strong>
+            <span class="home-mode-pill ${doneCnt === wMissions.length ? "is-green" : ""}">${doneCnt}/${wMissions.length} listas</span>
+          </div>
+          <div class="online-missions-grid">
+            ${wMissions.map((m) => {
+              const pct = Math.min(100, Math.round(((m.progress || 0) / Math.max(1, m.target || 1)) * 100));
+              return `<div class="online-mission-card ${m.completed ? "is-done" : ""}">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+                  <strong style="font-size:0.84rem;color:#f8fafc;">${m.icon || "🎯"} ${escapeHtml(m.title)}</strong>
+                  <span class="home-mode-pill ${m.completed ? "is-green" : "is-gold"}">${m.completed ? "✓ Completada" : `+${m.prestige} ⭐`}</span>
+                </div>
+                <div style="font-size:0.75rem;color:#cbd5e1;">${escapeHtml(m.desc)}</div>
+                <div class="online-progress-track"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
+                <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:space-between;">
+                  <span>Progreso: <strong>${m.progress}/${m.target}</strong></span>
+                  <span>${m.completed ? `Recompensa acreditada (+${m.prestige} ⭐)` : `+${m.xp} XP al completar`}</span>
+                </div>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>`;
+    }
+
     const wkBox = el("gameOnlineWeekendBox");
     const mList = el("gameOnlineMissionsList");
-    const wk = res.weekend;
-    const me = res.me || {};
+    const wk = safeRes.weekend;
+    const me = safeRes.me || {};
     if (wkBox) {
       if (wk) {
         const badgeState = wk.active
@@ -3050,9 +3150,9 @@ window.BotonGame = window.BotonGame || {};
       }
     }
     if (mList) {
-      const missions = Array.isArray(res.missions) ? res.missions : [];
+      const missions = Array.isArray(safeRes.missions) ? safeRes.missions : [];
       if (missions.length === 0) {
-        mList.innerHTML = '<div class="text-muted" style="font-size:0.82rem;">Las misiones semanales aparecerán en cuanto se conecte el servidor.</div>';
+        mList.innerHTML = '<div class="text-muted" style="font-size:0.82rem;">Las misiones semanales Ranked aparecerán en cuanto se conecte el servidor.</div>';
       } else {
         mList.innerHTML = missions.map((m) => {
           const pct = Math.min(100, Math.round(((m.progress || 0) / Math.max(1, m.target || 1)) * 100));
@@ -3339,6 +3439,7 @@ window.BotonGame = window.BotonGame || {};
     if (!BG.Online || typeof BG.Online.getLeaderboard !== "function") return;
     const res = await BG.Online.getLeaderboard(50);
     if (!res || !res.success) return;
+    lastOnlineBoardRes = res;
 
     const season = res.season;
     if (season) {
@@ -5568,6 +5669,7 @@ window.BotonGame = window.BotonGame || {};
     onBootstrapLoaded,
     switchSetupView,
     openPrestigeShop,
+    rerollDailyMission,
     startNewMatch,
     backToSetup,
     toggleFullscreen,
