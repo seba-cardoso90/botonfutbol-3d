@@ -17,12 +17,12 @@ window.BotonGame = window.BotonGame || {};
 
   const COSMETICS_CATALOG = [
     // Pelotas 3D (6)
-    { id: "ball_classic",  kind: "ball",  name: "Pelota Clásica",      icon: "⚽", cost: 0,   desc: "Diseño clásico oficial de mesa." },
-    { id: "ball_neon",     kind: "ball",  name: "Flúor Invernal",      icon: "🟢", cost: 60,  desc: "Alta visibilidad amarillo-verde flúor." },
-    { id: "ball_ice",      kind: "ball",  name: "Cristal Ártico",      icon: "❄️", cost: 85,  desc: "Acabado azul glaciar con brillo helado." },
-    { id: "ball_retro",    kind: "ball",  name: "Cuero Retro '70",     icon: "🟤", cost: 100, desc: "Estilo tiento clásico de cuero marrón." },
-    { id: "ball_gold",     kind: "ball",  name: "Dorada de Campeón",   icon: "🟡", cost: 180, desc: "Acabado oro metálico (o gratis al alcanzar Oro).", freeAtDiv: "gold" },
-    { id: "ball_obsidian", kind: "ball",  name: "Obsidiana & Oro",     icon: "🖤", cost: 240, desc: "Edición lujo negro brillante con aro dorado." },
+    { id: "ball_classic",  kind: "ball",  name: "Pelota Clásica",      shortName: "Clásica",   icon: "⚽", cost: 0,   desc: "Diseño clásico oficial de mesa." },
+    { id: "ball_neon",     kind: "ball",  name: "Flúor Invernal",      shortName: "Flúor",     icon: "🟢", cost: 60,  desc: "Alta visibilidad amarillo-verde flúor." },
+    { id: "ball_ice",      kind: "ball",  name: "Cristal Ártico",      shortName: "Ártico",    icon: "❄️", cost: 85,  desc: "Acabado azul glaciar con brillo helado." },
+    { id: "ball_retro",    kind: "ball",  name: "Cuero Retro '70",     shortName: "Retro '70", icon: "🟤", cost: 100, desc: "Estilo tiento clásico de cuero marrón." },
+    { id: "ball_gold",     kind: "ball",  name: "Dorada de Campeón",   shortName: "Dorada",    icon: "🟡", cost: 180, desc: "Acabado oro metálico (o gratis al alcanzar Oro).", freeAtDiv: "gold" },
+    { id: "ball_obsidian", kind: "ball",  name: "Obsidiana & Oro",     shortName: "Obsidiana", icon: "🖤", cost: 240, desc: "Edición lujo negro brillante con aro dorado." },
     // Estelas 3D de Pelota en Vuelo (4)
     { id: "trail_classic", kind: "trail", name: "Estela Clásica",        icon: "✨", cost: 0,   desc: "Trazo luminoso blanco estándar en tiros elevados." },
     { id: "trail_cyan",    kind: "trail", name: "Estela Celeste Neón",   icon: "⚡", cost: 70,  desc: "Estela eléctrica cian de alta visibilidad." },

@@ -463,22 +463,38 @@ window.BotonGame = window.BotonGame || {};
 
   function getActiveBallSkin(st) {
     let skinId = "ball_classic";
-    if (st && st.mode === "online" && st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedBall) {
-      skinId = st.onlineRoom.host.equippedBall;
-    } else if (BG.Progression && typeof BG.Progression.getEquippedBall === "function") {
-      skinId = BG.Progression.getEquippedBall();
-    } else if (BG.Online && typeof BG.Online.getEquippedBall === "function") {
-      skinId = BG.Online.getEquippedBall();
+    if (st && st.localBallOverride) {
+      skinId = st.localBallOverride;
+    } else {
+      const localBall = (BG.Progression && typeof BG.Progression.getEquippedBall === "function")
+        ? BG.Progression.getEquippedBall()
+        : (BG.Online && typeof BG.Online.getEquippedBall === "function" ? BG.Online.getEquippedBall() : "ball_classic");
+      if (localBall && localBall !== "ball_classic") {
+        skinId = localBall;
+      } else if (st && st.mode === "online" && st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedBall) {
+        skinId = st.onlineRoom.host.equippedBall;
+      } else if (localBall) {
+        skinId = localBall;
+      }
     }
     return BALL_SKINS[skinId] || BALL_SKINS.ball_classic;
   }
 
   function getActiveTrailSkin(st) {
     let skinId = "trail_classic";
-    if (st && st.mode === "online" && st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedTrail) {
-      skinId = st.onlineRoom.host.equippedTrail;
-    } else if (BG.Progression && typeof BG.Progression.getEquippedTrail === "function") {
-      skinId = BG.Progression.getEquippedTrail();
+    if (st && st.localTrailOverride) {
+      skinId = st.localTrailOverride;
+    } else {
+      const localTrail = (BG.Progression && typeof BG.Progression.getEquippedTrail === "function")
+        ? BG.Progression.getEquippedTrail()
+        : "trail_classic";
+      if (localTrail && localTrail !== "trail_classic") {
+        skinId = localTrail;
+      } else if (st && st.mode === "online" && st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedTrail) {
+        skinId = st.onlineRoom.host.equippedTrail;
+      } else if (localTrail) {
+        skinId = localTrail;
+      }
     }
     return TRAIL_SKINS[skinId] || TRAIL_SKINS.trail_classic;
   }

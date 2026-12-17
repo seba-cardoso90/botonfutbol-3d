@@ -3661,3 +3661,52 @@ button.rewards-kpi-pill:hover {
   border: 1px solid rgba(250, 204, 21, 0.28);
   color: #fde68a;
 }
+
+.rewards-loadout-chip.is-clickable {
+  cursor: pointer;
+  font: inherit;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.rewards-loadout-chip.is-clickable:hover {
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(30, 41, 59, 0.98);
+}
+.rewards-loadout-chip.is-gold.is-clickable:hover {
+  border-color: rgba(250, 204, 21, 0.85);
+}
+
+.ball-picker-section-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  margin: 0.15rem 0 0.45rem;
+}
+.ball-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.55rem;
+}
+.ball-picker-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.68rem 0.76rem;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.ball-picker-card.is-equipped {
+  border-color: rgba(52, 211, 153, 0.72);
+  background: linear-gradient(155deg, rgba(16, 185, 129, 0.14), rgba(30, 41, 59, 0.82));
+}
+.ball-picker-card.is-affordable {
+  border-color: rgba(250, 204, 21, 0.62);
+  background: linear-gradient(155deg, rgba(250, 204, 21, 0.12), rgba(30, 41, 59, 0.78));
+}
+.ball-picker-card.is-locked {
+  opacity: 0.86;
+}
+

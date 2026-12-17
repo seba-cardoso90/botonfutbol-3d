@@ -43,6 +43,7 @@ window.BotonGame = window.BotonGame || {};
   let onlineMyProfile = null;
   let onlineLobbyRefreshTimer = null;
   let lastCrowdExcitement = -1;
+  let ballModalCloseBound = false;
 
   // Selecciones temporales de 11 inicial por slot de UI (sin sobrescribir predeterminado salvo que se guarde)
   const slotCustomLineups = {}; // { [slotKey]: { team, gk, outfield: [] } }
@@ -1089,13 +1090,14 @@ window.BotonGame = window.BotonGame || {};
       }
     });
 
-    // Botón rápido de tema de mesa/estadio en el marcador
+    // Botón rápido de tema de mesa/estadio y pelota 3D en el marcador
     const themeBtn = el("btnGameThemeCycle");
     if (themeBtn && BG.TableThemes) {
       const th = BG.TableThemes.getActive();
       themeBtn.textContent = `${th.icon} ${th.shortName}`;
       themeBtn.title = `${th.name} (${th.tag}) — Tocá para cambiar de mesa`;
     }
+    syncBallUiLabels();
 
     // HUD y Overlay del Modo Desafíos
     const chHudBar = el("gameChallengeHudBar");
@@ -2096,7 +2098,20 @@ window.BotonGame = window.BotonGame || {};
 
       let footerHtml = "";
       if (isOwned) {
-        footerHtml = `<button type="button" class="btn btn-outline btn-xs" style="width:100%;border-color:rgba(250,204,21,0.45);color:#fde68a;" onclick="BotonGame.UI.openPrestigeShop()">✓ En colección</button>`;
+        const tId = item.kind === "theme"
+          ? (item.themeId || (item.id === "theme_callejera" ? "callejera" : item.id === "theme_final_copa" ? "final_copa" : "campeones"))
+          : "";
+        const isEq = (item.kind === "ball" && progSt.equippedBall === item.id)
+          || (item.kind === "trail" && progSt.equippedTrail === item.id)
+          || (item.kind === "title" && progSt.equippedTitle === item.id)
+          || (item.kind === "theme" && BG.TableThemes && BG.TableThemes.getActiveId() === tId);
+        if (isEq) {
+          footerHtml = `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Equipado</button>`;
+        } else if (item.kind === "theme") {
+          footerHtml = `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('${tId}')">🏟️ Activar Mesa</button>`;
+        } else {
+          footerHtml = `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.equipOnlineCosmetic('${item.id}')">✨ Equipar</button>`;
+        }
       } else if (canAfford) {
         footerHtml = `<button type="button" class="btn btn-success btn-xs" style="width:100%;font-weight:800;" onclick="BotonGame.UI.unlockOnlineCosmetic('${item.id}')">🔓 Canjear (${cost} ⭐)</button>`;
       } else {
@@ -2147,10 +2162,10 @@ window.BotonGame = window.BotonGame || {};
       </div>
       <div class="rewards-loadout-row">
         <span class="rewards-loadout-label">Equipado:</span>
-        <span class="rewards-loadout-chip">${eqBallItem ? `${eqBallItem.icon} ${escapeHtml(eqBallItem.name)}` : "⚽ Pelota Clásica"}</span>
-        <span class="rewards-loadout-chip">${eqTrailItem ? `${eqTrailItem.icon} ${escapeHtml(eqTrailItem.name)}` : "✨ Estela Clásica"}</span>
-        ${activeTheme ? `<span class="rewards-loadout-chip">${activeTheme.icon} ${escapeHtml(activeTheme.shortName)}</span>` : ""}
-        ${eqTitleItem && eqTitleItem.label ? `<span class="rewards-loadout-chip is-gold">${escapeHtml(eqTitleItem.label)}</span>` : ""}
+        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal()" title="Cambiar pelota 3D">${eqBallItem ? `${eqBallItem.icon} ${escapeHtml(eqBallItem.name)}` : "⚽ Pelota Clásica"} ▾</button>
+        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal()" title="Cambiar estela 3D">${eqTrailItem ? `${eqTrailItem.icon} ${escapeHtml(eqTrailItem.name)}` : "✨ Estela Clásica"} ▾</button>
+        ${activeTheme ? `<button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openThemeModal()" title="Cambiar estadio / mesa">${activeTheme.icon} ${escapeHtml(activeTheme.shortName)} ▾</button>` : ""}
+        ${eqTitleItem && eqTitleItem.label ? `<button type="button" class="rewards-loadout-chip is-gold is-clickable" onclick="BotonGame.UI.openPrestigeShop()" title="Cambiar título">${escapeHtml(eqTitleItem.label)}</button>` : ""}
       </div>
       <div class="rewards-showcase-grid">${cardsHtml}</div>`;
   }
@@ -2160,6 +2175,7 @@ window.BotonGame = window.BotonGame || {};
     if (!hero) return;
     renderHomeProgressionStrip();
     renderHomeRewardsShowcase();
+    syncBallUiLabels();
 
     if (!activeChamp && BG.Championship) {
       activeChamp = BG.Championship.loadSaved();
@@ -2320,6 +2336,7 @@ window.BotonGame = window.BotonGame || {};
     if (homeBtn) homeBtn.textContent = `🎨 Estadio: ${active.shortName}`;
     const quickBtn = el("btnQuickThemePick");
     if (quickBtn) quickBtn.textContent = `${active.icon} ${active.shortName}`;
+    syncBallUiLabels();
 
     const bar = el("gameTableThemeBar");
     if (!bar) return;
@@ -2378,6 +2395,142 @@ window.BotonGame = window.BotonGame || {};
     const curIdx = all.findIndex((t) => t.id === BG.TableThemes.getActiveId());
     const next = all[(curIdx + 1) % all.length];
     selectTableTheme(next.id);
+  }
+
+  function syncBallUiLabels() {
+    const catalog = BG.Progression && BG.Progression.getCatalog ? BG.Progression.getCatalog() : [];
+    const eqBallId = (matchState && matchState.localBallOverride)
+      || (BG.Progression && BG.Progression.getEquippedBall ? BG.Progression.getEquippedBall() : "ball_classic");
+    const ball = catalog.find((c) => c.id === eqBallId) || { icon: "⚽", name: "Pelota Clásica", shortName: "Clásica" };
+
+    const gameBtn = el("btnGameBallCycle");
+    if (gameBtn) {
+      gameBtn.textContent = `${ball.icon} ${ball.shortName || ball.name}`;
+      gameBtn.title = `${ball.name} — Tocá para cambiar pelota o estela 3D`;
+    }
+    const quickBtn = el("btnQuickBallPick");
+    if (quickBtn) {
+      quickBtn.textContent = `${ball.icon} ${ball.name}`;
+    }
+  }
+
+  function renderBallPickerModal() {
+    if (!BG.Progression) return;
+    const body = el("gameBallPickerBody");
+    const descEl = el("gameActiveBallDesc");
+    if (!body) return;
+
+    const progSt = BG.Progression.getState();
+    const prestige = BG.Progression.getPrestige();
+    const catalog = BG.Progression.getCatalog ? BG.Progression.getCatalog() : [];
+    const unlockedSet = new Set(Array.isArray(progSt.unlockedCosmetics) ? progSt.unlockedCosmetics : ["ball_classic", "trail_classic"]);
+    const eqBall = (matchState && matchState.localBallOverride) || progSt.equippedBall || "ball_classic";
+    const eqTrail = (matchState && matchState.localTrailOverride) || progSt.equippedTrail || "trail_classic";
+    const peakElo = onlineMyProfile ? Math.max(onlineMyProfile.elo || 1000, onlineMyProfile.peakElo || 1000) : 1000;
+
+    const eqBallItem = catalog.find((c) => c.id === eqBall) || { icon: "⚽", name: "Pelota Clásica" };
+    const eqTrailItem = catalog.find((c) => c.id === eqTrail) || { icon: "✨", name: "Estela Clásica" };
+    if (descEl) {
+      descEl.textContent = `${eqBallItem.icon} ${eqBallItem.name} • ${eqTrailItem.icon} ${eqTrailItem.name} • ⭐ ${prestige} Prestigio`;
+    }
+
+    const renderSection = (title, items) => `
+      <div style="margin-bottom:0.85rem;">
+        <div class="ball-picker-section-title">${title}</div>
+        <div class="ball-picker-grid">
+          ${items.map((item) => {
+            const isUnl = unlockedSet.has(item.id);
+            const isEq = (item.kind === "ball" && eqBall === item.id) || (item.kind === "trail" && eqTrail === item.id);
+            const freeGold = item.freeAtDiv === "gold" && peakElo >= 1200;
+            const effCost = freeGold ? 0 : (item.cost || 0);
+            const canAfford = !isUnl && prestige >= effCost;
+            const miss = Math.max(0, effCost - prestige);
+            const pct = effCost <= 0 ? 100 : Math.min(100, Math.round((prestige / effCost) * 100));
+
+            let btnHtml = "";
+            if (isUnl) {
+              btnHtml = isEq
+                ? `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Equipada</button>`
+                : `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.equipOnlineCosmetic('${item.id}')">✨ Equipar</button>`;
+            } else if (canAfford) {
+              btnHtml = `<button type="button" class="btn btn-success btn-xs" style="width:100%;font-weight:800;" onclick="BotonGame.UI.unlockOnlineCosmetic('${item.id}')">${effCost === 0 ? "🎁 Reclamar y Equipar" : `🔓 Canjear (${effCost} ⭐)`}</button>`;
+            } else {
+              btnHtml = `
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#cbd5e1;margin-bottom:0.2rem;">
+                    <span>${effCost} ⭐</span>
+                    <span style="color:#7dd3fc;">Faltan ${miss} ⭐</span>
+                  </div>
+                  <div class="reward-mini-progress" style="margin-bottom:0.35rem;"><div class="reward-mini-progress-fill" style="width:${pct}%;"></div></div>
+                  <button type="button" class="btn btn-outline btn-xs" disabled style="width:100%;">🔒 Faltan ${miss} ⭐</button>
+                </div>`;
+            }
+
+            const cls = isEq ? "is-equipped" : canAfford ? "is-affordable" : !isUnl ? "is-locked" : "";
+            return `<div class="ball-picker-card ${cls}">
+              <div style="display:flex;align-items:flex-start;gap:0.55rem;">
+                ${renderCosmeticSwatch(item)}
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:800;font-size:0.83rem;color:#f8fafc;">${escapeHtml(item.name)}</div>
+                  <div style="font-size:0.72rem;color:#94a3b8;margin-top:0.15rem;">${escapeHtml(item.desc || "")}</div>
+                </div>
+              </div>
+              ${btnHtml}
+            </div>`;
+          }).join("")}
+        </div>
+      </div>`;
+
+    body.innerHTML =
+      renderSection("⚽ Pelotas 3D Oficiales", catalog.filter((c) => c.kind === "ball")) +
+      renderSection("✨ Estelas 3D de Pelota en Vuelo", catalog.filter((c) => c.kind === "trail"));
+  }
+
+  function openBallPickerModal() {
+    renderBallPickerModal();
+    const dlg = el("modalBallPicker");
+    if (!dlg) return;
+
+    const shopBtn = el("btnBallPickerShop");
+    if (shopBtn) shopBtn.classList.toggle("hidden", !!matchState);
+
+    if (!ballModalCloseBound) {
+      ballModalCloseBound = true;
+      dlg.addEventListener("close", () => {
+        if (dlg.parentElement !== document.body) {
+          document.body.appendChild(dlg);
+        }
+      });
+    }
+
+    const fsEl = document.fullscreenElement;
+    if (fsEl && !fsEl.contains(dlg)) {
+      fsEl.appendChild(dlg);
+    }
+
+    if (typeof dlg.showModal === "function" && !dlg.open) {
+      dlg.showModal();
+    }
+  }
+
+  function closeBallPickerModal() {
+    const dlg = el("modalBallPicker");
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  function cycleBallSkin() {
+    if (!BG.Progression) return;
+    const progSt = BG.Progression.getState();
+    const unlocked = new Set(Array.isArray(progSt.unlockedCosmetics) ? progSt.unlockedCosmetics : ["ball_classic"]);
+    const balls = BG.Progression.getCatalog().filter((c) => c.kind === "ball" && unlocked.has(c.id));
+    if (balls.length <= 1) {
+      openBallPickerModal();
+      return;
+    }
+    const curId = (matchState && matchState.localBallOverride) || progSt.equippedBall || "ball_classic";
+    const idx = balls.findIndex((b) => b.id === curId);
+    const next = balls[(idx + 1) % balls.length];
+    equipOnlineCosmetic(next.id);
   }
 
   // ==================== MODO DESAFÍOS / ENTRENAMIENTO (28 RETOS) ====================
@@ -2950,10 +3103,45 @@ window.BotonGame = window.BotonGame || {};
       if (typeof window.showToast === "function") window.showToast((res && res.error) || "No se pudo desbloquear", "error");
       return;
     }
-    if (typeof window.showToast === "function") window.showToast("🎉 ¡Cosmético desbloqueado!", "success");
+
+    const catalog = BG.Progression && BG.Progression.getCatalog ? BG.Progression.getCatalog() : [];
+    const item = catalog.find((c) => c.id === cosmeticId);
+    if (item) {
+      if (item.kind === "ball" || item.kind === "trail" || item.kind === "title") {
+        if (BG.Progression && typeof BG.Progression.equipCosmetic === "function") {
+          await BG.Progression.equipCosmetic(cosmeticId);
+        } else if (BG.Online && typeof BG.Online.equipCosmetic === "function") {
+          await BG.Online.equipCosmetic(cosmeticId);
+        }
+        if (matchState) {
+          if (item.kind === "ball") {
+            matchState.localBallOverride = cosmeticId;
+            if (matchState.onlineRoom && matchState.onlineRoom.host && matchState.onlineRoom.seat === 0) {
+              matchState.onlineRoom.host.equippedBall = cosmeticId;
+            }
+          } else if (item.kind === "trail") {
+            matchState.localTrailOverride = cosmeticId;
+            if (matchState.onlineRoom && matchState.onlineRoom.host && matchState.onlineRoom.seat === 0) {
+              matchState.onlineRoom.host.equippedTrail = cosmeticId;
+            }
+          }
+        }
+      } else if (item.kind === "theme" && BG.TableThemes) {
+        const tId = item.themeId || (item.id === "theme_callejera" ? "callejera" : item.id === "theme_final_copa" ? "final_copa" : "campeones");
+        BG.TableThemes.setActive(tId);
+      }
+    }
+
+    if (typeof window.showToast === "function") {
+      window.showToast(item ? `🎉 ¡${item.icon} ${item.name} desbloqueado y equipado!` : "🎉 ¡Cosmético desbloqueado y equipado!", "success");
+    }
+    forceRenderNextFrame = true;
     renderTableThemeBar();
+    syncBallUiLabels();
     renderHomeHub();
     renderOnlineRewardsPanel({ me: onlineMyProfile });
+    if (el("modalBallPicker")?.open) renderBallPickerModal();
+    if (matchState) syncHud();
     refreshOnlineLeaderboard();
   }
 
@@ -2965,10 +3153,32 @@ window.BotonGame = window.BotonGame || {};
       if (typeof window.showToast === "function") window.showToast((res && res.error) || "No se pudo equipar", "error");
       return;
     }
-    if (typeof window.showToast === "function") window.showToast("✨ Cosmético equipado", "success");
+
+    const catalog = BG.Progression && BG.Progression.getCatalog ? BG.Progression.getCatalog() : [];
+    const item = catalog.find((c) => c.id === cosmeticId);
+    if (matchState && item) {
+      if (item.kind === "ball") {
+        matchState.localBallOverride = cosmeticId;
+        if (matchState.onlineRoom && matchState.onlineRoom.host && matchState.onlineRoom.seat === 0) {
+          matchState.onlineRoom.host.equippedBall = cosmeticId;
+        }
+      } else if (item.kind === "trail") {
+        matchState.localTrailOverride = cosmeticId;
+        if (matchState.onlineRoom && matchState.onlineRoom.host && matchState.onlineRoom.seat === 0) {
+          matchState.onlineRoom.host.equippedTrail = cosmeticId;
+        }
+      }
+    }
+
+    if (typeof window.showToast === "function") {
+      window.showToast(item ? `${item.icon} ${item.name} equipado` : "✨ Cosmético equipado", "success");
+    }
     forceRenderNextFrame = true;
+    syncBallUiLabels();
     renderHomeHub();
     renderOnlineRewardsPanel({ me: onlineMyProfile });
+    if (el("modalBallPicker")?.open) renderBallPickerModal();
+    if (matchState) syncHud();
     refreshOnlineLeaderboard();
   }
 
@@ -5313,6 +5523,9 @@ window.BotonGame = window.BotonGame || {};
     cycleTableTheme,
     openThemeModal,
     closeThemeModal,
+    openBallPickerModal,
+    closeBallPickerModal,
+    cycleBallSkin,
     setChallengeCategory,
     startChallenge,
     retryActiveChallenge,
