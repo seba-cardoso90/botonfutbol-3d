@@ -828,6 +828,16 @@ window.BotonGame = window.BotonGame || {};
       fictionalBenchCount++;
     }
 
+    // Garantizar siempre al menos 1 golero suplente en el banco (incluso en clubes personalizados o tras expulsiones)
+    if (!bench.some((p) => p.isGK)) {
+      const backupGk = makeFictionalPlayer(teamName, fictCounter++, "GK", allocNum("12"));
+      bench.unshift(backupGk);
+      fictionalBenchCount++;
+    } else {
+      // Ubicar al golero suplente primero en el banco para fácil acceso en Cambios
+      bench.sort((a, b) => (b.isGK ? 1 : 0) - (a.isGK ? 1 : 0));
+    }
+
     return {
       starters: [gk, ...outfield],
       bench,

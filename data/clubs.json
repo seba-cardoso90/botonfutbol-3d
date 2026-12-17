@@ -150,6 +150,14 @@
           "numero_actual": "19",
           "foto": "photos/zegovic_zoltan.jpg",
           "puntaje": 77.5
+        },
+        {
+          "nombre_completo": "Alejo Almirón",
+          "club_actual": "Mostar Velez",
+          "posicion_actual": "GK",
+          "numero_actual": "23",
+          "foto": "",
+          "puntaje": 75.8
         }
       ],
       "nivel": 78
@@ -359,6 +367,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 84.6
+        },
+        {
+          "nombre_completo": "Bautista Herrera",
+          "club_actual": "Lancaster",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 83.6
+        },
+        {
+          "nombre_completo": "Cristian Peralta",
+          "club_actual": "Lancaster",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 80.8
         }
       ],
       "nivel": 83
@@ -544,6 +568,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 83.8
+        },
+        {
+          "nombre_completo": "Damián Zúñiga",
+          "club_actual": "Rocket Maderales",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 86.6
+        },
+        {
+          "nombre_completo": "Esteban Galeano",
+          "club_actual": "Rocket Maderales",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 83.8
         }
       ],
       "nivel": 86
@@ -721,6 +761,14 @@
           "numero_actual": "23",
           "foto": "",
           "puntaje": 74.8
+        },
+        {
+          "nombre_completo": "Fabián Domínguez",
+          "club_actual": "Greenwood",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 74.8
         }
       ],
       "nivel": 77
@@ -890,6 +938,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 84.3
+        },
+        {
+          "nombre_completo": "Gabriel Ledesma",
+          "club_actual": "Hellás",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 88.6
+        },
+        {
+          "nombre_completo": "Hernán Salvatierra",
+          "club_actual": "Hellás",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 85.8
         }
       ],
       "nivel": 88
@@ -1059,6 +1123,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 83.6
+        },
+        {
+          "nombre_completo": "Iván Cabrera",
+          "club_actual": "Lander",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 86.6
+        },
+        {
+          "nombre_completo": "Juan Pablo Maidana",
+          "club_actual": "Lander",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 83.8
         }
       ],
       "nivel": 86
@@ -1373,6 +1453,14 @@
           "numero_actual": "25",
           "foto": "",
           "puntaje": 77.0
+        },
+        {
+          "nombre_completo": "Kevin Giménez",
+          "club_actual": "Córcega",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 73.8
         }
       ],
       "nivel": 76
@@ -1526,6 +1614,14 @@
           "numero_actual": "19",
           "foto": "",
           "puntaje": 79.4
+        },
+        {
+          "nombre_completo": "Leandro Olmedo",
+          "club_actual": "Deportivo BAT",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 75.8
         }
       ],
       "nivel": 78
@@ -1832,6 +1928,14 @@
           "numero_actual": "11",
           "foto": "",
           "puntaje": 59.5
+        },
+        {
+          "nombre_completo": "Marcos Valdez",
+          "club_actual": "Symphony",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 54.8
         }
       ],
       "nivel": 57
@@ -1977,6 +2081,14 @@
           "numero_actual": "24",
           "foto": "",
           "puntaje": 89.2
+        },
+        {
+          "nombre_completo": "Nahuel Ferreyra",
+          "club_actual": "C.A. Cooper",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 88.8
         }
       ],
       "nivel": 91
@@ -2267,6 +2379,14 @@
           "numero_actual": "8",
           "foto": "",
           "puntaje": 59.9
+        },
+        {
+          "nombre_completo": "Octavio Cardozo",
+          "club_actual": "Santa Bárbara",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 55.8
         }
       ],
       "nivel": 58
@@ -2412,6 +2532,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 79.5
+        },
+        {
+          "nombre_completo": "Patricio Juárez",
+          "club_actual": "Sconvolge Sefert",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 83.6
+        },
+        {
+          "nombre_completo": "Ramiro Reinoso",
+          "club_actual": "Sconvolge Sefert",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 80.8
         }
       ],
       "nivel": 83
@@ -2557,6 +2693,14 @@
           "numero_actual": "25",
           "foto": "",
           "puntaje": 70.8
+        },
+        {
+          "nombre_completo": "Sebastián Benítez",
+          "club_actual": "World BC",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 71.8
         }
       ],
       "nivel": 74
@@ -2694,6 +2838,14 @@
           "numero_actual": "21",
           "foto": "",
           "puntaje": 55.8
+        },
+        {
+          "nombre_completo": "Tomás Lagos",
+          "club_actual": "Puerto Marfil FC",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 52.8
         }
       ],
       "nivel": 55
@@ -2831,6 +2983,14 @@
           "numero_actual": "31",
           "foto": "",
           "puntaje": 52.0
+        },
+        {
+          "nombre_completo": "Ulises Ferreira",
+          "club_actual": "Atlético Caleta",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 52.8
         }
       ],
       "nivel": 55
@@ -3234,6 +3394,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 84.7
+        },
+        {
+          "nombre_completo": "Víctor Núñez",
+          "club_actual": "Bohemia Moravia",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 81.6
+        },
+        {
+          "nombre_completo": "Walter Urrutia",
+          "club_actual": "Bohemia Moravia",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 78.8
         }
       ],
       "nivel": 81
@@ -3363,6 +3539,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 82.7
+        },
+        {
+          "nombre_completo": "Xavier Escobar",
+          "club_actual": "Carlos Martel",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 83.6
+        },
+        {
+          "nombre_completo": "Yago Bustos",
+          "club_actual": "Carlos Martel",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 80.8
         }
       ],
       "nivel": 83
@@ -3492,6 +3684,14 @@
           "numero_actual": "5",
           "foto": "",
           "puntaje": 59.0
+        },
+        {
+          "nombre_completo": "Zacarías Ibáñez",
+          "club_actual": "Academia del Prado",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 54.8
         }
       ],
       "nivel": 57
@@ -3621,6 +3821,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 87.5
+        },
+        {
+          "nombre_completo": "Adrián Quiroga",
+          "club_actual": "Pomeroy",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 88.6
+        },
+        {
+          "nombre_completo": "Bruno Acosta",
+          "club_actual": "Pomeroy",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 85.8
         }
       ],
       "nivel": 88
@@ -3750,6 +3966,22 @@
           "numero_actual": "",
           "foto": "",
           "puntaje": 90.7
+        },
+        {
+          "nombre_completo": "Camilo Ibarra",
+          "club_actual": "Ross Lake County",
+          "posicion_actual": "GK",
+          "numero_actual": "1",
+          "foto": "",
+          "puntaje": 88.6
+        },
+        {
+          "nombre_completo": "Darío Echeverría",
+          "club_actual": "Ross Lake County",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 85.8
         }
       ],
       "nivel": 88
@@ -3879,6 +4111,14 @@
           "numero_actual": "1",
           "puntaje": 81.3,
           "foto": ""
+        },
+        {
+          "nombre_completo": "Emanuel Mansilla",
+          "club_actual": "Blemont Lark",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 82.8
         }
       ],
       "nivel": 85
@@ -4008,6 +4248,14 @@
           "numero_actual": "2",
           "puntaje": 85.2,
           "foto": ""
+        },
+        {
+          "nombre_completo": "Franco Toledo",
+          "club_actual": "Thunder",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 86.8
         }
       ],
       "nivel": 89
@@ -4137,6 +4385,14 @@
           "numero_actual": "3",
           "puntaje": 90.2,
           "foto": ""
+        },
+        {
+          "nombre_completo": "Germán Delgado",
+          "club_actual": "Marshall United",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 90.8
         }
       ],
       "nivel": 93
@@ -4266,6 +4522,14 @@
           "numero_actual": "3",
           "puntaje": 70.4,
           "foto": ""
+        },
+        {
+          "nombre_completo": "Hugo Almirón",
+          "club_actual": "Horizonte CF",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 64.8
         }
       ],
       "nivel": 67
@@ -4395,6 +4659,14 @@
           "numero_actual": "3",
           "puntaje": 73.4,
           "foto": ""
+        },
+        {
+          "nombre_completo": "Ignacio Herrera",
+          "club_actual": "Titanes del Oeste",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 69.8
         }
       ],
       "nivel": 72
@@ -4524,6 +4796,14 @@
           "numero_actual": "4",
           "puntaje": 82.3,
           "foto": ""
+        },
+        {
+          "nombre_completo": "Joaquín Peralta",
+          "club_actual": "Harvester",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 83.8
         }
       ],
       "nivel": 86
@@ -4782,6 +5062,14 @@
           "numero_actual": "6",
           "puntaje": 73.2,
           "foto": ""
+        },
+        {
+          "nombre_completo": "Lorenzo Zúñiga",
+          "club_actual": "Corona Dorada FC",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 67.8
         }
       ],
       "nivel": 70
@@ -4911,6 +5199,14 @@
           "numero_actual": "7",
           "puntaje": 74.4,
           "foto": ""
+        },
+        {
+          "nombre_completo": "Mariano Galeano",
+          "club_actual": "Acalanes",
+          "posicion_actual": "GK",
+          "numero_actual": "12",
+          "foto": "",
+          "puntaje": 70.8
         }
       ],
       "nivel": 73
