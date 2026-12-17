@@ -354,9 +354,17 @@ window.BotonGame = window.BotonGame || {};
       field.forEach((b) => enforceOwnHalfOutsideCenter(b, side));
     } else if (st.phase === "GOAL_KICK_DEF_PLACE" && ctx) {
       evictTeamFromPenaltyArea(st.buttons, teamIdx, -ctx.defSide);
+      if (ctx.isGkSave && gk) {
+        clampGkInsideOwnPenaltyArea(gk, ctx.defSide);
+        placeGkBehindBallInBox(gk, st.ball, ctx.defSide);
+      }
     } else if (st.phase === "GOAL_KICK_OPP_PLACE" && ctx) {
-      evictTeamFromPenaltyArea(st.buttons, teamIdx, ctx.defSide);
-      pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, lockedShooterId);
+      if (ctx.isGkSave) {
+        evictTeamFromHalf(st.buttons, teamIdx, ctx.defSide);
+      } else {
+        evictTeamFromPenaltyArea(st.buttons, teamIdx, ctx.defSide);
+        pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, lockedShooterId);
+      }
     } else if ((st.phase === "CORNER_DEF_PLACE" || st.phase === "FK_RIVAL_DEF_PLACE") && ctx) {
       pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides, lockedShooterId);
     }
@@ -897,15 +905,31 @@ window.BotonGame = window.BotonGame || {};
         const freeKickTeam = 1 - hostBtn.team;
         const bx = clamp(st.ball.x, 2, C.PITCH_W - 2);
         const by = clamp(st.ball.y, 2, C.PITCH_H - 2);
-        const inOwnBox = isInsidePenaltyArea(bx, by, st.teamSides[hostBtn.team], 0.5);
+        const hostSide = st.teamSides[hostBtn.team];
+        const inOwnBox =
+          isInsidePenaltyArea(bx, by, hostSide, 0.5) ||
+          (hostBtn.isGK && isInsidePenaltyArea(hostBtn.x, hostBtn.y, hostSide, 0.5));
         st.ball.restingOnButtonId = null;
         st.ball.restingOffsetX = 0;
         st.ball.restingOffsetY = 0;
         st.ball.handballType = null;
         st.ball.z = 0;
+        st.tracker = null;
+
+        // REGLA OFICIAL: Si el GOLERO hace mano dentro de su propia área, NO es falta ni penal:
+        // se considera que la agarró con la mano -> ambos equipos reacomodan como saque de arco,
+        // saca obligatoriamente el golero desde dentro del área (pelota libre en el área) y
+        // el rival no puede colocar ningún botón en la mitad de cancha del equipo que saca.
+        if (hostBtn.isGK && inOwnBox) {
+          st.lastShotOutcome = { kind: "gk_catch", team: hostBtn.team };
+          addLog(st, "🧤", `¡ATAJADA DE ${hostBtn.shortName} (${st.teams[hostBtn.team].name})! La tomó con la mano dentro del área. Reacomodan equipos y saca el golero.`);
+          showToastBanner(st, "🧤 ¡LA AGARRÓ EL GOLERO!", `${hostBtn.shortName} la tomó dentro del área • Reacomodan equipos y saca el golero.`);
+          startGoalKick(st, hostBtn.team, { isGkSave: true, gkId: hostBtn.id });
+          return;
+        }
+
         addLog(st, "✋", `¡MANO de ${hostBtn.shortName} (${st.teams[hostBtn.team].name})!${inOwnBox ? " ¡PENAL!" : ""}`);
         showToastBanner(st, inOwnBox ? "✋ MANO EN EL ÁREA — ¡PENAL!" : "✋ MANO — TIRO LIBRE", `Pelota encima de ${hostBtn.shortName}.`);
-        st.tracker = null;
         if (inOwnBox) {
           startPenalty(st, freeKickTeam, hostBtn.team, "Mano dentro del área");
         } else {
@@ -1549,7 +1573,8 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function startGoalKick(st, defTeam, opts) {
-    if (st.overtimeFinalPlay) {
+    const isGkSave = !!(opts && opts.isGkSave);
+    if (st.overtimeFinalPlay && !isGkSave) {
       const attTeamCheck = 1 - defTeam;
       const defScore = st.teams[defTeam] ? (st.teams[defTeam].score || 0) : 0;
       const attScore = st.teams[attTeamCheck] ? (st.teams[attTeamCheck].score || 0) : 0;
@@ -1592,22 +1617,30 @@ window.BotonGame = window.BotonGame || {};
     st.forcedShooterId = null;
     st.currentShotType = "goalkick";
     st.currentShotIsThrowIn = false;
-    // Al haber saque de arco (pelota fuera por fondo y reacomodamiento), ambos equipos quedan habilitados sin bloqueo de lateral
+    // Al haber saque de arco / atajada con reacomodamiento, ambos equipos quedan habilitados sin bloqueo de lateral
     st.throwInLockedBtnId = [null, null];
 
     // Ningún jugador del equipo que saca puede estar dentro del área rival
     evictTeamFromPenaltyArea(st.buttons, defTeam, -defSide);
-    // Ningún rival puede estar dentro del área grande del que saca ni a < 4 dedos
-    evictTeamFromPenaltyArea(st.buttons, attTeam, defSide);
-    pushTeamAwayFromBall(st.buttons, attTeam, bx, by, 4 * C.DEDO_CM, st.teamSides);
+    if (isGkSave) {
+      // Atajada del golero: el rival NO puede colocar ningún botón en la mitad de cancha del equipo que saca
+      evictTeamFromHalf(st.buttons, attTeam, defSide);
+    } else {
+      // Saque de arco común: ningún rival puede estar dentro del área grande del que saca ni a < 4 dedos
+      evictTeamFromPenaltyArea(st.buttons, attTeam, defSide);
+      pushTeamAwayFromBall(st.buttons, attTeam, bx, by, 4 * C.DEDO_CM, st.teamSides);
+    }
 
-    const gk = st.buttons.find((b) => b.team === defTeam && b.isGK && !b.expelled);
+    const gk = (opts && opts.gkId ? st.buttons.find((b) => b.id === opts.gkId && !b.expelled) : null) ||
+      st.buttons.find((b) => b.team === defTeam && b.isGK && !b.expelled);
     if (gk) {
       gk.x = defSide === -1 ? 0.5 : C.PITCH_W - 0.5;
       gk.y = by;
     }
-    const taker = pickNearestAvailableButton(st, defTeam, bx, by) || gk;
-    if (taker && taker !== gk) {
+    const taker = isGkSave && gk ? gk : (pickNearestAvailableButton(st, defTeam, bx, by) || gk);
+    if (isGkSave && gk) {
+      placeGkBehindBallInBox(gk, st.ball, defSide);
+    } else if (taker && taker !== gk) {
       taker.x = defSide === -1
         ? Math.max(taker.r + 0.5, bx - taker.r - C.BALL_R - 1.4)
         : Math.min(C.PITCH_W - taker.r - 0.5, bx + taker.r + C.BALL_R + 1.4);
@@ -1622,47 +1655,83 @@ window.BotonGame = window.BotonGame || {};
 
     st.setupContext = {
       type: "goalkick",
+      isGkSave,
       defTeam,
       attTeam,
       defSide,
+      gkId: gk ? gk.id : null,
       takerId: taker ? taker.id : null,
     };
     st.phase = "GOAL_KICK_DEF_PLACE";
     st.phaseTeam = defTeam;
     st.selectedButtonId = taker ? taker.id : null;
     resetSetupTimer(st);
-    addLog(st, "🥅", `Saque de arco para ${st.teams[defTeam].name}. Ambos equipos pueden reacomodarse.`);
-    st.bannerText = `Saque de Arco — Acomoda ${st.teams[defTeam].name}`;
-    st.bannerSubtext = "Paso 1/2: Arrastrá la pelota dentro de tu área y acomodá tus botones (sin entrar al área rival).";
+    if (isGkSave) {
+      st.bannerText = `🧤 Saque de Golero — Acomoda ${st.teams[defTeam].name}`;
+      st.bannerSubtext = "Paso 1/2: El golero la tomó con la mano. Arrastrá la pelota y al golero dentro del área y acomodá a tu equipo.";
+    } else {
+      addLog(st, "🥅", `Saque de arco para ${st.teams[defTeam].name}. Ambos equipos pueden reacomodarse.`);
+      st.bannerText = `Saque de Arco — Acomoda ${st.teams[defTeam].name}`;
+      st.bannerSubtext = "Paso 1/2: Arrastrá la pelota dentro de tu área y acomodá tus botones (sin entrar al área rival).";
+    }
   }
 
   function advanceGoalKickPhase(st) {
     if (!st.setupContext) return;
     const ctx = st.setupContext;
+    const isGkSave = !!ctx.isGkSave;
 
     if (st.phase === "GOAL_KICK_DEF_PLACE") {
       evictTeamFromPenaltyArea(st.buttons, ctx.defTeam, -ctx.defSide);
+      if (isGkSave && ctx.gkId) {
+        const gk = st.buttons.find((b) => b.id === ctx.gkId && !b.expelled);
+        if (gk) {
+          clampGkInsideOwnPenaltyArea(gk, ctx.defSide);
+          keepButtonNotOverlappingBall(gk, st.ball);
+        }
+      }
       BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
-      evictTeamFromPenaltyArea(st.buttons, ctx.attTeam, ctx.defSide);
-      pushTeamAwayFromBall(st.buttons, ctx.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      if (isGkSave) {
+        evictTeamFromHalf(st.buttons, ctx.attTeam, ctx.defSide);
+      } else {
+        evictTeamFromPenaltyArea(st.buttons, ctx.attTeam, ctx.defSide);
+        pushTeamAwayFromBall(st.buttons, ctx.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      }
       st.phase = "GOAL_KICK_OPP_PLACE";
       st.phaseTeam = ctx.attTeam;
       st.selectedButtonId = null;
       resetSetupTimer(st);
-      st.bannerText = `Saque de Arco — Acomoda ${st.teams[ctx.attTeam].name}`;
-      st.bannerSubtext = "Paso 2/2: Acomodá libremente tus botones (fuera del área rival y a ≥ 7.2 cm; tu golero puede quedar 50% en su arco).";
+      if (isGkSave) {
+        st.bannerText = `🧤 Saque de Golero — Acomoda ${st.teams[ctx.attTeam].name}`;
+        st.bannerSubtext = "Paso 2/2: Acomodá tu equipo en tu propia mitad de cancha (sin ingresar a la mitad rival para bloquear al golero).";
+      } else {
+        st.bannerText = `Saque de Arco — Acomoda ${st.teams[ctx.attTeam].name}`;
+        st.bannerSubtext = "Paso 2/2: Acomodá libremente tus botones (fuera del área rival y a ≥ 7.2 cm; tu golero puede quedar 50% en su arco).";
+      }
     } else if (st.phase === "GOAL_KICK_OPP_PLACE") {
-      evictTeamFromPenaltyArea(st.buttons, ctx.attTeam, ctx.defSide);
-      pushTeamAwayFromBall(st.buttons, ctx.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      if (isGkSave) {
+        evictTeamFromHalf(st.buttons, ctx.attTeam, ctx.defSide);
+      } else {
+        evictTeamFromPenaltyArea(st.buttons, ctx.attTeam, ctx.defSide);
+        pushTeamAwayFromBall(st.buttons, ctx.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      }
       BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
       st.phase = "PLAYING";
       st.phaseTeam = ctx.defTeam;
       st.currentTurn = ctx.defTeam;
+      st.forcedShooterId = isGkSave && ctx.gkId ? ctx.gkId : null;
+      st.selectedButtonId = isGkSave && ctx.gkId ? ctx.gkId : null;
       st.setupContext = null;
       st.setupTimerSec = 0;
       resetShotTimer(st);
-      st.bannerText = `Saque de Arco — Ejecuta ${st.teams[ctx.defTeam].name}`;
-      st.bannerSubtext = "Elegí cualquiera de tus botones para ejecutar el saque de arco.";
+      if (isGkSave) {
+        const gk = st.buttons.find((b) => b.id === st.forcedShooterId && !b.expelled);
+        st.bannerText = `🧤 Saque de Golero — Ejecuta ${gk ? gk.shortName : st.teams[ctx.defTeam].name}`;
+        st.bannerSubtext = "El golero realiza el saque desde adentro del área.";
+      } else {
+        st.bannerText = `Saque de Arco — Ejecuta ${st.teams[ctx.defTeam].name}`;
+        st.bannerSubtext = "Elegí cualquiera de tus botones para ejecutar el saque de arco.";
+      }
     }
   }
 
@@ -1982,15 +2051,20 @@ window.BotonGame = window.BotonGame || {};
       return true;
     }
 
-    // Reacomodo libre de ambos equipos en Saque de Arco
+    // Reacomodo libre de ambos equipos en Saque de Arco / Saque de Golero
     if (st.phase === "GOAL_KICK_DEF_PLACE") {
       if (btn.team !== ctx.defTeam) return false;
       const side = st.teamSides[btn.team];
       const inMouth = isInGoalMouthClear(targetY, btn.r);
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
-      // Mis jugadores no pueden estar dentro del área rival al sacar de arco
-      evictTeamFromPenaltyArea([btn], ctx.defTeam, -ctx.defSide);
+      if (ctx.isGkSave && btn.id === ctx.gkId) {
+        // En saque tras atajada con la mano, el golero saca desde adentro de su propia área
+        clampGkInsideOwnPenaltyArea(btn, ctx.defSide);
+      } else {
+        // Mis jugadores no pueden estar dentro del área rival al sacar de arco
+        evictTeamFromPenaltyArea([btn], ctx.defTeam, -ctx.defSide);
+      }
       keepButtonNotOverlappingBall(btn, st.ball);
       return true;
     }
@@ -2002,8 +2076,13 @@ window.BotonGame = window.BotonGame || {};
       // Permitir al golero hasta el 50% dentro de su propio arco
       btn.x = clamp(targetX, btn.isGK && side === -1 && inMouth ? 0 : btn.r, btn.isGK && side === 1 && inMouth ? C.PITCH_W : C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
-      evictTeamFromPenaltyArea([btn], ctx.attTeam, ctx.defSide);
-      pushTeamAwayFromBall([btn], ctx.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      if (ctx.isGkSave) {
+        // En saque del golero tras atajada, el rival NO puede invadir la mitad de cancha del que saca
+        evictTeamFromHalf([btn], ctx.attTeam, ctx.defSide);
+      } else {
+        evictTeamFromPenaltyArea([btn], ctx.attTeam, ctx.defSide);
+        pushTeamAwayFromBall([btn], ctx.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      }
       return true;
     }
 
@@ -2017,7 +2096,16 @@ window.BotonGame = window.BotonGame || {};
     const maxX = defSide === -1 ? C.PEN_W - 1 : C.PITCH_W - 2;
     st.ball.x = clamp(targetX, minX, maxX);
     st.ball.y = clamp(targetY, C.PEN_Y1 + 1, C.PEN_Y2 - 1);
-    pushTeamAwayFromBall(st.buttons, st.setupContext.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+    if (st.setupContext.isGkSave) {
+      evictTeamFromHalf(st.buttons, st.setupContext.attTeam, defSide);
+      const gk = st.setupContext.gkId ? st.buttons.find((b) => b.id === st.setupContext.gkId && !b.expelled) : null;
+      if (gk) {
+        keepButtonNotOverlappingBall(gk, st.ball);
+        clampGkInsideOwnPenaltyArea(gk, defSide);
+      }
+    } else {
+      pushTeamAwayFromBall(st.buttons, st.setupContext.attTeam, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+    }
     return true;
   }
 
@@ -2146,6 +2234,35 @@ window.BotonGame = window.BotonGame || {};
       p.b.x = p.x;
       p.b.y = p.y;
     }
+  }
+
+  function evictTeamFromHalf(buttons, teamIdx, forbiddenSide) {
+    for (const b of buttons) {
+      if (b.expelled || b.team !== teamIdx) continue;
+      if (forbiddenSide === -1) {
+        if (b.x < C.CENTER_X + b.r + 0.5) b.x = C.CENTER_X + b.r + 0.5;
+      } else {
+        if (b.x > C.CENTER_X - b.r - 0.5) b.x = C.CENTER_X - b.r - 0.5;
+      }
+    }
+  }
+
+  function clampGkInsideOwnPenaltyArea(gk, defSide) {
+    if (!gk) return;
+    const inMouth = isInGoalMouthClear(gk.y, gk.r);
+    const minX = defSide === -1 ? (inMouth ? 0 : gk.r + 0.3) : C.PITCH_W - C.PEN_W + gk.r + 0.3;
+    const maxX = defSide === -1 ? C.PEN_W - gk.r - 0.3 : (inMouth ? C.PITCH_W : C.PITCH_W - gk.r - 0.3);
+    gk.x = clamp(gk.x, minX, maxX);
+    gk.y = clamp(gk.y, C.PEN_Y1 + gk.r + 0.3, C.PEN_Y2 - gk.r - 0.3);
+  }
+
+  function placeGkBehindBallInBox(gk, ball, defSide) {
+    if (!gk || !ball) return;
+    const dist = gk.r + C.BALL_R + 1.4;
+    gk.x = defSide === -1 ? ball.x - dist : ball.x + dist;
+    gk.y = ball.y;
+    clampGkInsideOwnPenaltyArea(gk, defSide);
+    keepButtonNotOverlappingBall(gk, ball);
   }
 
   function evictTeamFromPenaltyArea(buttons, teamIdx, defSide) {
@@ -2979,9 +3096,17 @@ window.BotonGame = window.BotonGame || {};
       evictTeamFromPenaltyArea(st.buttons, teamIdx, ctx.defSide);
     } else if (st.phase === "GOAL_KICK_DEF_PLACE" && ctx) {
       evictTeamFromPenaltyArea(st.buttons, teamIdx, -ctx.defSide);
+      if (ctx.isGkSave && gk) {
+        clampGkInsideOwnPenaltyArea(gk, ctx.defSide);
+        placeGkBehindBallInBox(gk, st.ball, ctx.defSide);
+      }
     } else if (st.phase === "GOAL_KICK_OPP_PLACE" && ctx) {
-      evictTeamFromPenaltyArea(st.buttons, teamIdx, ctx.defSide);
-      pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      if (ctx.isGkSave) {
+        evictTeamFromHalf(st.buttons, teamIdx, ctx.defSide);
+      } else {
+        evictTeamFromPenaltyArea(st.buttons, teamIdx, ctx.defSide);
+        pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
+      }
     }
 
     clampNonShooterButtonsInsidePitch(st, shooterId);

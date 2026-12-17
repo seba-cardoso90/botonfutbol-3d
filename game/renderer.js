@@ -333,22 +333,32 @@ window.BotonGame = window.BotonGame || {};
       ctx.restore();
     }
 
-    // Saque de arco: área grande propia + área rival prohibida + círculo de 4 dedos
+    // Saque de arco / Saque de golero: áreas resaltadas + restricción rival
     if ((st.phase === "GOAL_KICK_DEF_PLACE" || st.phase === "GOAL_KICK_OPP_PLACE") && st.setupContext) {
       const defSide = st.setupContext.defSide;
+      const isGkSave = !!st.setupContext.isGkSave;
       const rx = defSide === -1 ? ox : ox + (C.PITCH_W - C.PEN_W) * s;
       const ry = oy + C.PEN_Y1 * s;
       ctx.save();
-      ctx.fillStyle = st.phase === "GOAL_KICK_DEF_PLACE" ? "rgba(56, 189, 248, 0.18)" : "rgba(239, 68, 68, 0.16)";
-      ctx.fillRect(rx, ry, C.PEN_W * s, (C.PEN_Y2 - C.PEN_Y1) * s);
       if (st.phase === "GOAL_KICK_DEF_PLACE") {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.18)";
+        ctx.fillRect(rx, ry, C.PEN_W * s, (C.PEN_Y2 - C.PEN_Y1) * s);
         // Resaltar en rojo el área rival: el equipo que saca de arco tampoco puede meter botones ahí
         const oppSide = -defSide;
         const orx = oppSide === -1 ? ox : ox + (C.PITCH_W - C.PEN_W) * s;
         ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
         ctx.fillRect(orx, ry, C.PEN_W * s, (C.PEN_Y2 - C.PEN_Y1) * s);
+        if (!isGkSave) drawFourDedosRing(ctx, vp, st.ball.x, st.ball.y);
+      } else if (isGkSave) {
+        // En saque de golero tras atajada, TODA la mitad de cancha del sacador está prohibida para el rival
+        const hx = defSide === -1 ? ox : ox + C.CENTER_X * s;
+        ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+        ctx.fillRect(hx, oy, C.CENTER_X * s, C.PITCH_H * s);
+      } else {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+        ctx.fillRect(rx, ry, C.PEN_W * s, (C.PEN_Y2 - C.PEN_Y1) * s);
+        drawFourDedosRing(ctx, vp, st.ball.x, st.ball.y);
       }
-      drawFourDedosRing(ctx, vp, st.ball.x, st.ball.y);
       ctx.restore();
     }
 

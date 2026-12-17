@@ -972,9 +972,12 @@ window.BotonGame = window.BotonGame || {};
     st.ball.x = ballX;
     st.ball.y = cfg.lvl >= 2 ? laneY : C.CENTER_Y;
 
+    const isGkSave = !!st.setupContext.isGkSave;
     const field = st.buttons.filter((b) => b.team === aiTeam && !b.expelled && !b.isGK);
-    let kicker = st.buttons.find((b) => b.team === aiTeam && b.isGK && !b.expelled);
-    if (cfg.lvl >= 2 && field.length > 0) {
+    let kicker =
+      (st.setupContext.gkId ? st.buttons.find((b) => b.id === st.setupContext.gkId && !b.expelled) : null) ||
+      st.buttons.find((b) => b.team === aiTeam && b.isGK && !b.expelled);
+    if (!isGkSave && cfg.lvl >= 2 && field.length > 0) {
       field.sort(
         (a, b) =>
           (b.attrs.velocidad + b.attrs.dureza * 0.7 + b.attrs.peso * 0.5 + b.attrs.pulido) -
@@ -988,6 +991,13 @@ window.BotonGame = window.BotonGame || {};
         ? Math.max(kicker.r + 0.8, st.ball.x - dist)
         : Math.min(C.PITCH_W - kicker.r - 0.8, st.ball.x + dist);
       kicker.y = st.ball.y;
+      if (isGkSave) {
+        const minBoxX = side === -1 ? kicker.r + 0.3 : C.PITCH_W - C.PEN_W + kicker.r + 0.3;
+        const maxBoxX = side === -1 ? C.PEN_W - kicker.r - 0.3 : C.PITCH_W - kicker.r - 0.3;
+        kicker.x = clamp(kicker.x, minBoxX, maxBoxX);
+        kicker.y = clamp(kicker.y, C.PEN_Y1 + kicker.r + 0.3, C.PEN_Y2 - kicker.r - 0.3);
+        st.setupContext.gkId = kicker.id;
+      }
       st.setupContext.takerId = kicker.id;
       st._aiGoalKickTakerId = kicker.id;
     }

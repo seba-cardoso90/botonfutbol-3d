@@ -1050,23 +1050,34 @@ window.BotonGame = window.BotonGame || {};
 
     if ((st.phase === "GOAL_KICK_DEF_PLACE" || st.phase === "GOAL_KICK_OPP_PLACE") && st.setupContext) {
       const defSide = st.setupContext.defSide;
+      const isGkSave = !!st.setupContext.isGkSave;
       const rx = defSide === -1 ? tx(0) : tx(C.PITCH_W - C.PEN_W);
-      ctx.fillStyle = st.phase === "GOAL_KICK_DEF_PLACE" ? "rgba(56, 189, 248, 0.22)" : "rgba(239, 68, 68, 0.18)";
-      ctx.fillRect(rx, ty(C.PEN_Y1), C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
       if (st.phase === "GOAL_KICK_DEF_PLACE") {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+        ctx.fillRect(rx, ty(C.PEN_Y1), C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
         // Área rival en rojo (prohibida para el equipo que saca de arco)
         const oppSide = -defSide;
         const orx = oppSide === -1 ? tx(0) : tx(C.PITCH_W - C.PEN_W);
         ctx.fillStyle = "rgba(239, 68, 68, 0.20)";
         ctx.fillRect(orx, ty(C.PEN_Y1), C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
+      } else if (isGkSave) {
+        // En saque de golero tras atajada, TODA la mitad de cancha del sacador está prohibida para el rival
+        const hx = defSide === -1 ? tx(0) : tx(C.CENTER_X);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
+        ctx.fillRect(hx, ty(0), C.CENTER_X * sx, C.PITCH_H * sy);
+      } else {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
+        ctx.fillRect(rx, ty(C.PEN_Y1), C.PEN_W * sx, (C.PEN_Y2 - C.PEN_Y1) * sy);
       }
-      ctx.setLineDash([8, 8]);
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(tx(st.ball.x), ty(st.ball.y), (4 * C.DEDO_CM + C.BALL_R) * sx, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      if (!isGkSave) {
+        ctx.setLineDash([8, 8]);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(tx(st.ball.x), ty(st.ball.y), (4 * C.DEDO_CM + C.BALL_R) * sx, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     if (st.phase === "FK_OWN_SELECT" || st.phase === "FK_OWN_DEF_ONE" || st.phase === "FK_RIVAL_DEF_PLACE") {
