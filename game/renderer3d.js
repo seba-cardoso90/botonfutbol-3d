@@ -75,6 +75,10 @@ window.BotonGame = window.BotonGame || {};
   let shellResizeObs = null;
   let lastBallShadowKey = "";
   let cachedViewport = null;
+  const goalMatsRefs = [];
+  let lastAppliedGoalStyleKey = "";
+  let activeNetTex = null;
+  const goalFx = { lastId: 0, active: false, kind: "", startMs: 0, durationMs: 2400, group: null, items: [] };
 
   const ZONE_OVERLAY_PHASES = new Set([
     "PENALTY_SHOOTER_PLACE",
@@ -213,10 +217,11 @@ window.BotonGame = window.BotonGame || {};
     const netMat = new THREE.MeshStandardMaterial({
       color: 0xe2e8f0,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.42,
       side: THREE.DoubleSide,
-      roughness: 0.8,
+      roughness: 0.72,
     });
+    goalMatsRefs.push({ side, postMat, netMat });
 
     const H = C.GOAL_CROSSBAR_Z;
     const W = C.GOAL_W;
@@ -547,6 +552,8 @@ window.BotonGame = window.BotonGame || {};
     scene.add(zoneOverlayMesh);
 
     // Arcos 3D
+    goalMatsRefs.length = 0;
+    lastAppliedGoalStyleKey = "";
     scene.add(buildGoal3D(-1));
     scene.add(buildGoal3D(1));
 
@@ -665,6 +672,7 @@ window.BotonGame = window.BotonGame || {};
         const group = new THREE.Group();
 
         const gkCol3D = btn.isGK ? getGkColors3D(team) : null;
+        const rawBaseHex = new THREE.Color(btn.isGK ? gkCol3D.hex : team.palette.primary).getHex();
         const bevelProfile = [
           new THREE.Vector2(r * 0.97, 0),
           new THREE.Vector2(r, hVis * 0.11), // filo inferior de ataque que entra debajo de la pelota
@@ -676,7 +684,7 @@ window.BotonGame = window.BotonGame || {};
         const sideGeo = new THREE.LatheGeometry(bevelProfile, 36);
         sideGeo.computeVertexNormals();
         const sideMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(btn.isGK ? gkCol3D.hex : team.palette.primary),
+          color: new THREE.Color(rawBaseHex),
           roughness: btn.isGK ? 0.15 : 0.16,
           metalness: btn.isGK ? 0.34 : 0.16,
         });
@@ -756,9 +764,17 @@ window.BotonGame = window.BotonGame || {};
         cardMesh.position.set(r * 0.72, hVis + 1.1, -r * 0.55);
         cardMesh.visible = false;
 
-        group.add(sideMesh, teamRingMesh, capMesh, ringMesh, cardMesh);
+        const finishRimMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 0.99, 0.16, 10, 36),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.16 })
+        );
+        finishRimMesh.rotation.x = Math.PI / 2;
+        finishRimMesh.position.y = hVis * 0.14;
+        finishRimMesh.visible = false;
+
+        group.add(sideMesh, teamRingMesh, capMesh, ringMesh, cardMesh, finishRimMesh);
         scene.add(group);
-        rec = { group, capMesh, sideMesh, teamRingMesh, ringMesh, cardMesh, skinKey, heightVisual: hVis };
+        rec = { group, capMesh, sideMesh, teamRingMesh, ringMesh, cardMesh, finishRimMesh, baseColorHex: rawBaseHex, skinKey, appliedFinishId: null, heightVisual: hVis };
         buttonMeshes.set(btn.id, rec);
       } else if (rec.skinKey !== skinKey) {
         const newTex = buildButtonTopCanvasTexture(btn, team, st.buttonSkin, 256);
@@ -766,6 +782,37 @@ window.BotonGame = window.BotonGame || {};
         rec.capMesh.material.map = newTex;
         rec.capMesh.material.needsUpdate = true;
         rec.skinKey = skinKey;
+      }
+
+      if (rec && BG.TableThemes && typeof BG.TableThemes.getActiveButtonFinish === "function") {
+        const userTeamIdx = st.mode === "2p"
+          ? -1
+          : (st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : (st.mode === "ai" ? (1 - st.aiTeam) : 0));
+        const activeFin = BG.TableThemes.getActiveButtonFinish(st);
+        const wantFin = (userTeamIdx === -1 || btn.team === userTeamIdx)
+          ? activeFin
+          : BG.TableThemes.BUTTON_FINISHES.finish_classic;
+        if (wantFin && rec.appliedFinishId !== wantFin.id) {
+          rec.appliedFinishId = wantFin.id;
+          rec.sideMesh.material.roughness = wantFin.sideRoughness;
+          rec.sideMesh.material.metalness = wantFin.sideMetalness;
+          rec.sideMesh.material.emissive.setHex(wantFin.emissiveHex || 0x000000);
+          rec.sideMesh.material.emissiveIntensity = wantFin.emissiveIntensity || 0;
+          rec.sideMesh.material.color.setHex(rec.baseColorHex);
+          if (wantFin.darkBevelMix) {
+            rec.sideMesh.material.color.lerp(_tmpAimColor.setHex(0x0b1120), wantFin.darkBevelMix);
+          }
+          rec.capMesh.material.roughness = wantFin.capRoughness;
+          rec.capMesh.material.metalness = wantFin.capMetalness;
+          if (rec.finishRimMesh) {
+            rec.finishRimMesh.visible = !!wantFin.rimVisible;
+            if (wantFin.rimVisible) {
+              rec.finishRimMesh.material.color.setHex(wantFin.rimHex || 0xfacc15);
+              rec.finishRimMesh.material.metalness = wantFin.rimMetalness;
+              rec.finishRimMesh.material.roughness = wantFin.rimRoughness;
+            }
+          }
+        }
       }
 
       const wantVisible = !btn.expelled;
@@ -1367,6 +1414,8 @@ window.BotonGame = window.BotonGame || {};
     }
 
     let shadowDirty = syncButtonMeshes(st);
+    syncGoalStyle3D(st);
+    updateGoalFx3D(st);
     syncBench3D(st);
     updateZoneOverlay3D(st);
 
@@ -1524,6 +1573,8 @@ window.BotonGame = window.BotonGame || {};
     lastBallShadowKey = "";
     ballTrailPts.length = 0;
     lastTrailShotCount = -1;
+    clearGoalFx3D();
+    goalFx.lastId = 0;
     if (ballTrailLine) ballTrailLine.geometry.setDrawRange(0, 0);
     if (ballGroundTrailLine) ballGroundTrailLine.geometry.setDrawRange(0, 0);
     if (ballHeightStem) ballHeightStem.visible = false;
@@ -1569,6 +1620,262 @@ window.BotonGame = window.BotonGame || {};
     if (renderer) renderer.shadowMap.needsUpdate = true;
   }
 
+  function buildNetCanvasTexture(color1, color2, lineW) {
+    const cv = document.createElement("canvas");
+    cv.width = 128;
+    cv.height = 128;
+    const ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.strokeStyle = color1 || "#e2e8f0";
+    ctx.lineWidth = lineW || 2.2;
+    for (let i = -128; i <= 256; i += 24) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128); ctx.stroke();
+    }
+    ctx.strokeStyle = color2 || color1 || "#cbd5e1";
+    for (let i = -128; i <= 256; i += 24) {
+      ctx.beginPath(); ctx.moveTo(i + 128, 0); ctx.lineTo(i, 128); ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 4);
+    return tex;
+  }
+
+  function syncGoalStyle3D(st) {
+    if (!BG.TableThemes || typeof BG.TableThemes.getActiveGoalStyle !== "function" || goalMatsRefs.length === 0) return;
+    const gStyle = BG.TableThemes.getActiveGoalStyle(st);
+    const userTeamIdx = st.mode === "2p"
+      ? 0
+      : (st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : (st.mode === "ai" ? (1 - st.aiTeam) : 0));
+    const userPal = st.teams && st.teams[userTeamIdx] && st.teams[userTeamIdx].palette ? st.teams[userTeamIdx].palette : { primary: "#38bdf8", secondary: "#f8fafc" };
+    const c1 = gStyle.useClubColors ? (userPal.primary || "#38bdf8") : gStyle.netColor1;
+    const c2 = gStyle.useClubColors ? (userPal.secondary || userPal.accent || "#f8fafc") : gStyle.netColor2;
+    const key = `${gStyle.id}:${c1}:${c2}`;
+    if (key === lastAppliedGoalStyleKey) return;
+    lastAppliedGoalStyleKey = key;
+
+    if (activeNetTex) activeNetTex.dispose();
+    activeNetTex = buildNetCanvasTexture(c1, c2, gStyle.lineWidth);
+
+    for (let i = 0; i < goalMatsRefs.length; i++) {
+      const ref = goalMatsRefs[i];
+      ref.postMat.color.setHex(gStyle.postHex);
+      ref.postMat.roughness = gStyle.postRoughness;
+      ref.postMat.metalness = gStyle.postMetalness;
+      ref.postMat.emissive.setHex(gStyle.postEmissive || 0x000000);
+      ref.postMat.emissiveIntensity = gStyle.postEmissiveInt || 0;
+
+      ref.netMat.map = activeNetTex;
+      ref.netMat.color.setHex(0xffffff);
+      ref.netMat.opacity = gStyle.netOpacity;
+      ref.netMat.emissive.setHex(gStyle.netEmissive || 0x000000);
+      ref.netMat.emissiveIntensity = gStyle.netEmissiveInt || 0;
+      ref.netMat.needsUpdate = true;
+    }
+  }
+
+  function clearGoalFx3D() {
+    if (goalFx.group && scene) {
+      scene.remove(goalFx.group);
+      disposeGroup3D(goalFx.group);
+    }
+    goalFx.group = null;
+    goalFx.items = [];
+    goalFx.active = false;
+  }
+
+  function spawnGoalFx3D(st, ev, kind) {
+    clearGoalFx3D();
+    if (!scene || !ev || !kind || kind === "goal_classic") return;
+
+    const grp = new THREE.Group();
+    const goalX = ev.side === -1 ? -C.CENTER_X : C.CENTER_X;
+    const z1 = C.GOAL_Y1 - C.CENTER_Y;
+    const z2 = C.GOAL_Y2 - C.CENTER_Y;
+    const team = st.teams && st.teams[ev.teamIdx] ? st.teams[ev.teamIdx] : null;
+    const pal = team && team.palette ? team.palette : {};
+    const items = [];
+
+    if (kind === "goal_confetti") {
+      const cols = [pal.primary || "#38bdf8", pal.secondary || "#ffffff", pal.accent || "#facc15", "#facc15", "#34d399"];
+      const geo = new THREE.PlaneGeometry(1.1, 0.62);
+      for (let i = 0; i < 44; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i % cols.length]), side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
+        const m = new THREE.Mesh(geo, mat);
+        const sx = goalX + (Math.random() - 0.5) * 8;
+        const sy = 5 + Math.random() * 6;
+        const sz = z1 + Math.random() * (z2 - z1);
+        m.position.set(sx, sy, sz);
+        grp.add(m);
+        items.push({
+          type: "confetti",
+          mesh: m,
+          sx, sy, sz,
+          vx: (Math.random() - 0.5) * 16,
+          vy: 10 + Math.random() * 14,
+          vz: (Math.random() - 0.5) * 20,
+          spinX: 4 + Math.random() * 7,
+          spinY: 4 + Math.random() * 7,
+        });
+      }
+      goalFx.durationMs = 2400;
+    } else if (kind === "goal_fireworks") {
+      const cols = [0xfacc15, 0x38bdf8, 0xf97316, 0xffffff, 0x34d399];
+      const geo = new THREE.SphereGeometry(0.36, 6, 6);
+      for (let b = 0; b < 2; b++) {
+        const cx = goalX + ev.side * (4 + b * 2.5);
+        const cy = 14 + b * 3.5;
+        const cz = b === 0 ? z1 * 0.45 : z2 * 0.45;
+        const delay = b * 0.34;
+        for (let i = 0; i < 24; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: cols[(i + b) % cols.length], transparent: true, opacity: 1 });
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(cx, cy, cz);
+          m.visible = false;
+          grp.add(m);
+          const phi = Math.acos(1 - 2 * ((i + 0.5) / 24));
+          const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+          const spd = 11 + (i % 5) * 2.6;
+          items.push({
+            type: "spark",
+            mesh: m,
+            sx: cx, sy: cy, sz: cz,
+            vx: Math.sin(phi) * Math.cos(theta) * spd,
+            vy: Math.cos(phi) * spd,
+            vz: Math.sin(phi) * Math.sin(theta) * spd,
+            delay,
+          });
+        }
+      }
+      goalFx.durationMs = 2450;
+    } else if (kind === "goal_shockwave") {
+      for (let r = 0; r < 3; r++) {
+        const mat = new THREE.MeshBasicMaterial({ color: r === 1 ? 0xa3e635 : 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.35, 32), mat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(goalX, 0.35 + r * 0.9, 0);
+        grp.add(ring);
+        items.push({ type: "ring", mesh: ring, delay: r * 0.22, maxScale: 13 + r * 2.5 });
+      }
+      const rayGeo = new THREE.SphereGeometry(0.32, 6, 6);
+      for (let i = 0; i < 20; i++) {
+        const ang = (i / 20) * Math.PI * 2;
+        const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xe0f2fe, transparent: true, opacity: 0.95 });
+        const m = new THREE.Mesh(rayGeo, mat);
+        m.position.set(goalX, 2.5, 0);
+        grp.add(m);
+        items.push({
+          type: "spark",
+          mesh: m,
+          sx: goalX, sy: 2.5, sz: 0,
+          vx: Math.cos(ang) * 18,
+          vy: 4 + (i % 3) * 2.5,
+          vz: Math.sin(ang) * 18,
+          delay: 0,
+        });
+      }
+      goalFx.durationMs = 2000;
+    } else if (kind === "goal_flames") {
+      const cols = [0xfef08a, 0xfb923c, 0xf97316, 0xef4444];
+      const geo = new THREE.SphereGeometry(0.48, 6, 6);
+      [z1, z2].forEach((pz) => {
+        for (let i = 0; i < 20; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], transparent: true, opacity: 0.95 });
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(goalX, 0.4, pz);
+          m.visible = false;
+          grp.add(m);
+          items.push({
+            type: "flame",
+            mesh: m,
+            sx: goalX,
+            sz: pz,
+            delay: (i % 10) * 0.08,
+            speedY: 11 + (i % 4) * 2.5,
+            radius: 0.9 + (i % 3) * 0.6,
+            phase: i * 0.9,
+          });
+        }
+      });
+      goalFx.durationMs = 2300;
+    }
+
+    scene.add(grp);
+    goalFx.group = grp;
+    goalFx.items = items;
+    goalFx.kind = kind;
+    goalFx.startMs = Date.now();
+    goalFx.active = true;
+  }
+
+  function updateGoalFx3D(st) {
+    const fxSkin = BG.TableThemes && typeof BG.TableThemes.getActiveGoalFx === "function"
+      ? BG.TableThemes.getActiveGoalFx(st)
+      : { id: "goal_classic" };
+
+    if (st && st.goalFxEvent && st.goalFxEvent.id !== goalFx.lastId) {
+      goalFx.lastId = st.goalFxEvent.id;
+      if (Date.now() - st.goalFxEvent.startedAt < 2200 && fxSkin.id !== "goal_classic") {
+        spawnGoalFx3D(st, st.goalFxEvent, fxSkin.id);
+      }
+    }
+
+    if (!goalFx.active) return;
+    const elapsedSec = (Date.now() - goalFx.startMs) / 1000;
+    const durSec = goalFx.durationMs / 1000;
+    if (elapsedSec >= durSec) {
+      clearGoalFx3D();
+      return;
+    }
+
+    for (let i = 0; i < goalFx.items.length; i++) {
+      const it = goalFx.items[i];
+      if (it.type === "confetti") {
+        const py = Math.max(0.25, it.sy + it.vy * elapsedSec - 11.5 * elapsedSec * elapsedSec);
+        it.mesh.position.set(it.sx + it.vx * elapsedSec, py, it.sz + it.vz * elapsedSec);
+        it.mesh.rotation.set(elapsedSec * it.spinX, elapsedSec * it.spinY, 0);
+        it.mesh.material.opacity = Math.max(0, 1 - Math.max(0, (elapsedSec - durSec * 0.55) / (durSec * 0.45)));
+      } else if (it.type === "spark") {
+        const lt = elapsedSec - it.delay;
+        if (lt < 0) { it.mesh.visible = false; continue; }
+        it.mesh.visible = true;
+        const life = Math.min(1, lt / (durSec - it.delay));
+        const drag = 1 - life * 0.35;
+        it.mesh.position.set(
+          it.sx + it.vx * lt * drag,
+          Math.max(0.3, it.sy + it.vy * lt * drag - 4.2 * lt * lt),
+          it.sz + it.vz * lt * drag
+        );
+        const sc = Math.max(0.2, 1.15 - life * 0.85);
+        it.mesh.scale.set(sc, sc, sc);
+        it.mesh.material.opacity = Math.max(0, 1 - life);
+      } else if (it.type === "ring") {
+        const lt = elapsedSec - it.delay;
+        if (lt < 0) { it.mesh.visible = false; continue; }
+        it.mesh.visible = true;
+        const life = Math.min(1, lt / 1.15);
+        const sc = 1 + life * it.maxScale;
+        it.mesh.scale.set(sc, sc, 1);
+        it.mesh.material.opacity = Math.max(0, (1 - life) * 0.9);
+      } else if (it.type === "flame") {
+        const lt = elapsedSec - it.delay;
+        if (lt < 0) { it.mesh.visible = false; continue; }
+        it.mesh.visible = true;
+        const life = Math.min(1, lt / (durSec - it.delay));
+        const ang = it.phase + lt * 7;
+        it.mesh.position.set(
+          it.sx + Math.cos(ang) * it.radius * (0.4 + life),
+          0.4 + lt * it.speedY,
+          it.sz + Math.sin(ang) * it.radius * (0.4 + life)
+        );
+        const sc = Math.max(0.15, (1.15 - life * 0.95));
+        it.mesh.scale.set(sc, sc * 1.4, sc);
+        it.mesh.material.opacity = Math.max(0, 1 - life);
+      }
+    }
+  }
+
   function markLayoutDirty() {
     layoutDirty = true;
   }
@@ -1579,6 +1886,7 @@ window.BotonGame = window.BotonGame || {};
     raycastToWorld,
     resetSceneButtons,
     isCameraMoving,
+    isGoalFxActive: () => !!goalFx.active,
     getTexRevision,
     markLayoutDirty,
     applyTableTheme,

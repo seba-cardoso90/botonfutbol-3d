@@ -13,7 +13,7 @@ window.BotonGame = window.BotonGame || {};
 
   const STORAGE_KEY = "botonfutbol_progression_v1";
   const OFFLINE_DAILY_PRESTIGE_CAP = 120;
-  const DEFAULT_UNLOCKED = ["ball_classic", "trail_classic", "title_none"];
+  const DEFAULT_UNLOCKED = ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "title_none"];
 
   const COSMETICS_CATALOG = [
     // Pelotas 3D (6)
@@ -23,20 +23,29 @@ window.BotonGame = window.BotonGame || {};
     { id: "ball_retro",    kind: "ball",  name: "Cuero Retro '70",     shortName: "Retro '70", icon: "🟤", cost: 100, desc: "Estilo tiento clásico de cuero marrón." },
     { id: "ball_gold",     kind: "ball",  name: "Dorada de Campeón",   shortName: "Dorada",    icon: "🟡", cost: 180, desc: "Acabado oro metálico (o gratis al alcanzar Oro).", freeAtDiv: "gold" },
     { id: "ball_obsidian", kind: "ball",  name: "Obsidiana & Oro",     shortName: "Obsidiana", icon: "🖤", cost: 240, desc: "Edición lujo negro brillante con aro dorado." },
+    // Celebraciones de Gol 3D (5)
+    { id: "goal_classic",   kind: "goal_fx", name: "Clásica",             icon: "⚽", cost: 0,   desc: "Celebración oficial estándar de mesa." },
+    { id: "goal_confetti",  kind: "goal_fx", name: "Lluvia de Papelitos", icon: "🎊", cost: 75,  desc: "Confeti 3D con los colores de tu club cayendo sobre el arco." },
+    { id: "goal_fireworks", kind: "goal_fx", name: "Fuegos Artificiales", icon: "🎆", cost: 120, desc: "Estallido de chispas doradas y celestes detrás del arco." },
+    { id: "goal_shockwave", kind: "goal_fx", name: "Onda de Choque Neón", icon: "⚡", cost: 150, desc: "Anillo expansivo luminoso y destello eléctrico desde la red." },
+    { id: "goal_flames",    kind: "goal_fx", name: "Llamarada de Final",  icon: "🔥", cost: 195, desc: "Llamaradas festivas doradas y naranjas en ambos postes." },
+    // Acabados de Botones 3D (5)
+    { id: "finish_classic",  kind: "btn_finish", name: "Acrílico Clásico",      icon: "⚪", cost: 0,   desc: "Acabado acrílico oficial estándar para tus botones." },
+    { id: "finish_gold_rim", kind: "btn_finish", name: "Aro Dorado de Campeón", icon: "🥇", cost: 80,  desc: "Filete metálico dorado brillante en el borde de tu equipo." },
+    { id: "finish_pearl",    kind: "btn_finish", name: "Cristal Perlado",       icon: "💎", cost: 110, desc: "Brillo vidriado artesanal estilo botón de colección." },
+    { id: "finish_carbon",   kind: "btn_finish", name: "Carbono Pro",           icon: "⚫", cost: 140, desc: "Cuerpo deportivo mate profundo con arista brillante." },
+    { id: "finish_chrome",   kind: "btn_finish", name: "Aro Cromado Espejo",    icon: "🪞", cost: 185, desc: "Aro metálico espejo que refleja los reflectores del estadio." },
+    // Arcos y Redes 3D (5)
+    { id: "net_classic", kind: "goal_style", name: "Red Blanca Clásica",     icon: "🥅", cost: 0,   desc: "Postes blancos y malla oficial clásica." },
+    { id: "net_club",    kind: "goal_style", name: "Red Bicolor de tu Club", icon: "🎨", cost: 65,  desc: "La malla de los arcos adopta los colores de tu club." },
+    { id: "net_retro",   kind: "goal_style", name: "Red Retro '80",          icon: "🧶", cost: 95,  desc: "Hilo grueso color crema de torneo tradicional." },
+    { id: "net_neon",    kind: "goal_style", name: "Red Neón Nocturna",      icon: "⚡", cost: 135, desc: "Malla brillante celeste neón de alta visibilidad." },
+    { id: "net_gold",    kind: "goal_style", name: "Arco Dorado de Final",   icon: "🏆", cost: 175, desc: "Postes dorado metálico y red blanca tensa de gala." },
     // Estelas 3D de Pelota en Vuelo (4)
     { id: "trail_classic", kind: "trail", name: "Estela Clásica",        icon: "✨", cost: 0,   desc: "Trazo luminoso blanco estándar en tiros elevados." },
     { id: "trail_cyan",    kind: "trail", name: "Estela Celeste Neón",   icon: "⚡", cost: 70,  desc: "Estela eléctrica cian de alta visibilidad." },
     { id: "trail_gold",    kind: "trail", name: "Estela Dorada",         icon: "🌟", cost: 130, desc: "Destello dorado de campeonato al volar." },
     { id: "trail_fire",    kind: "trail", name: "Estela Fuego Volcánico",icon: "🔥", cost: 190, desc: "Estela naranja incandescente para bombazos." },
-    // Títulos junto al apodo (8)
-    { id: "title_none",         kind: "title", name: "Sin título",       icon: "—",  cost: 0,   label: "",                   desc: "Mostrar solo tu apodo." },
-    { id: "title_sniper",       kind: "title", name: "El Francotirador", icon: "🎯", cost: 50,  label: "🎯 Francotirador",   desc: "Especialista en remates de precisión." },
-    { id: "title_constant",     kind: "title", name: "El Constante",     icon: "📅", cost: 60,  label: "📅 El Constante",    desc: "Siempre firme en la mesa semana tras semana." },
-    { id: "title_wall",         kind: "title", name: "Muro de Hierro",   icon: "🧱", cost: 80,  label: "🧱 Muro de Hierro",  desc: "Impasable defendiendo el arco." },
-    { id: "title_scorer",       kind: "title", name: "Pichichi de Mesa", icon: "⚽", cost: 90,  label: "⚽ Pichichi",        desc: "Olfato goleador infalible en cada partido." },
-    { id: "title_giant_slayer", kind: "title", name: "Cazagigantes",     icon: "⚔️", cost: 120, label: "⚔️ Cazagigantes",    desc: "Temido por los líderes del ranking." },
-    { id: "title_tactician",    kind: "title", name: "El Estratega",     icon: "🧠", cost: 140, label: "🧠 Estratega",       desc: "Juego limpio, precisión y lectura táctica." },
-    { id: "title_champion",     kind: "title", name: "Maestro del Botón",icon: "👑", cost: 200, label: "👑 Maestro del Botón",desc: "Emblema supremo de la mesa 3D." },
     // Mesas especiales desbloqueables (3)
     { id: "theme_callejera",  kind: "theme", name: "Cancha Callejera",     icon: "🌆", cost: 110, themeId: "callejera",  desc: "Concreto urbano con líneas neón vibrantes y juego ágil." },
     { id: "theme_campeones",  kind: "theme", name: "Salón de Campeones",   icon: "🏟️", cost: 150, themeId: "campeones",  desc: "Mesa exclusiva negro y oro de gala para torneos." },
@@ -105,7 +114,13 @@ window.BotonGame = window.BotonGame || {};
       unlockedCosmetics: DEFAULT_UNLOCKED.slice(),
       equippedBall: "ball_classic",
       equippedTrail: "trail_classic",
+      equippedGoalFx: "goal_classic",
+      equippedButtonFinish: "finish_classic",
+      equippedGoalStyle: "net_classic",
       equippedTitle: "title_none",
+      localSpentPrestige: 0,
+      lastServerPrestige: null,
+      localCosmeticTouched: false,
     };
   }
 
@@ -137,6 +152,9 @@ window.BotonGame = window.BotonGame || {};
     });
     if (!st.unlockedCosmetics.includes(st.equippedBall)) st.equippedBall = "ball_classic";
     if (!st.unlockedCosmetics.includes(st.equippedTrail)) st.equippedTrail = "trail_classic";
+    if (!st.unlockedCosmetics.includes(st.equippedGoalFx)) st.equippedGoalFx = "goal_classic";
+    if (!st.unlockedCosmetics.includes(st.equippedButtonFinish)) st.equippedButtonFinish = "finish_classic";
+    if (!st.unlockedCosmetics.includes(st.equippedGoalStyle)) st.equippedGoalStyle = "net_classic";
     if (!st.unlockedCosmetics.includes(st.equippedTitle)) st.equippedTitle = "title_none";
 
     const day = todayStr();
@@ -327,13 +345,22 @@ window.BotonGame = window.BotonGame || {};
     return res;
   }
 
-  function mergeServerProfile(prof) {
+  function mergeServerProfile(prof, opts) {
     if (!prof || typeof prof !== "object") return;
+    const flushedPrestige = opts && typeof opts.flushedPrestige === "number" ? opts.flushedPrestige : 0;
     if (typeof prof.prestige === "number") {
-      // Si no hay delta offline pendiente, el servidor es la fuente autoritativa; si hay pendiente, conservar el mayor
-      state.prestige = state.pendingPrestigeDelta > 0
-        ? Math.max(state.prestige, prof.prestige)
-        : Math.max(prof.prestige, 0);
+      if (typeof state.lastServerPrestige === "number") {
+        const srvGain = prof.prestige - state.lastServerPrestige;
+        const netServerOnly = Math.max(0, srvGain - flushedPrestige);
+        if (netServerOnly > 0) {
+          state.prestige = (state.prestige || 0) + netServerOnly;
+        }
+        state.lastServerPrestige = prof.prestige;
+      } else {
+        state.lastServerPrestige = prof.prestige;
+        const adj = Math.max(0, prof.prestige - (state.localSpentPrestige || 0));
+        state.prestige = Math.max(state.prestige || 0, adj);
+      }
     }
     if (typeof prof.xp === "number") {
       state.xp = Math.max(state.xp, prof.xp);
@@ -345,14 +372,13 @@ window.BotonGame = window.BotonGame || {};
         }
       });
     }
-    if (prof.equippedBall && state.unlockedCosmetics.includes(prof.equippedBall)) {
-      state.equippedBall = prof.equippedBall;
-    }
-    if (prof.equippedTrail && state.unlockedCosmetics.includes(prof.equippedTrail)) {
-      state.equippedTrail = prof.equippedTrail;
-    }
-    if (prof.equippedTitle && state.unlockedCosmetics.includes(prof.equippedTitle)) {
-      state.equippedTitle = prof.equippedTitle;
+    if (!state.localCosmeticTouched) {
+      if (state.equippedBall === "ball_classic" && prof.equippedBall && state.unlockedCosmetics.includes(prof.equippedBall)) {
+        state.equippedBall = prof.equippedBall;
+      }
+      if (state.equippedTrail === "trail_classic" && prof.equippedTrail && state.unlockedCosmetics.includes(prof.equippedTrail)) {
+        state.equippedTrail = prof.equippedTrail;
+      }
     }
     saveState();
   }
@@ -375,7 +401,7 @@ window.BotonGame = window.BotonGame || {};
       if (res && res.success && res.profile) {
         state.pendingPrestigeDelta = Math.max(0, state.pendingPrestigeDelta - sendP);
         state.pendingXpDelta = Math.max(0, state.pendingXpDelta - sendX);
-        mergeServerProfile(res.profile);
+        mergeServerProfile(res.profile, { flushedPrestige: sendP });
       }
       return res;
     } catch (_) {
@@ -385,37 +411,51 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  async function unlockCosmetic(cosmeticId, onlineEloPeak) {
+  function unlockCosmetic(cosmeticId, onlineEloPeak) {
     const item = COSMETICS_BY_ID.get(cosmeticId);
     if (!item) return { success: false, error: "Cosmético inexistente." };
     if (state.unlockedCosmetics.includes(cosmeticId)) {
       return { success: true, alreadyUnlocked: true };
     }
-    // Primero sincronizar cualquier Prestigio offline pendiente con el servidor
-    await syncWithServer();
-    if (BG.Online && typeof BG.Online.unlockCosmetic === "function") {
-      const res = await BG.Online.unlockCosmetic(cosmeticId);
-      if (res && res.success && res.profile) {
-        mergeServerProfile(res.profile);
-        return res;
-      }
-      if (res && res.error && !String(res.error).toLowerCase().includes("conectar")) {
-        return res;
-      }
-    }
-    // Respaldo 100% offline si no hay conexión
+
     let cost = item.cost || 0;
     if (item.freeAtDiv === "gold" && Number(onlineEloPeak || 0) >= 1200) cost = 0;
-    if (state.prestige < cost) {
-      return { success: false, error: `Necesitás ${cost} pts de Prestigio (tenés ${state.prestige}).` };
+    if ((state.prestige || 0) < cost) {
+      return { success: false, error: `Necesitás ${cost} pts de Prestigio (tenés ${state.prestige || 0}).` };
     }
-    state.prestige -= cost;
+
+    // Ejecución optimista instantánea (0 ms): descuenta, desbloquea y guarda localmente sin esperar al servidor
+    state.prestige = (state.prestige || 0) - cost;
     state.unlockedCosmetics.push(cosmeticId);
+    state.localSpentPrestige = (state.localSpentPrestige || 0) + cost;
+    state.localCosmeticTouched = true;
     saveState();
-    return { success: true, offline: true };
+
+    // Sincronización en segundo plano sin bloquear la UI
+    if (
+      BG.Online &&
+      typeof BG.Online.unlockCosmetic === "function" &&
+      (item.kind === "ball" || item.kind === "trail" || item.kind === "theme")
+    ) {
+      (async () => {
+        try {
+          await syncWithServer();
+          const res = await BG.Online.unlockCosmetic(cosmeticId);
+          if (res && res.success && res.profile) {
+            state.localSpentPrestige = Math.max(0, (state.localSpentPrestige || 0) - cost);
+            if (typeof res.profile.prestige === "number") {
+              state.lastServerPrestige = res.profile.prestige;
+            }
+            saveState();
+          }
+        } catch (_) {}
+      })();
+    }
+
+    return { success: true };
   }
 
-  async function equipCosmetic(cosmeticId) {
+  function equipCosmetic(cosmeticId) {
     const item = COSMETICS_BY_ID.get(cosmeticId);
     if (!item) return { success: false, error: "Cosmético inexistente." };
     if (!state.unlockedCosmetics.includes(cosmeticId)) {
@@ -423,14 +463,20 @@ window.BotonGame = window.BotonGame || {};
     }
     if (item.kind === "ball") state.equippedBall = cosmeticId;
     else if (item.kind === "trail") state.equippedTrail = cosmeticId;
+    else if (item.kind === "goal_fx") state.equippedGoalFx = cosmeticId;
+    else if (item.kind === "btn_finish") state.equippedButtonFinish = cosmeticId;
+    else if (item.kind === "goal_style") state.equippedGoalStyle = cosmeticId;
     else if (item.kind === "title") state.equippedTitle = cosmeticId;
+    state.localCosmeticTouched = true;
     saveState();
 
-    if (BG.Online && typeof BG.Online.equipCosmetic === "function") {
-      try {
-        const res = await BG.Online.equipCosmetic(cosmeticId);
-        if (res && res.success && res.profile) mergeServerProfile(res.profile);
-      } catch (_) {}
+    // Replicar en segundo plano para pelotas/estelas Online sin frenar el clic
+    if (
+      BG.Online &&
+      typeof BG.Online.equipCosmetic === "function" &&
+      (item.kind === "ball" || item.kind === "trail")
+    ) {
+      BG.Online.equipCosmetic(cosmeticId).catch(() => {});
     }
     return { success: true };
   }
@@ -472,6 +518,9 @@ window.BotonGame = window.BotonGame || {};
     hasCosmetic: (id) => state.unlockedCosmetics.includes(id),
     getEquippedBall: () => state.equippedBall || "ball_classic",
     getEquippedTrail: () => state.equippedTrail || "trail_classic",
+    getEquippedGoalFx: () => state.equippedGoalFx || "goal_classic",
+    getEquippedButtonFinish: () => state.equippedButtonFinish || "finish_classic",
+    getEquippedGoalStyle: () => state.equippedGoalStyle || "net_classic",
     getEquippedTitle: () => state.equippedTitle || "title_none",
     recordMatchCompleted,
     recordChallengeWon,

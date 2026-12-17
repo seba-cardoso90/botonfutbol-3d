@@ -424,6 +424,91 @@ window.BotonGame = window.BotonGame || {};
     trail_fire:    { id: "trail_fire",    lowHex: 0xfb923c, airHex: 0xf97316, overHex: 0xef4444, opacity: 0.98 },
   };
 
+  const GOAL_FX_SKINS = {
+    goal_classic:   { id: "goal_classic" },
+    goal_confetti:  { id: "goal_confetti" },
+    goal_fireworks: { id: "goal_fireworks" },
+    goal_shockwave: { id: "goal_shockwave" },
+    goal_flames:    { id: "goal_flames" },
+  };
+
+  const BUTTON_FINISHES = {
+    finish_classic: {
+      id: "finish_classic",
+      sideRoughness: 0.16, sideMetalness: 0.16,
+      capRoughness: 0.24, capMetalness: 0.05,
+      emissiveHex: 0x000000, emissiveIntensity: 0,
+      rimVisible: false, rimHex: 0xffffff, rimMetalness: 0.5, rimRoughness: 0.2,
+      c2dRim: null,
+    },
+    finish_gold_rim: {
+      id: "finish_gold_rim",
+      sideRoughness: 0.14, sideMetalness: 0.26,
+      capRoughness: 0.20, capMetalness: 0.12,
+      emissiveHex: 0x713f12, emissiveIntensity: 0.08,
+      rimVisible: true, rimHex: 0xfacc15, rimMetalness: 0.88, rimRoughness: 0.16,
+      c2dRim: "#facc15",
+    },
+    finish_pearl: {
+      id: "finish_pearl",
+      sideRoughness: 0.06, sideMetalness: 0.34,
+      capRoughness: 0.10, capMetalness: 0.24,
+      emissiveHex: 0x38bdf8, emissiveIntensity: 0.14,
+      rimVisible: true, rimHex: 0xe0f2fe, rimMetalness: 0.65, rimRoughness: 0.08,
+      c2dRim: "#bae6fd",
+    },
+    finish_carbon: {
+      id: "finish_carbon",
+      sideRoughness: 0.52, sideMetalness: 0.36,
+      capRoughness: 0.30, capMetalness: 0.20,
+      emissiveHex: 0x0f172a, emissiveIntensity: 0.10,
+      rimVisible: true, rimHex: 0x94a3b8, rimMetalness: 0.80, rimRoughness: 0.22,
+      c2dRim: "#cbd5e1",
+      darkBevelMix: 0.42,
+    },
+    finish_chrome: {
+      id: "finish_chrome",
+      sideRoughness: 0.08, sideMetalness: 0.62,
+      capRoughness: 0.14, capMetalness: 0.30,
+      emissiveHex: 0x334155, emissiveIntensity: 0.12,
+      rimVisible: true, rimHex: 0xf8fafc, rimMetalness: 0.96, rimRoughness: 0.06,
+      c2dRim: "#f8fafc",
+    },
+  };
+
+  const GOAL_STYLES = {
+    net_classic: {
+      id: "net_classic",
+      postHex: 0xf8fafc, postRoughness: 0.25, postMetalness: 0.10, postEmissive: 0x000000, postEmissiveInt: 0,
+      netColor1: "#e2e8f0", netColor2: "#cbd5e1", netOpacity: 0.46, netEmissive: 0x000000, netEmissiveInt: 0, lineWidth: 2,
+      c2dPost: "#ffffff", c2dFrame: "#f8fafc", c2dNet: "rgba(226, 232, 240, 0.34)", c2dFill: "rgba(241, 245, 249, 0.15)",
+    },
+    net_club: {
+      id: "net_club", useClubColors: true,
+      postHex: 0xf8fafc, postRoughness: 0.22, postMetalness: 0.14, postEmissive: 0x000000, postEmissiveInt: 0,
+      netColor1: "#38bdf8", netColor2: "#f8fafc", netOpacity: 0.62, netEmissive: 0x000000, netEmissiveInt: 0, lineWidth: 2.5,
+      c2dPost: "#ffffff", c2dFrame: "#f8fafc", c2dNet: null, c2dFill: "rgba(241, 245, 249, 0.14)",
+    },
+    net_retro: {
+      id: "net_retro",
+      postHex: 0xfef3c7, postRoughness: 0.38, postMetalness: 0.06, postEmissive: 0x000000, postEmissiveInt: 0,
+      netColor1: "#fef08a", netColor2: "#fde68a", netOpacity: 0.60, netEmissive: 0x422006, netEmissiveInt: 0.06, lineWidth: 3.6,
+      c2dPost: "#fef3c7", c2dFrame: "#fde68a", c2dNet: "rgba(254, 240, 138, 0.48)", c2dFill: "rgba(254, 243, 199, 0.14)",
+    },
+    net_neon: {
+      id: "net_neon",
+      postHex: 0x1e293b, postRoughness: 0.24, postMetalness: 0.55, postEmissive: 0x0284c7, postEmissiveInt: 0.35,
+      netColor1: "#38bdf8", netColor2: "#a3e635", netOpacity: 0.72, netEmissive: 0x22d3ee, netEmissiveInt: 0.55, lineWidth: 2.6,
+      c2dPost: "#38bdf8", c2dFrame: "#22d3ee", c2dNet: "rgba(56, 189, 248, 0.62)", c2dFill: "rgba(14, 165, 233, 0.16)",
+    },
+    net_gold: {
+      id: "net_gold",
+      postHex: 0xfacc15, postRoughness: 0.16, postMetalness: 0.78, postEmissive: 0x713f12, postEmissiveInt: 0.18,
+      netColor1: "#fef9c3", netColor2: "#facc15", netOpacity: 0.58, netEmissive: 0x854d0e, netEmissiveInt: 0.12, lineWidth: 2.4,
+      c2dPost: "#fde047", c2dFrame: "#facc15", c2dNet: "rgba(254, 240, 138, 0.48)", c2dFill: "rgba(250, 204, 21, 0.14)",
+    },
+  };
+
   const BY_ID = new Map(THEMES.map((t) => [t.id, t]));
   let activeId = "clasica";
 
@@ -497,6 +582,24 @@ window.BotonGame = window.BotonGame || {};
       }
     }
     return TRAIL_SKINS[skinId] || TRAIL_SKINS.trail_classic;
+  }
+
+  function getActiveGoalFx(st) {
+    const id = (st && st.localGoalFxOverride)
+      || (BG.Progression && typeof BG.Progression.getEquippedGoalFx === "function" ? BG.Progression.getEquippedGoalFx() : "goal_classic");
+    return GOAL_FX_SKINS[id] || GOAL_FX_SKINS.goal_classic;
+  }
+
+  function getActiveButtonFinish(st) {
+    const id = (st && st.localFinishOverride)
+      || (BG.Progression && typeof BG.Progression.getEquippedButtonFinish === "function" ? BG.Progression.getEquippedButtonFinish() : "finish_classic");
+    return BUTTON_FINISHES[id] || BUTTON_FINISHES.finish_classic;
+  }
+
+  function getActiveGoalStyle(st) {
+    const id = (st && st.localGoalStyleOverride)
+      || (BG.Progression && typeof BG.Progression.getEquippedGoalStyle === "function" ? BG.Progression.getEquippedGoalStyle() : "net_classic");
+    return GOAL_STYLES[id] || GOAL_STYLES.net_classic;
   }
 
   function getActive() {
@@ -648,6 +751,9 @@ window.BotonGame = window.BotonGame || {};
     THEMES,
     BALL_SKINS,
     TRAIL_SKINS,
+    GOAL_FX_SKINS,
+    BUTTON_FINISHES,
+    GOAL_STYLES,
     getAll,
     get,
     isThemeUnlocked,
@@ -655,6 +761,9 @@ window.BotonGame = window.BotonGame || {};
     getActive,
     getActiveBallSkin,
     getActiveTrailSkin,
+    getActiveGoalFx,
+    getActiveButtonFinish,
+    getActiveGoalStyle,
     setActive,
     paintTableSurface,
   };

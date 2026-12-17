@@ -88,10 +88,14 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
-  function ensureStaticPitchCaches(vp, canvasW, canvasH) {
+  function ensureStaticPitchCaches(vp, canvasW, canvasH, st) {
     const theme = BG.TableThemes ? BG.TableThemes.getActive() : null;
     const themeId = theme ? theme.id : "clasica";
-    const key = `${canvasW}x${canvasH}:${themeId}`;
+    const gStyle = BG.TableThemes && typeof BG.TableThemes.getActiveGoalStyle === "function" ? BG.TableThemes.getActiveGoalStyle(st) : null;
+    const userTeamIdx = st && st.mode === "2p" ? 0 : (st && st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : (st && st.mode === "ai" ? (1 - st.aiTeam) : 0));
+    const clubPal = st && st.teams && st.teams[userTeamIdx] && st.teams[userTeamIdx].palette ? st.teams[userTeamIdx].palette : null;
+    const gStyleId = gStyle ? `${gStyle.id}:${gStyle.useClubColors && clubPal ? clubPal.primary + clubPal.secondary : ""}` : "net_classic";
+    const key = `${canvasW}x${canvasH}:${themeId}:${gStyleId}`;
     if (pitchCacheKey === key && pitchBgCache && pitchLinesCache) return;
     pitchCacheKey = key;
 
@@ -190,8 +194,8 @@ window.BotonGame = window.BotonGame || {};
     lCtx.beginPath(); lCtx.arc(ox, oy + ph, cr, -Math.PI * 0.5, 0); lCtx.stroke();
     lCtx.beginPath(); lCtx.arc(ox + pw, oy + ph, cr, Math.PI, Math.PI * 1.5); lCtx.stroke();
 
-    drawGoal(lCtx, vp, -1);
-    drawGoal(lCtx, vp, 1);
+    drawGoal(lCtx, vp, -1, gStyle, clubPal);
+    drawGoal(lCtx, vp, 1, gStyle, clubPal);
   }
 
   function drawTableAndPitch(ctx, vp, st) {
@@ -200,7 +204,7 @@ window.BotonGame = window.BotonGame || {};
     const oy = vp.offsetY;
     const pw = C.PITCH_W * s;
 
-    ensureStaticPitchCaches(vp, ctx.canvas.width, ctx.canvas.height);
+    ensureStaticPitchCaches(vp, ctx.canvas.width, ctx.canvas.height, st);
     // 1 y 2. Marco + superficie verde barnizada (desde caché offscreen ultrarrápido)
     ctx.drawImage(pitchBgCache, 0, 0);
 
@@ -395,7 +399,7 @@ window.BotonGame = window.BotonGame || {};
     ctx.restore();
   }
 
-  function drawGoal(ctx, vp, side) {
+  function drawGoal(ctx, vp, side, gStyle, clubPal) {
     const s = vp.scale;
     const y1 = vp.toScreenY(C.GOAL_Y1);
     const y2 = vp.toScreenY(C.GOAL_Y2);
@@ -403,12 +407,19 @@ window.BotonGame = window.BotonGame || {};
     const gd = C.GOAL_DEPTH * s;
     const gx = side === -1 ? vp.toScreenX(0) - gd : vp.toScreenX(C.PITCH_W);
 
+    const fillStyle = (gStyle && gStyle.c2dFill) || "rgba(241, 245, 249, 0.16)";
+    const netColor = gStyle && gStyle.useClubColors && clubPal
+      ? (clubPal.primary || "rgba(56, 189, 248, 0.5)")
+      : ((gStyle && gStyle.c2dNet) || "rgba(226, 232, 240, 0.28)");
+    const frameColor = (gStyle && gStyle.c2dFrame) || "#f8fafc";
+    const postColor = (gStyle && gStyle.c2dPost) || "#ffffff";
+
     ctx.save();
-    ctx.fillStyle = "rgba(241, 245, 249, 0.16)";
+    ctx.fillStyle = fillStyle;
     ctx.fillRect(gx, y1, gd, gh);
 
-    ctx.strokeStyle = "rgba(226, 232, 240, 0.28)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = netColor;
+    ctx.lineWidth = gStyle && gStyle.id === "net_retro" ? 1.6 : 1.1;
     const step = Math.max(4, 1.8 * s);
     for (let x = gx; x <= gx + gd; x += step) {
       ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
@@ -417,7 +428,7 @@ window.BotonGame = window.BotonGame || {};
       ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gd, y); ctx.stroke();
     }
 
-    ctx.strokeStyle = "#f8fafc";
+    ctx.strokeStyle = frameColor;
     ctx.lineWidth = Math.max(2.4, 0.65 * s);
     ctx.beginPath();
     if (side === -1) {
@@ -434,7 +445,7 @@ window.BotonGame = window.BotonGame || {};
     ctx.stroke();
 
     const postX = side === -1 ? vp.toScreenX(0) : vp.toScreenX(C.PITCH_W);
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = postColor;
     ctx.beginPath(); ctx.arc(postX, y1, Math.max(2.5, C.POST_R * s), 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(postX, y2, Math.max(2.5, C.POST_R * s), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
@@ -500,6 +511,18 @@ window.BotonGame = window.BotonGame || {};
       ctx.beginPath();
       ctx.arc(baseX, baseY, r + 0.32 * s, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    if (BG.TableThemes && typeof BG.TableThemes.getActiveButtonFinish === "function") {
+      const userTeamIdx = st.mode === "2p" ? -1 : (st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : (st.mode === "ai" ? (1 - st.aiTeam) : 0));
+      const fin = (userTeamIdx === -1 || btn.team === userTeamIdx) ? BG.TableThemes.getActiveButtonFinish(st) : null;
+      if (fin && fin.c2dRim) {
+        ctx.strokeStyle = fin.c2dRim;
+        ctx.lineWidth = Math.max(1.8, 0.34 * s);
+        ctx.beginPath();
+        ctx.arc(baseX, baseY, r + 0.04 * s, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     // 2. Canto lateral y falda biselada 2.5D (muestra el ángulo del borde que eleva la pelota)
@@ -882,9 +905,56 @@ window.BotonGame = window.BotonGame || {};
 
     drawBall(ctx, vp, st.ball, st);
     drawAimOverlay(ctx, vp, st, interaction);
+    drawGoalCelebration2D(ctx, vp, st);
     drawGoalOrEventBanner(ctx, vp, st);
 
     return vp;
+  }
+
+  function drawGoalCelebration2D(ctx, vp, st) {
+    if (!st || !st.goalFxEvent || !BG.TableThemes || typeof BG.TableThemes.getActiveGoalFx !== "function") return;
+    const fx = BG.TableThemes.getActiveGoalFx(st);
+    if (!fx || fx.id === "goal_classic") return;
+    const elapsedSec = (Date.now() - st.goalFxEvent.startedAt) / 1000;
+    if (elapsedSec < 0 || elapsedSec > 2.3) return;
+
+    const s = vp.scale;
+    const gx = vp.toScreenX(st.goalFxEvent.side === -1 ? 0 : C.PITCH_W);
+    const gy = vp.toScreenY(C.CENTER_Y);
+    const team = st.teams && st.teams[st.goalFxEvent.teamIdx] ? st.teams[st.goalFxEvent.teamIdx] : null;
+    const pal = team && team.palette ? team.palette : {};
+
+    ctx.save();
+    const alpha = Math.max(0, 1 - elapsedSec / 2.3);
+    ctx.globalAlpha = alpha;
+    if (fx.id === "goal_shockwave") {
+      for (let r = 0; r < 3; r++) {
+        const lt = elapsedSec - r * 0.18;
+        if (lt <= 0) continue;
+        ctx.strokeStyle = r === 1 ? "#a3e635" : "#38bdf8";
+        ctx.lineWidth = Math.max(2, 0.5 * s);
+        ctx.beginPath();
+        ctx.arc(gx, gy, (4 + lt * 26) * s, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else {
+      const cols = fx.id === "goal_flames"
+        ? ["#fef08a", "#fb923c", "#ef4444"]
+        : fx.id === "goal_fireworks"
+          ? ["#facc15", "#38bdf8", "#ffffff", "#34d399"]
+          : [pal.primary || "#38bdf8", pal.secondary || "#ffffff", pal.accent || "#facc15", "#34d399"];
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2 + i * 0.37;
+        const dist = (3 + elapsedSec * (14 + (i % 5) * 4)) * s;
+        const px = gx + Math.cos(ang) * dist;
+        const py = gy + Math.sin(ang) * dist;
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.2, 0.55 * s * (1 - elapsedSec / 2.5)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   function getTexRevision() {

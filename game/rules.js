@@ -764,6 +764,7 @@ window.BotonGame = window.BotonGame || {};
       } else if (isOwnGoal) {
         // REGLA OFICIAL: Gol en contra suma al marcador del equipo contrario y se reanuda sacando del medio
         st.teams[goalAttTeam].score++;
+        triggerGoalFxEvent(st, tr.goalSide, goalAttTeam);
         const ownName = shooterBtn ? `#${shooterBtn.number} ${shooterBtn.shortName}` : st.teams[goalDefTeam].name;
         st.matchEvents.push({
           type: "own_goal",
@@ -798,6 +799,7 @@ window.BotonGame = window.BotonGame || {};
         return;
       } else if (validHalf) {
         st.teams[goalAttTeam].score++;
+        triggerGoalFxEvent(st, tr.goalSide, goalAttTeam);
         const scorerName = shooterBtn ? `#${shooterBtn.number} ${shooterBtn.shortName}` : st.teams[goalAttTeam].name;
         const suffix = shotType === "penalty" ? " (de Penal)" : "";
         st.matchEvents.push({
@@ -2613,6 +2615,17 @@ window.BotonGame = window.BotonGame || {};
     updateTurnBanner(st);
   }
 
+  function triggerGoalFxEvent(st, goalSideStr, scoringTeamIdx) {
+    if (!st) return;
+    st.goalFxSeq = (st.goalFxSeq || 0) + 1;
+    st.goalFxEvent = {
+      id: st.goalFxSeq,
+      side: goalSideStr === "left" ? -1 : 1,
+      teamIdx: scoringTeamIdx,
+      startedAt: Date.now(),
+    };
+  }
+
   function showToastBanner(st, title, sub, durationOpt) {
     const t = String(title || "").toUpperCase();
     let sec = typeof durationOpt === "number" ? durationOpt : 1.35;
@@ -2844,6 +2857,7 @@ window.BotonGame = window.BotonGame || {};
 
     if (scored) {
       so.scores[attTeam]++;
+      triggerGoalFxEvent(st, oppGoalSide, attTeam);
       so.history[attTeam].push("G");
       st.lastShotOutcome = { kind: "goal", important: true, title: `⚽ Penal convertido por ${shName} (${so.scores[0]}-${so.scores[1]})` };
       addLog(st, "⚽", `PENAL CONVERTIDO por ${shName} (${st.teams[attTeam].name}) — Penales: ${so.scores[0]} - ${so.scores[1]}.`);
