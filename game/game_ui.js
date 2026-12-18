@@ -2026,18 +2026,39 @@ window.BotonGame = window.BotonGame || {};
       isChampionship: !!st.championshipCtx,
       tableThemeId: themeId,
     });
-    if (res && typeof window.showToast === "function") {
+    let evoRes = null;
+    if (window.StandaloneApp && typeof window.StandaloneApp.recordCustomClubMatch === "function" && myClubName) {
+      const scorerEntries = (st.matchEvents || [])
+        .filter((ev) => ev && ev.type === "goal" && ev.teamIdx === mySeat)
+        .map((ev) => ({ playerName: ev.playerName || "", number: ev.number || "" }));
+      const gkBtn = (st.buttons || []).find((b) => b && b.team === mySeat && b.isGK);
+      evoRes = window.StandaloneApp.recordCustomClubMatch({
+        teamName: myClubName,
+        won,
+        cleanSheet: sOpp === 0,
+        scorerEntries,
+        gkName: (gkBtn && gkBtn.name) || "",
+      });
+    }
+    if (typeof window.showToast === "function") {
       const parts = [];
-      if (res.prestigeGain > 0) parts.push(`+${res.prestigeGain} ⭐ Prestigio`);
-      if (res.xpGain > 0) parts.push(`+${res.xpGain} XP`);
-      if (res.leveledUp) parts.push(`🎖️ ¡Subiste a Nivel ${res.newLevel}!`);
-      if (res.dailyCompleted) parts.push(`📅 Misión Diaria completada`);
-      if (res.weeklyMissionsCompleted && res.weeklyMissionsCompleted.length > 0) {
+      if (res && res.prestigeGain > 0) parts.push(`+${res.prestigeGain} ⭐ Prestigio`);
+      if (res && res.xpGain > 0) parts.push(`+${res.xpGain} XP`);
+      if (res && res.leveledUp) parts.push(`🎖️ ¡Subiste a Nivel ${res.newLevel}!`);
+      if (res && res.dailyCompleted) parts.push(`📅 Misión Diaria completada`);
+      if (res && res.weeklyMissionsCompleted && res.weeklyMissionsCompleted.length > 0) {
         parts.push(`🎯 +${res.weeklyMissionsCompleted.length} Misión Semanal`);
       }
-      if (res.consistencyAward) parts.push(`🗓️ Constancia ${res.consistencyAward.days}d`);
+      if (res && res.consistencyAward) parts.push(`🗓️ Constancia ${res.consistencyAward.days}d`);
+      if (evoRes && evoRes.peGained > 0) parts.push(`🏋️ +${evoRes.peGained} PE (${evoRes.clubName})`);
       if (parts.length > 0) {
         window.showToast(parts.join(" • "), "success");
+      }
+      if (evoRes && evoRes.levelUps && evoRes.levelUps.length > 0) {
+        const upTxt = evoRes.levelUps.map((u) => `${u.name} → ${u.newRating} (${u.reason})`).join(", ");
+        setTimeout(() => {
+          window.showToast(`📈 ¡Evolución en ${evoRes.clubName}! ${upTxt}`, "success");
+        }, 450);
       }
     }
   }
@@ -2098,55 +2119,100 @@ window.BotonGame = window.BotonGame || {};
     const nextMilestoneLv = lvl.level >= 50 ? 50 : Math.ceil((lvl.level + 1) / 5) * 5;
     const nextMilestoneBonus = nextMilestoneLv <= 5 ? 30 : nextMilestoneLv <= 10 ? 50 : nextMilestoneLv <= 15 ? 75 : 100;
     const milestoneNote = lvl.level >= 50
-      ? "🏆 Nivel Máximo (50) alcanzado"
-      : `Próximo bono Nv. ${nextMilestoneLv}: +${nextMilestoneBonus} ⭐`;
+      ? "🏆 Nv. Máximo"
+      : `Bono Nv.${nextMilestoneLv}: +${nextMilestoneBonus}⭐`;
 
     const pipsHtml = [1, 2, 3, 4, 5].map((d) => {
       const lit = wk.daysActive >= d;
-      const bonusTxt = d === 3 ? " +25⭐" : d === 5 ? " +50⭐" : "";
       const isBonus = d === 3 || d === 5;
-      return `<div class="week-pip ${lit ? "is-lit" : ""} ${isBonus ? "is-bonus" : ""}">D${d}${bonusTxt}</div>`;
+      const lbl = d === 3 ? "D3★" : d === 5 ? "D5★" : `D${d}`;
+      return `<div class="week-pip ${lit ? "is-lit" : ""} ${isBonus ? "is-bonus" : ""}" title="${d === 3 ? "+25 ⭐" : d === 5 ? "+50 ⭐" : `Día ${d}`}">${lbl}</div>`;
     }).join("");
 
     const rerollBtnHtml = daily.canReroll
-      ? `<button type="button" class="btn-reroll-daily" onclick="BotonGame.UI.rerollDailyMission()" title="Cambiar misión diaria (1 vez por día)">🔄 Cambiar</button>`
+      ? `<button type="button" class="btn-reroll-daily" onclick="BotonGame.UI.rerollDailyMission()" title="Cambiar misión diaria (1 vez por día)">🔄</button>`
       : "";
+
+    // Datos compactos de Premios & Próximo Canje (elevados arriba)
+    const progSt = BG.Progression.getState();
+    const catalog = BG.Progression.getCatalog ? BG.Progression.getCatalog() : [];
+    const unlockedSet = new Set(Array.isArray(progSt.unlockedCosmetics) ? progSt.unlockedCosmetics : []);
+    const unlockedCount = catalog.filter((c) => unlockedSet.has(c.id)).length;
+    const achStats = BG.Achievements && BG.Achievements.getStats ? BG.Achievements.getStats() : { count: 0, total: 40 };
+    const achCountVal = typeof achStats.count === "number" ? achStats.count : (achStats.unlocked || 0);
+    const locked = catalog.filter((c) => !unlockedSet.has(c.id) && (c.cost || 0) > 0);
+    const affordable = locked.filter((c) => prest >= c.cost).sort((a, b) => b.cost - a.cost);
+    const upcoming = locked.filter((c) => prest < c.cost).sort((a, b) => a.cost - b.cost);
+    const spotItem = affordable[0] || upcoming[0] || null;
+
+    let spotHtml = "";
+    if (spotItem) {
+      const cost = spotItem.cost || 0;
+      const canBuy = prest >= cost;
+      const pct = cost <= 0 ? 100 : Math.min(100, Math.round((prest / cost) * 100));
+      const miss = Math.max(0, cost - prest);
+      spotHtml = `
+        <div class="home-reward-spotlight ${canBuy ? "is-ready" : ""}">
+          ${renderCosmeticSwatch(spotItem)}
+          <div class="home-reward-spot-info">
+            <div class="home-reward-spot-name" title="${escapeHtml(spotItem.desc || spotItem.name)}">${escapeHtml(spotItem.name)}</div>
+            ${canBuy
+              ? `<div style="font-size:0.67rem;color:#6ee7b7;font-weight:700;">✨ ¡Listo para canjear!</div>`
+              : `<div class="online-progress-track" style="height:4px;margin:0.15rem 0 0.1rem;"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
+                 <div style="font-size:0.66rem;color:#94a3b8;">Meta ${cost}⭐ • Faltan ${miss}⭐</div>`
+            }
+          </div>
+          ${canBuy
+            ? `<button type="button" class="btn btn-success btn-xs" style="font-weight:800;flex-shrink:0;" onclick="BotonGame.UI.unlockOnlineCosmetic('${spotItem.id}')">🔓 ${cost}⭐</button>`
+            : `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;" onclick="BotonGame.UI.openPrestigeShop()">Tienda</button>`
+          }
+        </div>`;
+    } else {
+      spotHtml = `
+        <div class="home-reward-spotlight is-ready" style="justify-content:space-between;">
+          <span style="font-size:0.74rem;color:#fde68a;font-weight:800;">👑 ¡Colección 3D completa!</span>
+          <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openPrestigeShop()">Ver Tienda</button>
+        </div>`;
+    }
 
     strip.innerHTML = `
       <div class="home-prog-card is-gold">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
-          <strong style="color:#fde68a;">🎖️ Entrenador Nv. ${lvl.level}</strong>
-          <span class="home-mode-pill is-gold">⭐ ${prest} Prestigio</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.35rem;">
+          <strong style="color:#fde68a;">🎖️ Nv. ${lvl.level}</strong>
+          <button type="button" class="home-mode-pill is-gold" style="cursor:pointer;" onclick="BotonGame.UI.openPrestigeShop()" title="Abrir Tienda de Prestigio">⭐ ${prest} Prestigio</button>
         </div>
-        <div class="online-progress-track"><div class="online-progress-fill" style="width:${lvl.pct}%;"></div></div>
-        <div style="font-size:0.71rem;color:#94a3b8;display:flex;justify-content:space-between;gap:0.35rem;flex-wrap:wrap;">
-          <span>${lvl.level >= 50 ? "Nivel Máximo" : `XP: ${lvl.inLevelXp}/${lvl.nextLevelXp}`}</span>
+        <div class="online-progress-track" style="height:5px;"><div class="online-progress-fill" style="width:${lvl.pct}%;"></div></div>
+        <div style="font-size:0.68rem;color:#94a3b8;display:flex;justify-content:space-between;gap:0.3rem;">
+          <span>${lvl.level >= 50 ? "Máximo" : `XP ${lvl.inLevelXp}/${lvl.nextLevelXp}`}</span>
           <span class="home-prog-milestone">${milestoneNote}</span>
         </div>
       </div>
 
-      <div class="home-prog-card ${daily.completed ? "is-done" : ""}">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
-          <strong style="color:#f8fafc;">${daily.icon} Misión Diaria: ${escapeHtml(daily.title)}</strong>
-          <div style="display:flex;align-items:center;gap:0.32rem;flex-shrink:0;">
-            ${rerollBtnHtml}
-            <span class="home-mode-pill ${daily.completed ? "is-green" : "is-gold"}">${daily.completed ? "✓ Lista" : `+${daily.prestige} ⭐`}</span>
+      <div class="home-prog-card is-rewards">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.3rem;flex-wrap:wrap;">
+          <strong style="color:#fef08a;">🏆 Premios</strong>
+          <div style="display:flex;align-items:center;gap:0.25rem;">
+            <button type="button" class="rewards-kpi-pill" onclick="BotonGame.UI.openPrestigeShop()" title="Ver colección completa">🎁 ${unlockedCount}/${catalog.length}</button>
+            <button type="button" class="rewards-kpi-pill" onclick="BotonGame.Achievements.openModal()" title="Ver 40 Logros">🏅 ${achCountVal}/${achStats.total}</button>
           </div>
         </div>
-        <div style="font-size:0.73rem;color:#cbd5e1;display:flex;justify-content:space-between;gap:0.4rem;align-items:center;">
-          <span>${escapeHtml(daily.desc)}</span>
-          <span style="font-size:0.7rem;color:#94a3b8;white-space:nowrap;">${daily.progress}/${daily.target}</span>
-        </div>
-        <div class="online-progress-track"><div class="online-progress-fill" style="width:${dailyPct}%;"></div></div>
+        ${spotHtml}
       </div>
 
-      <div class="home-prog-card ${wk.claimed5 ? "is-done" : ""}">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
-          <strong style="color:#f8fafc;">🗓️ Constancia Semanal</strong>
-          <span class="home-mode-pill ${wk.daysActive >= 3 ? "is-green" : ""}">${Math.min(5, wk.daysActive)}/5 días</span>
+      <div class="home-prog-card ${daily.completed ? "is-done" : ""}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.3rem;">
+          <strong style="color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(daily.desc)}">${daily.icon} ${escapeHtml(daily.title)}</strong>
+          <div style="display:flex;align-items:center;gap:0.25rem;flex-shrink:0;">
+            ${rerollBtnHtml}
+            <span style="font-size:0.68rem;color:#94a3b8;">${daily.progress}/${daily.target}</span>
+            <span class="home-mode-pill ${daily.completed ? "is-green" : "is-gold"}">${daily.completed ? "✓" : `+${daily.prestige}⭐`}</span>
+          </div>
         </div>
-        <div style="font-size:0.72rem;color:#cbd5e1;">Jugá a tu ritmo esta semana: 3 días (+25 ⭐) • 5 días (+50 ⭐)</div>
-        <div class="week-pips-row">${pipsHtml}</div>
+        <div class="online-progress-track" style="height:4px;"><div class="online-progress-fill" style="width:${dailyPct}%;"></div></div>
+        <div class="home-cons-inline">
+          <span style="font-size:0.67rem;color:#cbd5e1;white-space:nowrap;" title="Jugá 3 días (+25 ⭐) o 5 días (+50 ⭐) esta semana">🗓️ ${Math.min(5, wk.daysActive)}/5d</span>
+          <div class="week-pips-row">${pipsHtml}</div>
+        </div>
       </div>`;
 
     const wkBox = el("gameHomeWeeklyMissions");
@@ -2155,23 +2221,21 @@ window.BotonGame = window.BotonGame || {};
       const doneCnt = wMissions.filter((m) => m.completed).length;
       wkBox.innerHTML = `
         <div class="home-wm-header">
-          <strong>🗓️ Misiones Semanales (Offline + Online)</strong>
+          <strong>🗓️ Semanales (Offline + Online)</strong>
           <span class="home-mode-pill ${doneCnt === wMissions.length ? "is-green" : ""}">${doneCnt}/${wMissions.length} listas</span>
         </div>
         <div class="home-weekly-missions-grid">
           ${wMissions.map((m) => {
             const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
-            return `<div class="home-wm-card ${m.completed ? "is-done" : ""}">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.35rem;">
-                <strong style="font-size:0.79rem;color:#f8fafc;">${m.icon} ${escapeHtml(m.title)}</strong>
-                <span class="home-mode-pill ${m.completed ? "is-green" : "is-gold"}">${m.completed ? "✓ Lista" : `+${m.prestige} ⭐`}</span>
+            return `<div class="home-wm-card ${m.completed ? "is-done" : ""}" title="${escapeHtml(m.desc)} (+${m.xp} XP)">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.3rem;">
+                <strong style="font-size:0.74rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.icon} ${escapeHtml(m.title)}</strong>
+                <div style="display:flex;align-items:center;gap:0.25rem;flex-shrink:0;">
+                  <span style="font-size:0.67rem;color:#94a3b8;">${m.progress}/${m.target}</span>
+                  <span class="home-mode-pill ${m.completed ? "is-green" : "is-gold"}">${m.completed ? "✓" : `+${m.prestige}⭐`}</span>
+                </div>
               </div>
-              <div style="font-size:0.71rem;color:#cbd5e1;">${escapeHtml(m.desc)}</div>
-              <div class="online-progress-track"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
-              <div style="font-size:0.69rem;color:#94a3b8;display:flex;justify-content:space-between;">
-                <span>Progreso: <strong>${m.progress}/${m.target}</strong></span>
-                <span>+${m.xp} XP</span>
-              </div>
+              <div class="online-progress-track" style="height:4px;"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
             </div>`;
           }).join("")}
         </div>`;
@@ -2179,16 +2243,10 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function renderHomeRewardsShowcase() {
-    const box = el("gameHomeRewardsShowcase");
-    if (!box || !BG.Progression) return;
-
+    if (!BG.Progression) return;
     const progSt = BG.Progression.getState();
     const prestige = BG.Progression.getPrestige();
     const catalog = BG.Progression.getCatalog ? BG.Progression.getCatalog() : [];
-    const unlockedSet = new Set(Array.isArray(progSt.unlockedCosmetics) ? progSt.unlockedCosmetics : []);
-    const unlockedCount = catalog.filter((c) => unlockedSet.has(c.id)).length;
-    const achStats = BG.Achievements && BG.Achievements.getStats ? BG.Achievements.getStats() : { count: 0, total: 40 };
-
     const eqBallItem = catalog.find((c) => c.id === progSt.equippedBall);
     const eqGoalFxItem = catalog.find((c) => c.id === progSt.equippedGoalFx);
     const eqFinishItem = catalog.find((c) => c.id === progSt.equippedButtonFinish);
@@ -2196,119 +2254,22 @@ window.BotonGame = window.BotonGame || {};
     const eqTrailItem = catalog.find((c) => c.id === progSt.equippedTrail);
     const activeTheme = BG.TableThemes && BG.TableThemes.getActive ? BG.TableThemes.getActive() : null;
 
-    const locked = catalog.filter((c) => !unlockedSet.has(c.id) && (c.cost || 0) > 0);
-    const affordable = locked.filter((c) => prestige >= c.cost).sort((a, b) => b.cost - a.cost);
-    const upcoming = locked.filter((c) => prestige < c.cost).sort((a, b) => a.cost - b.cost);
-
-    const featured = [];
-    affordable.slice(0, 2).forEach((item) => featured.push(item));
-    upcoming.slice(0, 4 - featured.length).forEach((item) => featured.push(item));
-    if (featured.length < 4) {
-      affordable.slice(2).forEach((item) => {
-        if (featured.length < 4) featured.push(item);
-      });
-    }
-    if (featured.length < 4) {
-      const premiumOwned = catalog.filter((c) => unlockedSet.has(c.id) && (c.cost || 0) > 0).sort((a, b) => b.cost - a.cost);
-      premiumOwned.forEach((item) => {
-        if (featured.length < 4 && !featured.some((f) => f.id === item.id)) featured.push(item);
-      });
-    }
-
-    const kindLabel = (kind) => {
-      if (kind === "ball") return "⚽ Pelota 3D";
-      if (kind === "goal_fx") return "🎉 Gol 3D";
-      if (kind === "btn_finish") return "💎 Botones 3D";
-      if (kind === "goal_style") return "🥅 Arco y Red";
-      if (kind === "trail") return "✨ Estela 3D";
-      if (kind === "theme") return "🏟️ Estadio";
-      return "🎨 Personalización";
-    };
-
-    const cardsHtml = featured.map((item) => {
-      const isOwned = unlockedSet.has(item.id);
-      const cost = item.cost || 0;
-      const canAfford = !isOwned && prestige >= cost;
-      const pct = isOwned || cost <= 0 ? 100 : Math.min(100, Math.round((prestige / cost) * 100));
-      const missing = Math.max(0, cost - prestige);
-
-      let footerHtml = "";
-      if (isOwned) {
-        const tId = item.kind === "theme"
-          ? (item.themeId || (item.id === "theme_callejera" ? "callejera" : item.id === "theme_final_copa" ? "final_copa" : "campeones"))
-          : "";
-        const isEq = (item.kind === "ball" && progSt.equippedBall === item.id)
-          || (item.kind === "trail" && progSt.equippedTrail === item.id)
-          || (item.kind === "goal_fx" && progSt.equippedGoalFx === item.id)
-          || (item.kind === "btn_finish" && progSt.equippedButtonFinish === item.id)
-          || (item.kind === "goal_style" && progSt.equippedGoalStyle === item.id)
-          || (item.kind === "theme" && BG.TableThemes && BG.TableThemes.getActiveId() === tId);
-        if (isEq) {
-          footerHtml = `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Equipado</button>`;
-        } else if (item.kind === "theme") {
-          footerHtml = `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('${tId}')">🏟️ Activar Mesa</button>`;
-        } else {
-          footerHtml = `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.equipOnlineCosmetic('${item.id}')">✨ Equipar</button>`;
-        }
-      } else if (canAfford) {
-        footerHtml = `<button type="button" class="btn btn-success btn-xs" style="width:100%;font-weight:800;" onclick="BotonGame.UI.unlockOnlineCosmetic('${item.id}')">🔓 Canjear (${cost} ⭐)</button>`;
-      } else {
-        footerHtml = `
-          <div>
-            <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#cbd5e1;margin-bottom:0.2rem;">
-              <span>Meta: ${cost} ⭐</span>
-              <span style="color:#7dd3fc;">Faltan ${missing} ⭐</span>
-            </div>
-            <div class="reward-mini-progress"><div class="reward-mini-progress-fill" style="width:${pct}%;"></div></div>
-          </div>`;
-      }
-
-      return `
-        <div class="reward-preview-card ${canAfford ? "is-affordable" : ""} ${isOwned ? "is-owned" : ""}">
-          <div class="reward-preview-top">
-            ${renderCosmeticSwatch(item)}
-            <div class="reward-preview-info">
-              <div class="reward-preview-kind">${kindLabel(item.kind)}</div>
-              <div class="reward-preview-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
-              <div class="reward-preview-sub">${escapeHtml(item.desc || "")}</div>
-            </div>
-          </div>
-          ${footerHtml}
-        </div>`;
-    }).join("");
-
-    const readyPillHtml = affordable.length > 0
-      ? `<span class="rewards-kpi-pill is-ready">✨ ¡${affordable.length} premio(s) listo(s) para canjear!</span>`
-      : "";
-
     const footerShopBtn = el("btnHomeShop");
     if (footerShopBtn) {
-      footerShopBtn.textContent = `⭐ Tienda de Prestigio (${prestige} ⭐)`;
+      footerShopBtn.textContent = `⭐ Tienda (${prestige} ⭐)`;
     }
 
-    const achCountVal = typeof achStats.count === "number" ? achStats.count : (achStats.unlocked || 0);
-    box.innerHTML = `
-      <div class="rewards-showcase-head">
-        <div class="rewards-showcase-title-wrap">
-          <span class="rewards-showcase-title">🏆 Premios, Logros y Colección</span>
-          <div class="rewards-kpi-row">
-            <span class="rewards-kpi-pill">🎁 ${unlockedCount}/${catalog.length} Colección</span>
-            <button type="button" class="rewards-kpi-pill" onclick="BotonGame.Achievements.openModal()">🏅 ${achCountVal}/${achStats.total} Logros</button>
-            ${readyPillHtml}
-          </div>
-        </div>
-        <button type="button" class="btn btn-primary btn-xs" style="font-weight:800;" onclick="BotonGame.UI.openPrestigeShop()">⭐ Ver Tienda Completa →</button>
-      </div>
-      <div class="rewards-loadout-row">
-        <span class="rewards-loadout-label">Equipado:</span>
-        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('ball')" title="Cambiar pelota 3D">${eqBallItem ? `${eqBallItem.icon} ${escapeHtml(eqBallItem.name)}` : "⚽ Pelota Clásica"} ▾</button>
-        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('goal_fx')" title="Cambiar celebración de gol">${eqGoalFxItem ? `${eqGoalFxItem.icon} Gol: ${escapeHtml(eqGoalFxItem.name)}` : "⚽ Gol: Clásica"} ▾</button>
-        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('btn_finish')" title="Cambiar acabado de botones">${eqFinishItem ? `${eqFinishItem.icon} ${escapeHtml(eqFinishItem.name)}` : "⚪ Acrílico Clásico"} ▾</button>
-        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('goal_style')" title="Cambiar arco y red">${eqNetItem ? `${eqNetItem.icon} ${escapeHtml(eqNetItem.name)}` : "🥅 Red Blanca Clásica"} ▾</button>
-        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('trail')" title="Cambiar estela 3D">${eqTrailItem ? `${eqTrailItem.icon} ${escapeHtml(eqTrailItem.name)}` : "✨ Estela Clásica"} ▾</button>
-        ${activeTheme ? `<button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openThemeModal()" title="Cambiar estadio / mesa">${activeTheme.icon} ${escapeHtml(activeTheme.shortName)} ▾</button>` : ""}
-      </div>
-      <div class="rewards-showcase-grid">${cardsHtml}</div>`;
+    const loadBar = el("gameHomeLoadoutBar");
+    if (loadBar) {
+      loadBar.innerHTML = `
+        <span class="rewards-loadout-label">3D:</span>
+        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('ball')" title="Cambiar pelota 3D">${eqBallItem ? `${eqBallItem.icon} ${escapeHtml(eqBallItem.shortName || eqBallItem.name)}` : "⚽ Clásica"} ▾</button>
+        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('goal_fx')" title="Cambiar celebración de gol">${eqGoalFxItem ? `${eqGoalFxItem.icon} ${escapeHtml(eqGoalFxItem.name)}` : "⚽ Clásica"} ▾</button>
+        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('btn_finish')" title="Cambiar acabado de botones">${eqFinishItem ? `${eqFinishItem.icon} ${escapeHtml(eqFinishItem.name)}` : "⚪ Acrílico"} ▾</button>
+        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('goal_style')" title="Cambiar arco y red">${eqNetItem ? `${eqNetItem.icon} ${escapeHtml(eqNetItem.name)}` : "🥅 Red Clásica"} ▾</button>
+        <button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openBallPickerModal('trail')" title="Cambiar estela 3D">${eqTrailItem ? `${eqTrailItem.icon} ${escapeHtml(eqTrailItem.name)}` : "✨ Clásica"} ▾</button>
+        ${activeTheme ? `<button type="button" class="rewards-loadout-chip is-clickable" onclick="BotonGame.UI.openThemeModal()" title="Cambiar estadio / mesa">${activeTheme.icon} ${escapeHtml(activeTheme.shortName)} ▾</button>` : ""}`;
+    }
   }
 
   function renderHomeHub() {
@@ -2348,38 +2309,49 @@ window.BotonGame = window.BotonGame || {};
       if (champPill) {
         champPill.textContent = isCareer ? `Temp. ${activeChamp.seasonNumber || 1} • Liga ${uDiv}` : "En curso";
       }
-      let heroTitle = `${escapeHtml(activeChamp.userTeam)} — ${escapeHtml(activeChamp.formatName)}`;
-      let heroSub = "";
-      let ctaLabel = "▶ Continuar Campeonato";
+      const clubMeta = (window.StandaloneApp && typeof window.StandaloneApp.getCustomClubMeta === "function")
+        ? window.StandaloneApp.getCustomClubMeta(activeChamp.userTeam)
+        : null;
+      const evoTag = clubMeta
+        ? ` <span class="home-mode-pill is-gold">Nv.${clubMeta.nivel} • 🏋️ ${clubMeta.trainingPoints} PE</span>`
+        : "";
+      const trainBtnHtml = clubMeta
+        ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:rgba(250,204,21,0.45);color:#fde68a;" onclick="StandaloneApp.openClubEditorFor('${escapeJs(activeChamp.userTeam)}')">🏋️ Entrenar</button>`
+        : "";
+      let metaSub = "";
+      let ctaLabel = "▶ Continuar";
       if (isCareer && activeChamp.phase === "season_end") {
-        heroSub = `🏁 Fin de Temporada ${activeChamp.seasonNumber || 1} — Lista para arrancar Temporada ${(activeChamp.seasonNumber || 1) + 1}`;
-        ctaLabel = `🚀 Ir a Temporada ${(activeChamp.seasonNumber || 1) + 1}`;
+        metaSub = `Fin Temp. ${activeChamp.seasonNumber || 1}`;
+        ctaLabel = `🚀 Temp. ${(activeChamp.seasonNumber || 1) + 1}`;
       } else if (nextM) {
         const rival = nextM.home === activeChamp.userTeam ? nextM.away : nextM.home;
-        heroSub = `${isCupNow ? "🏅 Copa Nacional" : `Liga ${uDiv || ""}`} • Próximo rival: ${escapeHtml(rival)} (${escapeHtml(nextM.stage)})`;
-        ctaLabel = isCupNow ? `🏆 Continuar Copa vs ${escapeHtml(rival)}` : `▶ Continuar vs ${escapeHtml(rival)}`;
+        metaSub = `${isCupNow ? "🏅 Copa" : `Liga ${uDiv || ""}`} • ${escapeHtml(nextM.stage)}`;
+        ctaLabel = isCupNow ? `🏆 Copa vs ${escapeHtml(rival)}` : `▶ vs ${escapeHtml(rival)}`;
       } else {
-        heroSub = `Temporada ${activeChamp.seasonNumber || 1} en progreso`;
+        metaSub = `Temp. ${activeChamp.seasonNumber || 1}`;
       }
       hero.innerHTML = `
-        <div>
-          <div class="home-hero-kicker">⭐ PARTIDA EN CURSO</div>
-          <div class="home-hero-title">${heroTitle}</div>
-          <div class="home-hero-sub">${heroSub}</div>
+        <div class="home-hero-compact-left">
+          <span class="home-hero-kicker">⭐ EN CURSO</span>
+          <strong class="home-hero-team">${escapeHtml(activeChamp.userTeam)}</strong>
+          <span class="home-hero-sub-inline">${metaSub}</span>
+          ${evoTag}
         </div>
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <button type="button" class="btn btn-success" style="font-weight:900;padding:0.62rem 1.35rem;" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel}</button>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+          ${trainBtnHtml}
+          <button type="button" class="btn btn-success btn-sm" style="font-weight:900;padding:0.42rem 0.95rem;" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel}</button>
         </div>`;
     } else {
       if (champPill) champPill.textContent = BG.Edition && BG.Edition.isDemo() ? "Copa 8" : "3 Ligas + Copa";
       hero.innerHTML = `
-        <div>
-          <div class="home-hero-kicker">⚽ FÚTBOL DE BOTONES 3D</div>
-          <div class="home-hero-title">¡Listo para saltar a la mesa!</div>
-          <div class="home-hero-sub">48 clubes con física real, 8 estadios, Carrera 3 Ligas + Copa Nacional y 28 Desafíos.</div>
+        <div class="home-hero-compact-left">
+          <span class="home-hero-kicker">⚽ MESA 3D LISTA</span>
+          <strong class="home-hero-team">48 clubes • 8 estadios • 28 desafíos</strong>
+          <span class="home-hero-sub-inline">Elegí modo o creá tu club desde Nv. 60</span>
         </div>
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <button type="button" class="btn btn-success" style="font-weight:900;padding:0.65rem 1.45rem;" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Partido Rápido</button>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-outline btn-xs" onclick="StandaloneApp.openClubEditor()">🛠️ Crear Club</button>
+          <button type="button" class="btn btn-success btn-sm" style="font-weight:900;padding:0.42rem 0.95rem;" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya</button>
         </div>`;
     }
   }
@@ -2474,7 +2446,7 @@ window.BotonGame = window.BotonGame || {};
     const hdrBtn = el("btnHeaderTheme");
     if (hdrBtn) hdrBtn.textContent = `${active.icon} ${active.shortName}`;
     const homeBtn = el("btnHomeTheme");
-    if (homeBtn) homeBtn.textContent = `🎨 Estadio: ${active.shortName}`;
+    if (homeBtn) homeBtn.textContent = `🎨 ${active.shortName}`;
     const quickBtn = el("btnQuickThemePick");
     if (quickBtn) quickBtn.textContent = `${active.icon} ${active.shortName}`;
     syncBallUiLabels();
@@ -4325,6 +4297,7 @@ window.BotonGame = window.BotonGame || {};
           ${primaryBtnHtml}
           <div class="champ-hero-sub-actions">
             <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openLineupModal('champActive')">👥 Elegir 11 inicial</button>
+            ${(window.StandaloneApp && typeof window.StandaloneApp.getCustomClubMeta === "function" && window.StandaloneApp.getCustomClubMeta(champ.userTeam)) ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:rgba(250,204,21,0.48);color:#fde68a;" onclick="StandaloneApp.openClubEditorFor('${escapeJs(champ.userTeam)}')">🏋️ Entrenar (${window.StandaloneApp.getCustomClubMeta(champ.userTeam).trainingPoints} PE)</button>` : ""}
             ${simBtn}
             <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.resetChampionship()">🗑️ Nuevo Torneo</button>
           </div>

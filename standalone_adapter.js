@@ -9,6 +9,8 @@
   "use strict";
 
   const CUSTOM_CLUBS_KEY = "botonfutbol_custom_clubs_v1";
+  const CUSTOM_CLUB_START_RATING = 60;
+  const CUSTOM_CLUB_MAX_RATING = 93;
   // Servidor público de salas online 1v1 en tiempo real (Render, sin tocar datos privados)
   window.BOTON_ONLINE_API_BASE = window.BOTON_ONLINE_API_BASE || "https://botonapp.onrender.com";
   let baseClubs = [];
@@ -55,12 +57,90 @@
     }, 3400);
   };
 
+  function isGkPos(pos) {
+    return /arquero|golero|portero|gk/i.test(String(pos || ""));
+  }
+
+  function getTrainingCost(rating) {
+    const r = Math.round(Number(rating) || CUSTOM_CLUB_START_RATING);
+    if (r >= CUSTOM_CLUB_MAX_RATING) return null;
+    if (r < 70) return 2;
+    if (r < 80) return 3;
+    if (r < 87) return 5;
+    return 8;
+  }
+
+  function recomputeClubRating(club) {
+    const players = Array.isArray(club && club.jugadores) ? club.jugadores : [];
+    if (players.length === 0) {
+      if (club) club.nivel = CUSTOM_CLUB_START_RATING;
+      return CUSTOM_CLUB_START_RATING;
+    }
+    const gks = players.filter((p) => isGkPos(p && p.posicion_actual)).sort((a, b) => (Number(b.puntaje) || 60) - (Number(a.puntaje) || 60));
+    const field = players.filter((p) => !isGkPos(p && p.posicion_actual)).sort((a, b) => (Number(b.puntaje) || 60) - (Number(a.puntaje) || 60));
+    const xi = [];
+    if (gks.length > 0) xi.push(gks[0]);
+    for (let i = 0; i < field.length && xi.length < 11; i++) xi.push(field[i]);
+    if (xi.length < 11) {
+      for (let i = 1; i < gks.length && xi.length < 11; i++) xi.push(gks[i]);
+    }
+    const sum = xi.reduce((acc, p) => acc + (Number(p && p.puntaje) || CUSTOM_CLUB_START_RATING), 0);
+    const avg = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(sum / Math.max(1, xi.length))));
+    club.nivel = avg;
+    return avg;
+  }
+
+  function starterInitialRating(idx, pos) {
+    if (idx >= 11) return isGkPos(pos) ? 58 : 57;
+    if (isGkPos(pos) || idx === 0) return 61;
+    if (idx === 8 || idx === 9) return 61;
+    if (idx === 2 || idx === 5 || idx === 6) return 59;
+    return CUSTOM_CLUB_START_RATING;
+  }
+
+  function normalizeCustomClub(club) {
+    if (!club || typeof club !== "object") return false;
+    let mutated = false;
+    if (!club.isCustom) { club.isCustom = true; mutated = true; }
+    if (!Number.isFinite(Number(club.trainingPoints))) { club.trainingPoints = 0; mutated = true; }
+    club.trainingPoints = Math.max(0, Math.floor(Number(club.trainingPoints) || 0));
+    club.matchesPlayed = Math.max(0, Math.floor(Number(club.matchesPlayed) || 0));
+    club.wins = Math.max(0, Math.floor(Number(club.wins) || 0));
+    club.promotions = Math.max(0, Math.floor(Number(club.promotions) || 0));
+    club.titles = Math.max(0, Math.floor(Number(club.titles) || 0));
+    if (!Array.isArray(club.jugadores)) club.jugadores = [];
+    club.jugadores.forEach((p, idx) => {
+      if (!p || typeof p !== "object") return;
+      const curR = Number(p.puntaje);
+      if (!Number.isFinite(curR) || curR < 40) {
+        p.puntaje = starterInitialRating(idx, p.posicion_actual);
+        mutated = true;
+      } else {
+        const clamped = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(curR)));
+        if (clamped !== p.puntaje) { p.puntaje = clamped; mutated = true; }
+      }
+      if (!Number.isFinite(Number(p.careerGoals))) p.careerGoals = 0;
+      if (!Number.isFinite(Number(p.goalsBank))) p.goalsBank = 0;
+      if (!Number.isFinite(Number(p.careerCleanSheets))) p.careerCleanSheets = 0;
+      if (!Number.isFinite(Number(p.csBank))) p.csBank = 0;
+    });
+    const prevN = Number(club.nivel);
+    const nextN = recomputeClubRating(club);
+    if (prevN !== nextN) mutated = true;
+    return mutated;
+  }
+
   // ==================== GESTIÓN DE CLUBES OFFLINE ====================
   function loadCustomClubs() {
     try {
       const raw = localStorage.getItem(CUSTOM_CLUBS_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
       customClubs = Array.isArray(parsed) ? parsed : [];
+      let migrated = false;
+      customClubs.forEach((c) => {
+        if (normalizeCustomClub(c)) migrated = true;
+      });
+      if (migrated) saveCustomClubsToStorage();
     } catch (_) {
       customClubs = [];
     }
@@ -83,11 +163,12 @@
       const key = normKey(c.nombre);
       if (clubByLowerName.has(key)) continue;
       clubByLowerName.set(key, c);
+      const rt = Math.max(1, Math.min(100, Number(c.nivel) || CUSTOM_CLUB_START_RATING));
       equipos.push({
         nombre: c.nombre,
         escudo: c.escudo || "",
         apodo: c.apodo || "",
-        nivel: Math.max(1, Math.min(100, Number(c.nivel) || 74)),
+        nivel: rt,
         entrenador: c.isCustom ? "Mi Club" : "",
         isCustom: !!c.isCustom,
       });
@@ -219,6 +300,32 @@
     { num: "16", pos: "Delantero", name: "Delantero Suplente" },
   ];
 
+  function renderClubEditorEvoBar() {
+    const bar = document.getElementById("clubEditorEvoBar");
+    if (!bar) return;
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    if (!club) {
+      bar.innerHTML = `
+        <div class="club-evo-head">
+          <strong>🌱 Nuevo Club en Desarrollo</strong>
+          <span class="home-mode-pill is-gold">Arranca en Nv. ${CUSTOM_CLUB_START_RATING} (ideal Liga C)</span>
+        </div>
+        <div class="club-evo-sub">Guardalo para empezar a ganar 🏋️ Puntos de Entrenamiento (PE) y evolucionarlo hasta Nv. ${CUSTOM_CLUB_MAX_RATING}.</div>`;
+      return;
+    }
+    const pct = Math.max(0, Math.min(100, Math.round(((club.nivel - 55) / (CUSTOM_CLUB_MAX_RATING - 55)) * 100)));
+    bar.innerHTML = `
+      <div class="club-evo-head">
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+          <strong style="color:#fde68a;">⭐ Nivel Global: ${club.nivel} / ${CUSTOM_CLUB_MAX_RATING}</strong>
+          <span class="home-mode-pill is-green">🏋️ ${club.trainingPoints || 0} PE disponibles</span>
+          <span style="font-size:0.71rem;color:#94a3b8;">${club.matchesPlayed || 0} PJ • ${club.wins || 0} PG</span>
+        </div>
+      </div>
+      <div class="online-progress-track" style="height:5px;margin:0.28rem 0;"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
+      <div class="club-evo-sub">+2 PE por partido • +2 por victoria • +1 por valla invicta • Suba automática cada 5 goles o 3 vallas invictas</div>`;
+  }
+
   function renderCustomClubList() {
     const listEl = document.getElementById("customClubsList");
     if (!listEl) return;
@@ -231,12 +338,16 @@
         const badge = c.escudo
           ? `<img src="${escapeHtml(c.escudo)}" style="width:20px;height:20px;object-fit:contain;border-radius:4px;">`
           : "🛡️";
+        const peTag = (c.trainingPoints || 0) > 0 ? `<span class="club-pe-mini">${c.trainingPoints} PE</span>` : "";
         return `
           <div class="club-list-item${idx === editingCustomIdx ? " active" : ""}" onclick="StandaloneApp.selectCustomClub(${idx})">
             <span style="display:flex;align-items:center;gap:0.4rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
               ${badge} <span>${escapeHtml(c.nombre)}</span>
             </span>
-            <span style="font-size:0.7rem;color:#94a3b8;">${(c.jugadores || []).length}j</span>
+            <span style="display:flex;align-items:center;gap:0.3rem;flex-shrink:0;">
+              ${peTag}
+              <span style="font-size:0.7rem;color:#fde68a;font-weight:800;">Nv.${c.nivel || CUSTOM_CLUB_START_RATING}</span>
+            </span>
           </div>
         `;
       })
@@ -246,11 +357,16 @@
   function renderRosterRows(roster) {
     const box = document.getElementById("clubEditorRosterRows");
     if (!box) return;
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    const pe = club ? (club.trainingPoints || 0) : 0;
     const positions = ["Arquero", "Defensa", "Lateral", "Volante", "Mediocampista", "Extremo", "Delantero"];
-    const rows = roster && roster.length ? roster : DEFAULT_ROSTER_TEMPLATE.map((r) => ({
+    const rows = roster && roster.length ? roster : DEFAULT_ROSTER_TEMPLATE.map((r, i) => ({
       numero_actual: r.num,
       nombre_completo: r.name,
       posicion_actual: r.pos,
+      puntaje: starterInitialRating(i, r.pos),
+      careerGoals: 0,
+      careerCleanSheets: 0,
     }));
 
     box.innerHTML = rows
@@ -258,10 +374,27 @@
         const opts = positions
           .map((pos) => `<option value="${pos}"${(p.posicion_actual || "Volante") === pos ? " selected" : ""}>${pos}</option>`)
           .join("");
+        const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || starterInitialRating(i, p.posicion_actual))));
+        const cost = getTrainingCost(rat);
+        const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "is-base";
+        const statTip = isGkPos(p.posicion_actual)
+          ? `🧤 ${p.careerCleanSheets || 0} vallas • ${p.csBank || 0}/3 próx.`
+          : `⚽ ${p.careerGoals || 0} goles • ${p.goalsBank || 0}/5 próx.`;
+        let trainHtml = "";
+        if (!club) {
+          trainHtml = `<button type="button" class="btn-train-player" disabled title="Guardá el club primero">Nv.${rat}</button>`;
+        } else if (cost === null) {
+          trainHtml = `<button type="button" class="btn-train-player is-max" disabled>✓ MAX</button>`;
+        } else {
+          const canAfford = pe >= cost;
+          trainHtml = `<button type="button" class="btn-train-player ${canAfford ? "can-train" : ""}" ${canAfford ? "" : "disabled"} onclick="StandaloneApp.trainCustomPlayer(${i})" title="${statTip}">+1 (${cost} PE)</button>`;
+        }
         return `
-          <input type="text" class="form-control" data-field="num" data-idx="${i}" value="${escapeHtml(p.numero_actual || String(i + 1))}" maxlength="3" style="padding:0.28rem 0.4rem;font-size:0.78rem;text-align:center;">
-          <input type="text" class="form-control" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="Nombre del jugador" style="padding:0.28rem 0.5rem;font-size:0.78rem;">
-          <select class="form-control" data-field="pos" data-idx="${i}" style="padding:0.28rem 0.35rem;font-size:0.76rem;">${opts}</select>
+          <input type="text" class="form-control" data-field="num" data-idx="${i}" value="${escapeHtml(p.numero_actual || String(i + 1))}" maxlength="3" style="padding:0.25rem 0.35rem;font-size:0.76rem;text-align:center;">
+          <input type="text" class="form-control" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="Nombre del jugador" style="padding:0.25rem 0.45rem;font-size:0.76rem;">
+          <select class="form-control" data-field="pos" data-idx="${i}" style="padding:0.25rem 0.3rem;font-size:0.74rem;">${opts}</select>
+          <span class="club-rating-badge ${tierCls}" title="${escapeHtml(statTip)}">${rat}</span>
+          ${trainHtml}
         `;
       })
       .join("");
@@ -285,6 +418,7 @@
     const delBtn = document.getElementById("btnDeleteCustomClub");
     if (delBtn) delBtn.classList.add("hidden");
     updateCrestPreview();
+    renderClubEditorEvoBar();
     renderRosterRows(null);
     renderCustomClubList();
   }
@@ -299,6 +433,7 @@
     const delBtn = document.getElementById("btnDeleteCustomClub");
     if (delBtn) delBtn.classList.remove("hidden");
     updateCrestPreview();
+    renderClubEditorEvoBar();
     renderRosterRows(c.jugadores || []);
     renderCustomClubList();
   }
@@ -333,6 +468,11 @@
       return;
     }
 
+    const existingClub = (editingCustomIdx >= 0 && customClubs[editingCustomIdx])
+      ? customClubs[editingCustomIdx]
+      : customClubs.find((c) => normKey(c.nombre) === normKey(clubName)) || null;
+    const prevRoster = existingClub && Array.isArray(existingClub.jugadores) ? existingClub.jugadores : [];
+
     const box = document.getElementById("clubEditorRosterRows");
     const nums = box ? box.querySelectorAll('[data-field="num"]') : [];
     const names = box ? box.querySelectorAll('[data-field="name"]') : [];
@@ -341,12 +481,19 @@
     for (let i = 0; i < names.length; i++) {
       const pName = String(names[i].value || "").trim();
       if (!pName) continue;
+      const pPos = (poss[i] && poss[i].value) || "Volante";
+      const prevP = prevRoster[i] || prevRoster.find((rp) => normKey(rp.nombre_completo) === normKey(pName)) || null;
       roster.push({
         nombre_completo: pName,
         club_actual: clubName,
         numero_actual: String((nums[i] && nums[i].value) || i + 1).trim(),
-        posicion_actual: (poss[i] && poss[i].value) || "Volante",
-        foto: "",
+        posicion_actual: pPos,
+        foto: (prevP && prevP.foto) || "",
+        puntaje: prevP && Number.isFinite(Number(prevP.puntaje)) ? Number(prevP.puntaje) : starterInitialRating(i, pPos),
+        careerGoals: prevP ? (Number(prevP.careerGoals) || 0) : 0,
+        goalsBank: prevP ? (Number(prevP.goalsBank) || 0) : 0,
+        careerCleanSheets: prevP ? (Number(prevP.careerCleanSheets) || 0) : 0,
+        csBank: prevP ? (Number(prevP.csBank) || 0) : 0,
       });
     }
     if (roster.length < 11) {
@@ -359,8 +506,14 @@
       escudo: pendingCrestDataUrl || "",
       apodo: "Club Personalizado",
       isCustom: true,
+      trainingPoints: existingClub ? (Number(existingClub.trainingPoints) || 0) : 0,
+      matchesPlayed: existingClub ? (Number(existingClub.matchesPlayed) || 0) : 0,
+      wins: existingClub ? (Number(existingClub.wins) || 0) : 0,
+      promotions: existingClub ? (Number(existingClub.promotions) || 0) : 0,
+      titles: existingClub ? (Number(existingClub.titles) || 0) : 0,
       jugadores: roster,
     };
+    normalizeCustomClub(record);
 
     if (editingCustomIdx >= 0 && customClubs[editingCustomIdx]) {
       customClubs[editingCustomIdx] = record;
@@ -378,13 +531,138 @@
     saveCustomClubsToStorage();
     rebuildClubIndex();
     refreshGameSelectors();
+    renderClubEditorEvoBar();
+    renderRosterRows(record.jugadores);
     renderCustomClubList();
     const delBtn = document.getElementById("btnDeleteCustomClub");
     if (delBtn) delBtn.classList.remove("hidden");
     if (window.BotonGame && window.BotonGame.Achievements && typeof window.BotonGame.Achievements.onCustomClubSaved === "function") {
       window.BotonGame.Achievements.onCustomClubSaved();
     }
-    window.showToast(`✅ Club "${clubName}" guardado y listo para jugar.`, "success");
+    window.showToast(`✅ Club "${clubName}" (Nv. ${record.nivel}) guardado y listo para jugar.`, "success");
+  }
+
+  function trainCustomPlayer(playerIdx) {
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    if (!club) {
+      window.showToast("Primero guardá el club para empezar a entrenarlo.", "info");
+      return;
+    }
+    normalizeCustomClub(club);
+    const p = club.jugadores && club.jugadores[playerIdx];
+    if (!p) return;
+    const cost = getTrainingCost(p.puntaje);
+    if (cost === null) {
+      window.showToast(`🏆 ${p.nombre_completo} ya alcanzó el nivel máximo (${CUSTOM_CLUB_MAX_RATING}).`, "info");
+      return;
+    }
+    if ((club.trainingPoints || 0) < cost) {
+      window.showToast(`Necesitás ${cost} PE para mejorar a este jugador (tenés ${club.trainingPoints || 0} PE).`, "warning");
+      return;
+    }
+    club.trainingPoints -= cost;
+    p.puntaje = Math.min(CUSTOM_CLUB_MAX_RATING, (Number(p.puntaje) || CUSTOM_CLUB_START_RATING) + 1);
+    recomputeClubRating(club);
+    saveCustomClubsToStorage();
+    rebuildClubIndex();
+    refreshGameSelectors();
+    renderClubEditorEvoBar();
+    renderRosterRows(club.jugadores);
+    renderCustomClubList();
+    window.showToast(`📈 ${p.nombre_completo} subió a ${p.puntaje} (Club Nv. ${club.nivel})`, "success");
+  }
+
+  function recordCustomClubMatch({ teamName, won, cleanSheet, scorerEntries, gkName }) {
+    const key = normKey(teamName);
+    const club = customClubs.find((c) => normKey(c.nombre) === key);
+    if (!club) return null;
+    normalizeCustomClub(club);
+    const peGained = 2 + (won ? 2 : 0) + (cleanSheet ? 1 : 0);
+    club.trainingPoints = (club.trainingPoints || 0) + peGained;
+    club.matchesPlayed = (club.matchesPlayed || 0) + 1;
+    if (won) club.wins = (club.wins || 0) + 1;
+
+    const levelUps = [];
+    const roster = club.jugadores || [];
+    if (Array.isArray(scorerEntries)) {
+      scorerEntries.forEach((ev) => {
+        if (!ev) return;
+        const pKey = normKey(ev.playerName);
+        const numStr = String(ev.number || "").trim();
+        const player = roster.find((rp) => pKey && normKey(rp.nombre_completo) === pKey)
+          || roster.find((rp) => numStr && String(rp.numero_actual || "").trim() === numStr);
+        if (!player) return;
+        player.careerGoals = (player.careerGoals || 0) + 1;
+        player.goalsBank = (player.goalsBank || 0) + 1;
+        while (player.goalsBank >= 5 && player.puntaje < CUSTOM_CLUB_MAX_RATING) {
+          player.goalsBank -= 5;
+          player.puntaje += 1;
+          levelUps.push({ name: player.nombre_completo, newRating: player.puntaje, reason: "5 goles" });
+        }
+      });
+    }
+    if (cleanSheet) {
+      const gKey = normKey(gkName);
+      const gk = roster.find((rp) => gKey && normKey(rp.nombre_completo) === gKey)
+        || roster.find((rp) => isGkPos(rp.posicion_actual));
+      if (gk) {
+        gk.careerCleanSheets = (gk.careerCleanSheets || 0) + 1;
+        gk.csBank = (gk.csBank || 0) + 1;
+        while (gk.csBank >= 3 && gk.puntaje < CUSTOM_CLUB_MAX_RATING) {
+          gk.csBank -= 3;
+          gk.puntaje += 1;
+          levelUps.push({ name: gk.nombre_completo, newRating: gk.puntaje, reason: "3 vallas invictas" });
+        }
+      }
+    }
+
+    recomputeClubRating(club);
+    saveCustomClubsToStorage();
+    rebuildClubIndex();
+    refreshGameSelectors();
+    return {
+      clubName: club.nombre,
+      peGained,
+      totalPe: club.trainingPoints,
+      newClubRating: club.nivel,
+      levelUps,
+    };
+  }
+
+  function recordCustomClubMilestone(teamName, kind) {
+    const key = normKey(teamName);
+    const club = customClubs.find((c) => normKey(c.nombre) === key);
+    if (!club) return null;
+    normalizeCustomClub(club);
+    const peGained = kind === "title" ? 15 : 10;
+    club.trainingPoints = (club.trainingPoints || 0) + peGained;
+    if (kind === "title") club.titles = (club.titles || 0) + 1;
+    else club.promotions = (club.promotions || 0) + 1;
+    saveCustomClubsToStorage();
+    rebuildClubIndex();
+    return { clubName: club.nombre, peGained, totalPe: club.trainingPoints };
+  }
+
+  function getCustomClubMeta(teamName) {
+    const key = normKey(teamName);
+    const idx = customClubs.findIndex((c) => normKey(c.nombre) === key);
+    if (idx < 0) return null;
+    const c = customClubs[idx];
+    normalizeCustomClub(c);
+    return {
+      idx,
+      nombre: c.nombre,
+      nivel: c.nivel,
+      trainingPoints: c.trainingPoints || 0,
+      matchesPlayed: c.matchesPlayed || 0,
+      wins: c.wins || 0,
+    };
+  }
+
+  function openClubEditorFor(teamName) {
+    const meta = getCustomClubMeta(teamName);
+    if (meta) editingCustomIdx = meta.idx;
+    openClubEditor();
   }
 
   function deleteCustomClub() {
@@ -409,7 +687,7 @@
     } else if (customClubs.length === 0) {
       startNewCustomClub();
     } else {
-      renderCustomClubList();
+      selectCustomClub(editingCustomIdx);
     }
     dlg.showModal();
   }
@@ -648,12 +926,17 @@
   window.StandaloneApp = {
     init,
     openClubEditor,
+    openClubEditorFor,
     closeClubEditor,
     startNewCustomClub,
     selectCustomClub,
     onCustomCrestFile,
     saveCustomClub,
     deleteCustomClub,
+    trainCustomPlayer,
+    recordCustomClubMatch,
+    recordCustomClubMilestone,
+    getCustomClubMeta,
     openHelpModal,
     closeHelpModal,
     switchHelpTab,

@@ -1062,6 +1062,10 @@ window.BotonGame = window.BotonGame || {};
       cup.runnerUp = finalM ? (finalM.winner === finalM.home ? finalM.away : finalM.home) : null;
       cup.activeRoundIdx = -1;
       cup.nextCupIdx = CUP_SCHEDULE.length;
+      if (cup.champion && cup.champion === champ.userTeam) {
+        BG.Progression?.recordChampionshipMilestone?.("title");
+        window.StandaloneApp?.recordCustomClubMilestone?.(champ.userTeam, "title");
+      }
     } else {
       cup.activeRoundIdx = -1;
       cup.nextCupIdx = rd.cupIdx + 1;
@@ -1147,6 +1151,10 @@ window.BotonGame = window.BotonGame || {};
         champ.phase = "finished";
         champ.champion = table[0] ? table[0].team : null;
         champ.runnerUp = table[1] ? table[1].team : null;
+        if (champ.champion && champ.champion === champ.userTeam) {
+          BG.Progression?.recordChampionshipMilestone?.("title");
+          window.StandaloneApp?.recordCustomClubMilestone?.(champ.userTeam, "title");
+        }
       }
     } else if (champ.phase === "knockout") {
       const lastRound = champ.knockoutRounds[champ.knockoutRounds.length - 1];
@@ -1156,6 +1164,10 @@ window.BotonGame = window.BotonGame || {};
         champ.phase = "finished";
         champ.champion = finalM ? finalM.winner : null;
         champ.runnerUp = finalM ? (finalM.winner === finalM.home ? finalM.away : finalM.home) : null;
+        if (champ.champion && champ.champion === champ.userTeam) {
+          BG.Progression?.recordChampionshipMilestone?.("title");
+          window.StandaloneApp?.recordCustomClubMilestone?.(champ.userTeam, "title");
+        }
       } else {
         const pairs = [];
         for (let i = 0; i < winners.length; i += 2) {
@@ -1283,6 +1295,13 @@ window.BotonGame = window.BotonGame || {};
     champ.phase = "season_end";
     if (BG.Achievements && typeof BG.Achievements.onCareerSeasonEnded === "function") {
       BG.Achievements.onCareerSeasonEnded(summary, champ.userTeam, champ);
+    }
+    if (userOutcome === "champion_a") {
+      BG.Progression?.recordChampionshipMilestone?.("title");
+      window.StandaloneApp?.recordCustomClubMilestone?.(champ.userTeam, "title");
+    } else if (userOutcome === "promoted" || userOutcome === "champion_b_promoted" || userOutcome === "champion_c_promoted") {
+      BG.Progression?.recordChampionshipMilestone?.("promotion");
+      window.StandaloneApp?.recordCustomClubMilestone?.(champ.userTeam, "promotion");
     }
   }
 

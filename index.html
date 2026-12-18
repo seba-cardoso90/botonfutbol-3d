@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.9.23">
+  <link rel="stylesheet" href="style.css?v=1.9.24">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.23</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.24</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -65,65 +65,65 @@
             </div>
           </div>
 
-          <!-- PANTALLA DE INICIO: MENÚ PRINCIPAL LIMPIO Y DINÁMICO -->
+          <!-- PANTALLA DE INICIO: DISEÑO COMPACTO SIN SCROLL (Premios y Progreso arriba) -->
           <div id="gameSubView_home" class="home-hub">
-            <div id="gameHomeHero" class="home-hero-card"></div>
-            <div id="gameHomeProgressionStrip" class="home-progression-strip"></div>
-            <div id="gameHomeWeeklyMissions" class="home-weekly-missions-box"></div>
+            <!-- 1. PROGRESO, PREMIOS Y OBJETIVO DIARIO (Protagonista arriba) -->
+            <div id="gameHomeProgressionStrip" class="home-top-deck"></div>
 
-            <div class="home-mode-grid">
+            <!-- 2. CINTA CONTINUAR PARTIDA (1 fila ultracompacta) -->
+            <div id="gameHomeHero" class="home-hero-card is-compact"></div>
+
+            <!-- 3. MISIONES SEMANALES (tira delgada de 1 fila) -->
+            <div id="gameHomeWeeklyMissions" class="home-weekly-missions-box is-compact"></div>
+
+            <!-- 4. LOS 4 MODOS DE JUEGO EN 1 FILA (4 columnas en escritorio) -->
+            <div class="home-mode-grid is-four-col">
               <button type="button" class="home-mode-card is-accent-blue" onclick="BotonGame.UI.switchSetupView('quick')">
-                <div class="home-mode-icon">⚽</div>
-                <div class="home-mode-body">
-                  <div class="home-mode-head">
-                    <span class="home-mode-title" data-i18n="tab_quick">⚽ Partido Rápido</span>
-                    <span class="home-mode-pill" data-i18n="home_pill_instant">1vIA • 1v1</span>
-                  </div>
-                  <div class="home-mode-desc" data-i18n="home_desc_quick">Elegí dos clubes y jugá al instante contra la IA o contra un amigo en este dispositivo.</div>
+                <div class="home-mode-top">
+                  <div class="home-mode-icon">⚽</div>
+                  <span class="home-mode-pill" data-i18n="home_pill_instant">1vIA • 1v1</span>
                 </div>
+                <div class="home-mode-title" data-i18n="tab_quick">Partido Rápido</div>
+                <div class="home-mode-desc" data-i18n="home_desc_quick_short">1vIA o 1v1 en esta mesa</div>
               </button>
 
               <button type="button" class="home-mode-card is-accent-gold" onclick="BotonGame.UI.switchSetupView('champ')">
-                <div class="home-mode-icon">🏆</div>
-                <div class="home-mode-body">
-                  <div class="home-mode-head">
-                    <span class="home-mode-title" data-i18n="tab_champ_short">🏆 Campeonatos</span>
-                    <span id="homeChampPill" class="home-mode-pill is-gold">3 Ligas + Copa</span>
-                  </div>
-                  <div class="home-mode-desc" data-i18n="home_desc_champ">Carrera de 3 Ligas A/B/C + Copa Nacional (36 clubes), Mundial 32 y Copas.</div>
+                <div class="home-mode-top">
+                  <div class="home-mode-icon">🏆</div>
+                  <span id="homeChampPill" class="home-mode-pill is-gold">3 Ligas + Copa</span>
                 </div>
+                <div class="home-mode-title" data-i18n="tab_champ_short">Campeonatos</div>
+                <div class="home-mode-desc" data-i18n="home_desc_champ_short">Carrera 3 Ligas y Copas</div>
               </button>
 
               <button type="button" class="home-mode-card is-accent-emerald" onclick="BotonGame.UI.switchSetupView('challenges')">
-                <div class="home-mode-icon">🎯</div>
-                <div class="home-mode-body">
-                  <div class="home-mode-head">
-                    <span class="home-mode-title" data-i18n="tab_challenges">🎯 Desafíos (28)</span>
-                    <span id="homeChallengesPill" class="home-mode-pill is-green">0 / 28</span>
-                  </div>
-                  <div class="home-mode-desc" data-i18n="home_desc_challenges">Tiros libres sobre la barrera, córners, última jugada y atajar penales.</div>
+                <div class="home-mode-top">
+                  <div class="home-mode-icon">🎯</div>
+                  <span id="homeChallengesPill" class="home-mode-pill is-green">0 / 28</span>
                 </div>
+                <div class="home-mode-title" data-i18n="tab_challenges_short">Desafíos</div>
+                <div class="home-mode-desc" data-i18n="home_desc_challenges_short">28 retos cortos de mesa</div>
               </button>
 
               <button type="button" id="homeCardOnline" class="home-mode-card is-accent-cyan" onclick="BotonGame.UI.switchSetupView('online')">
-                <div class="home-mode-icon">🌐</div>
-                <div class="home-mode-body">
-                  <div class="home-mode-head">
-                    <span class="home-mode-title" data-i18n="tab_online">🌐 Multijugador Online</span>
-                    <span id="homeOnlinePill" class="home-mode-pill">Lobby • Ranked</span>
-                  </div>
-                  <div class="home-mode-desc" data-i18n="home_desc_online">Buscá rival al instante, entrá al Lobby público, competí en Ranked ELO o armá series Bo3.</div>
+                <div class="home-mode-top">
+                  <div class="home-mode-icon">🌐</div>
+                  <span id="homeOnlinePill" class="home-mode-pill">Lobby • Ranked</span>
                 </div>
+                <div class="home-mode-title" data-i18n="tab_online_short">Online</div>
+                <div class="home-mode-desc" data-i18n="home_desc_online_short">Lobby, Ranked ELO y Bo3</div>
               </button>
             </div>
 
-            <div id="gameHomeRewardsShowcase" class="home-rewards-showcase"></div>
-
-            <div class="home-footer-bar">
-              <button type="button" id="btnHomeTheme" class="btn btn-outline btn-sm" onclick="BotonGame.UI.openThemeModal()">🎨 Estadio: Madera Clásica</button>
-              <button type="button" id="btnHomeShop" class="btn btn-outline btn-sm" style="border-color:rgba(250,204,21,0.42);color:#fde68a;" onclick="BotonGame.UI.openPrestigeShop()">⭐ Tienda de Prestigio</button>
-              <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
-              <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
+            <!-- 5. BARRA COMPACTA DE EQUIPAMIENTO 3D + ACCESOS RÁPIDOS (1 fila) -->
+            <div class="home-bottom-bar">
+              <div id="gameHomeLoadoutBar" class="home-loadout-inline"></div>
+              <div class="home-footer-actions">
+                <button type="button" id="btnHomeTheme" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openThemeModal()">🎨 Estadio</button>
+                <button type="button" id="btnHomeShop" class="btn btn-outline btn-xs" style="border-color:rgba(250,204,21,0.45);color:#fde68a;" onclick="BotonGame.UI.openPrestigeShop()">⭐ Tienda</button>
+                <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
+                <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
+              </div>
             </div>
           </div>
 
@@ -764,7 +764,8 @@
               <button type="button" class="btn btn-outline btn-xs" data-i18n="editor_crest" onclick="document.getElementById('clubEditorCrestInput').click()">📷 Escudo</button>
             </div>
           </div>
-          <div data-i18n="editor_roster" style="font-size:0.78rem;color:#94a3b8;margin-bottom:0.35rem;font-weight:700;">Plantel (Dorsal • Nombre • Posición — mínimo 11 jugadores):</div>
+          <div id="clubEditorEvoBar" class="club-evo-bar"></div>
+          <div data-i18n="editor_roster" style="font-size:0.78rem;color:#94a3b8;margin-bottom:0.35rem;font-weight:700;">Plantel (Dorsal • Nombre • Posición • Nivel y Entrenamiento — mín. 11):</div>
           <div id="clubEditorRosterRows" class="club-roster-editor"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-top:0.85rem;flex-wrap:wrap;">
             <button type="button" id="btnDeleteCustomClub" class="btn btn-danger btn-sm hidden" data-i18n="editor_del" onclick="StandaloneApp.deleteCustomClub()">🗑️ Eliminar Club</button>
@@ -984,7 +985,7 @@
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
   <script src="game/edition.js?v=1.7.0"></script>
-  <script src="game/progression.js?v=1.9.23"></script>
+  <script src="game/progression.js?v=1.9.24"></script>
   <script src="game/achievements.js?v=1.9.22"></script>
   <script src="game/themes.js?v=1.9.20"></script>
   <script src="game/attributes.js?v=1.9.18"></script>
@@ -993,13 +994,13 @@
   <script src="game/ai.js?v=1.9.16"></script>
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.9.23"></script>
-  <script src="game/championship.js?v=1.9.22"></script>
+  <script src="game/championship.js?v=1.9.24"></script>
   <script src="game/challenges.js?v=1.9.11"></script>
   <script src="game/renderer.js?v=1.9.21"></script>
   <script src="game/renderer3d.js?v=1.9.20"></script>
-  <script src="game/game_ui.js?v=1.9.23"></script>
-  <script src="i18n.js?v=1.9.23"></script>
+  <script src="game/game_ui.js?v=1.9.24"></script>
+  <script src="i18n.js?v=1.9.24"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.9.18"></script>
+  <script src="standalone_adapter.js?v=1.9.24"></script>
 </body>
 </html>
