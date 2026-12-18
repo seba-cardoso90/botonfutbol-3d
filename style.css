@@ -4127,4 +4127,259 @@ button.rewards-kpi-pill:hover {
   border-color: rgba(126, 230, 60, 0.62);
   background: linear-gradient(155deg, rgba(34, 197, 94, 0.18), rgba(10, 22, 42, 0.88));
 }
+.home-wm-tab.is-clickable {
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.home-wm-tab.is-clickable:hover {
+  border-color: rgba(250, 204, 21, 0.58);
+  background: linear-gradient(180deg, rgba(28, 52, 92, 0.96), rgba(12, 26, 48, 0.98));
+}
+.home-wm-more {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #fde68a;
+  margin-left: 0.15rem;
+}
+.home-wm-desc {
+  font-size: 0.67rem;
+  color: #94a3b8;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Footer limpio sin barra 3D redundante */
+.home-bottom-bar.is-footer-clean {
+  justify-content: center;
+  padding: 0.42rem 0.72rem;
+}
+.home-footer-actions.is-centered {
+  margin-left: 0;
+  justify-content: center;
+  gap: 0.48rem;
+}
+.btn-glossy-gold {
+  background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+  border: 1px solid #fef08a;
+  color: #1e1b0b;
+  font-weight: 900;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(217, 119, 6, 0.35);
+}
+.btn-glossy-gold:hover {
+  filter: brightness(1.06);
+}
+
+/* Nota automática IA en Partido Rápido */
+.quick-adv-ai-note {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px dashed rgba(125, 211, 252, 0.36);
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+/* Reglas oficiales fijas en Online */
+.online-fixed-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+}
+
+/* Tienda 3D & Cosméticos mejorada */
+.store-shell-card {
+  padding: 0.95rem;
+  background: rgba(10, 19, 36, 0.78);
+  border: 1px solid rgba(250, 204, 21, 0.34);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+.store-hero-banner {
+  padding: 0.95rem 1.05rem;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(250, 204, 21, 0.22), transparent 52%),
+    linear-gradient(135deg, rgba(30, 58, 138, 0.42), rgba(15, 23, 42, 0.92));
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  margin-bottom: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.store-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.store-hero-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fde68a;
+  text-transform: uppercase;
+}
+.store-hero-balance {
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: #fef08a;
+  line-height: 1.15;
+  margin-top: 0.12rem;
+}
+.store-hero-sub {
+  font-size: 0.76rem;
+  color: #bae6fd;
+  font-weight: 600;
+}
+.store-hero-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+}
+.store-equipped-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+.store-cat-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-bottom: 0.9rem;
+}
+.store-cat-pill {
+  padding: 0.32rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: rgba(15, 29, 54, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.store-cat-pill:hover {
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+}
+.store-cat-pill.is-active {
+  background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+  border-color: #fef08a;
+  color: #1e1b0b;
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.32);
+}
+.store-section-block {
+  margin-bottom: 0.95rem;
+}
+.store-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: #f8fafc;
+  margin-bottom: 0.48rem;
+}
+.online-cosmetic-card.is-store-card {
+  position: relative;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(24, 38, 66, 0.82), rgba(13, 22, 42, 0.9));
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.online-cosmetic-card.is-store-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(125, 211, 252, 0.55);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32);
+}
+.online-cosmetic-card.is-store-card.is-equipped {
+  border-color: rgba(250, 204, 21, 0.82);
+  background: linear-gradient(155deg, rgba(250, 204, 21, 0.18), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.18);
+}
+.online-cosmetic-card.is-store-card.is-affordable {
+  border-color: rgba(74, 222, 128, 0.72);
+  background: linear-gradient(155deg, rgba(22, 163, 74, 0.2), rgba(15, 23, 42, 0.9));
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.16);
+}
+.store-card-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -0.2rem;
+}
+.store-card-badge {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 0.1rem 0.44rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.7);
+}
+.store-card-badge.is-eq {
+  color: #fef08a;
+  border-color: rgba(250, 204, 21, 0.65);
+  background: rgba(250, 204, 21, 0.16);
+}
+.store-card-badge.is-owned {
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.5);
+  background: rgba(56, 189, 248, 0.12);
+}
+.store-card-badge.is-cost {
+  color: #fde68a;
+  border-color: rgba(250, 204, 21, 0.35);
+}
+.store-packs-teaser {
+  margin-top: 1.1rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed rgba(250, 204, 21, 0.32);
+}
+.store-packs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+.store-pack-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.68rem 0.8rem;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(88, 28, 135, 0.24), rgba(15, 23, 42, 0.86));
+  border: 1px solid rgba(192, 132, 252, 0.36);
+}
+.store-pack-icon {
+  font-size: 1.45rem;
+  flex-shrink: 0;
+}
+.store-pack-body {
+  min-width: 0;
+  flex: 1;
+  font-size: 0.8rem;
+  color: #f8fafc;
+}
+.store-pack-desc {
+  font-size: 0.7rem;
+  color: #cbd5e1;
+  margin-top: 0.12rem;
+}
 

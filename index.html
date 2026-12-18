@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.9.25">
+  <link rel="stylesheet" href="style.css?v=1.9.26">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.25</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.26</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -119,12 +119,12 @@
               </button>
             </div>
 
-            <!-- 5. BARRA COMPACTA DE EQUIPAMIENTO 3D + ACCESOS RÁPIDOS (1 fila) -->
-            <div class="home-bottom-bar">
-              <div id="gameHomeLoadoutBar" class="home-loadout-inline"></div>
-              <div class="home-footer-actions">
+            <!-- 5. BARRA COMPACTA DE ACCESOS RÁPIDOS (1 fila limpia) -->
+            <div class="home-bottom-bar is-footer-clean">
+              <div class="home-footer-actions is-centered">
                 <button type="button" id="btnHomeTheme" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openThemeModal()">🎨 Estadio</button>
-                <button type="button" id="btnHomeShop" class="btn btn-outline btn-xs" style="border-color:rgba(250,204,21,0.45);color:#fde68a;" onclick="BotonGame.UI.openPrestigeShop()">⭐ Tienda</button>
+                <button type="button" id="btnHomeShop" class="btn btn-glossy-gold btn-xs" onclick="BotonGame.UI.openPrestigeShop('shop')">⭐ Tienda &amp; Premios</button>
+                <button type="button" id="btnHomeMissions" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openPrestigeShop('missions')">🎯 Misiones</button>
                 <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
                 <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
               </div>
@@ -197,7 +197,7 @@
               <div class="quick-adv-body">
                 <div class="quick-adv-cols">
                   <div class="form-group">
-                    <label for="gameForm1" data-i18n="lbl_form">Formación inicial (Local)</label>
+                    <label id="lblQuickForm1" for="gameForm1" data-i18n="lbl_form">Formación inicial (Tu equipo)</label>
                     <select id="gameForm1" class="form-control">
                       <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
                       <option value="4-4-2">4-4-2</option>
@@ -210,7 +210,7 @@
                       <span id="gameLineupBadge_quick1" class="game-lineup-pill">Automático</span>
                     </div>
                   </div>
-                  <div class="form-group">
+                  <div id="quickAdvTeam2Wrap" class="form-group hidden">
                     <label for="gameForm2" data-i18n="lbl_form">Formación inicial (Visitante)</label>
                     <select id="gameForm2" class="form-control">
                       <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
@@ -223,6 +223,9 @@
                       <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('quick2')">👥 Elegir 11 inicial</button>
                       <span id="gameLineupBadge_quick2" class="game-lineup-pill">Automático</span>
                     </div>
+                  </div>
+                  <div id="quickAdvAiAutoNote" class="quick-adv-ai-note">
+                    🤖 En modo 1 vs IA, la máquina elige automáticamente su formación y su 11 inicial.
                   </div>
                 </div>
                 <label style="display:flex;align-items:center;gap:0.55rem;margin-top:0.65rem;cursor:pointer;font-size:0.84rem;color:#e2e8f0;">
@@ -252,13 +255,11 @@
               </div>
             </div>
 
-            <!-- 5 Pestañas limpias del Hub Online Competitivo -->
+            <!-- 3 Pestañas limpias del Hub Online Competitivo -->
             <div class="champ-main-tabs online-tabs">
               <button type="button" id="btnOnlineTab_play" class="btn btn-primary btn-xs" onclick="BotonGame.UI.setOnlineTab('play')">⚡ Jugar Online</button>
               <button type="button" id="btnOnlineTab_lobby" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('lobby')">📋 Salas Abiertas</button>
               <button type="button" id="btnOnlineTab_ladder" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('ladder')">🏆 Ranking ELO</button>
-              <button type="button" id="btnOnlineTab_missions" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('missions')">🎯 Misiones & Fin de Semana</button>
-              <button type="button" id="btnOnlineTab_rewards" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('rewards')">🏅 Vitrina & Cosméticos</button>
             </div>
 
             <!-- TAB 1: JUGAR ONLINE (BUSCAR RIVAL + CREAR SALA + UNIRSE POR CÓDIGO) -->
@@ -284,19 +285,11 @@
                     </select>
                   </div>
                   <div class="form-group">
-                    <label for="gameOnlineMode">Modalidad</label>
-                    <select id="gameOnlineMode" class="form-control">
-                      <option value="ranked" selected>🏆 Ranked (Suma ELO Global)</option>
-                      <option value="casual">⚡ Amistoso 1 vs 1</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="gameOnlineDuration" data-i18n="lbl_duration">Tiempo de Juego</label>
-                    <select id="gameOnlineDuration" class="form-control">
-                      <option value="5" data-i18n="opt_dur_5">⏱️ 5 minutos</option>
-                      <option value="10" selected data-i18n="opt_dur_10">⏱️ 10 minutos</option>
-                      <option value="15" data-i18n="opt_dur_15">⏱️ 15 minutos (Oficial)</option>
-                    </select>
+                    <label>Reglas Oficiales Online</label>
+                    <div class="online-fixed-rules">
+                      <span class="home-mode-pill is-gold">🏆 Modalidad Oficial: Ranked (Suma ELO)</span>
+                      <span class="home-mode-pill">⏱️ Duración Oficial: 15 minutos</span>
+                    </div>
                   </div>
                   <div class="form-group">
                     <label for="gameOnlineSeries">Formato de Serie</label>
@@ -375,13 +368,39 @@
               </div>
             </div>
 
-            <!-- TAB 4: MISIONES SEMANALES Y DESAFÍO DE FIN DE SEMANA -->
-            <div id="onlineTab_missions" class="hidden">
-              <div class="card" style="padding:0.9rem;background:rgba(15,23,42,0.55);border:1px solid rgba(52,211,153,0.28);">
+            <!-- Caja de espera activa (Matchmaking o Sala creada) -->
+            <div id="gameOnlineLobbyBox" class="hidden" style="margin-top:0.85rem;padding:1rem;border-radius:12px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.45);text-align:center;">
+              <div id="gameOnlineWaitTitle" data-i18n="online_lobby_title" style="font-size:0.88rem;color:#cbd5e1;">Sala creada — Compartí este código con tu rival:</div>
+              <div id="gameOnlineCodeDisplay" style="font-family:monospace;font-size:1.9rem;font-weight:900;letter-spacing:0.22em;color:#facc15;margin:0.3rem 0;">------</div>
+              <div id="gameOnlineWaitSub" data-i18n="online_lobby_wait" style="font-size:0.82rem;color:#7dd3fc;margin-bottom:0.7rem;">⏳ Esperando que tu rival se conecte a la sala...</div>
+              <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" data-i18n="online_copy_code" onclick="BotonGame.UI.copyOnlineCode()">📋 Copiar Código</button>
+                <button type="button" class="btn btn-success btn-sm" data-i18n="online_copy_link" onclick="BotonGame.UI.copyOnlineInviteLink()">🔗 Copiar Enlace</button>
+                <button type="button" class="btn btn-outline btn-sm" data-i18n="online_cancel" onclick="BotonGame.UI.cancelOnlineRoom()">✕ Cancelar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VISTA E: TIENDA 3D, MISIONES Y VITRINA (INDEPENDIENTE DEL MULTIJUGADOR) -->
+          <div id="gameSubView_rewards" class="hidden" style="margin-top:0.75rem;">
+            <div class="champ-main-tabs rewards-tabs">
+              <button type="button" id="btnRewardsTab_shop" class="btn btn-primary btn-xs" onclick="BotonGame.UI.setRewardsTab('shop')">🛒 Tienda 3D &amp; Cosméticos</button>
+              <button type="button" id="btnRewardsTab_missions" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setRewardsTab('missions')">🎯 Misiones &amp; Fin de Semana</button>
+              <button type="button" id="btnRewardsTab_trophies" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setRewardsTab('trophies')">🏅 Vitrina de Temporadas</button>
+            </div>
+
+            <div id="rewardsTab_shop">
+              <div class="card store-shell-card">
+                <div id="gameOnlineCosmeticsBox"></div>
+              </div>
+            </div>
+
+            <div id="rewardsTab_missions" class="hidden">
+              <div class="card" style="padding:0.9rem;background:rgba(15,23,42,0.62);border:1px solid rgba(52,211,153,0.3);">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
                   <div>
                     <div style="font-weight:800;font-size:0.95rem;color:#34d399;">🎯 Misiones Semanales y Desafío de Fin de Semana</div>
-                    <div style="font-size:0.76rem;color:#94a3b8;">Completá objetivos en partidos Ranked para ganar Puntos de Prestigio y Trofeos de Fin de Semana.</div>
+                    <div style="font-size:0.76rem;color:#94a3b8;">Completá objetivos en partidos Offline u Online para ganar Puntos de Prestigio y Trofeos de Fin de Semana.</div>
                   </div>
                   <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLeaderboard()">🔄 Actualizar</button>
                 </div>
@@ -393,30 +412,16 @@
               </div>
             </div>
 
-            <!-- TAB 5: VITRINA DE TEMPORADAS Y COSMÉTICOS -->
-            <div id="onlineTab_rewards" class="hidden">
-              <div class="card" style="padding:0.9rem;background:rgba(15,23,42,0.55);border:1px solid rgba(250,204,21,0.32);">
+            <div id="rewardsTab_trophies" class="hidden">
+              <div class="card" style="padding:0.9rem;background:rgba(15,23,42,0.62);border:1px solid rgba(250,204,21,0.34);">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
                   <div>
-                    <div style="font-weight:800;font-size:0.95rem;color:#facc15;">🏅 Vitrina de Temporadas y Tienda de Prestigio</div>
-                    <div style="font-size:0.76rem;color:#94a3b8;">100% cosmético y unificado (Offline + Online): canjeá Prestigio por pelotas 3D, celebraciones de gol, acabados de botones, arcos, estelas y estadios especiales.</div>
+                    <div style="font-weight:800;font-size:0.95rem;color:#facc15;">🏅 Vitrina de Temporadas Trimestrales</div>
+                    <div style="font-size:0.76rem;color:#94a3b8;">Tus medallas, posiciones y premios históricos de cada temporada trimestral (3 meses).</div>
                   </div>
                   <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLeaderboard()">🔄 Actualizar</button>
                 </div>
-                <div id="gameOnlineCosmeticsBox" style="margin-bottom:0.95rem;"></div>
                 <div id="gameOnlineTrophyHistoryBox"></div>
-              </div>
-            </div>
-
-            <!-- Caja de espera activa (Matchmaking o Sala creada) -->
-            <div id="gameOnlineLobbyBox" class="hidden" style="margin-top:0.85rem;padding:1rem;border-radius:12px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.45);text-align:center;">
-              <div id="gameOnlineWaitTitle" data-i18n="online_lobby_title" style="font-size:0.88rem;color:#cbd5e1;">Sala creada — Compartí este código con tu rival:</div>
-              <div id="gameOnlineCodeDisplay" style="font-family:monospace;font-size:1.9rem;font-weight:900;letter-spacing:0.22em;color:#facc15;margin:0.3rem 0;">------</div>
-              <div id="gameOnlineWaitSub" data-i18n="online_lobby_wait" style="font-size:0.82rem;color:#7dd3fc;margin-bottom:0.7rem;">⏳ Esperando que tu rival se conecte a la sala...</div>
-              <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary btn-sm" data-i18n="online_copy_code" onclick="BotonGame.UI.copyOnlineCode()">📋 Copiar Código</button>
-                <button type="button" class="btn btn-success btn-sm" data-i18n="online_copy_link" onclick="BotonGame.UI.copyOnlineInviteLink()">🔗 Copiar Enlace</button>
-                <button type="button" class="btn btn-outline btn-sm" data-i18n="online_cancel" onclick="BotonGame.UI.cancelOnlineRoom()">✕ Cancelar</button>
               </div>
             </div>
           </div>
@@ -988,22 +993,22 @@
 
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
-  <script src="game/edition.js?v=1.7.0"></script>
+  <script src="game/edition.js?v=1.9.26"></script>
   <script src="game/progression.js?v=1.9.24"></script>
   <script src="game/achievements.js?v=1.9.22"></script>
   <script src="game/themes.js?v=1.9.20"></script>
   <script src="game/attributes.js?v=1.9.18"></script>
-  <script src="game/physics.js?v=1.9.22"></script>
+  <script src="game/physics.js?v=1.9.26"></script>
   <script src="game/rules.js?v=1.9.22"></script>
   <script src="game/ai.js?v=1.9.16"></script>
   <script src="game/replays.js?v=1.1.0"></script>
-  <script src="game/online.js?v=1.9.23"></script>
+  <script src="game/online.js?v=1.9.26"></script>
   <script src="game/championship.js?v=1.9.24"></script>
   <script src="game/challenges.js?v=1.9.11"></script>
   <script src="game/renderer.js?v=1.9.21"></script>
   <script src="game/renderer3d.js?v=1.9.20"></script>
-  <script src="game/game_ui.js?v=1.9.25"></script>
-  <script src="i18n.js?v=1.9.25"></script>
+  <script src="game/game_ui.js?v=1.9.26"></script>
+  <script src="i18n.js?v=1.9.26"></script>
   <script src="sound.js?v=1.9.15"></script>
   <script src="standalone_adapter.js?v=1.9.24"></script>
 </body>

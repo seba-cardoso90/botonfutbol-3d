@@ -88,9 +88,6 @@ window.BotonGame = window.BotonGame || {};
   function canStartOnlineMatch(opts) {
     if (isFull()) return { ok: true };
     const o = opts || {};
-    if (o.mode === "ranked") {
-      return { ok: false, reason: "Modo Ranked ELO y Ranking Global" };
-    }
     if (Number(o.seriesBestOf) === 3) {
       return { ok: false, reason: "Series Online al Mejor de 3 (Bo3)" };
     }

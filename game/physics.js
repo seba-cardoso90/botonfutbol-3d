@@ -429,7 +429,7 @@ window.BotonGame = window.BotonGame || {};
     // 4. Colisiones botón vs pelota con detección continua (CCD anti-túnel) + altura Z sincronizada con el 3D
     //    Si la pelota ya salió de la cancha (tracker.outSide), no puede ser tocada ni rebotada de vuelta al campo
     if (!ball.restingOnButtonId && !(tracker && tracker.outSide)) {
-      resolveBallAgainstAllButtons(_activeButtonsBuf, activeCount, ball, tracker, prevBallX, prevBallY, prevBallZ);
+      resolveBallAgainstAllButtons(_activeButtonsBuf, activeCount, ball, tracker, prevBallX, prevBallY, prevBallZ, dt);
     }
 
     // 5. Verificar cruce de línea de gol o salida (> 50% de la pelota = centro cruzó línea)
@@ -590,58 +590,79 @@ window.BotonGame = window.BotonGame || {};
     const ry = (ball.y - prevBallY) - (btn.y - bPrevY);
 
     const blockH = getButtonBlockHeight(btn);
-    let tHit = -1;
+    let t0 = -1;
+    let t1 = -1;
     const c = ox * ox + oy * oy - minDistSq;
+    const a = rx * rx + ry * ry;
+    const bCoef = ox * rx + oy * ry;
     if (c <= 0) {
-      // Si la pelota ya estaba sobre el cilindro horizontal del botón y desciende cruzando su cara superior,
-      // calcular el instante exacto tTop en que toca z = blockH para evitar tunneling o falsos rebotes laterales.
-      if (prevBallZ > blockH && ball.z <= blockH && prevBallZ - ball.z > 1e-6) {
-        tHit = clamp((prevBallZ - blockH) / (prevBallZ - ball.z), 0, 1);
-      } else {
-        tHit = 0;
-      }
-    } else {
-      const a = rx * rx + ry * ry;
+      t0 = 0;
+      t1 = 1;
       if (a > 1e-10) {
-        const bCoef = ox * rx + oy * ry;
-        if (bCoef < 0) {
-          const disc = bCoef * bCoef - a * c;
-          if (disc >= 0) {
-            const t = (-bCoef - Math.sqrt(disc)) / a;
-            if (t >= 0 && t <= 1) tHit = t;
-          }
+        const disc = bCoef * bCoef - a * c;
+        if (disc >= 0) {
+          t1 = clamp((-bCoef + Math.sqrt(disc)) / a, 0, 1);
+        }
+      }
+    } else if (a > 1e-10 && bCoef < 0) {
+      const disc = bCoef * bCoef - a * c;
+      if (disc >= 0) {
+        const sqrtD = Math.sqrt(disc);
+        const r0 = (-bCoef - sqrtD) / a;
+        const r1 = (-bCoef + sqrtD) / a;
+        if (r0 <= 1 && r1 >= 0) {
+          t0 = clamp(r0, 0, 1);
+          t1 = clamp(r1, t0, 1);
         }
       }
     }
-    if (tHit < 0) {
+    if (t0 < 0) {
       // Fallback discreto al final del sub-paso
       const dxEnd = ball.x - btn.x;
       const dyEnd = ball.y - btn.y;
       if (dxEnd * dxEnd + dyEnd * dyEnd < minDistSq) {
-        tHit = 1;
+        t0 = 1;
+        t1 = 1;
       } else {
         return null;
       }
     }
 
-    const hitZ = prevBallZ + (ball.z - prevBallZ) * tHit;
-    if (hitZ > blockH + 0.08) return null;
+    // Evaluar la altura Z en TODO el intervalo horizontal de solapamiento [t0, t1]:
+    // si la pelota entra ligeramente arriba de blockH pero desciende por debajo mientras
+    // sigue sobre el botón, detecta el impacto exacto en vez de atravesarlo en el siguiente sub-paso.
+    const zLimit = blockH + 0.08;
+    const z0 = prevBallZ + (ball.z - prevBallZ) * t0;
+    const z1 = prevBallZ + (ball.z - prevBallZ) * t1;
+    let tHit;
+    if (z0 <= zLimit) {
+      tHit = t0;
+    } else if (z1 <= zLimit) {
+      const zSpan = Math.max(1e-6, z0 - z1);
+      tHit = clamp(t0 + (t1 - t0) * ((z0 - blockH) / zSpan), t0, t1);
+    } else {
+      return null;
+    }
 
+    const hitZ = prevBallZ + (ball.z - prevBallZ) * tHit;
     const bxHit = bPrevX + (btn.x - bPrevX) * tHit;
     const byHit = bPrevY + (btn.y - bPrevY) * tHit;
     const hitX = prevBallX + (ball.x - prevBallX) * tHit;
     const hitY = prevBallY + (ball.y - prevBallY) * tHit;
-    return { tHit, bxHit, byHit, hitX, hitY, hitZ, prevBallZ, blockH };
+    return { tHit, bxHit, byHit, hitX, hitY, hitZ, prevBallZ, blockH, prevBallX, prevBallY, bPrevX, bPrevY };
   }
 
-  function resolveBallAgainstAllButtons(activeButtons, activeCount, ball, tracker, prevBallX, prevBallY, prevBallZ) {
+  function resolveBallAgainstAllButtons(activeButtons, activeCount, ball, tracker, prevBallX, prevBallY, prevBallZ, dt) {
     let pX = prevBallX;
     let pY = prevBallY;
     let pZ = prevBallZ;
     let lastHitBtnId = null;
+    let remFrac = 1.0;
+    const stepDt = dt || CONST.FIXED_DT;
 
-    // Hasta 2 pasadas ordenadas por primer contacto (si la pelota rebota de un botón a otro pegado)
-    for (let pass = 0; pass < 2; pass++) {
+    // Hasta 4 pasadas ordenadas por primer contacto, preservando el barrido del tiempo restante
+    // del sub-paso tras cada rebote (evita atravesar botones pegados o rebotes en cadena).
+    for (let pass = 0; pass < 4; pass++) {
       let bestBtn = null;
       let bestHit = null;
       for (let i = 0; i < activeCount; i++) {
@@ -658,9 +679,19 @@ window.BotonGame = window.BotonGame || {};
       resolveButtonBallCollision(bestBtn, ball, tracker, bestHit);
       if (ball.restingOnButtonId) break;
       lastHitBtnId = bestBtn.id;
+      const usedFrac = remFrac * bestHit.tHit;
+      remFrac = Math.max(0, remFrac - usedFrac);
       pX = ball.x;
       pY = ball.y;
       pZ = ball.z;
+      if (remFrac > 1e-4) {
+        const remDt = remFrac * stepDt;
+        ball.x += ball.vx * remDt;
+        ball.y += ball.vy * remDt;
+        ball.z = Math.max(0, ball.z + ball.vz * remDt);
+      } else {
+        break;
+      }
     }
   }
 
@@ -733,8 +764,26 @@ window.BotonGame = window.BotonGame || {};
     }
 
     // Caso 2: Impacto normal borde de botón <-> pelota (siempre expulsada hacia el lado de ENTRADA)
-    const nx = dx / dist;
-    const ny = dy / dist;
+    let nx = dx / dist;
+    let ny = dy / dist;
+    const rvx0 = ball.vx - btn.vx;
+    const rvy0 = ball.vy - btn.vy;
+    if (hitOpt && hitOpt.tHit === 0 && dist < minDist * 0.85 && (rvx0 * nx + rvy0 * ny) > 0) {
+      // Si la pelota ya había cruzado ligeramente el centro del botón, empujarla y rebotarla hacia el lado de ENTRADA
+      const relPrevX = hitOpt.prevBallX - hitOpt.bPrevX;
+      const relPrevY = hitOpt.prevBallY - hitOpt.bPrevY;
+      const prevD = hypot(relPrevX, relPrevY);
+      if (prevD > 0.05 && (relPrevX * rvx0 + relPrevY * rvy0) < 0) {
+        nx = relPrevX / prevD;
+        ny = relPrevY / prevD;
+      } else {
+        const rSp = hypot(rvx0, rvy0);
+        if (rSp > 0.5) {
+          nx = -rvx0 / rSp;
+          ny = -rvy0 / rSp;
+        }
+      }
+    }
 
     ball.x = btn.x + nx * (minDist + 0.02);
     ball.y = btn.y + ny * (minDist + 0.02);
