@@ -2158,39 +2158,39 @@ window.BotonGame = window.BotonGame || {};
             <div class="home-reward-spot-name" title="${escapeHtml(spotItem.desc || spotItem.name)}">${escapeHtml(spotItem.name)}</div>
             ${canBuy
               ? `<div style="font-size:0.67rem;color:#6ee7b7;font-weight:700;">✨ ¡Listo para canjear!</div>`
-              : `<div class="online-progress-track" style="height:4px;margin:0.15rem 0 0.1rem;"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
-                 <div style="font-size:0.66rem;color:#94a3b8;">Meta ${cost}⭐ • Faltan ${miss}⭐</div>`
+              : `<div class="online-progress-track" style="height:4px;margin:0.15rem 0 0.1rem;"><div class="online-progress-fill is-lime" style="width:${pct}%;"></div></div>
+                 <div style="font-size:0.66rem;color:#cbd5e1;">Meta ${cost}⭐ • Faltan ${miss}⭐</div>`
             }
           </div>
           ${canBuy
-            ? `<button type="button" class="btn btn-success btn-xs" style="font-weight:800;flex-shrink:0;" onclick="BotonGame.UI.unlockOnlineCosmetic('${spotItem.id}')">🔓 ${cost}⭐</button>`
-            : `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;" onclick="BotonGame.UI.openPrestigeShop()">Tienda</button>`
+            ? `<button type="button" class="btn btn-glossy-green btn-xs" style="font-weight:800;flex-shrink:0;" onclick="BotonGame.UI.unlockOnlineCosmetic('${spotItem.id}')">🔓 ${cost}⭐</button>`
+            : `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;border-radius:999px;" onclick="BotonGame.UI.openPrestigeShop()">Tienda ▸</button>`
           }
         </div>`;
     } else {
       spotHtml = `
         <div class="home-reward-spotlight is-ready" style="justify-content:space-between;">
           <span style="font-size:0.74rem;color:#fde68a;font-weight:800;">👑 ¡Colección 3D completa!</span>
-          <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openPrestigeShop()">Ver Tienda</button>
+          <button type="button" class="btn btn-outline btn-xs" style="border-radius:999px;" onclick="BotonGame.UI.openPrestigeShop()">Tienda ▸</button>
         </div>`;
     }
 
     strip.innerHTML = `
       <div class="home-prog-card is-gold">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.35rem;">
-          <strong style="color:#fde68a;">🎖️ Nv. ${lvl.level}</strong>
+          <strong style="color:#fde68a;font-size:0.88rem;">🏆 Nv. ${lvl.level}</strong>
           <button type="button" class="home-mode-pill is-gold" style="cursor:pointer;" onclick="BotonGame.UI.openPrestigeShop()" title="Abrir Tienda de Prestigio">⭐ ${prest} Prestigio</button>
         </div>
-        <div class="online-progress-track" style="height:5px;"><div class="online-progress-fill" style="width:${lvl.pct}%;"></div></div>
-        <div style="font-size:0.68rem;color:#94a3b8;display:flex;justify-content:space-between;gap:0.3rem;">
+        <div class="online-progress-track" style="height:6px;"><div class="online-progress-fill is-lime" style="width:${lvl.pct}%;"></div></div>
+        <div style="font-size:0.68rem;color:#cbd5e1;display:flex;justify-content:space-between;gap:0.3rem;">
           <span>${lvl.level >= 50 ? "Máximo" : `XP ${lvl.inLevelXp}/${lvl.nextLevelXp}`}</span>
-          <span class="home-prog-milestone">${milestoneNote}</span>
+          <span class="home-prog-milestone">⭐ ${milestoneNote}</span>
         </div>
       </div>
 
       <div class="home-prog-card is-rewards">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.3rem;flex-wrap:wrap;">
-          <strong style="color:#fef08a;">🏆 Premios</strong>
+          <strong style="color:#fef08a;">⭐ Premios</strong>
           <div style="display:flex;align-items:center;gap:0.25rem;">
             <button type="button" class="rewards-kpi-pill" onclick="BotonGame.UI.openPrestigeShop()" title="Ver colección completa">🎁 ${unlockedCount}/${catalog.length}</button>
             <button type="button" class="rewards-kpi-pill" onclick="BotonGame.Achievements.openModal()" title="Ver 40 Logros">🏅 ${achCountVal}/${achStats.total}</button>
@@ -2199,19 +2199,19 @@ window.BotonGame = window.BotonGame || {};
         ${spotHtml}
       </div>
 
-      <div class="home-prog-card ${daily.completed ? "is-done" : ""}">
+      <div class="home-prog-card is-daily ${daily.completed ? "is-done" : ""}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.3rem;">
           <strong style="color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(daily.desc)}">${daily.icon} ${escapeHtml(daily.title)}</strong>
           <div style="display:flex;align-items:center;gap:0.25rem;flex-shrink:0;">
             ${rerollBtnHtml}
-            <span style="font-size:0.68rem;color:#94a3b8;">${daily.progress}/${daily.target}</span>
+            <span style="font-size:0.68rem;color:#cbd5e1;font-weight:700;">${daily.progress}/${daily.target}</span>
             <span class="home-mode-pill ${daily.completed ? "is-green" : "is-gold"}">${daily.completed ? "✓" : `+${daily.prestige}⭐`}</span>
           </div>
         </div>
-        <div class="online-progress-track" style="height:4px;"><div class="online-progress-fill" style="width:${dailyPct}%;"></div></div>
+        <div class="online-progress-track" style="height:5px;"><div class="online-progress-fill is-cyan" style="width:${dailyPct}%;"></div></div>
         <div class="home-cons-inline">
-          <span style="font-size:0.67rem;color:#cbd5e1;white-space:nowrap;" title="Jugá 3 días (+25 ⭐) o 5 días (+50 ⭐) esta semana">🗓️ ${Math.min(5, wk.daysActive)}/5d</span>
-          <div class="week-pips-row">${pipsHtml}</div>
+          <span style="font-size:0.67rem;color:#e2e8f0;white-space:nowrap;font-weight:700;" title="Jugá 3 días (+25 ⭐) o 5 días (+50 ⭐) esta semana">🗓️ ${Math.min(5, wk.daysActive)}/5d</span>
+          <div class="week-pips-row week-pips-segmented">${pipsHtml}</div>
         </div>
       </div>`;
 
@@ -2220,22 +2220,22 @@ window.BotonGame = window.BotonGame || {};
       const wMissions = BG.Progression.getUnifiedWeeklyMissions();
       const doneCnt = wMissions.filter((m) => m.completed).length;
       wkBox.innerHTML = `
-        <div class="home-wm-header">
-          <strong>🗓️ Semanales (Offline + Online)</strong>
+        <div class="home-wm-tab">
+          <strong>📊 Semanales (Offline + Online)</strong>
           <span class="home-mode-pill ${doneCnt === wMissions.length ? "is-green" : ""}">${doneCnt}/${wMissions.length} listas</span>
         </div>
         <div class="home-weekly-missions-grid">
           ${wMissions.map((m) => {
             const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
-            return `<div class="home-wm-card ${m.completed ? "is-done" : ""}" title="${escapeHtml(m.desc)} (+${m.xp} XP)">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.3rem;">
+            return `<div class="home-wm-capsule ${m.completed ? "is-done" : ""}" title="${escapeHtml(m.desc)} (+${m.xp} XP)">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.35rem;">
                 <strong style="font-size:0.74rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.icon} ${escapeHtml(m.title)}</strong>
                 <div style="display:flex;align-items:center;gap:0.25rem;flex-shrink:0;">
-                  <span style="font-size:0.67rem;color:#94a3b8;">${m.progress}/${m.target}</span>
+                  <span style="font-size:0.67rem;color:#cbd5e1;font-weight:700;">${m.progress}/${m.target}</span>
                   <span class="home-mode-pill ${m.completed ? "is-green" : "is-gold"}">${m.completed ? "✓" : `+${m.prestige}⭐`}</span>
                 </div>
               </div>
-              <div class="online-progress-track" style="height:4px;"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
+              <div class="online-progress-track" style="height:3px;"><div class="online-progress-fill is-lime" style="width:${pct}%;"></div></div>
             </div>`;
           }).join("")}
         </div>`;
@@ -2332,26 +2332,28 @@ window.BotonGame = window.BotonGame || {};
       }
       hero.innerHTML = `
         <div class="home-hero-compact-left">
-          <span class="home-hero-kicker">⭐ EN CURSO</span>
+          <span class="hero-live-pill">▶ EN CURSO</span>
           <strong class="home-hero-team">${escapeHtml(activeChamp.userTeam)}</strong>
+          <span class="hero-sep">|</span>
           <span class="home-hero-sub-inline">${metaSub}</span>
           ${evoTag}
         </div>
         <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
           ${trainBtnHtml}
-          <button type="button" class="btn btn-success btn-sm" style="font-weight:900;padding:0.42rem 0.95rem;" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel}</button>
+          <button type="button" class="btn btn-glossy-green btn-sm" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel} »</button>
         </div>`;
     } else {
       if (champPill) champPill.textContent = BG.Edition && BG.Edition.isDemo() ? "Copa 8" : "3 Ligas + Copa";
       hero.innerHTML = `
         <div class="home-hero-compact-left">
-          <span class="home-hero-kicker">⚽ MESA 3D LISTA</span>
+          <span class="hero-live-pill">⚽ MESA 3D</span>
           <strong class="home-hero-team">48 clubes • 8 estadios • 28 desafíos</strong>
+          <span class="hero-sep">|</span>
           <span class="home-hero-sub-inline">Elegí modo o creá tu club desde Nv. 60</span>
         </div>
         <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn btn-outline btn-xs" onclick="StandaloneApp.openClubEditor()">🛠️ Crear Club</button>
-          <button type="button" class="btn btn-success btn-sm" style="font-weight:900;padding:0.42rem 0.95rem;" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya</button>
+          <button type="button" class="btn btn-outline btn-xs" style="border-radius:999px;" onclick="StandaloneApp.openClubEditor()">🛠️ Crear Club</button>
+          <button type="button" class="btn btn-glossy-green btn-sm" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya »</button>
         </div>`;
     }
   }
@@ -2802,6 +2804,7 @@ window.BotonGame = window.BotonGame || {};
       return;
     }
     const target = ["home", "quick", "online", "champ", "challenges"].includes(view) ? view : "home";
+    el("gameSetupCard")?.classList.toggle("is-home-view", target === "home");
     ["home", "quick", "online", "champ", "challenges"].forEach((v) => {
       el(`gameSubView_${v}`)?.classList.toggle("hidden", v !== target);
       const b = el(`btnGameSub_${v}`);

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.9.24">
+  <link rel="stylesheet" href="style.css?v=1.9.25">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.24</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.25</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -56,7 +56,7 @@
     <main class="content-area">
       <section id="tab-game" class="tab-content active">
         <!-- Pantalla 1: Hub Principal del Simulador (Menú limpio + vistas enfocadas) -->
-        <div id="gameSetupCard" class="card card-setup">
+        <div id="gameSetupCard" class="card card-setup is-home-view">
           <!-- Barra compacta de navegación (solo botón Volver + título del modo) -->
           <div id="gameSubNavBar" class="subnav-bar hidden">
             <div class="subnav-left">
@@ -76,7 +76,7 @@
             <!-- 3. MISIONES SEMANALES (tira delgada de 1 fila) -->
             <div id="gameHomeWeeklyMissions" class="home-weekly-missions-box is-compact"></div>
 
-            <!-- 4. LOS 4 MODOS DE JUEGO EN 1 FILA (4 columnas en escritorio) -->
+            <!-- 4. LOS 4 MODOS DE JUEGO EN 1 FILA (4 columnas vibrantes) -->
             <div class="home-mode-grid is-four-col">
               <button type="button" class="home-mode-card is-accent-blue" onclick="BotonGame.UI.switchSetupView('quick')">
                 <div class="home-mode-top">
@@ -85,6 +85,7 @@
                 </div>
                 <div class="home-mode-title" data-i18n="tab_quick">Partido Rápido</div>
                 <div class="home-mode-desc" data-i18n="home_desc_quick_short">1vIA o 1v1 en esta mesa</div>
+                <span class="home-mode-cta is-cta-green" data-i18n="cta_play">▶ Jugar</span>
               </button>
 
               <button type="button" class="home-mode-card is-accent-gold" onclick="BotonGame.UI.switchSetupView('champ')">
@@ -94,15 +95,17 @@
                 </div>
                 <div class="home-mode-title" data-i18n="tab_champ_short">Campeonatos</div>
                 <div class="home-mode-desc" data-i18n="home_desc_champ_short">Carrera 3 Ligas y Copas</div>
+                <span class="home-mode-cta is-cta-gold" data-i18n="cta_tournaments">🏆 Ver Torneos</span>
               </button>
 
-              <button type="button" class="home-mode-card is-accent-emerald" onclick="BotonGame.UI.switchSetupView('challenges')">
+              <button type="button" class="home-mode-card is-accent-purple" onclick="BotonGame.UI.switchSetupView('challenges')">
                 <div class="home-mode-top">
                   <div class="home-mode-icon">🎯</div>
                   <span id="homeChallengesPill" class="home-mode-pill is-green">0 / 28</span>
                 </div>
                 <div class="home-mode-title" data-i18n="tab_challenges_short">Desafíos</div>
                 <div class="home-mode-desc" data-i18n="home_desc_challenges_short">28 retos cortos de mesa</div>
+                <span class="home-mode-cta is-cta-purple" data-i18n="cta_enter">🎯 Entrar</span>
               </button>
 
               <button type="button" id="homeCardOnline" class="home-mode-card is-accent-cyan" onclick="BotonGame.UI.switchSetupView('online')">
@@ -112,6 +115,7 @@
                 </div>
                 <div class="home-mode-title" data-i18n="tab_online_short">Online</div>
                 <div class="home-mode-desc" data-i18n="home_desc_online_short">Lobby, Ranked ELO y Bo3</div>
+                <span class="home-mode-cta is-cta-cyan" data-i18n="cta_join">👥 Ingresar</span>
               </button>
             </div>
 
@@ -998,8 +1002,8 @@
   <script src="game/challenges.js?v=1.9.11"></script>
   <script src="game/renderer.js?v=1.9.21"></script>
   <script src="game/renderer3d.js?v=1.9.20"></script>
-  <script src="game/game_ui.js?v=1.9.24"></script>
-  <script src="i18n.js?v=1.9.24"></script>
+  <script src="game/game_ui.js?v=1.9.25"></script>
+  <script src="i18n.js?v=1.9.25"></script>
   <script src="sound.js?v=1.9.15"></script>
   <script src="standalone_adapter.js?v=1.9.24"></script>
 </body>
