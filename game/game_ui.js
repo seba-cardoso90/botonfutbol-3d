@@ -778,8 +778,9 @@ window.BotonGame = window.BotonGame || {};
     if (box) {
       // En 2D el propio canvas ya dibuja el banner; en 3D lo muestra este overlay HTML nítido
       const showToast = !!(use3D && st.goalBanner);
-      const tTitle = showToast ? (st.goalBanner.title || "") : "";
-      const tSub = showToast ? (st.goalBanner.sub || "") : "";
+      const trBanner = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      const tTitle = showToast ? trBanner(st.goalBanner.title || "") : "";
+      const tSub = showToast ? trBanner(st.goalBanner.sub || "") : "";
       const toastKey = showToast ? `1|${tTitle}|${tSub}` : "0";
       if (toastKey !== lastToastKey) {
         lastToastKey = toastKey;
