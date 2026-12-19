@@ -401,6 +401,7 @@ window.BotonGame = window.BotonGame || {};
       ? ch.def.shooterAttrs
       : { dureza: 16, limado: 17, pulido: 16, angulo_borde: 8 };
     setBtn(shooter, C.CENTER_X - 4.4, C.CENTER_Y, shAttrs);
+    applyChallengeDifficultyTier(st, ch.def);
 
     const gkOff = ch.gkOffsetY !== undefined ? ch.gkOffsetY : -2.2;
     const gkAttrs = ch.def && ch.def.gkAdvance
@@ -448,8 +449,8 @@ window.BotonGame = window.BotonGame || {};
         const gk = t1.gk;
         parkUnusedButtons(st, [passer.id, striker.id, gk.id, ...defs.map((b) => b.id)]);
         placeBall(st, 116, 36);
-        setBtn(passer, 111.0, 34.5, { angulo_borde: 3, dureza: 16, limado: 19, pulido: 18 });
-        setBtn(striker, 138, 56.5, { angulo_borde: 6, dureza: 18, limado: 19, pulido: 18 });
+        setBtn(passer, 111.0, 34.5, { angulo_borde: 15, dureza: 18, limado: 19, pulido: 19 });
+        setBtn(striker, 138, 56.5, { angulo_borde: 14, dureza: 19, limado: 19, pulido: 19 });
         setBtn(defs[0], 136, 42.5);
         setBtn(defs[1], 145, 45.0);
         setBtn(gk, 164.2, 46.5);
@@ -1271,6 +1272,77 @@ window.BotonGame = window.BotonGame || {};
   }
 
   /**
+   * Ajusta la calidad física de los botones del usuario según la dificultad del desafío:
+   * - 1★ (Fácil): jugadores de élite (~90+) con excelente pulido, limado, dureza y buen ángulo de borde para aprender con comodidad.
+   * - 2★ (Intermedio): jugadores sólidos (~76–82).
+   * - 3★ (Difícil): jugadores más exigentes (~64–72) que premian precisión y lectura.
+   */
+  function applyChallengeDifficultyTier(st, def) {
+    if (!st || !def) return;
+    const stars = clamp(Number(def.difficulty || def.stars) || 1, 1, 3);
+    const isFlatDrill = def.id === "fk_low_under";
+    const isLongBomb = def.id === "fk_long_bomb";
+    const isWallLoft =
+      def.id === "bas_edge_angle_loft" ||
+      def.id === "fk_wall_classic" ||
+      def.id === "fk_top_corner" ||
+      def.id === "fk_double_wall" ||
+      def.id === "pen_chip_gk_advance";
+
+    for (const b of st.buttons) {
+      if (b.team !== 0 || b.expelled) continue;
+      const a = { ...(b.attrs || {}) };
+      if (b.isGK) {
+        if (stars === 1) {
+          a.diametro = Math.max(a.diametro || 15, 17);
+          a.altura = Math.max(a.altura || 14, 15);
+          a.peso = Math.max(a.peso || 14, 15);
+        } else if (stars === 2) {
+          a.diametro = clamp(a.diametro || 15, 14, 16);
+          a.altura = clamp(a.altura || 14, 13, 15);
+          a.peso = clamp(a.peso || 14, 13, 15);
+        } else {
+          a.diametro = clamp(a.diametro || 14, 13, 15);
+          a.altura = clamp(a.altura || 13, 12, 14);
+          a.peso = clamp(a.peso || 12, 11, 13);
+        }
+        a.angulo_borde = 1;
+      } else if (stars === 1) {
+        a.pulido = Math.max(18, Math.min(19, a.pulido || 19));
+        a.limado = Math.max(18, Math.min(19, a.limado || 19));
+        a.dureza = Math.max(18, Math.min(19, a.dureza || 19));
+        a.peso = clamp(a.peso || 14, 12, 16);
+        if (!isFlatDrill) {
+          a.angulo_borde = Math.max(14, Math.min(18, a.angulo_borde || 15));
+        }
+      } else if (stars === 2) {
+        a.pulido = clamp(a.pulido || 15, 14, 16);
+        a.limado = clamp(a.limado || 15, 14, 16);
+        a.dureza = isLongBomb ? Math.max(17, a.dureza || 18) : clamp(a.dureza || 15, 14, 16);
+        if (!isFlatDrill) {
+          a.angulo_borde = isWallLoft
+            ? Math.max(13, Math.min(17, a.angulo_borde || 14))
+            : clamp(a.angulo_borde || 13, 12, 15);
+        }
+      } else {
+        a.pulido = clamp(a.pulido || 12, 10, 13);
+        a.limado = clamp(a.limado || 12, 10, 13);
+        a.dureza = clamp(a.dureza || 13, 11, 14);
+        if (!isFlatDrill) {
+          a.angulo_borde = isWallLoft
+            ? Math.max(15, Math.min(17, a.angulo_borde || 16))
+            : clamp(a.angulo_borde || 11, 10, 12);
+        }
+      }
+      b.attrs = a;
+      if (BG.Attributes && typeof BG.Attributes.attrsToPhysics === "function") {
+        b.phys = BG.Attributes.attrsToPhysics(b.attrs);
+        b.r = b.phys.radius;
+      }
+    }
+  }
+
+  /**
    * Inicializa el estado de un desafío sobre un matchState ya creado.
    */
   function applyChallengeToMatchState(st, challengeId) {
@@ -1295,6 +1367,7 @@ window.BotonGame = window.BotonGame || {};
       resultSub: "",
     };
     def.setup(st);
+    applyChallengeDifficultyTier(st, def);
 
     const isSpecialKind =
       def.kind === "gk_save_quota" ||

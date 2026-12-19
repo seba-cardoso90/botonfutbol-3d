@@ -12,7 +12,7 @@
 
   const DICT = {
     es: {
-      brand_sub: "Simulador Oficial de Fútbol de Botones • Edición Offline",
+      brand_sub: "Simulador Auténtico de Fútbol de Botones",
       btn_help: "📖 Cómo Jugar",
       btn_clubs: "🛠️ Mis Clubes",
       btn_feedback: "💬 Feedback",
@@ -226,7 +226,7 @@
     },
 
     pt: {
-      brand_sub: "Simulador Oficial de Futebol de Botão • Edição Offline",
+      brand_sub: "Simulador Autêntico de Futebol de Botão",
       btn_help: "📖 Como Jogar",
       btn_clubs: "🛠️ Meus Clubes",
       btn_feedback: "💬 Feedback",
@@ -254,7 +254,7 @@
       home_desc_quick: "Escolha dois clubes e jogue na hora contra a IA ou um amigo neste dispositivo.",
       home_desc_champ: "Carreira de 3 Ligas A/B/C + Copa Nacional (36 clubes), Copa do Mundo e Mata-mata.",
       home_desc_challenges: "Faltas sobre a barreira, escanteios, último lance e defender pênaltis.",
-      home_desc_online: "Encontre rivais na hora, entre no Lobby público, dispute Ranked ELO ou séries Bo3.",
+      home_desc_online: "Encontre rivais na hora, entre no Lobby público, dispute Ranked ELO ou séries Md3.",
       home_desc_quick_short: "1vIA ou 1v1 nesta mesa",
       home_desc_champ_short: "Carreira 3 Ligas e Copas",
       home_desc_challenges_short: "28 desafios curtos",
@@ -440,7 +440,7 @@
     },
 
     en: {
-      brand_sub: "Authentic Button Football Simulator • Offline Edition",
+      brand_sub: "Authentic Button Football Simulator",
       btn_help: "📖 How to Play",
       btn_clubs: "🛠️ My Clubs",
       btn_feedback: "💬 Feedback",
@@ -2195,6 +2195,30 @@
     "+ Editor de Clubes con evolución y escudos": { pt: "+ Editor de Clubes com evolução e escudos", en: "+ Club Editor with squad evolution & crests" },
     "Multijugador Online ilimitado": { pt: "Multijogador Online ilimitado", en: "Unlimited Online Multiplayer" },
     "(Ranked ELO, Bo3 y Modo Pro) + Mundial 32": { pt: "(Ranked ELO, Md3 e Modo Pro) + Copa do Mundo 32", en: "(Ranked ELO, Bo3 & Pro Mode) + World Cup 32" },
+    // v1.9.34: Títulos de misiones diarias/semanales, CTA Home y cierres de desafíos
+    "Afinar Puntería": { pt: "Afinar a Pontaria", en: "Sharpen Your Aim" },
+    "Festival de Goles": { pt: "Festival de Gols", en: "Goal Festival" },
+    "Victoria del Día": { pt: "Vitória do Dia", en: "Win of the Day" },
+    "Muralla en el Arco": { pt: "Muralha no Gol", en: "Brick Wall" },
+    "Doble Jornada": { pt: "Jornada Dupla", en: "Double Shift" },
+    "Práctica Rápida": { pt: "Treino Rápido", en: "Quick Practice" },
+    "Estreno de Club": { pt: "Estreia de Clube", en: "Club Debut" },
+    "Jornada de Campeonato": { pt: "Rodada de Campeonato", en: "Matchday Action" },
+    "Cambio de Escenario": { pt: "Troca de Estádio", en: "Change of Scenery" },
+    "Ritmo de Mesa": { pt: "Ritmo de Mesa", en: "Tabletop Rhythm" },
+    "Mano a Mano Online": { pt: "Duelo Online", en: "Online Head-to-Head" },
+    "Semana Futbolera": { pt: "Semana Boleira", en: "Football Week" },
+    "Artillero Semanal": { pt: "Artilheiro Semanal", en: "Weekly Marksman" },
+    "Trío de Triunfos": { pt: "Trio de Vitórias", en: "Winning Trio" },
+    "Defensa Sólida": { pt: "Defesa Sólida", en: "Solid Defense" },
+    "Rotación de Plantel": { pt: "Rodízio de Elenco", en: "Squad Rotation" },
+    "Estrella de Torneo": { pt: "Estrela de Torneio", en: "Tournament Star" },
+    "Entrenamiento Activo": { pt: "Treino Ativo", en: "Active Training" },
+    "⚽ Jugar Ya »": { pt: "⚽ Jogar Já »", en: "⚽ Play Now »" },
+    "Jugar Ya »": { pt: "Jogar Já »", en: "Play Now »" },
+    "❌ Te empataron": { pt: "❌ Empataram o jogo", en: "❌ Opponent Equalized" },
+    "🚩 Falta cometida": { pt: "🚩 Falta cometida", en: "🚩 Foul Committed" },
+    "❌ Gol en contra": { pt: "❌ Gol contra", en: "❌ Own Goal" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
