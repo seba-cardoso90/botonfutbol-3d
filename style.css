@@ -976,6 +976,98 @@ body {
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
   border-radius: 14px;
 }
+.toss-coin-stage {
+  perspective: 600px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 0.65rem;
+  height: 78px;
+}
+.toss-coin {
+  width: 68px;
+  height: 68px;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.25s ease-out;
+}
+.toss-coin-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-weight: 900;
+  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.45), 0 8px 20px rgba(0, 0, 0, 0.45);
+  border: 3px solid #fef08a;
+  user-select: none;
+}
+.toss-coin-face span {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.toss-coin-face small {
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 900;
+  line-height: 1;
+}
+.toss-coin-face.is-heads {
+  background: radial-gradient(circle at 32% 28%, #fef9c3 0%, #fde047 38%, #eab308 75%, #ca8a04 100%);
+  color: #422006;
+  border-color: #fef08a;
+  transform: rotateY(0deg);
+}
+.toss-coin-face.is-tails {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #e2e8f0 42%, #94a3b8 80%, #64748b 100%);
+  color: #0f172a;
+  border-color: #e2e8f0;
+  transform: rotateY(180deg);
+}
+.toss-coin.is-idle {
+  transform: rotateY(14deg) rotateX(8deg);
+  filter: drop-shadow(0 6px 12px rgba(250, 204, 21, 0.25));
+}
+.toss-coin.is-flipping-heads {
+  animation: coinFlipHeads 1.15s cubic-bezier(0.22, 0.78, 0.28, 1) forwards;
+}
+.toss-coin.is-flipping-tails {
+  animation: coinFlipTails 1.15s cubic-bezier(0.22, 0.78, 0.28, 1) forwards;
+}
+.toss-coin.is-landed-heads {
+  transform: rotateY(0deg) scale(1.06);
+  filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.55));
+}
+.toss-coin.is-landed-tails {
+  transform: rotateY(180deg) scale(1.06);
+  filter: drop-shadow(0 0 14px rgba(226, 232, 240, 0.5));
+}
+.toss-prompt-line {
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.35;
+}
+.toss-prompt-line.is-winner {
+  color: #fde047;
+  font-size: 1.02rem;
+  font-weight: 800;
+}
+@keyframes coinFlipHeads {
+  0% { transform: translateY(0) scale(1) rotateY(0deg) rotateX(0deg); }
+  45% { transform: translateY(-28px) scale(1.18) rotateY(900deg) rotateX(22deg); }
+  100% { transform: translateY(0) scale(1.04) rotateY(1800deg) rotateX(0deg); }
+}
+@keyframes coinFlipTails {
+  0% { transform: translateY(0) scale(1) rotateY(0deg) rotateX(0deg); }
+  45% { transform: translateY(-28px) scale(1.18) rotateY(990deg) rotateX(22deg); }
+  100% { transform: translateY(0) scale(1.04) rotateY(1980deg) rotateX(0deg); }
+}
 .game-overlay-disconnect {
   position: absolute;
   top: 8px;

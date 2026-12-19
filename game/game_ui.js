@@ -99,6 +99,16 @@ window.BotonGame = window.BotonGame || {};
   let lastAimHudKey = "";
   let lastTexRev3D = -1;
   let lastTexRev2D = -1;
+  let tossFlipTimerId = null;
+  let lastTossRenderKey = "";
+
+  function clearTossFlipTimers() {
+    if (tossFlipTimerId !== null) {
+      clearTimeout(tossFlipTimerId);
+      tossFlipTimerId = null;
+    }
+    lastTossRenderKey = "";
+  }
 
   function el(id) {
     const cached = _elCache.get(id);
@@ -267,6 +277,7 @@ window.BotonGame = window.BotonGame || {};
       BG.Replays.reset();
     }
     recordedShotNum = -1;
+    clearTossFlipTimers();
     subsEditor.open = false;
     el("gameSubsOverlay")?.classList.add("hidden");
 
@@ -505,6 +516,7 @@ window.BotonGame = window.BotonGame || {};
       BG.Renderer3D.resetSceneButtons();
     }
     lastCrowdExcitement = -1;
+    clearTossFlipTimers();
     matchState = null;
     el("gameChallengeOverlay")?.classList.add("hidden");
     el("gameArenaWrap")?.classList.add("hidden");
@@ -914,8 +926,9 @@ window.BotonGame = window.BotonGame || {};
     const badge = el("gameSetupTimerBadge");
     if (!badge) return;
     const isMulti = st.mode === "2p" || st.mode === "online";
+    const isAiHumanTurn = st.mode === "ai" && !st.challenge && st.currentTurn !== st.aiTeam;
     const showSetup = isMulti && BG.Rules.isSetupPhase(st.phase) && st.setupTimerSec > 0;
-    const showShot = isMulti && st.phase === "PLAYING" && st.shotTimerSec > 0 && !st.onlineOpponentDisconnected;
+    const showShot = (isMulti || isAiHumanTurn) && st.phase === "PLAYING" && st.shotTimerSec > 0 && !st.onlineOpponentDisconnected;
 
     if (showSetup || showShot) {
       const rawSec = showSetup ? st.setupTimerSec : st.shotTimerSec;
@@ -1174,7 +1187,7 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // Panel de Sorteo
+    // Panel de Sorteo (interactivo Cara/Cruz con animación 3D y traducción íntegra)
     const tossPanel = el("gameTossPanel");
     if (tossPanel) {
       if (st.phase === "TOSS" && !isInputBlocked(st)) {
@@ -1182,35 +1195,68 @@ window.BotonGame = window.BotonGame || {};
         const activeTeamName = st.teams[st.phaseTeam].name;
         const promptEl = el("gameTossPrompt");
         const actionsEl = el("gameTossActions");
-        if (st.toss.step === "winner_choose") {
-          if (promptEl) promptEl.innerHTML = `🪙 <strong>${escapeHtml(activeTeamName)}</strong> ganó el sorteo. Elegí <strong>lado de cancha</strong> O <strong>quién saca</strong>:`;
-          if (actionsEl) {
-            actionsEl.innerHTML = `
-              <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.tossChoice('side', -1)">⬅️ Elegir Cancha Izquierda</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.tossChoice('side', 1)">➡️ Elegir Cancha Derecha</button>
-              <button type="button" class="btn btn-success btn-sm" onclick="BotonGame.UI.tossChoice('kickoff', true)">⚽ Elegir Sacar Primero</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.tossChoice('kickoff', false)">🛡️ Que saque el Rival</button>
-            `;
-          }
-        } else if (st.toss.winnerPicked === "side") {
-          if (promptEl) promptEl.innerHTML = `🪙 Turno de <strong>${escapeHtml(activeTeamName)}</strong> para elegir la opción restante (saque inicial):`;
-          if (actionsEl) {
-            actionsEl.innerHTML = `
-              <button type="button" class="btn btn-success btn-sm" onclick="BotonGame.UI.tossChoice('kickoff', true)">⚽ Sacar Primero</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.tossChoice('kickoff', false)">🛡️ Que saque el Rival</button>
-            `;
-          }
-        } else {
-          if (promptEl) promptEl.innerHTML = `🪙 Turno de <strong>${escapeHtml(activeTeamName)}</strong> para elegir la opción restante (lado de la cancha):`;
-          if (actionsEl) {
-            actionsEl.innerHTML = `
-              <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.tossChoice('side', -1)">⬅️ Cancha Izquierda</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.tossChoice('side', 1)">➡️ Cancha Derecha</button>
-            `;
+        const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+        const lang = (window.BotonI18n && typeof window.BotonI18n.getLang === "function" ? window.BotonI18n.getLang() : "es");
+        const tossStep = (st.toss && st.toss.step) || "winner_choose";
+        const tossKey = `${tossStep}|${st.phaseTeam}|${(st.toss && st.toss.winnerPicked) || ""}|${(st.toss && st.toss.calledSide) || ""}|${(st.toss && st.toss.coinResult) || ""}|${lang}`;
+        if (tossKey !== lastTossRenderKey) {
+          lastTossRenderKey = tossKey;
+          const headsLbl = tr("CARA");
+          const tailsLbl = tr("CRUZ");
+          const coinHtml = (cls) => `<div class="toss-coin-stage"><div class="toss-coin ${cls}"><div class="toss-coin-face is-heads"><span>⚽</span><small>${escapeHtml(headsLbl)}</small></div><div class="toss-coin-face is-tails"><span>🛡️</span><small>${escapeHtml(tailsLbl)}</small></div></div></div>`;
+
+          if (tossStep === "call") {
+            const callerIdx = st.toss && st.toss.caller != null ? st.toss.caller : 0;
+            const callerName = (st.teams[callerIdx] && st.teams[callerIdx].name) || activeTeamName;
+            if (promptEl) promptEl.innerHTML = `${coinHtml("is-idle")}<div class="toss-prompt-line">${escapeHtml(tr(`${callerName}: elegí un lado de la moneda para el sorteo inicial.`))}</div>`;
+            if (actionsEl) {
+              actionsEl.innerHTML = `
+                <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.callCoinToss('heads')">🟡 ${escapeHtml(tr("Cara"))}</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.callCoinToss('tails')">⚪ ${escapeHtml(tr("Cruz"))}</button>
+              `;
+            }
+          } else if (tossStep === "flipping") {
+            const calledEs = st.toss.calledSide === "tails" ? "Cruz" : "Cara";
+            const landCls = st.toss.coinResult === "tails" ? "is-flipping-tails" : "is-flipping-heads";
+            if (promptEl) promptEl.innerHTML = `${coinHtml(landCls)}<div class="toss-prompt-line">${escapeHtml(tr(`Lanzando la moneda... Elegiste ${calledEs}.`))}</div>`;
+            if (actionsEl) actionsEl.innerHTML = "";
+          } else if (tossStep === "result_pause") {
+            const resEs = st.toss.coinResult === "tails" ? "Cruz" : "Cara";
+            const winName = (st.teams[st.toss.winner] && st.teams[st.toss.winner].name) || activeTeamName;
+            const landedCls = st.toss.coinResult === "tails" ? "is-landed-tails" : "is-landed-heads";
+            if (promptEl) promptEl.innerHTML = `${coinHtml(landedCls)}<div class="toss-prompt-line is-winner">${escapeHtml(tr(`Salió ${resEs} — ¡${winName} ganó el sorteo!`))}</div>`;
+            if (actionsEl) actionsEl.innerHTML = "";
+          } else if (tossStep === "winner_choose") {
+            if (promptEl) promptEl.innerHTML = `<div class="toss-prompt-line">🪙 ${escapeHtml(tr(`${activeTeamName} ganó el sorteo. Elegí lado de cancha o quién saca:`))}</div>`;
+            if (actionsEl) {
+              actionsEl.innerHTML = `
+                <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.tossChoice('side', -1)">⬅️ ${escapeHtml(tr("Elegir Cancha Izquierda"))}</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.tossChoice('side', 1)">➡️ ${escapeHtml(tr("Elegir Cancha Derecha"))}</button>
+                <button type="button" class="btn btn-success btn-sm" onclick="BotonGame.UI.tossChoice('kickoff', true)">⚽ ${escapeHtml(tr("Elegir Sacar Primero"))}</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.tossChoice('kickoff', false)">🛡️ ${escapeHtml(tr("Que saque el Rival"))}</button>
+              `;
+            }
+          } else if (st.toss.winnerPicked === "side") {
+            if (promptEl) promptEl.innerHTML = `<div class="toss-prompt-line">🪙 ${escapeHtml(tr(`Turno de ${activeTeamName} para elegir quién saca primero:`))}</div>`;
+            if (actionsEl) {
+              actionsEl.innerHTML = `
+                <button type="button" class="btn btn-success btn-sm" onclick="BotonGame.UI.tossChoice('kickoff', true)">⚽ ${escapeHtml(tr("Sacar Primero"))}</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.tossChoice('kickoff', false)">🛡️ ${escapeHtml(tr("Que saque el Rival"))}</button>
+              `;
+            }
+          } else {
+            if (promptEl) promptEl.innerHTML = `<div class="toss-prompt-line">🪙 ${escapeHtml(tr(`Turno de ${activeTeamName} para elegir el lado de la cancha:`))}</div>`;
+            if (actionsEl) {
+              actionsEl.innerHTML = `
+                <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.tossChoice('side', -1)">⬅️ ${escapeHtml(tr("Cancha Izquierda"))}</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="BotonGame.UI.tossChoice('side', 1)">➡️ ${escapeHtml(tr("Cancha Derecha"))}</button>
+              `;
+            }
           }
         }
       } else {
         tossPanel.classList.add("hidden");
+        lastTossRenderKey = "";
       }
     }
 
@@ -1815,6 +1861,36 @@ window.BotonGame = window.BotonGame || {};
     if (!matchState || isInputBlocked(matchState)) return;
     BG.Rules.autoArrangeForCurrentPhase(matchState);
     syncHud();
+  }
+
+  function callCoinToss(side) {
+    if (!matchState || matchState.phase !== "TOSS" || !matchState.toss || matchState.toss.step !== "call") return;
+    if (!BG.Rules || typeof BG.Rules.startCoinFlip !== "function") return;
+    const res = BG.Rules.startCoinFlip(matchState, side);
+    if (!res) return;
+    if (window.BotonSound && typeof window.BotonSound.playButtonHit === "function") {
+      window.BotonSound.playButtonHit(0.55);
+    }
+    lastTossRenderKey = "";
+    syncHud();
+    if (tossFlipTimerId !== null) clearTimeout(tossFlipTimerId);
+    tossFlipTimerId = setTimeout(() => {
+      tossFlipTimerId = null;
+      if (!matchState || matchState.phase !== "TOSS" || !matchState.toss || matchState.toss.step !== "flipping") return;
+      matchState.toss.step = "result_pause";
+      if (window.BotonSound && typeof window.BotonSound.playButtonHit === "function") {
+        window.BotonSound.playButtonHit(0.32);
+      }
+      lastTossRenderKey = "";
+      syncHud();
+      tossFlipTimerId = setTimeout(() => {
+        tossFlipTimerId = null;
+        if (!matchState || matchState.phase !== "TOSS" || !matchState.toss || matchState.toss.step !== "result_pause") return;
+        BG.Rules.finishCoinFlip(matchState);
+        lastTossRenderKey = "";
+        syncHud();
+      }, 1150);
+    }, 1200);
   }
 
   function tossChoice(type, value) {
@@ -3376,39 +3452,7 @@ window.BotonGame = window.BotonGame || {};
         <div class="store-cat-bar">
           ${catMeta.map((c) => `<button type="button" class="store-cat-pill ${activeShopCategory === c.id ? "is-active" : ""}" onclick="BotonGame.UI.setShopCategory('${c.id}')">${c.icon} ${escapeHtml(c.label)}</button>`).join("")}
         </div>
-        ${visibleCats.map((c) => renderGroup(c.id, c.title, itemsForCat(c.id))).join("")}
-        <div class="store-packs-teaser">
-          <div class="store-section-head">
-            <span>✨ Packs Especiales &amp; Expansiones</span>
-            <span class="home-mode-pill is-gold">Próximamente</span>
-          </div>
-          <div class="store-packs-grid">
-            <div class="store-pack-card">
-              <div class="store-pack-icon">🏟️</div>
-              <div class="store-pack-body">
-                <strong>Pack Estadios Mundialistas</strong>
-                <div class="store-pack-desc">Nuevos estadios 3D con iluminación y tribunas temáticas.</div>
-              </div>
-              <span class="home-mode-pill">Próximamente</span>
-            </div>
-            <div class="store-pack-card">
-              <div class="store-pack-icon">💎</div>
-              <div class="store-pack-body">
-                <strong>Pack Colección Retro '86</strong>
-                <div class="store-pack-desc">Pelotas clásicas, acabados perlados y efectos de gol vintage.</div>
-              </div>
-              <span class="home-mode-pill">Próximamente</span>
-            </div>
-            <div class="store-pack-card">
-              <div class="store-pack-icon">⚡</div>
-              <div class="store-pack-body">
-                <strong>Pack Efectos de Torneo</strong>
-                <div class="store-pack-desc">Redes personalizadas, estelas neón y celebraciones especiales.</div>
-              </div>
-              <span class="home-mode-pill">Próximamente</span>
-            </div>
-          </div>
-        </div>`;
+        ${visibleCats.map((c) => renderGroup(c.id, c.title, itemsForCat(c.id))).join("")}`;
     }
 
     if (histBox) {
@@ -5855,6 +5899,7 @@ window.BotonGame = window.BotonGame || {};
     deleteSelectedQuickFormation,
     confirmCurrentPhase,
     autoArrangeCurrentPhase,
+    callCoinToss,
     tossChoice,
     toggleAimArrow,
     togglePauseClock,

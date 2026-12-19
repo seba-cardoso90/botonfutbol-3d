@@ -2120,11 +2120,85 @@
       en: "+2 PE per match • +2 per win • +1 clean sheet • Auto +1 upgrade every 5 goals or 3 clean sheets",
     },
     "Primero guardá el club para empezar a entrenarlo.": { pt: "Primeiro salve o clube para começar a treiná-lo.", en: "Save the club first to start training players." },
+    // v1.9.31: Sorteo interactivo Cara/Cruz, reloj 20s y nombres/descripciones cosméticos sin prefijo
+    "Cara": { pt: "Cara", en: "Heads" },
+    "Cruz": { pt: "Coroa", en: "Tails" },
+    "CARA": { pt: "CARA", en: "HEADS" },
+    "CRUZ": { pt: "COROA", en: "TAILS" },
+    "Elegir Cancha Izquierda": { pt: "Escolher Campo Esquerdo", en: "Choose Left Side" },
+    "Elegir Cancha Derecha": { pt: "Escolher Campo Direito", en: "Choose Right Side" },
+    "Elegir Sacar Primero": { pt: "Escolher Sair Jogando", en: "Choose Kickoff First" },
+    "Sacar Primero": { pt: "Sair Jogando", en: "Kick Off First" },
+    "Que saque el Rival": { pt: "Deixar o Rival Sair", en: "Let Opponent Kick Off" },
+    "Cancha Izquierda": { pt: "Campo Esquerdo", en: "Left Side" },
+    "Cancha Derecha": { pt: "Campo Direito", en: "Right Side" },
+    "⏱️ TIEMPO DE TIRO AGOTADO (20s)": { pt: "⏱️ TEMPO DE CHUTE ESGOTADO (20s)", en: "⏱️ SHOT CLOCK EXPIRED (20s)" },
+    "Pelota Clásica": { pt: "Bola Clássica", en: "Classic Ball" },
+    "Flúor Invernal": { pt: "Flúor de Inverno", en: "Winter Neon" },
+    "Flúor": { pt: "Flúor", en: "Neon" },
+    "Cristal Ártico": { pt: "Cristal Ártico", en: "Arctic Crystal" },
+    "Ártico": { pt: "Ártico", en: "Arctic" },
+    "Cuero Retro '70": { pt: "Couro Retrô '70", en: "Retro '70 Leather" },
+    "Retro '70": { pt: "Retrô '70", en: "Retro '70" },
+    "Dorada de Campeón": { pt: "Dourada de Campeão", en: "Champion Gold" },
+    "Dorada": { pt: "Dourada", en: "Gold" },
+    "Obsidiana & Oro": { pt: "Obsidiana & Ouro", en: "Obsidian & Gold" },
+    "Obsidiana": { pt: "Obsidiana", en: "Obsidian" },
+    "Estela Clásica": { pt: "Rastro Clássico", en: "Classic Trail" },
+    "Estela Celeste Neón": { pt: "Rastro Azul Néon", en: "Neon Cyan Trail" },
+    "Estela Dorada": { pt: "Rastro Dourado", en: "Golden Trail" },
+    "Estela Fuego Volcánico": { pt: "Rastro Fogo Vulcânico", en: "Volcanic Fire Trail" },
+    "Cancha Callejera": { pt: "Quadra de Rua", en: "Street Court" },
+    "Callejera": { pt: "De Rua", en: "Street" },
+    "Estadio Final de Copa": { pt: "Estádio Final da Copa", en: "Cup Final Stadium" },
+    "Final Copa": { pt: "Final Copa", en: "Cup Final" },
+    "Campeones": { pt: "Campeões", en: "Champions" },
+    "Mesa Clásica de Madera": { pt: "Mesa Clássica de Madeira", en: "Classic Wood Table" },
+    "Estadio Nocturno con Reflectores": { pt: "Estádio Noturno com Refletores", en: "Floodlit Night Stadium" },
+    "Césped Sintético Pro": { pt: "Gramado Sintético Pro", en: "Pro Synthetic Turf" },
+    "Mesa Retro Años 80": { pt: "Mesa Retrô Anos 80", en: "Retro '80s Table" },
+    "Salón de Torneo Oficial": { pt: "Salão de Torneio Oficial", en: "Official Tournament Hall" },
+    "Mesa exclusiva negro y oro de gala para torneos.": { pt: "Mesa exclusiva preto e ouro de gala para torneios.", en: "Exclusive black-and-gold gala tournament table." },
+    "Tablero de madera barnizada tradicional con rebote y deslizamiento estándar.": { pt: "Tabuleiro de madeira envernizada tradicional com rebote e deslize padrão.", en: "Traditional varnished wood board with standard bounce and glide." },
+    "Césped húmedo bajo reflectores LED nocturnos: botones más veloces y pases largos.": { pt: "Gramado úmido sob refletores LED noturnos: botões mais velozes e passes longos.", en: "Damp turf under night LED floodlights: faster buttons and long passes." },
+    "Superficie sintética de alta precisión con mayor frenado para pases cortos exactos.": { pt: "Superfície sintética de alta precisão com maior frenagem para passes curtos exatos.", en: "High-precision synthetic surface with extra grip for crisp short passes." },
+    "Paño verde oliva de club de barrio con marco nogal y líneas tiza clásica.": { pt: "Pano verde-oliva de clube de bairro com moldura nogueira e linhas de giz clássicas.", en: "Olive-green neighborhood club felt with walnut frame and chalk lines." },
+    "Mesa de campeonato pulida a espejo con marco azul real, ribetes dorados y deslizamiento pro.": { pt: "Mesa de campeonato polida em espelho com moldura azul-real, frisos dourados e deslize pro.", en: "Mirror-polished championship table with royal blue frame, gold trim and pro glide." },
+    "Corona Real Dorada": { pt: "Coroa Real Dourada", en: "Royal Gold Crown" },
+    "Laureles de Campeón": { pt: "Louros de Campeão", en: "Champion Laurels" },
+    "Alas de Victoria": { pt: "Asas da Vitória", en: "Wings of Victory" },
+    "Diamante Imperial": { pt: "Diamante Imperial", en: "Imperial Diamond" },
+    "Fénix Incandescente": { pt: "Fênix Incandescente", en: "Blazing Phoenix" },
+    "Galaxia Tricampeón": { pt: "Galáxia Tricampeão", en: "Triple-Crown Galaxy" },
+    "Escudo real con corona dorada, doble filete metálico y reflejo de gala.": { pt: "Escudo real com coroa dourada, duplo filete metálico e brilho de gala.", en: "Royal crest with golden crown, double metallic rim and gala sheen." },
+    "Escudo rodeado de laureles dorados y estrella de campeón.": { pt: "Escudo cercado de louros dourados e estrela de campeão.", en: "Crest framed by golden laurels and a champion star." },
+    "Emblema heráldico alado con filetes plateados y halo central.": { pt: "Emblema heráldico alado com filetes prateados e halo central.", en: "Winged heraldic emblem with silver trim and central halo." },
+    "Escudo facetado en diamante con bisel dorado y destellos.": { pt: "Escudo facetado em diamante com bisel dourado e brilho.", en: "Faceted diamond crest with gold bevel and glints." },
+    "Emblema competitivo con flama superior y ribete incandescente.": { pt: "Emblema competitivo com chama superior e borda incandescente.", en: "Competitive emblem with blazing top flame and glowing trim." },
+    "Escudo de gala con triple estrella dorada, cinta inferior y brillo espejo.": { pt: "Escudo de gala com três estrelas douradas, faixa inferior e brilho espelhado.", en: "Gala crest with triple gold stars, lower ribbon and mirror shine." },
+    "Acrílico": { pt: "Acrílico", en: "Acrylic" },
+    "Red Clásica": { pt: "Rede Clássica", en: "Classic Net" },
+    "Equipado:": { pt: "Equipado:", en: "Equipped:" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
   const REGEX_RULES = {
     pt: [
+      // v1.9.31: Sorteio interativo Cara/Coroa e tempo limite dinâmico (10s / 20s)
+      [/^(.+): elegí un lado de la moneda para el sorteo inicial\.$/g, "$1: escolha um lado da moeda para o sorteio inicial."],
+      [/^Lanzando la moneda\.\.\. Elegiste Cara\.$/g, "Lançando a moeda... Você escolheu Cara."],
+      [/^Lanzando la moneda\.\.\. Elegiste Cruz\.$/g, "Lançando a moeda... Você escolheu Coroa."],
+      [/^Salió Cara — ¡(.+) ganó el sorteo!$/g, "Deu Cara — $1 venceu o sorteio!"],
+      [/^Salió Cruz — ¡(.+) ganó el sorteo!$/g, "Deu Coroa — $1 venceu o sorteio!"],
+      [/^(.+) ganó el sorteo\. Elegí lado de cancha o quién saca:$/g, "$1 venceu o sorteio. Escolha o lado do campo ou quem sai jogando:"],
+      [/^Turno de (.+) para elegir quién saca primero:$/g, "Vez de $1 escolher quem sai jogando:"],
+      [/^Turno de (.+) para elegir el lado de la cancha:$/g, "Vez de $1 escolher o lado do campo:"],
+      [/^Sorteo: salió Cara — ganó (.+)\.$/g, "Sorteio: deu Cara — $1 venceu."],
+      [/^Sorteo: salió Cruz — ganó (.+)\.$/g, "Sorteio: deu Coroa — $1 venceu."],
+      [/Tiempo límite de tiro \((\d+)s\) cumplido para ([^—]+)— pierde el turno\. Juega ([^.]+)\./g, "Tempo limite de chute ($1s) esgotado para $2— perdeu a vez. Joga $3."],
+      [/¡TIEMPO AGOTADO \((\d+)s\)! Penal perdido por ([^—]+)— Penales: (\d+) - (\d+)\./g, "TEMPO ESGOTADO ($1s)! Pênalti perdido por $2— Pênaltis: $3 - $4."],
+      [/(.+) superó los (\d+)s \(penal errado\)\./g, "$1 ultrapassou os $2s (pênalti perdido)."],
+      [/⏱️ TIEMPO DE TIRO AGOTADO \((\d+)s\)/g, "⏱️ TEMPO DE CHUTE ESGOTADO ($1s)"],
       // v1.9.27: Regras completas de Fair Play, Última Jogada e Prorrogação (prioridade máxima antes de regras parciais)
       [/Fair Play \(Última Jugada\): el saque de arco para (.+) NO termina el partido porque no hubo ocasión real de gol\./g, "Fair Play (Última Jogada): o tiro de meta para $1 NÃO encerra o jogo pois não houve chance real de gol."],
       [/Sin ocasión real de gol → Saque de arco para (.+) y continúa el partido\./g, "Sem chance real de gol → Tiro de meta para $1 e o jogo segue."],
@@ -2782,6 +2856,21 @@
       [/TIENDA OFICIAL 3D • 100% COSMÉTICA/g, "LOJA OFICIAL 3D • 100% COSMÉTICA"],
     ],
     en: [
+      // v1.9.31: Interactive Coin Toss (Heads/Tails) & dynamic shot-clock (10s / 20s)
+      [/^(.+): elegí un lado de la moneda para el sorteo inicial\.$/g, "$1: pick a side of the coin for the toss."],
+      [/^Lanzando la moneda\.\.\. Elegiste Cara\.$/g, "Flipping the coin... You picked Heads."],
+      [/^Lanzando la moneda\.\.\. Elegiste Cruz\.$/g, "Flipping the coin... You picked Tails."],
+      [/^Salió Cara — ¡(.+) ganó el sorteo!$/g, "It's Heads — $1 won the toss!"],
+      [/^Salió Cruz — ¡(.+) ganó el sorteo!$/g, "It's Tails — $1 won the toss!"],
+      [/^(.+) ganó el sorteo\. Elegí lado de cancha o quién saca:$/g, "$1 won the coin toss. Choose pitch side or who kicks off:"],
+      [/^Turno de (.+) para elegir quién saca primero:$/g, "$1's turn to choose who kicks off:"],
+      [/^Turno de (.+) para elegir el lado de la cancha:$/g, "$1's turn to choose the pitch side:"],
+      [/^Sorteo: salió Cara — ganó (.+)\.$/g, "Coin toss: Heads — $1 won."],
+      [/^Sorteo: salió Cruz — ganó (.+)\.$/g, "Coin toss: Tails — $1 won."],
+      [/Tiempo límite de tiro \((\d+)s\) cumplido para ([^—]+)— pierde el turno\. Juega ([^.]+)\./g, "Shot clock ($1s) expired for $2— turn forfeited. $3 to play."],
+      [/¡TIEMPO AGOTADO \((\d+)s\)! Penal perdido por ([^—]+)— Penales: (\d+) - (\d+)\./g, "TIME EXPIRED ($1s)! Penalty missed by $2— Shootout: $3 - $4."],
+      [/(.+) superó los (\d+)s \(penal errado\)\./g, "$1 exceeded $2s (missed penalty)."],
+      [/⏱️ TIEMPO DE TIRO AGOTADO \((\d+)s\)/g, "⏱️ SHOT CLOCK EXPIRED ($1s)"],
       // v1.9.27: Full-sentence Fair Play, Final Play & Extra Time rules (highest priority before partial rules)
       [/Fair Play \(Última Jugada\): el saque de arco para (.+) NO termina el partido porque no hubo ocasión real de gol\./g, "Fair Play (Final Play): goal kick for $1 does NOT end the match because there was no genuine goal chance."],
       [/Sin ocasión real de gol → Saque de arco para (.+) y continúa el partido\./g, "No genuine goal chance → Goal kick for $1 and play continues."],
@@ -3522,6 +3611,17 @@
       if (trCache.size >= MAX_TR_CACHE) trCache.clear();
       trCache.set(cacheKey, exact[currentLang]);
       return lead + exact[currentLang] + trail;
+    }
+
+    const iconMatch = trimmed.match(/^([^\sA-Za-z0-9ÁÉÍÓÚáéíóúÑñÜü¿¡(]+)\s+(.+)$/);
+    if (iconMatch) {
+      const restExact = EXACT_MAP[iconMatch[2]];
+      if (restExact && restExact[currentLang] !== undefined) {
+        const iconOut = iconMatch[1] + " " + restExact[currentLang];
+        if (trCache.size >= MAX_TR_CACHE) trCache.clear();
+        trCache.set(cacheKey, iconOut);
+        return lead + iconOut + trail;
+      }
     }
 
     let out = trimmed;

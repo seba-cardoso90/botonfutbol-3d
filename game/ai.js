@@ -411,6 +411,7 @@ window.BotonGame = window.BotonGame || {};
   function isAiTurn(st) {
     if (st.mode !== "ai") return false;
     if (st.phase === "FULL_TIME" || st.phase === "RESOLVING") return false;
+    if (st.phase === "TOSS" && st.toss && (st.toss.step === "call" || st.toss.step === "flipping" || st.toss.step === "result_pause")) return false;
     return st.phaseTeam === st.aiTeam;
   }
 
@@ -1932,6 +1933,7 @@ window.BotonGame = window.BotonGame || {};
 
     // 1. Sorteo
     if (st.phase === "TOSS") {
+      if (!st.toss || (st.toss.step !== "winner_choose" && st.toss.step !== "loser_choose")) return false;
       if (st.toss.step === "winner_choose") {
         BG.Rules.handleTossChoice(st, "kickoff", true);
       } else if (st.toss.winnerPicked === "side") {

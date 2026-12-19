@@ -27,6 +27,7 @@ window.BotonGame = window.BotonGame || {};
   const MATCH_DURATION_SEC = 15 * 60; // 15 minutos corridos por defecto
   const SETUP_TIMER_SEC = 15.0;       // 15 segundos para acomodar en modo 1 vs 1
   const SHOT_TIMER_SEC = 10.0;        // 10 segundos límite por tiro en modo multijugador (1 vs 1 local u online)
+  const AI_USER_SHOT_TIMER_SEC = 20.0; // 20 segundos límite por tiro del usuario en partidos 1 vs IA
   const MAX_SUBS_PER_MATCH = 3;       // Máximo de cambios permitidos por equipo
 
   function normalizeDurationMin(val) {
@@ -137,11 +138,13 @@ window.BotonGame = window.BotonGame || {};
 
     const tossWinner = config.tossWinner !== undefined ? config.tossWinner : (Math.random() < 0.5 ? 0 : 1);
     const mode = config.mode || "2p";
+    const aiTeam = config.aiTeam !== undefined ? config.aiTeam : 1;
     const matchDurationMin = normalizeDurationMin(config.matchDurationMin);
+    const tossCaller = mode === "ai" ? (1 - aiTeam) : 0;
 
     return {
       mode,
-      aiTeam: config.aiTeam !== undefined ? config.aiTeam : 1,
+      aiTeam,
       aiDifficulty: clamp(Number(config.aiDifficulty) || 3, 1, 5),
       matchDurationMin,
       matchDurationSec: matchDurationMin * 60,
@@ -159,15 +162,28 @@ window.BotonGame = window.BotonGame || {};
       firstKickoffTeam: 0,
       currentTurn: 0,
 
-      toss: {
-        winner: tossWinner,
-        loser: 1 - tossWinner,
-        winnerPicked: null,
-        step: "winner_choose",
-      },
+      toss: mode === "online"
+        ? {
+            winner: tossWinner,
+            loser: 1 - tossWinner,
+            winnerPicked: null,
+            step: "winner_choose",
+            caller: 0,
+            calledSide: null,
+            coinResult: null,
+          }
+        : {
+            winner: null,
+            loser: null,
+            winnerPicked: null,
+            step: "call",
+            caller: tossCaller,
+            calledSide: null,
+            coinResult: null,
+          },
 
       phase: "TOSS",
-      phaseTeam: tossWinner,
+      phaseTeam: mode === "online" ? tossWinner : tossCaller,
       setupContext: null,
       setupTimerSec: 0,
       shotTimerSec: 0,
@@ -218,9 +234,17 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function getActiveShotLimitSec(st) {
+    if (!st) return 0;
+    if (st.mode === "2p" || st.mode === "online") return SHOT_TIMER_SEC;
+    if (st.mode === "ai" && !st.challenge && st.currentTurn !== st.aiTeam) return AI_USER_SHOT_TIMER_SEC;
+    return 0;
+  }
+
   function resetShotTimer(st) {
-    if ((st.mode === "2p" || st.mode === "online") && st.phase === "PLAYING") {
-      st.shotTimerSec = SHOT_TIMER_SEC;
+    const limit = getActiveShotLimitSec(st);
+    if (limit > 0 && st.phase === "PLAYING") {
+      st.shotTimerSec = limit;
     } else {
       st.shotTimerSec = 0;
     }
@@ -394,6 +418,29 @@ window.BotonGame = window.BotonGame || {};
   }
 
   // ==================== SORTEO ====================
+
+  function startCoinFlip(st, calledSide) {
+    if (!st || st.phase !== "TOSS" || !st.toss || st.toss.step !== "call") return null;
+    const picked = calledSide === "tails" ? "tails" : "heads";
+    const coinResult = Math.random() < 0.5 ? "heads" : "tails";
+    const caller = st.toss.caller != null ? st.toss.caller : 0;
+    const callerWon = coinResult === picked;
+    const winner = callerWon ? caller : (1 - caller);
+    st.toss.calledSide = picked;
+    st.toss.coinResult = coinResult;
+    st.toss.winner = winner;
+    st.toss.loser = 1 - winner;
+    st.toss.step = "flipping";
+    return { calledSide: picked, coinResult, winner, loser: 1 - winner, callerWon };
+  }
+
+  function finishCoinFlip(st) {
+    if (!st || st.phase !== "TOSS" || !st.toss || (st.toss.step !== "flipping" && st.toss.step !== "result_pause")) return;
+    st.toss.step = "winner_choose";
+    st.phaseTeam = st.toss.winner;
+    const sideTxt = st.toss.coinResult === "heads" ? "Cara" : "Cruz";
+    addLog(st, "🪙", `Sorteo: salió ${sideTxt} — ganó ${st.teams[st.toss.winner].name}.`);
+  }
 
   function handleTossChoice(st, choiceType, value) {
     if (st.phase !== "TOSS") return;
@@ -2569,10 +2616,14 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // Cronómetro límite de 10 segundos por tiro en modo multijugador (2p local y online)
-    if ((st.mode === "2p" || st.mode === "online") && st.phase === "PLAYING" && st.shotTimerSec > 0) {
+    // Cronómetro límite de tiro (10s en multijugador 2p/online, 20s turno del usuario en 1 vs IA fuera de desafíos)
+    const shotLimit = getActiveShotLimitSec(st);
+    if (shotLimit > 0 && st.phase === "PLAYING" && st.shotTimerSec > 0) {
       st.shotTimerSec = Math.max(0, st.shotTimerSec - dt);
-      const isActiveShooterClient = st.mode === "2p" || (st.mode === "online" && st.onlineRoom && st.onlineRoom.seat === st.currentTurn);
+      const isActiveShooterClient =
+        st.mode === "2p" ||
+        (st.mode === "ai" && !st.challenge && st.currentTurn !== st.aiTeam) ||
+        (st.mode === "online" && st.onlineRoom && st.onlineRoom.seat === st.currentTurn);
       if (st.shotTimerSec <= 0 && isActiveShooterClient) {
         if (st.mode === "online" && BG.Online && BG.Online.sendTurnTimeout) {
           BG.Online.sendTurnTimeout(st);
@@ -2587,12 +2638,13 @@ window.BotonGame = window.BotonGame || {};
 
   function handleShotTimeout(st) {
     if (!st || st.phase !== "PLAYING") return;
+    const limitSec = Math.round(getActiveShotLimitSec(st) || SHOT_TIMER_SEC);
     const timedOutTeam = st.currentTurn;
     const nextTeam = 1 - timedOutTeam;
     const loserName = st.teams[timedOutTeam].name;
     const nextName = st.teams[nextTeam].name;
 
-    // En tanda de penales, agotar los 10s cuenta como penal errado
+    // En tanda de penales, agotar el tiempo límite cuenta como penal errado
     if (st.currentShotType === "shootout_penalty" && st.shootout && st.shootout.active) {
       const so = st.shootout;
       const shBtn = st.buttons.find((b) => b.id === st.forcedShooterId) || null;
@@ -2603,8 +2655,8 @@ window.BotonGame = window.BotonGame || {};
       st.shotTimerSec = 0;
       st.forcedShooterId = null;
       st.selectedButtonId = null;
-      addLog(st, "⏱️", `¡TIEMPO AGOTADO (10s)! Penal perdido por ${loserName} — Penales: ${so.scores[0]} - ${so.scores[1]}.`);
-      showToastBanner(st, "⏱️ TIEMPO DE TIRO AGOTADO", `${loserName} superó los 10s (penal errado).`);
+      addLog(st, "⏱️", `¡TIEMPO AGOTADO (${limitSec}s)! Penal perdido por ${loserName} — Penales: ${so.scores[0]} - ${so.scores[1]}.`);
+      showToastBanner(st, "⏱️ TIEMPO DE TIRO AGOTADO", `${loserName} superó los ${limitSec}s (penal errado).`);
       const winner = checkShootoutWinner(so);
       if (winner !== null) {
         finishMatchByShootout(st, winner);
@@ -2616,7 +2668,7 @@ window.BotonGame = window.BotonGame || {};
       return;
     }
 
-    // En juego normal o pelota parada, agotar los 10s hace perder el turno
+    // En juego normal o pelota parada, agotar el tiempo límite hace perder el turno
     st.forcedShooterId = null;
     st.currentShotIsThrowIn = false;
     st.currentShotType = "open";
@@ -2625,8 +2677,8 @@ window.BotonGame = window.BotonGame || {};
     st.phaseTeam = nextTeam;
     st.setupTimerSec = 0;
     resetShotTimer(st);
-    addLog(st, "⏱️", `Tiempo límite de tiro (10s) cumplido para ${loserName} — pierde el turno. Juega ${nextName}.`);
-    showToastBanner(st, "⏱️ TIEMPO DE TIRO AGOTADO (10s)", `${loserName} perdió el turno • Juega ${nextName}`);
+    addLog(st, "⏱️", `Tiempo límite de tiro (${limitSec}s) cumplido para ${loserName} — pierde el turno. Juega ${nextName}.`);
+    showToastBanner(st, `⏱️ TIEMPO DE TIRO AGOTADO (${limitSec}s)`, `${loserName} perdió el turno • Juega ${nextName}`);
     updateTurnBanner(st);
   }
 
@@ -3286,11 +3338,14 @@ window.BotonGame = window.BotonGame || {};
     MATCH_DURATION_SEC,
     SETUP_TIMER_SEC,
     SHOT_TIMER_SEC,
+    AI_USER_SHOT_TIMER_SEC,
     MAX_SUBS_PER_MATCH,
     createMatchState,
     handleShotTimeout,
     finishMatchByDisconnect,
     isSetupPhase,
+    startCoinFlip,
+    finishCoinFlip,
     handleTossChoice,
     applyFormation,
     applyNamedFormationOrCustom,
