@@ -2252,11 +2252,43 @@
     "Mediocampista": { pt: "Meia", en: "Playmaker" },
     "Extremo": { pt: "Ponta", en: "Winger" },
     "Nombre del jugador": { pt: "Nome do jogador", en: "Player name" },
+    // v1.9.37: 11 Inicial, tarjeta de partido y etiquetas limpias
+    "11 Inicial y Posiciones": { pt: "11 Titular e Posições", en: "Starting 11 & Positions" },
+    "💡 Tocá un puesto en la cancha (o arrastrá un jugador sobre otro) para intercambiar posiciones o asignar un suplente a ese puesto.": {
+      pt: "💡 Toque em uma posição no campo (ou arraste um jogador sobre outro) para trocar posições ou escalar um reserva.",
+      en: "💡 Tap a spot on the pitch (or drag one player onto another) to swap positions or assign a bench player.",
+    },
+    "Tocá otro puesto para intercambiar o tocá un suplente para ponerlo ahí.": {
+      pt: "Toque em outra posição para trocar ou em um reserva para escalá-lo ali.",
+      en: "Tap another spot to swap or tap a bench player to assign them here.",
+    },
+    "Puesto elegido": { pt: "Posição escolhida", en: "Selected spot" },
+    "Esquema:": { pt: "Esquema:", en: "Formation:" },
+    "Arco propio": { pt: "Gol próprio", en: "Own goal" },
+    "Ataque": { pt: "Ataque", en: "Attack" },
+    "Suplentes": { pt: "Reservas", en: "Bench" },
+    "Sin suplentes": { pt: "Sem reservas", en: "No bench players" },
+    "Vacante — tocá y elegí un suplente": { pt: "Vaga — toque e escolha um reserva", en: "Empty — tap & pick a sub" },
+    "Vacante": { pt: "Vago", en: "Empty" },
+    "JUGAR PARTIDO": { pt: "JOGAR PARTIDA", en: "PLAY MATCH" },
+    "JUGAR COPA": { pt: "JOGAR COPA", en: "PLAY CUP" },
+    "Cancelar": { pt: "Cancelar", en: "Cancel" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
   const REGEX_RULES = {
     pt: [
+      // v1.9.37: 11 Titular e posições na mini-cancha
+      [/Plantel \((\d+)\) • Tocá o arrastrá jugadores en la cancha para definir exactamente dónde juega cada uno\./g, "Elenco ($1) • Toque ou arraste jogadores no campo para definir exatamente onde cada um joga."],
+      [/\bDef\. Central\b/g, "Zagueiro"],
+      [/\bVolante\b/g, "Meia"],
+      [/\bExtremo\b/g, "Ponta"],
+      [/\bDelantero\b/g, "Atacante"],
+      [/\bEnganche\b/g, "Armador"],
+      [/\(Arr\)/g, "(Sup)"],
+      [/\(Aba\)/g, "(Inf)"],
+      [/\(Izq\)/g, "(Esq)"],
+      [/\(Der\)/g, "(Dir)"],
       // v1.9.36: Regra de pênalti (defensores fora da própria área)
       [/Paso 2\/3: Arrastrá al golero en el arco y acomodá al resto de tu equipo fuera del área propia y del pasillo amarillo\./g, "Passo 2/3: Arraste o goleiro no gol e posicione o resto do time fora da própria área e do corredor amarelo."],
       // v1.9.35: Abreviações PJ/PG/PE, Pontos de Treino (PT) e Ranking Mundial
@@ -2956,6 +2988,19 @@
       [/TIENDA OFICIAL 3D • 100% COSMÉTICA/g, "LOJA OFICIAL 3D • 100% COSMÉTICA"],
     ],
     en: [
+      // v1.9.37: Starting 11 & slot descriptors
+      [/Plantel \((\d+)\) • Tocá o arrastrá jugadores en la cancha para definir exactamente dónde juega cada uno\./g, "Squad ($1) • Tap or drag players on the pitch to set exactly where each one plays."],
+      [/\bDef\. Central\b/g, "Center Back"],
+      [/\bLateral\b/g, "Full-Back"],
+      [/\bVolante\b/g, "Midfielder"],
+      [/\bExtremo\b/g, "Winger"],
+      [/\bDelantero\b/g, "Forward"],
+      [/\bEnganche\b/g, "Playmaker"],
+      [/\(Cen\)/g, "(Mid)"],
+      [/\(Arr\)/g, "(Top)"],
+      [/\(Aba\)/g, "(Bot)"],
+      [/\(Izq\)/g, "(Left)"],
+      [/\(Der\)/g, "(Right)"],
       // v1.9.36: Penalty rule (defenders outside own box)
       [/Paso 2\/3: Arrastrá al golero en el arco y acomodá al resto de tu equipo fuera del área propia y del pasillo amarillo\./g, "Step 2/3: Drag your goalkeeper on the goal line and place the rest of your team outside your penalty area and the yellow corridor."],
       // v1.9.35: Abbreviations MP/W/D/TP, Training Points & World Ranking

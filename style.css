@@ -1417,7 +1417,7 @@ body.arena-fs-lock {
 .game-lineup-pitch {
   position: relative;
   width: 100%;
-  height: 215px;
+  height: 255px;
   border-radius: 9px;
   background: radial-gradient(circle at 50% 50%, #248146 0%, #175c31 70%, #114424 100%);
   border: 2px solid rgba(248, 250, 252, 0.78);
@@ -1488,8 +1488,8 @@ body.arena-fs-lock {
   border-style: dashed;
 }
 .lineup-pitch-disc {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 2.5px solid #f8fafc;
   display: flex;
@@ -1497,21 +1497,21 @@ body.arena-fs-lock {
   justify-content: center;
   font-family: Outfit, Inter, sans-serif;
   font-weight: 900;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
 }
 .lineup-pitch-name {
   margin-top: 2px;
-  font-size: 0.66rem;
+  font-size: 0.62rem;
   font-weight: 800;
   color: #f8fafc;
-  background: rgba(15, 23, 42, 0.88);
-  padding: 0.04rem 0.3rem;
+  background: rgba(15, 23, 42, 0.9);
+  padding: 0.04rem 0.28rem;
   border-radius: 4px;
   white-space: nowrap;
-  max-width: 78px;
+  max-width: 74px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -5062,32 +5062,137 @@ select option:hover,
   min-width: 0 !important;
   max-width: 100% !important;
   height: 100%;
-  min-height: 128px;
-  padding: 0.65rem 0.75rem !important;
+  min-height: 132px;
+  padding: 0.62rem 0.72rem !important;
   border-radius: 16px !important;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.22rem;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.35rem;
   text-align: center;
   white-space: normal;
   line-height: 1.15;
+  background: linear-gradient(155deg, rgba(16, 185, 129, 0.24), rgba(8, 28, 36, 0.94));
+  border: 1.5px solid rgba(52, 211, 153, 0.72);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+#btnChampPlayNext.champ-play-tile:hover,
+.champ-play-tile:hover {
+  transform: translateY(-2px);
+  border-color: #6ee7b7;
+  box-shadow: 0 14px 30px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+#btnChampPlayNext.champ-play-tile.is-cup,
+.champ-play-tile.is-cup {
+  background: linear-gradient(155deg, rgba(250, 204, 21, 0.24), rgba(28, 22, 10, 0.95));
+  border-color: rgba(250, 204, 21, 0.78);
+}
+#btnChampPlayNext.champ-play-tile.is-cup:hover {
+  border-color: #fef08a;
+  box-shadow: 0 14px 30px rgba(250, 204, 21, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .champ-play-tile.is-finished {
   background: linear-gradient(160deg, rgba(250, 204, 21, 0.18), rgba(15, 23, 42, 0.90));
   border: 1.5px solid rgba(250, 204, 21, 0.56);
   color: #fef08a;
+  align-items: center;
+  justify-content: center;
 }
 .champ-play-tile-kicker {
-  font-size: 0.62rem;
+  align-self: center;
+  font-size: 0.6rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  padding: 0.1rem 0.48rem;
+  padding: 0.14rem 0.55rem;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.28);
-  color: rgba(255, 255, 255, 0.92);
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(248, 250, 252, 0.94);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.champ-play-matchup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.15rem 0;
+  min-width: 0;
+}
+.champ-play-rival-crest {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  overflow: hidden;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.champ-play-rival-crest img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.champ-play-rival-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-width: 0;
+  line-height: 1.15;
+}
+.champ-play-vs {
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+.champ-play-tile.is-cup .champ-play-vs {
+  color: #fde68a;
+}
+.champ-play-rival-name {
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: #f8fafc;
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.champ-play-rival-lvl {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-top: 1px;
+}
+.champ-play-cta-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.34rem 0.6rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4ade80, #16a34a);
+  color: #052e16;
+  font-family: var(--font-heading, Outfit, sans-serif);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.38);
+}
+.champ-play-tile.is-cup .champ-play-cta-pill {
+  background: linear-gradient(180deg, #fde047, #d97706);
+  color: #422006;
+  box-shadow: 0 4px 12px rgba(250, 204, 21, 0.34);
 }
 .champ-play-tile-icon {
   font-size: 1.55rem;

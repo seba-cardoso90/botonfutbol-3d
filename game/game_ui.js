@@ -1450,13 +1450,6 @@ window.BotonGame = window.BotonGame || {};
       card.innerHTML = `<div style="font-size:0.8rem;color:#94a3b8;">Tocá o arrastrá cualquiera de tus botones para ver sus atributos físicos (diámetro, altura, peso, pulido, limado, velocidad, ángulo del borde y dureza).</div>`;
       return;
     }
-    const sourceBadge =
-      btn.statsSource === "real"
-        ? `<span class="badge badge-success" style="font-size:0.68rem;">Atributos Reales</span>`
-        : btn.statsSource === "partial"
-        ? `<span class="badge badge-warning" style="font-size:0.68rem;">Parcial Real</span>`
-        : `<span class="badge badge-outline" style="font-size:0.68rem;">Estimados (Sim)</span>`;
-
     const thumbUrl = st.buttonSkin === "physical" && btn.buttonTexture ? btn.buttonTexture : btn.foto;
     const a = btn.attrs;
     const isFlatOnly = a.angulo_borde <= 1;
@@ -1475,7 +1468,6 @@ window.BotonGame = window.BotonGame || {};
         </div>
         <div class="game-specs-subrow">
           <span class="game-specs-dims">Alt ${btn.phys.heightZ.toFixed(2)}cm • Ø${(btn.r * 2).toFixed(1)}cm</span>
-          ${sourceBadge}
         </div>
         <div class="game-specs-elev-note">${elevHint}</div>
       </div>
@@ -2375,6 +2367,56 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function reconcileActiveChampTeamName() {
+    if (!activeChamp && BG.Championship) {
+      activeChamp = BG.Championship.loadSaved();
+    }
+    if (!activeChamp || !activeChamp.userTeam || !BG.Championship || typeof BG.Championship.renameTeamInChamp !== "function") return;
+    const eqs = (window.state && window.state.bootstrap && Array.isArray(window.state.bootstrap.equipos))
+      ? window.state.bootstrap.equipos
+      : [];
+    const targetNorm = String(activeChamp.userTeam).trim().toLowerCase();
+    const match = eqs.find((e) => e && e.isCustom && String(e.nombre || "").trim().toLowerCase() === targetNorm);
+    if (match && match.nombre && match.nombre !== activeChamp.userTeam) {
+      BG.Championship.renameTeamInChamp(activeChamp, activeChamp.userTeam, match.nombre);
+    }
+  }
+
+  function formatTopPosAttrs(p, slotPosOverride) {
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const a = (p && p.attrs) || {};
+    const posKey = (BG.Attributes && BG.Attributes.normalizePos)
+      ? BG.Attributes.normalizePos(slotPosOverride || (p && p.pos) || "MC")
+      : "MC";
+    const weights = (BG.Attributes && BG.Attributes.POSITION_WEIGHTS && (BG.Attributes.POSITION_WEIGHTS[posKey] || BG.Attributes.POSITION_WEIGHTS.MC)) || {};
+    const labels = {
+      diametro: "Diám",
+      altura: "Alt",
+      peso: "Peso",
+      pulido: "Pul",
+      limado: "Lim",
+      velocidad: "Vel",
+      angulo_borde: "Áng",
+      dureza: "Dur",
+    };
+    const tieOrder = { diametro: 6, altura: 5, angulo_borde: 4, pulido: 3, dureza: 2, peso: 1, limado: 0, velocidad: 0 };
+    const topKeys = Object.keys(labels)
+      .sort((ka, kb) => {
+        const wa = weights[ka] ? weights[ka][1] : 0;
+        const wb = weights[kb] ? weights[kb][1] : 0;
+        if (wb !== wa) return wb - wa;
+        return (tieOrder[kb] || 0) - (tieOrder[ka] || 0);
+      })
+      .slice(0, 3);
+    return topKeys
+      .map((k) => {
+        const raw = Number(a[k]);
+        const val = Number.isFinite(raw) ? (Math.abs(raw - Math.round(raw)) < 0.05 ? String(Math.round(raw)) : raw.toFixed(1)) : "-";
+        return `${tr(labels[k])} ${val}`;
+      })
+      .join(" • ");
+  }
+
   function renderHomeHub() {
     const hero = el("gameHomeHero");
     if (!hero) return;
@@ -2385,6 +2427,7 @@ window.BotonGame = window.BotonGame || {};
     if (!activeChamp && BG.Championship) {
       activeChamp = BG.Championship.loadSaved();
     }
+    reconcileActiveChampTeamName();
     if (activeChamp && BG.Edition && BG.Edition.isDemo() && !BG.Edition.canUseFormat(activeChamp.formatId)) {
       activeChamp = null;
     }
@@ -2456,9 +2499,11 @@ window.BotonGame = window.BotonGame || {};
         const rival = nextM.home === activeChamp.userTeam ? nextM.away : nextM.home;
         const stageStr = String(nextM.stage || "");
         const divTag = isCupNow ? "🏅 Copa" : `Liga ${uDiv || ""}`;
-        metaSub = (!isCupNow && uDiv && stageStr.toLowerCase().includes(`liga ${String(uDiv).toLowerCase()}`))
+        metaSub = isCupNow && stageStr.toLowerCase().includes("copa nacional")
           ? escapeHtml(stageStr)
-          : `${divTag} • ${escapeHtml(stageStr)}`;
+          : (!isCupNow && uDiv && stageStr.toLowerCase().includes(`liga ${String(uDiv).toLowerCase()}`))
+            ? escapeHtml(stageStr)
+            : `${divTag} • ${escapeHtml(stageStr)}`;
         ctaLabel = isCupNow ? `🏆 Copa vs ${escapeHtml(rival)}` : `▶ vs ${escapeHtml(rival)}`;
       } else {
         metaSub = `Temp. ${activeChamp.seasonNumber || 1}`;
@@ -4436,6 +4481,7 @@ window.BotonGame = window.BotonGame || {};
     if (!isCareer && activeChampStatsSub === "history") activeChampStatsSub = "scorers";
     syncChampTabButtons(isCareer, isCupActiveNow);
 
+    reconcileActiveChampTeamName();
     const userDiv = isCareer ? (BG.Championship.getUserDivision(champ) || "C") : null;
     if (isCareer && (!activeCareerDivView || !["A", "B", "C", "ALL"].includes(activeCareerDivView))) {
       activeCareerDivView = userDiv || "A";
@@ -4470,15 +4516,24 @@ window.BotonGame = window.BotonGame || {};
           <span class="champ-play-tile-rival">${escapeHtml(champ.champion || "-")}</span>
         </div>`;
       } else if (nextMatch) {
+        const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
         const rival = nextMatch.home === champ.userTeam ? nextMatch.away : nextMatch.home;
+        const rivalCrest = getBadgeUrl(rival);
+        const rivalLvl = typeof window.getTeamRating === "function" ? window.getTeamRating(rival) : null;
         nextKicker = nextMatch.isCup ? `🏅 ${nextMatch.cupStage || "COPA NACIONAL"}` : `📅 ${nextMatch.stage}`;
-        const playVerb = nextMatch.isCup ? "JUGAR COPA" : "JUGAR";
+        const playVerb = nextMatch.isCup ? "JUGAR COPA" : "JUGAR PARTIDO";
         primaryBtnHtml = `
-          <button type="button" id="btnChampPlayNext" class="btn btn-glossy-green champ-play-tile" onclick="BotonGame.UI.playNextChampionshipMatch()">
-            <span class="champ-play-tile-kicker">${escapeHtml(nextKicker)}</span>
-            <span class="champ-play-tile-icon">${nextMatch.isCup ? "🏆" : "⚽"}</span>
-            <span class="champ-play-tile-verb">${playVerb}</span>
-            <span class="champ-play-tile-rival">vs ${escapeHtml(rival)}</span>
+          <button type="button" id="btnChampPlayNext" class="btn champ-play-tile ${nextMatch.isCup ? "is-cup" : ""}" onclick="BotonGame.UI.playNextChampionshipMatch()">
+            <span class="champ-play-tile-kicker">${escapeHtml(tr(nextKicker))}</span>
+            <div class="champ-play-matchup">
+              <div class="champ-play-rival-crest">${rivalCrest ? `<img src="${escapeHtml(rivalCrest)}" alt="">` : "🛡️"}</div>
+              <div class="champ-play-rival-info">
+                <span class="champ-play-vs">VS</span>
+                <strong class="champ-play-rival-name">${escapeHtml(rival)}</strong>
+                ${rivalLvl ? `<span class="champ-play-rival-lvl">${escapeHtml(tr(`Nv.${rivalLvl}`))}</span>` : ""}
+              </div>
+            </div>
+            <span class="champ-play-cta-pill">▶ ${escapeHtml(tr(playVerb))}</span>
           </button>`;
         if (isCareer) {
           simBtn = `<button type="button" class="btn btn-outline btn-xs" title="Simular esta fecha completa sin jugar en vivo" onclick="BotonGame.UI.simulateChampionshipRound()">⏭️ Simular Fecha</button>`;
@@ -5329,13 +5384,14 @@ window.BotonGame = window.BotonGame || {};
     const realBench = benchPlayers.filter((p) => !p.isFictional).length;
     const fictBench = benchPlayers.filter((p) => p.isFictional).length;
 
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const titleEl = el("gameLineupModalTitle");
     if (titleEl) {
-      titleEl.innerHTML = `👥 11 Inicial y Posiciones — ${escapeHtml(ed.teamName)} ${hasDef ? '<span class="game-lineup-pill is-default" style="margin-left:0.4rem;">⭐ Predeterminado</span>' : ""}`;
+      titleEl.innerHTML = `👥 ${escapeHtml(tr("11 Inicial y Posiciones"))} — ${escapeHtml(ed.teamName)} ${hasDef ? `<span class="game-lineup-pill is-default" style="margin-left:0.4rem;">⭐ ${escapeHtml(tr("Predeterminado"))}</span>` : ""}`;
     }
     const subEl = el("gameLineupModalSub");
     if (subEl) {
-      subEl.textContent = `Plantel: ${ed.allPlayers.filter((p) => !p.isFictional).length} reales${ed.allPlayers.some((p) => p.isFictional) ? ` + ${ed.allPlayers.filter((p) => p.isFictional).length} ficticios` : ""} • Tocá o arrastrá jugadores en la cancha para definir exactamente dónde juega cada uno.`;
+      subEl.textContent = tr(`Plantel (${ed.allPlayers.length}) • Tocá o arrastrá jugadores en la cancha para definir exactamente dónde juega cada uno.`);
     }
 
     // Opciones de formación para vista previa en la mini-cancha
@@ -5349,9 +5405,43 @@ window.BotonGame = window.BotonGame || {};
     const selDesc = ed.selectedSlot !== null ? slotDescs[ed.selectedSlot] : null;
     const selPlayer = ed.selectedSlot !== null && ed.slots[ed.selectedSlot] ? byKey.get(ed.slots[ed.selectedSlot]) : null;
     const pitchHintHtml = selDesc
-      ? `<span style="color:#fde047;font-weight:700;">📍 Puesto elegido: #${ed.selectedSlot + 1} ${escapeHtml(selDesc.label)}${selPlayer ? ` (${escapeHtml(selPlayer.shortName)})` : " (Vacío)"}</span> — Tocá otro puesto para <strong>intercambiar</strong> o tocá un suplente para <strong>ponerlo ahí</strong>.
-         <button type="button" class="btn btn-outline btn-xs" style="margin-left:0.4rem;" onclick="BotonGame.UI.lineupClearSelection()">✕ Cancelar</button>`
-      : `💡 Tocá un puesto en la cancha (o arrastrá un jugador sobre otro) para intercambiar posiciones o asignar un suplente a ese puesto.`;
+      ? `<span style="color:#fde047;font-weight:700;">📍 ${escapeHtml(tr("Puesto elegido"))}: #${ed.selectedSlot + 1} ${escapeHtml(tr(selDesc.label))}${selPlayer ? ` (${escapeHtml(selPlayer.shortName)})` : ` ${escapeHtml(tr("(Vacío)"))}`}</span> — ${escapeHtml(tr("Tocá otro puesto para intercambiar o tocá un suplente para ponerlo ahí."))}
+         <button type="button" class="btn btn-outline btn-xs" style="margin-left:0.4rem;" onclick="BotonGame.UI.lineupClearSelection()">✕ ${escapeHtml(tr("Cancelar"))}</button>`
+      : escapeHtml(tr("💡 Tocá un puesto en la cancha (o arrastrá un jugador sobre otro) para intercambiar posiciones o asignar un suplente a ese puesto."));
+
+    // Separación anti-superposición para que las etiquetas de los 11 jugadores nunca se encimen
+    const visPos = slotDescs.map((d) => ({ px: d.px, py: d.py }));
+    const minDx = 12.5;
+    const minDy = 20.5;
+    for (let it = 0; it < 20; it++) {
+      for (let i = 0; i < visPos.length; i++) {
+        for (let j = i + 1; j < visPos.length; j++) {
+          const a = visPos[i];
+          const b = visPos[j];
+          const dx = b.px - a.px;
+          const dy = b.py - a.py;
+          if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+            const ovX = (minDx - Math.abs(dx)) / minDx;
+            const ovY = (minDy - Math.abs(dy)) / minDy;
+            if (ovY >= ovX * 0.72) {
+              const push = (minDy - Math.abs(dy)) * 0.52 + 0.35;
+              const sgn = dy >= 0 ? 1 : -1;
+              if (i !== 0) a.py -= sgn * push;
+              b.py += sgn * push;
+            } else {
+              const push = (minDx - Math.abs(dx)) * 0.52 + 0.25;
+              const sgn = dx >= 0 ? 1 : -1;
+              if (i !== 0) a.px -= sgn * push;
+              b.px += sgn * push;
+            }
+          }
+        }
+      }
+      for (let i = 0; i < visPos.length; i++) {
+        visPos[i].px = i === 0 ? Math.max(6.5, Math.min(11, visPos[i].px)) : Math.max(10, Math.min(92, visPos[i].px));
+        visPos[i].py = Math.max(13, Math.min(82, visPos[i].py));
+      }
+    }
 
     // Nodos de los 11 puestos en la mini-cancha interactiva
     const pal = ed.palette;
@@ -5364,17 +5454,17 @@ window.BotonGame = window.BotonGame || {};
         const bgCol = p ? (isGk ? "#ca8a04" : pal.primary) : "rgba(15,23,42,0.75)";
         const borderCol = isSel ? "#38bdf8" : isGk ? "#fde047" : (pal.secondary || "#f8fafc");
         return `<div class="lineup-pitch-node ${isSel ? "is-selected" : ""} ${!p ? "is-empty" : ""}"
-          style="left:${desc.px}%;top:${desc.py}%;"
+          style="left:${visPos[sIdx].px.toFixed(1)}%;top:${visPos[sIdx].py.toFixed(1)}%;"
           draggable="${p ? "true" : "false"}"
           ondragstart="BotonGame.UI.lineupDragStart(event, 'slot', ${sIdx})"
           ondragover="event.preventDefault()"
           ondrop="BotonGame.UI.lineupDropOnSlot(event, ${sIdx})"
           onclick="BotonGame.UI.lineupClickSlot(${sIdx})"
-          title="${escapeHtml(desc.label)}${p ? ` — #${p.number} ${p.name} (${p.pos}, OVR ${p.puntaje})` : " — Vacante"}">
+          title="${escapeHtml(tr(desc.label))}${p ? ` — #${p.number} ${p.name} (${tr(p.pos)}, OVR ${p.puntaje})` : ` — ${tr("Vacante")}`}">
           <div class="lineup-pitch-disc" style="background:${bgCol};border-color:${borderCol};">
             ${p ? escapeHtml(p.number) : "?"}
           </div>
-          <div class="lineup-pitch-name">${p ? escapeHtml(p.shortName) : "Vacío"}</div>
+          <div class="lineup-pitch-name">${p ? escapeHtml(p.shortName) : escapeHtml(tr("(Vacío)"))}</div>
           <div class="lineup-pitch-role">${escapeHtml(desc.shortRole)}</div>
         </div>`;
       })
@@ -5385,9 +5475,9 @@ window.BotonGame = window.BotonGame || {};
         <div class="game-lineup-pitch-bar">
           <div style="font-size:0.77rem;color:#cbd5e1;flex:1;min-width:220px;">${pitchHintHtml}</div>
           <div style="display:flex;align-items:center;gap:0.4rem;flex-shrink:0;">
-            <label style="font-size:0.72rem;color:#94a3b8;margin:0;">Esquema:</label>
+            <label style="font-size:0.72rem;color:#94a3b8;margin:0;">${escapeHtml(tr("Esquema:"))}</label>
             <select class="form-control" style="padding:0.18rem 0.45rem;font-size:0.76rem;height:auto;width:auto;" onchange="BotonGame.UI.lineupChangeFormation(this.value)">
-              ${allFormNames.map((fn) => `<option value="${escapeHtml(fn)}" ${fn === ed.formationName ? "selected" : ""}>${escapeHtml(fn)}</option>`).join("")}
+              ${allFormNames.map((fn) => `<option value="${escapeHtml(fn)}" ${fn === ed.formationName ? "selected" : ""}>${escapeHtml(tr(fn))}</option>`).join("")}
             </select>
           </div>
         </div>
@@ -5396,20 +5486,19 @@ window.BotonGame = window.BotonGame || {};
           <div class="lp-circle-mid"></div>
           <div class="lp-box-left"></div>
           <div class="lp-box-right"></div>
-          <div class="lp-dir-hint">⬅️ Arco propio &nbsp;&nbsp;•&nbsp;&nbsp; Ataque ➡️</div>
+          <div class="lp-dir-hint">⬅️ ${escapeHtml(tr("Arco propio"))} &nbsp;&nbsp;•&nbsp;&nbsp; ${escapeHtml(tr("Ataque"))} ➡️</div>
           ${pitchNodesHtml}
         </div>
       </div>`;
 
-    const renderPlayerMeta = (p) => `
+    const renderPlayerMeta = (p, targetPos) => `
       <div style="display:flex;align-items:center;gap:0.4rem;min-width:0;">
         <span style="font-family:monospace;font-weight:800;color:#38bdf8;min-width:22px;">#${escapeHtml(p.number)}</span>
         <div style="min-width:0;">
           <div style="font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
             ${escapeHtml(p.name)}
-            ${p.isFictional ? '<span class="game-fict-tag">Ficticio</span>' : '<span class="game-real-tag">Real</span>'}
           </div>
-          <div style="font-size:0.69rem;color:#94a3b8;">Pos: ${escapeHtml(p.pos)} • OVR ${p.puntaje} • Áng ${p.attrs.angulo_borde}/20 • Dur ${p.attrs.dureza}/20</div>
+          <div style="font-size:0.69rem;color:#94a3b8;">${escapeHtml(tr(p.pos))} • OVR ${p.puntaje} • ${escapeHtml(formatTopPosAttrs(p, targetPos || p.pos))}</div>
         </div>
       </div>`;
 
@@ -5420,7 +5509,7 @@ window.BotonGame = window.BotonGame || {};
         const p = key ? byKey.get(key) : null;
         const isSel = ed.selectedSlot === sIdx;
         const isGk = sIdx === 0;
-        const posBadge = `<span class="game-slot-badge ${isGk ? "is-gk" : ""}">${isGk ? "🧤" : `${sIdx}.`} ${escapeHtml(desc.label)}</span>`;
+        const posBadge = `<span class="game-slot-badge ${isGk ? "is-gk" : ""}">${isGk ? "🧤" : `${sIdx}.`} ${escapeHtml(tr(desc.label))}</span>`;
         if (!p) {
           return `<div class="game-player-row is-clickable ${isSel ? "is-selected" : ""}" style="border-style:dashed;"
             ondragover="event.preventDefault()"
@@ -5428,7 +5517,7 @@ window.BotonGame = window.BotonGame || {};
             onclick="BotonGame.UI.lineupClickSlot(${sIdx})">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0;">
               ${posBadge}
-              <span style="color:#fde047;font-size:0.76rem;font-weight:600;">Vacante — tocá y elegí un suplente</span>
+              <span style="color:#fde047;font-size:0.76rem;font-weight:600;">${escapeHtml(tr("Vacante — tocá y elegí un suplente"))}</span>
             </div>
           </div>`;
         }
@@ -5440,7 +5529,7 @@ window.BotonGame = window.BotonGame || {};
           onclick="BotonGame.UI.lineupClickSlot(${sIdx})">
           <div style="display:flex;align-items:center;gap:0.45rem;min-width:0;flex:1;">
             ${posBadge}
-            ${renderPlayerMeta(p)}
+            ${renderPlayerMeta(p, desc.shortRole)}
           </div>
           <div style="display:flex;gap:0.25rem;flex-shrink:0;" onclick="event.stopPropagation()">
             <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.lineupVacateSlot(${sIdx})" title="Enviar al banco y dejar este puesto libre">⬇️</button>
@@ -5459,12 +5548,12 @@ window.BotonGame = window.BotonGame || {};
             ? `➡️ A ${slotDescs[ed.selectedSlot].shortRole}`
             : firstEmpty >= 0
             ? `⬆️ A ${slotDescs[firstEmpty].shortRole}`
-            : "Elegí puesto";
+            : tr("Elegí puesto");
         return `<div class="game-player-row is-clickable"
           draggable="true"
           ondragstart="BotonGame.UI.lineupDragStart(event, 'bench', ${pIdx})"
           onclick="BotonGame.UI.lineupClickBench(${pIdx})">
-          ${renderPlayerMeta(p)}
+          ${renderPlayerMeta(p, ed.selectedSlot !== null ? slotDescs[ed.selectedSlot].shortRole : p.pos)}
           <div style="display:flex;gap:0.25rem;flex-shrink:0;" onclick="event.stopPropagation()">
             <button type="button" class="btn ${ed.selectedSlot !== null || firstEmpty >= 0 ? "btn-primary" : "btn-outline"} btn-xs" onclick="BotonGame.UI.lineupClickBench(${pIdx})" title="Ubicar en el puesto seleccionado (o arrastrar a la cancha)">${escapeHtml(actionLabel)}</button>
           </div>
@@ -5495,10 +5584,9 @@ window.BotonGame = window.BotonGame || {};
           </div>
           <div class="game-lineup-col">
             <div class="game-lineup-col-title">
-              <span>🪑 Suplentes (${benchPlayers.length})</span>
-              <span style="font-size:0.72rem;color:#94a3b8;">${realBench} reales${fictBench > 0 ? ` + ${fictBench} ficticios` : ""}</span>
+              <span>🪑 ${escapeHtml(tr("Suplentes"))} (${benchPlayers.length})</span>
             </div>
-            <div class="game-lineup-list">${benchHtml || '<div class="text-muted" style="font-size:0.8rem;">Sin suplentes</div>'}</div>
+            <div class="game-lineup-list">${benchHtml || `<div class="text-muted" style="font-size:0.8rem;">${escapeHtml(tr("Sin suplentes"))}</div>`}</div>
           </div>
         </div>`;
     }
@@ -5789,7 +5877,7 @@ window.BotonGame = window.BotonGame || {};
               <div style="font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 ${escapeHtml(b.name)} ${b.isGK ? "🧤" : ""} ${b.yellowCards > 0 && !b.expelled ? "🟨" : ""}
               </div>
-              <div style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(b.pos)} • OVR ${b.puntaje} • Áng ${b.attrs.angulo_borde}/20 • Dur ${b.attrs.dureza}/20</div>
+              <div style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(b.pos)} • OVR ${b.puntaje} • ${escapeHtml(formatTopPosAttrs(b, b.pos))}</div>
             </div>
           </div>
           <div style="flex-shrink:0;font-size:0.72rem;font-weight:700;">
@@ -5809,9 +5897,8 @@ window.BotonGame = window.BotonGame || {};
             <div style="min-width:0;">
               <div style="font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 ${escapeHtml(p.name)} ${p.isGK ? "🧤" : ""}
-                ${p.isFictional ? '<span class="game-fict-tag">Ficticio</span>' : '<span class="game-real-tag">Real</span>'}
               </div>
-              <div style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(p.pos)} • OVR ${p.puntaje} • Áng ${p.attrs.angulo_borde}/20 • Dur ${p.attrs.dureza}/20</div>
+              <div style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(p.pos)} • OVR ${p.puntaje} • ${escapeHtml(formatTopPosAttrs(p, p.pos))}</div>
             </div>
           </div>
           <div style="flex-shrink:0;font-size:0.72rem;font-weight:700;">
@@ -5859,7 +5946,6 @@ window.BotonGame = window.BotonGame || {};
           <div class="game-lineup-col">
             <div class="game-lineup-col-title">
               <span>⬆️ Suplentes (Elegí quién entra)</span>
-              <span style="font-size:0.72rem;color:#94a3b8;">${realBenchCount} reales${fictBenchCount > 0 ? ` + ${fictBenchCount} ficticios` : ""}</span>
             </div>
             <div class="game-lineup-list" style="max-height:44vh;">${benchHtml || '<div class="text-muted" style="font-size:0.8rem;">No quedan suplentes disponibles.</div>'}</div>
           </div>
@@ -5920,6 +6006,7 @@ window.BotonGame = window.BotonGame || {};
     if (BG.Championship) {
       activeChamp = BG.Championship.loadSaved();
     }
+    reconcileActiveChampTeamName();
     renderHomeHub();
   }
 
