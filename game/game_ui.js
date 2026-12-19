@@ -473,7 +473,7 @@ window.BotonGame = window.BotonGame || {};
         }
       } else if (wasOnline) {
         const ok = window.confirm(
-          tr("⚠️ Si salís ahora de la partida online, se te dará por perdida por abandono (y afectará tu ELO si es Ranked). ¿Confirmar salida?")
+          tr("⚠️ Si salís ahora de la partida online, se te dará por perdida por abandono (y afectará tu Ranking Mundial). ¿Confirmar salida?")
         );
         if (!ok) return;
         // Reportar abandono voluntario inmediatamente al servidor antes de abandonar la sala
@@ -1311,7 +1311,7 @@ window.BotonGame = window.BotonGame || {};
             const myMissions = seat === 0 ? (rep.missions0 || []) : (rep.missions1 || []);
             const myWk = seat === 0 ? (rep.weekend0 || []) : (rep.weekend1 || []);
             const sign = myDelta >= 0 ? "+" : "";
-            parts.push(`${myDiv ? myDiv.icon : "🏆"} ELO ${myElo} (${sign}${myDelta})`);
+            parts.push(`${myDiv ? myDiv.icon : "🏆"} ${myElo} Pts (${sign}${myDelta})`);
             if (myPrest > 0) parts.push(`+${myPrest} ⭐ Prestigio`);
             if (myGiant) parts.push("⚔️ Cazagigantes");
             if (myMissions.length > 0) parts.push(`🎯 +${myMissions.length} Misión`);
@@ -2402,6 +2402,32 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
+    // Botón destacado de "Mi Club" en barra inferior del Home
+    const myClubBtn = el("btnHomeMyClubs");
+    if (myClubBtn) {
+      const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      if (BG.Edition && BG.Edition.isDemo()) {
+        myClubBtn.textContent = tr("🔒 Mi Club");
+        myClubBtn.classList.remove("has-pe");
+      } else {
+        const eqs = (window.state && window.state.bootstrap && Array.isArray(window.state.bootstrap.equipos))
+          ? window.state.bootstrap.equipos.filter((e) => e && e.isCustom)
+          : [];
+        const pick = (activeChamp && eqs.find((e) => e.nombre === activeChamp.userTeam)) || eqs[0] || null;
+        const meta = pick && window.StandaloneApp && typeof window.StandaloneApp.getCustomClubMeta === "function"
+          ? window.StandaloneApp.getCustomClubMeta(pick.nombre)
+          : null;
+        if (pick && meta) {
+          const pe = meta.trainingPoints || 0;
+          myClubBtn.textContent = `🛡️ ${pick.nombre} • ${tr(`Nv.${meta.nivel}`)}${pe > 0 ? ` (${tr(`${pe} PE`)})` : ""}`;
+          myClubBtn.classList.toggle("has-pe", pe >= 2);
+        } else {
+          myClubBtn.textContent = tr("🛡️ Crear Mi Club");
+          myClubBtn.classList.remove("has-pe");
+        }
+      }
+    }
+
     const champPill = el("homeChampPill");
     if (activeChamp && activeChamp.phase !== "finished") {
       const isCareer = activeChamp.kind === "career_leagues" && !!activeChamp.divisions;
@@ -2418,7 +2444,7 @@ window.BotonGame = window.BotonGame || {};
         ? ` <span class="home-mode-pill is-gold">Nv.${clubMeta.nivel} • 🏋️ ${clubMeta.trainingPoints} PE</span>`
         : "";
       const trainBtnHtml = clubMeta
-        ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:rgba(250,204,21,0.45);color:#fde68a;" onclick="StandaloneApp.openClubEditorFor('${escapeJs(activeChamp.userTeam)}')">🏋️ Entrenar</button>`
+        ? `<button type="button" class="btn btn-xs home-club-cta-btn ${clubMeta.trainingPoints >= 2 ? "has-pe" : ""}" onclick="StandaloneApp.openClubEditorFor('${escapeJs(activeChamp.userTeam)}')">🛡️ ${escapeHtml(activeChamp.userTeam)} • ${clubMeta.trainingPoints} PE</button>`
         : "";
       let metaSub = "";
       let ctaLabel = "▶ Continuar";
@@ -3475,7 +3501,7 @@ window.BotonGame = window.BotonGame || {};
       histBox.innerHTML = `
         <div style="font-weight:800;font-size:0.86rem;color:#facc15;margin-bottom:0.4rem;">🏆 Vitrina Histórica de Temporadas Trimestrales</div>
         ${history.length === 0
-          ? `<div class="text-muted" style="font-size:0.78rem;">Todavía no cerró tu primera temporada trimestral (3 meses). Al finalizar el trimestre recibirás tu medalla y premio de Prestigio aquí, y todos arrancarán la nueva temporada en 1000 ELO.</div>`
+          ? `<div class="text-muted" style="font-size:0.78rem;">Todavía no cerró tu primera temporada trimestral (3 meses). Al finalizar el trimestre recibirás tu medalla y premio de Prestigio aquí, y todos arrancarán la nueva temporada en 1000 Pts.</div>`
           : `<div class="online-trophy-grid">${history.map((h) => `
               <div class="online-trophy-card">
                 <div style="font-weight:800;color:#fde68a;">${h.divisionIcon} Temporada ${h.seasonNum} (${escapeHtml(h.seasonId)})</div>
@@ -3630,7 +3656,7 @@ window.BotonGame = window.BotonGame || {};
       if (sBan) {
         sBan.innerHTML = `
           <div><strong style="color:#fde68a;">📅 ${escapeHtml(season.label)}</strong> <span style="color:#94a3b8;">(Temporada de 3 meses • Faltan ${season.daysLeft} días)</span></div>
-          <div style="color:#cbd5e1;font-size:0.73rem;">Al cierre trimestral: recibís tu medalla en la Vitrina + bono de Prestigio y todos inician la nueva temporada en 1000 ELO.</div>`;
+          <div style="color:#cbd5e1;font-size:0.73rem;">Al cierre trimestral: recibís tu medalla en la Vitrina + bono de Prestigio y todos inician la nueva temporada en 1000 Pts.</div>`;
       }
     }
 
@@ -3641,7 +3667,7 @@ window.BotonGame = window.BotonGame || {};
       renderHomeProgressionStrip();
       const eloBadge = el("gameOnlineEloBadge");
       if (eloBadge && me.division) {
-        eloBadge.textContent = `${me.division.icon} ${me.division.name} • ${me.elo} ELO`;
+        eloBadge.textContent = `${me.division.icon} ${me.division.name} • ${me.elo} Pts`;
       }
       const pBadge = el("gameOnlinePrestigeBadge");
       const effPrest = BG.Progression ? Math.max(BG.Progression.getPrestige(), me.prestige || 0) : (me.prestige || 0);
@@ -3656,7 +3682,7 @@ window.BotonGame = window.BotonGame || {};
           <div class="online-my-stats">
             <div>
               <strong style="color:#f8fafc;">${div.icon} ${escapeHtml(me.nickname)}</strong>${titleTag}
-              <span style="color:#7dd3fc;margin-left:0.4rem;">${div.name} • ${me.elo} ELO</span>
+              <span style="color:#7dd3fc;margin-left:0.4rem;">${div.name} • ${me.elo} Pts</span>
               <span style="color:#fde68a;margin-left:0.4rem;font-size:0.74rem;font-weight:800;">🎖️ Nv. ${lvlInfo.level}</span>
               <span style="color:#94a3b8;margin-left:0.4rem;font-size:0.74rem;">(${rkTxt})</span>
             </div>
@@ -3691,7 +3717,7 @@ window.BotonGame = window.BotonGame || {};
               <th>#</th>
               <th>Jugador</th>
               <th>División</th>
-              <th style="text-align:center;">ELO</th>
+              <th style="text-align:center;">Pts</th>
               <th style="text-align:center;">G-E-P</th>
               <th style="text-align:center;">% Vic.</th>
               <th style="text-align:center;">GF:GC</th>
@@ -4530,7 +4556,7 @@ window.BotonGame = window.BotonGame || {};
             <div class="champ-hero-play-col">${primaryBtnHtml}</div>
             <div class="champ-hero-sub-actions">
               <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openLineupModal('champActive')">👥 Elegir 11 inicial</button>
-              ${customMeta ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:rgba(250,204,21,0.52);color:#fde68a;" onclick="StandaloneApp.openClubEditorFor('${escapeJs(champ.userTeam)}')">🏋️ Entrenar (${customMeta.trainingPoints} PE)</button>` : ""}
+              ${customMeta ? `<button type="button" class="btn btn-xs home-club-cta-btn ${customMeta.trainingPoints >= 2 ? "has-pe" : ""}" onclick="StandaloneApp.openClubEditorFor('${escapeJs(champ.userTeam)}')">🏋️ Entrenar (${customMeta.trainingPoints} PE)</button>` : ""}
               ${simBtn}
               <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.resetChampionship()">🗑️ Nuevo Torneo</button>
             </div>

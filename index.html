@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.9.31">
+  <link rel="stylesheet" href="style.css?v=1.9.35">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.34</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.35</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Auténtico de Fútbol de Botones</p>
         </div>
       </div>
@@ -113,7 +113,7 @@
                   <span id="homeOnlinePill" class="home-mode-pill">Lobby • Ranked</span>
                 </div>
                 <div class="home-mode-title" data-i18n="tab_online_short">Online</div>
-                <div class="home-mode-desc" data-i18n="home_desc_online_short">Lobby, Ranked ELO y Bo3</div>
+                <div class="home-mode-desc" data-i18n="home_desc_online_short">Lobby, Ranking Mundial y Bo3</div>
                 <span class="home-mode-cta is-cta-cyan" data-i18n="cta_join">👥 Ingresar</span>
               </button>
             </div>
@@ -123,7 +123,7 @@
               <div class="home-footer-actions is-centered">
                 <button type="button" id="btnHomeShop" class="btn btn-glossy-gold btn-xs" onclick="BotonGame.UI.openPrestigeShop('shop')">⭐ Tienda &amp; Premios</button>
                 <button type="button" id="btnHomeMissions" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openPrestigeShop('missions')">🎯 Misiones</button>
-                <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
+                <button type="button" id="btnHomeMyClubs" class="btn btn-xs home-club-cta-btn" onclick="StandaloneApp.openClubEditor()">🛡️ Mi Club</button>
                 <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
               </div>
             </div>
@@ -242,7 +242,7 @@
               <div class="online-profile-left">
                 <span style="font-size:0.78rem;color:#94a3b8;font-weight:700;">👤 Apodo:</span>
                 <input type="text" id="gameOnlineNickname" class="form-control online-nick-input" maxlength="24" placeholder="Tu apodo" onchange="BotonGame.UI.saveOnlineNickname(this.value)">
-                <span id="gameOnlineEloBadge" class="online-elo-badge">🥉 Bronce • 1000 ELO</span>
+                <span id="gameOnlineEloBadge" class="online-elo-badge">🥉 Bronce • 1000 Pts</span>
                 <span id="gameOnlinePrestigeBadge" class="home-mode-pill is-gold">⭐ 0 Prestigio</span>
                 <span id="gameOnlineSeasonPill" class="home-mode-pill">📅 Temp. 1</span>
                 <span id="gameOnlineDemoQuotaPill" class="home-mode-pill is-gold hidden">🆓 Demo: 3/3 hoy</span>
@@ -257,7 +257,7 @@
             <div class="champ-main-tabs online-tabs">
               <button type="button" id="btnOnlineTab_play" class="btn btn-primary btn-xs" onclick="BotonGame.UI.setOnlineTab('play')">⚡ Jugar Online</button>
               <button type="button" id="btnOnlineTab_lobby" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('lobby')">📋 Salas Abiertas</button>
-              <button type="button" id="btnOnlineTab_ladder" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('ladder')">🏆 Ranking ELO</button>
+              <button type="button" id="btnOnlineTab_ladder" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setOnlineTab('ladder')">🏆 Ranking Mundial</button>
             </div>
 
             <!-- TAB 1: JUGAR ONLINE (BUSCAR RIVAL + CREAR SALA + UNIRSE POR CÓDIGO) -->
@@ -285,7 +285,7 @@
                   <div class="form-group">
                     <label>Reglas Oficiales Online</label>
                     <div class="online-fixed-rules">
-                      <span class="home-mode-pill is-gold">🏆 Modalidad Oficial: Ranked (Suma ELO)</span>
+                      <span class="home-mode-pill is-gold">🏆 Modalidad Oficial: Clasificatorio</span>
                       <span class="home-mode-pill">⏱️ Duración Oficial: 15 minutos</span>
                     </div>
                   </div>
@@ -352,7 +352,7 @@
               <div class="card" style="padding:0.9rem;background:rgba(15,23,42,0.55);border:1px solid rgba(250,204,21,0.28);">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
                   <div>
-                    <div style="font-weight:800;font-size:0.95rem;color:#facc15;">🏆 Ranking Global Ranked (ELO)</div>
+                    <div style="font-weight:800;font-size:0.95rem;color:#facc15;">🏆 Ranking Mundial</div>
                     <div style="font-size:0.76rem;color:#94a3b8;">Divisiones: 🥉 Bronce • 🥈 Plata (1050+) • 🥇 Oro (1200+) • 💎 Platino (1350+) • 👑 Leyenda (1500+)</div>
                   </div>
                   <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLeaderboard()">🔄 Actualizar Ranking</button>
@@ -745,7 +745,7 @@
   </dialog>
 
   <!-- Modal Editor de Clubes Personalizados -->
-  <dialog id="modalClubEditor" class="app-dialog" style="max-width:860px;width:95vw;">
+  <dialog id="modalClubEditor" class="app-dialog" style="max-width:980px;width:96vw;">
     <div class="dialog-content" style="padding:1.15rem 1.35rem;">
       <div class="dialog-header">
         <div>
@@ -991,7 +991,7 @@
         <li>⚽ <strong>Los 48 clubes originales</strong> + Editor de Clubes con evolución y escudos</li>
         <li>🎨 <strong>Los 8 estadios y mesas 3D</strong> con estética y fricción propia</li>
         <li>🎯 <strong>Los 28 Desafíos</strong> + <strong>40 Logros</strong> + <strong>IA Nv. 4 y 5</strong> con memoria táctica</li>
-        <li>🌐 <strong>Multijugador Online ilimitado</strong> (Ranked ELO, Bo3 y Modo Pro) + Mundial 32</li>
+        <li>🌐 <strong>Multijugador Online ilimitado</strong> (Ranking Mundial, Bo3 y Modo Pro) + Mundial 32</li>
       </ul>
       <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;margin-top:0.9rem;">
         <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.Edition.closeUpgradePrompt()">Seguir en Demo</button>
@@ -1050,9 +1050,9 @@
   <script src="game/challenges.js?v=1.9.34"></script>
   <script src="game/renderer.js?v=1.9.21"></script>
   <script src="game/renderer3d.js?v=1.9.20"></script>
-  <script src="game/game_ui.js?v=1.9.33"></script>
-  <script src="i18n.js?v=1.9.34"></script>
+  <script src="game/game_ui.js?v=1.9.35"></script>
+  <script src="i18n.js?v=1.9.35"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.9.29"></script>
+  <script src="standalone_adapter.js?v=1.9.35"></script>
 </body>
 </html>
