@@ -5409,11 +5409,11 @@ window.BotonGame = window.BotonGame || {};
          <button type="button" class="btn btn-outline btn-xs" style="margin-left:0.4rem;" onclick="BotonGame.UI.lineupClearSelection()">✕ ${escapeHtml(tr("Cancelar"))}</button>`
       : escapeHtml(tr("💡 Tocá un puesto en la cancha (o arrastrá un jugador sobre otro) para intercambiar posiciones o asignar un suplente a ese puesto."));
 
-    // Separación anti-superposición para que las etiquetas de los 11 jugadores nunca se encimen
-    const visPos = slotDescs.map((d) => ({ px: d.px, py: d.py }));
-    const minDx = 12.5;
-    const minDy = 20.5;
-    for (let it = 0; it < 20; it++) {
+    // Separación compacta que respeta las líneas de la formación evitando superposición de etiquetas
+    const visPos = slotDescs.map((d) => ({ px: d.px, py: d.py, origPx: d.px, origPy: d.py }));
+    const minDx = 9.2;
+    const minDy = 17.5;
+    for (let it = 0; it < 14; it++) {
       for (let i = 0; i < visPos.length; i++) {
         for (let j = i + 1; j < visPos.length; j++) {
           const a = visPos[i];
@@ -5421,15 +5421,14 @@ window.BotonGame = window.BotonGame || {};
           const dx = b.px - a.px;
           const dy = b.py - a.py;
           if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
-            const ovX = (minDx - Math.abs(dx)) / minDx;
-            const ovY = (minDy - Math.abs(dy)) / minDy;
-            if (ovY >= ovX * 0.72) {
-              const push = (minDy - Math.abs(dy)) * 0.52 + 0.35;
+            const sameLine = Math.abs(b.origPx - a.origPx) < 6;
+            if (sameLine || (Math.abs(dy) / minDy) >= (Math.abs(dx) / minDx)) {
+              const push = (minDy - Math.abs(dy)) * 0.5;
               const sgn = dy >= 0 ? 1 : -1;
               if (i !== 0) a.py -= sgn * push;
               b.py += sgn * push;
             } else {
-              const push = (minDx - Math.abs(dx)) * 0.52 + 0.25;
+              const push = (minDx - Math.abs(dx)) * 0.48;
               const sgn = dx >= 0 ? 1 : -1;
               if (i !== 0) a.px -= sgn * push;
               b.px += sgn * push;
@@ -5438,8 +5437,13 @@ window.BotonGame = window.BotonGame || {};
         }
       }
       for (let i = 0; i < visPos.length; i++) {
-        visPos[i].px = i === 0 ? Math.max(6.5, Math.min(11, visPos[i].px)) : Math.max(10, Math.min(92, visPos[i].px));
-        visPos[i].py = Math.max(13, Math.min(82, visPos[i].py));
+        if (i === 0) {
+          visPos[i].px = Math.max(6.5, Math.min(10.5, visPos[i].px));
+        } else {
+          visPos[i].px += (visPos[i].origPx - visPos[i].px) * 0.18;
+          visPos[i].px = Math.max(12, Math.min(92, visPos[i].px));
+        }
+        visPos[i].py = Math.max(11, Math.min(84, visPos[i].py));
       }
     }
 

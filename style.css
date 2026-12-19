@@ -1417,7 +1417,7 @@ body.arena-fs-lock {
 .game-lineup-pitch {
   position: relative;
   width: 100%;
-  height: 255px;
+  height: 232px;
   border-radius: 9px;
   background: radial-gradient(circle at 50% 50%, #248146 0%, #175c31 70%, #114424 100%);
   border: 2px solid rgba(248, 250, 252, 0.78);

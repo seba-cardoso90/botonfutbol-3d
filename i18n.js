@@ -2287,6 +2287,8 @@
       [/\bEnganche\b/g, "Armador"],
       [/\(Arr\)/g, "(Sup)"],
       [/\(Aba\)/g, "(Inf)"],
+      [/\(Abj\)/g, "(Inf)"],
+      [/Saque arco rival/g, "Tiro de meta rival"],
       [/\(Izq\)/g, "(Esq)"],
       [/\(Der\)/g, "(Dir)"],
       // v1.9.36: Regra de pênalti (defensores fora da própria área)
@@ -2999,6 +3001,8 @@
       [/\(Cen\)/g, "(Mid)"],
       [/\(Arr\)/g, "(Top)"],
       [/\(Aba\)/g, "(Bot)"],
+      [/\(Abj\)/g, "(Bot)"],
+      [/Saque arco rival/g, "Opponent Goal Kick"],
       [/\(Izq\)/g, "(Left)"],
       [/\(Der\)/g, "(Right)"],
       // v1.9.36: Penalty rule (defenders outside own box)
