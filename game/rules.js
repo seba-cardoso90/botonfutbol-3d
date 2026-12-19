@@ -1105,6 +1105,28 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function enforceOutsidePenaltyArea(btn, defSide) {
+    if (!btn) return;
+    const pad = btn.r + 0.5;
+    const yTop = C.PEN_Y1 - pad;
+    const yBot = C.PEN_Y2 + pad;
+    const edgeX = defSide === -1 ? C.PEN_W + pad : C.PITCH_W - C.PEN_W - pad;
+    const inBoxX = defSide === -1 ? btn.x < edgeX : btn.x > edgeX;
+    const inBoxY = btn.y > yTop && btn.y < yBot;
+    if (inBoxX && inBoxY) {
+      const dTop = Math.abs(btn.y - yTop);
+      const dBot = Math.abs(yBot - btn.y);
+      const dEdge = Math.abs(edgeX - btn.x);
+      if (dTop <= dBot && dTop <= dEdge && yTop >= btn.r + 0.5) {
+        btn.y = yTop;
+      } else if (dBot <= dEdge && yBot <= C.PITCH_H - btn.r - 0.5) {
+        btn.y = yBot;
+      } else {
+        btn.x = clamp(edgeX, btn.r + 0.5, C.PITCH_W - btn.r - 0.5);
+      }
+    }
+  }
+
   function isInGoalMouthClear(y, r) {
     const clear = r + C.POST_R + 0.08;
     return y >= C.GOAL_Y1 + clear && y <= C.GOAL_Y2 - clear;
@@ -1147,18 +1169,19 @@ window.BotonGame = window.BotonGame || {};
       .filter((b) => b.team === defTeam && !b.expelled && b.id !== gkId)
       .sort((a, b) => penaltyRoleAttackScore(a) - penaltyRoleAttackScore(b));
 
-    // 4 defensores protegiendo rebotes del área + 3 volantes de transición/salida + 3 atacantes de contra (en mitad rival, libre de pasillo)
+    // 4 defensores protegiendo rebotes fuera del área propia + 3 volantes + 3 atacantes de contra (en mitad rival, libre de pasillo)
+    const boxClear = C.PEN_W + 4.5;
     const slots = [
-      { x: goalX + inSign * 14, y: 27.5 },            // DFC 1: borde superior área/pasillo (primer rebote)
-      { x: goalX + inSign * 14, y: 72.5 },            // DFC 2: borde inferior área/pasillo (primer rebote)
-      { x: goalX + inSign * 29, y: 24.5 },            // LT 1: cierre banda superior del área
-      { x: goalX + inSign * 29, y: 75.5 },            // LT 2: cierre banda inferior del área
-      { x: goalX + inSign * 48, y: 26.5 },            // MC 1: cobertura rebote medio superior
-      { x: goalX + inSign * 48, y: 73.5 },            // MC 2: cobertura rebote medio inferior
-      { x: C.CENTER_X + inSign * 18, y: 50.0 },       // MC/ARM pivote central para salida rápida (campo rival)
-      { x: C.CENTER_X + inSign * 34, y: 22.0 },       // EXT 1: contraataque banda superior
-      { x: C.CENTER_X + inSign * 34, y: 78.0 },       // EXT 2: contraataque banda inferior
-      { x: C.CENTER_X + inSign * 45, y: 50.0 },       // DL (#9): punta de lanza en campo rival
+      { x: goalX + inSign * boxClear, y: 17.5 },          // DFC 1: fuera del área superior (primer rebote)
+      { x: goalX + inSign * boxClear, y: 82.5 },          // DFC 2: fuera del área inferior (primer rebote)
+      { x: goalX + inSign * (boxClear + 10), y: 20.5 },   // LT 1: cierre banda superior fuera del área
+      { x: goalX + inSign * (boxClear + 10), y: 79.5 },   // LT 2: cierre banda inferior fuera del área
+      { x: goalX + inSign * 50, y: 25.0 },                // MC 1: cobertura rebote medio superior
+      { x: goalX + inSign * 50, y: 75.0 },                // MC 2: cobertura rebote medio inferior
+      { x: C.CENTER_X + inSign * 18, y: 50.0 },           // MC/ARM pivote central para salida rápida (campo rival)
+      { x: C.CENTER_X + inSign * 34, y: 22.0 },           // EXT 1: contraataque banda superior
+      { x: C.CENTER_X + inSign * 34, y: 78.0 },           // EXT 2: contraataque banda inferior
+      { x: C.CENTER_X + inSign * 45, y: 50.0 },           // DL (#9): punta de lanza en campo rival
     ];
 
     field.forEach((b, idx) => {
@@ -1168,7 +1191,9 @@ window.BotonGame = window.BotonGame || {};
       };
       b.x = clamp(s.x, b.r + 1.0, C.PITCH_W - b.r - 1.0);
       b.y = clamp(s.y, b.r + 1.0, C.PITCH_H - b.r - 1.0);
+      enforceOutsidePenaltyArea(b, defSide);
       enforceOutsidePenaltyCorridor(b, defSide, st.ball);
+      enforceOutsidePenaltyArea(b, defSide);
     });
     BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
   }
@@ -1300,12 +1325,26 @@ window.BotonGame = window.BotonGame || {};
       st.phase = "PENALTY_GK_PLACE";
       st.phaseTeam = ctx.defTeam;
       st.selectedButtonId = ctx.gkId;
+      for (const b of st.buttons) {
+        if (b.team === ctx.defTeam && !b.expelled && b.id !== ctx.gkId) {
+          enforceOutsidePenaltyArea(b, ctx.defSide);
+          enforceOutsidePenaltyCorridor(b, ctx.defSide, st.ball);
+          enforceOutsidePenaltyArea(b, ctx.defSide);
+        }
+      }
       resetSetupTimer(st);
       st.bannerText = `¡PENAL! — Acomoda Golero y Equipo (${st.teams[ctx.defTeam].name})`;
-      st.bannerSubtext = "Paso 2/3: Arrastrá al golero en el arco y acomodá al resto de tu equipo fuera del pasillo amarillo por si hay rebote.";
+      st.bannerSubtext = "Paso 2/3: Arrastrá al golero en el arco y acomodá al resto de tu equipo fuera del área propia y del pasillo amarillo.";
     } else if (st.phase === "PENALTY_GK_PLACE") {
       const gk = st.buttons.find((b) => b.id === ctx.gkId && !b.expelled);
       if (gk) clampPenaltyGkOnGoalLine(gk, ctx.defSide, gk.x, gk.y);
+      for (const b of st.buttons) {
+        if (b.team === ctx.defTeam && !b.expelled && b.id !== ctx.gkId) {
+          enforceOutsidePenaltyArea(b, ctx.defSide);
+          enforceOutsidePenaltyCorridor(b, ctx.defSide, st.ball);
+          enforceOutsidePenaltyArea(b, ctx.defSide);
+        }
+      }
       st.phase = "PENALTY_ATT_PLACE";
       st.phaseTeam = ctx.attTeam;
       st.selectedButtonId = null;
@@ -1321,7 +1360,9 @@ window.BotonGame = window.BotonGame || {};
       BG.Physics.resolveStaticOverlaps(st.buttons, st.ball);
       for (const b of st.buttons) {
         if (b.expelled || b.id === ctx.shooterId || b.id === ctx.gkId) continue;
+        if (b.team === ctx.defTeam) enforceOutsidePenaltyArea(b, ctx.defSide);
         enforceOutsidePenaltyCorridor(b, ctx.defSide, st.ball);
+        if (b.team === ctx.defTeam) enforceOutsidePenaltyArea(b, ctx.defSide);
       }
       BG.Physics.clampButtonsInsidePitch(st.buttons, st.teamSides);
       if (sh && savedSh) { sh.x = savedSh.x; sh.y = savedSh.y; }
@@ -1983,10 +2024,12 @@ window.BotonGame = window.BotonGame || {};
         clampPenaltyGkOnGoalLine(btn, side, targetX, targetY);
         return true;
       }
-      // Resto del equipo defensor: libre fuera del pasillo de tiro del penal
+      // Resto del equipo defensor: libre fuera del área propia y del pasillo de tiro del penal
       btn.x = clamp(targetX, btn.r, C.PITCH_W - btn.r);
       btn.y = clamp(targetY, btn.r, C.PITCH_H - btn.r);
+      enforceOutsidePenaltyArea(btn, side);
       enforceOutsidePenaltyCorridor(btn, side, st.ball);
+      enforceOutsidePenaltyArea(btn, side);
       return true;
     }
 
@@ -3167,7 +3210,9 @@ window.BotonGame = window.BotonGame || {};
     } else if ((st.phase === "PENALTY_GK_PLACE" || st.phase === "PENALTY_ATT_PLACE") && ctx) {
       teamBtns.forEach((b) => {
         if (b.id === ctx.gkId || b.id === ctx.shooterId) return;
+        if (teamIdx === ctx.defTeam) enforceOutsidePenaltyArea(b, ctx.defSide);
         enforceOutsidePenaltyCorridor(b, ctx.defSide, st.ball);
+        if (teamIdx === ctx.defTeam) enforceOutsidePenaltyArea(b, ctx.defSide);
       });
     } else if ((st.phase === "CORNER_DEF_PLACE" || st.phase === "FK_RIVAL_DEF_PLACE") && ctx) {
       pushTeamAwayFromBall(st.buttons, teamIdx, st.ball.x, st.ball.y, 4 * C.DEDO_CM, st.teamSides);
@@ -3373,6 +3418,7 @@ window.BotonGame = window.BotonGame || {};
     tickClock,
     isInOpponentHalf,
     isInsidePenaltyArea,
+    enforceOutsidePenaltyArea,
     updateTurnBanner,
     finishMatch,
   };

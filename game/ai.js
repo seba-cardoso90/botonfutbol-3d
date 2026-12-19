@@ -1848,11 +1848,17 @@ window.BotonGame = window.BotonGame || {};
         b.y = rawY;
         keepAiOutsidePenaltyCorridor(b, defSide, st.ball);
       }
-      // Asegurar que los 2 centrales más cercanos al arco queden firmes en el borde del área para el rebote
+      // Asegurar que los 2 centrales más cercanos al arco queden firmes FUERA del área propia para el rebote
       const distGoal = Math.abs(b.x - goalX);
-      if (cfg.lvl >= 4 && distGoal < 22) {
-        b.x = clamp(goalX + inSign * (12.5 + Math.random() * 4.5), b.r + 1.2, C.PITCH_W - b.r - 1.2);
-        keepAiOutsidePenaltyCorridor(b, defSide, st.ball);
+      if (cfg.lvl >= 4 && distGoal < C.PEN_W + b.r + 1.5) {
+        b.x = clamp(goalX + inSign * (C.PEN_W + b.r + 2.0 + Math.random() * 4.5), b.r + 1.2, C.PITCH_W - b.r - 1.2);
+      }
+      if (BG.Rules && typeof BG.Rules.enforceOutsidePenaltyArea === "function") {
+        BG.Rules.enforceOutsidePenaltyArea(b, defSide);
+      }
+      keepAiOutsidePenaltyCorridor(b, defSide, st.ball);
+      if (BG.Rules && typeof BG.Rules.enforceOutsidePenaltyArea === "function") {
+        BG.Rules.enforceOutsidePenaltyArea(b, defSide);
       }
       placed.push(b);
     }

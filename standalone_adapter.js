@@ -374,21 +374,38 @@
 
   function ensurePlayerPhysicalAttrs(p) {
     if (!p || typeof p !== "object") return p;
-    const allPresent = PCF_ATTR_DEFS.every((d) => {
-      const v = Number(p[d.key]);
-      return p[d.key] !== undefined && p[d.key] !== null && p[d.key] !== "" && Number.isFinite(v);
-    });
-    if (allPresent) return p;
+    const vals = PCF_ATTR_DEFS.map((d) => Number(p[d.key]));
+    const allFinite = PCF_ATTR_DEFS.every((d, idx) =>
+      p[d.key] !== undefined && p[d.key] !== null && p[d.key] !== "" && Number.isFinite(vals[idx])
+    );
+    const looksCorruptedAllTwelve = allFinite && vals.every((v) => Math.abs(v - 12) < 0.01);
+    const gkWrongEdge = isGkPos(p.posicion_actual) && (!Number.isFinite(Number(p.angulo_borde)) || Number(p.angulo_borde) > 1.5);
+    if (allFinite && !looksCorruptedAllTwelve && !gkWrongEdge) return p;
+
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
     if (attrMod && typeof attrMod.resolvePlayerAttributes === "function") {
-      const resolved = attrMod.resolvePlayerAttributes(p);
-      if (resolved) {
+      const cleanInput = { ...p };
+      if (looksCorruptedAllTwelve || gkWrongEdge) {
+        PCF_ATTR_DEFS.forEach((d) => { delete cleanInput[d.key]; });
+      }
+      const resolved = attrMod.resolvePlayerAttributes(cleanInput);
+      const srcAttrs = (resolved && resolved.attrs) || resolved;
+      if (srcAttrs) {
         PCF_ATTR_DEFS.forEach((d) => {
-          const v = Number(resolved[d.key]);
+          const v = Number(srcAttrs[d.key]);
           if (Number.isFinite(v)) {
             p[d.key] = Math.round(v * 10) / 10;
           }
         });
+      }
+    }
+    if (isGkPos(p.posicion_actual)) {
+      p.angulo_borde = 1;
+    }
+    if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
+      const calcVal = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
+      if (Number.isFinite(calcVal)) {
+        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcVal)));
       }
     }
     return p;
@@ -861,6 +878,15 @@
         </div>`;
       }).join("");
     }
+    const badge = card.querySelector(".club-rating-badge");
+    if (badge && typeof attrMod.calculateOfficialPlayerValue === "function") {
+      const calcV = attrMod.calculateOfficialPlayerValue(p, newPos);
+      if (Number.isFinite(calcV)) {
+        const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
+        badge.textContent = String(rat);
+        badge.className = `club-rating-badge ${rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "is-base"}`;
+      }
+    }
   }
 
   function updateCrestPreview() {
@@ -943,6 +969,7 @@
     const existingClub = (editingCustomIdx >= 0 && customClubs[editingCustomIdx])
       ? customClubs[editingCustomIdx]
       : customClubs.find((c) => normKey(c.nombre) === normKey(clubName)) || null;
+    const prevClubName = existingClub ? String(existingClub.nombre || "") : "";
     const prevRoster = existingClub && Array.isArray(existingClub.jugadores) ? existingClub.jugadores : [];
 
     const box = document.getElementById("clubEditorRosterRows");
@@ -1015,6 +1042,13 @@
     saveCustomClubsToStorage();
     rebuildClubIndex();
     refreshGameSelectors();
+    if (window.BotonGame && window.BotonGame.UI) {
+      if (prevClubName && prevClubName !== clubName && typeof window.BotonGame.UI.syncAfterClubRename === "function") {
+        window.BotonGame.UI.syncAfterClubRename(prevClubName, clubName);
+      } else if (typeof window.BotonGame.UI.renderHomeHub === "function") {
+        window.BotonGame.UI.renderHomeHub();
+      }
+    }
     renderClubEditorEvoBar();
     renderRosterRows(record.jugadores);
     renderCustomClubList();
@@ -1051,6 +1085,9 @@
     saveCustomClubsToStorage();
     rebuildClubIndex();
     refreshGameSelectors();
+    if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.renderHomeHub === "function") {
+      window.BotonGame.UI.renderHomeHub();
+    }
     renderClubEditorEvoBar();
     renderRosterRows(club.jugadores);
     renderCustomClubList();

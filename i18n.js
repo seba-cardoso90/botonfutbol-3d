@@ -2257,6 +2257,8 @@
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
   const REGEX_RULES = {
     pt: [
+      // v1.9.36: Regra de pênalti (defensores fora da própria área)
+      [/Paso 2\/3: Arrastrá al golero en el arco y acomodá al resto de tu equipo fuera del área propia y del pasillo amarillo\./g, "Passo 2/3: Arraste o goleiro no gol e posicione o resto do time fora da própria área e do corredor amarelo."],
       // v1.9.35: Abreviações PJ/PG/PE, Pontos de Treino (PT) e Ranking Mundial
       [/(\d+) PJ • (\d+) PG/g, "$1 J • $2 V"],
       [/🏋️ (\d+) PE disponibles/g, "🏋️ $1 PT disponíveis"],
@@ -2954,6 +2956,8 @@
       [/TIENDA OFICIAL 3D • 100% COSMÉTICA/g, "LOJA OFICIAL 3D • 100% COSMÉTICA"],
     ],
     en: [
+      // v1.9.36: Penalty rule (defenders outside own box)
+      [/Paso 2\/3: Arrastrá al golero en el arco y acomodá al resto de tu equipo fuera del área propia y del pasillo amarillo\./g, "Step 2/3: Drag your goalkeeper on the goal line and place the rest of your team outside your penalty area and the yellow corridor."],
       // v1.9.35: Abbreviations MP/W/D/TP, Training Points & World Ranking
       [/(\d+) PJ • (\d+) PG/g, "$1 MP • $2 W"],
       [/🏋️ (\d+) PE disponibles/g, "🏋️ $1 TP available"],

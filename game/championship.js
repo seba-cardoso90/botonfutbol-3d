@@ -1646,6 +1646,46 @@ window.BotonGame = window.BotonGame || {};
     return sections.reverse();
   }
 
+  function renameTeamInChamp(champ, oldName, newName) {
+    if (!champ || !oldName || !newName || oldName === newName) return false;
+    const oldNorm = String(oldName).trim().toLowerCase();
+    let changed = false;
+
+    function walk(node) {
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i++) {
+          if (typeof node[i] === "string" && node[i].trim().toLowerCase() === oldNorm) {
+            node[i] = newName;
+            changed = true;
+          } else if (node[i] && typeof node[i] === "object") {
+            walk(node[i]);
+          }
+        }
+        return;
+      }
+      if (!node || typeof node !== "object") return;
+      const keys = Object.keys(node);
+      for (const k of keys) {
+        const val = node[k];
+        if (typeof val === "string" && val.trim().toLowerCase() === oldNorm) {
+          node[k] = newName;
+          changed = true;
+        } else if (val && typeof val === "object") {
+          walk(val);
+        }
+        if (k.trim().toLowerCase() === oldNorm && k !== newName) {
+          node[newName] = node[k];
+          delete node[k];
+          changed = true;
+        }
+      }
+    }
+
+    walk(champ);
+    if (changed) save(champ);
+    return changed;
+  }
+
   BG.Championship = {
     FORMATS,
     DIVISION_META,
@@ -1653,6 +1693,7 @@ window.BotonGame = window.BotonGame || {};
     getCupScheduleForChamp,
     loadSaved,
     save,
+    renameTeamInChamp,
     createChampionship,
     computeGroupTable,
     getTeamDivision,

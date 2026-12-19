@@ -1223,8 +1223,9 @@ window.BotonGame = window.BotonGame || {};
           } else if (tossStep === "result_pause") {
             const resEs = st.toss.coinResult === "tails" ? "Cruz" : "Cara";
             const winName = (st.teams[st.toss.winner] && st.teams[st.toss.winner].name) || activeTeamName;
-            const landedCls = st.toss.coinResult === "tails" ? "is-landed-tails" : "is-landed-heads";
-            if (promptEl) promptEl.innerHTML = `${coinHtml(landedCls)}<div class="toss-prompt-line is-winner">${escapeHtml(tr(`Salió ${resEs} — ¡${winName} ganó el sorteo!`))}</div>`;
+            const isTailsRes = st.toss.coinResult === "tails";
+            const faceHtml = `<div class="toss-coin-stage"><div class="toss-coin-face ${isTailsRes ? "is-tails" : "is-heads"} is-result-face"><span>${isTailsRes ? "🛡️" : "⚽"}</span><small>${escapeHtml(isTailsRes ? tailsLbl : headsLbl)}</small></div></div>`;
+            if (promptEl) promptEl.innerHTML = `${faceHtml}<div class="toss-prompt-line is-winner">${escapeHtml(tr(`Salió ${resEs} — ¡${winName} ganó el sorteo!`))}</div>`;
             if (actionsEl) actionsEl.innerHTML = "";
           } else if (tossStep === "winner_choose") {
             if (promptEl) promptEl.innerHTML = `<div class="toss-prompt-line">🪙 ${escapeHtml(tr(`${activeTeamName} ganó el sorteo. Elegí lado de cancha o quién saca:`))}</div>`;
@@ -5922,8 +5923,24 @@ window.BotonGame = window.BotonGame || {};
     renderHomeHub();
   }
 
+  function syncAfterClubRename(oldName, newName) {
+    if (!activeChamp && BG.Championship) {
+      activeChamp = BG.Championship.loadSaved();
+    }
+    if (activeChamp && oldName && newName && oldName !== newName && BG.Championship && typeof BG.Championship.renameTeamInChamp === "function") {
+      BG.Championship.renameTeamInChamp(activeChamp, oldName, newName);
+    }
+    renderHomeHub();
+    syncQuickMatchCrests();
+    if (activeChamp && el("gameSubView_champ") && !el("gameSubView_champ").classList.contains("hidden")) {
+      renderChampionship();
+    }
+  }
+
   BG.UI = {
     init,
+    renderHomeHub,
+    syncAfterClubRename,
     onBootstrapLoaded,
     switchSetupView,
     openPrestigeShop,

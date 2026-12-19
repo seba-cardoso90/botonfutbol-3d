@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.9.35">
+  <link rel="stylesheet" href="style.css?v=1.9.36">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.35</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.36</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Auténtico de Fútbol de Botones</p>
         </div>
       </div>
@@ -754,10 +754,10 @@
         </div>
         <button type="button" class="btn-close-dialog" onclick="StandaloneApp.closeClubEditor()">✕</button>
       </div>
-      <div class="club-editor-grid">
-        <div>
-          <button type="button" class="btn btn-primary btn-sm" data-i18n="editor_new" style="width:100%;margin-bottom:0.55rem;" onclick="StandaloneApp.startNewCustomClub()">➕ Nuevo Club</button>
-          <div id="customClubsList" class="club-list-col"></div>
+      <div class="club-editor-stack">
+        <div class="club-selector-bar">
+          <button type="button" class="btn btn-primary btn-xs" data-i18n="editor_new" onclick="StandaloneApp.startNewCustomClub()">➕ Nuevo Club</button>
+          <div id="customClubsList" class="club-list-strip"></div>
         </div>
         <div>
           <div style="display:grid;grid-template-columns:1fr auto;gap:0.75rem;align-items:end;margin-bottom:0.75rem;">
@@ -1042,17 +1042,17 @@
   <script src="game/themes.js?v=1.9.20"></script>
   <script src="game/attributes.js?v=1.9.18"></script>
   <script src="game/physics.js?v=1.9.26"></script>
-  <script src="game/rules.js?v=1.9.31"></script>
-  <script src="game/ai.js?v=1.9.31"></script>
+  <script src="game/rules.js?v=1.9.36"></script>
+  <script src="game/ai.js?v=1.9.36"></script>
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.9.26"></script>
-  <script src="game/championship.js?v=1.9.24"></script>
+  <script src="game/championship.js?v=1.9.36"></script>
   <script src="game/challenges.js?v=1.9.34"></script>
   <script src="game/renderer.js?v=1.9.21"></script>
   <script src="game/renderer3d.js?v=1.9.20"></script>
-  <script src="game/game_ui.js?v=1.9.35"></script>
-  <script src="i18n.js?v=1.9.35"></script>
+  <script src="game/game_ui.js?v=1.9.36"></script>
+  <script src="i18n.js?v=1.9.36"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.9.35"></script>
+  <script src="standalone_adapter.js?v=1.9.36"></script>
 </body>
 </html>
