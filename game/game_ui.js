@@ -2061,8 +2061,8 @@ window.BotonGame = window.BotonGame || {};
       if (!BG.Edition.canUseFormat(fmtSel.value)) fmtSel.value = "copa8";
     }
 
-    // Limitar equipos seleccionables en Partido Rápido / Campeonato a los 8 clubes de Demo
-    ["gameTeam1", "gameTeam2", "gameChampTeam"].forEach((id) => {
+    // Limitar equipos seleccionables en Partido Rápido / Campeonato / Online a los 8 clubes de Demo
+    ["gameTeam1", "gameTeam2", "gameChampTeam", "gameOnlineHostTeam", "gameOnlineGuestTeam"].forEach((id) => {
       const sel = el(id);
       if (!sel) return;
       Array.from(sel.options).forEach((opt) => {
@@ -2449,18 +2449,33 @@ window.BotonGame = window.BotonGame || {};
           <button type="button" class="btn btn-glossy-green btn-sm" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel} »</button>
         </div>`;
     } else {
-      if (champPill) champPill.textContent = BG.Edition && BG.Edition.isDemo() ? "Copa 8" : "3 Ligas + Copa";
-      hero.innerHTML = `
-        <div class="home-hero-compact-left">
-          <span class="hero-live-pill">⚽ MESA 3D</span>
-          <strong class="home-hero-team">48 clubes • 8 estadios • 28 desafíos</strong>
-          <span class="hero-sep">|</span>
-          <span class="home-hero-sub-inline">Elegí modo o creá tu club desde Nv. 60</span>
-        </div>
-        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn btn-outline btn-xs" style="border-radius:999px;" onclick="StandaloneApp.openClubEditor()">🛠️ Crear Club</button>
-          <button type="button" class="btn btn-glossy-green btn-sm" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya »</button>
-        </div>`;
+      const isDemoEd = !!(BG.Edition && BG.Edition.isDemo());
+      if (champPill) champPill.textContent = isDemoEd ? "Copa 8" : "3 Ligas + Copa";
+      if (isDemoEd) {
+        hero.innerHTML = `
+          <div class="home-hero-compact-left">
+            <span class="hero-live-pill">🆓 DEMO</span>
+            <strong class="home-hero-team">8 clubes • 2 estadios • 6 desafíos • 3 online/día</strong>
+            <span class="hero-sep">|</span>
+            <span class="home-hero-sub-inline">Edición Demo Gratuita — Probá la física 3D real</span>
+          </div>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-outline btn-xs" style="border-radius:999px;" onclick="BotonGame.Edition.openUpgradePrompt('Editor de Clubes')">🔒 Crear Club</button>
+            <button type="button" class="btn btn-glossy-green btn-sm" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya »</button>
+          </div>`;
+      } else {
+        hero.innerHTML = `
+          <div class="home-hero-compact-left">
+            <span class="hero-live-pill">⚽ MESA 3D</span>
+            <strong class="home-hero-team">48 clubes • 8 estadios • 28 desafíos</strong>
+            <span class="hero-sep">|</span>
+            <span class="home-hero-sub-inline">Elegí modo o creá tu club desde Nv. 60</span>
+          </div>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-outline btn-xs" style="border-radius:999px;" onclick="StandaloneApp.openClubEditor()">🛠️ Crear Club</button>
+            <button type="button" class="btn btn-glossy-green btn-sm" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya »</button>
+          </div>`;
+      }
     }
   }
 

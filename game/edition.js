@@ -10,14 +10,15 @@
  * - DEMO GRATIS:
  *   • Partido Rápido (8 clubes destacados, IA Nv. 1–3, 1v1 local)
  *   • 2 mesas/estadios (Madera Clásica + Estadio Nocturno)
- *   • 5 Desafíos de muestra
+ *   • 6 Desafíos de muestra
  *   • Copa Eliminación Directa (8 equipos)
+ *   • 3 partidos Online Ranked (15 min) por día
  * - VERSIÓN COMPLETA:
- *   • Los 48 clubes originales + Editor de Clubes personalizado ilimitado
- *   • Las 5 mesas/estadios con fricción propia
+ *   • Los 48 clubes originales + Editor de Clubes con evolución y escudos
+ *   • Los 8 estadios y mesas 3D con fricción propia
  *   • IA Nv. 4 y 5 con Memoria Táctica Adaptativa
  *   • Carrera 3 Ligas A/B/C + Copa Nacional (36 clubes) + Mundial 32 + Ligas
- *   • Los 18 Desafíos + 20 Logros Steam + Multijugador Online
+ *   • Los 28 Desafíos + 40 Logros + Multijugador Online ilimitado (Ranked ELO, Bo3 y Pro)
  */
 window.BotonGame = window.BotonGame || {};
 
@@ -177,8 +178,9 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function openUpgradePrompt(featureLabel) {
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const label = featureLabel || "esta función";
-    const msg = `⭐ "${label}" está disponible en la Versión Completa de BotónFútbol 3D (48 clubes, Carrera 3 Ligas + Copa Nacional, 5 estadios, 28 desafíos, IA Maestro, Editor de Clubes y Online).`;
+    const msg = tr(`⭐ "${label}" está disponible en la Versión Completa de BotónFútbol 3D (48 clubes, Carrera 3 Ligas + Copa Nacional, 8 estadios, 28 desafíos, 40 logros, IA Maestro, Editor de Clubes y Online ilimitado).`);
     if (typeof window.showToast === "function") {
       window.showToast(msg, "info");
     } else {
@@ -187,7 +189,7 @@ window.BotonGame = window.BotonGame || {};
     const dlg = document.getElementById("modalSteamUpgrade");
     if (dlg && typeof dlg.showModal === "function") {
       const reasonEl = document.getElementById("steamUpgradeReason");
-      if (reasonEl) reasonEl.textContent = `🔒 ${label} pertenece a la Versión Completa.`;
+      if (reasonEl) reasonEl.textContent = tr(`🔒 ${label} pertenece a la Versión Completa.`);
       if (!dlg.open) dlg.showModal();
     }
   }
@@ -201,6 +203,10 @@ window.BotonGame = window.BotonGame || {};
     const url = getSteamStoreUrl();
     if (window.BotonSteam && typeof window.BotonSteam.openStorePage === "function") {
       window.BotonSteam.openStorePage();
+      return;
+    }
+    if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.open_external === "function") {
+      window.pywebview.api.open_external(url);
       return;
     }
     window.open(url, "_blank", "noopener");

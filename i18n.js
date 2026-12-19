@@ -2182,11 +2182,27 @@
     // v1.9.32: Hero de Campeonato / Copa Nacional
     "🏅 Copa:": { pt: "🏅 Copa:", en: "🏅 Cup:" },
     "Copa:": { pt: "Copa:", en: "Cup:" },
+    // v1.9.33: Demo Gratuita y modal Versión Completa
+    "🆓 DEMO": { pt: "🆓 DEMO", en: "🆓 DEMO" },
+    "8 clubes • 2 estadios • 6 desafíos • 3 online/día": { pt: "8 clubes • 2 estádios • 6 desafios • 3 online/dia", en: "8 clubs • 2 stadiums • 6 challenges • 3 online/day" },
+    "Edición Demo Gratuita — Probá la física 3D real": { pt: "Edição Demo Gratuita — Teste a física 3D real", en: "Free Demo Edition — Try the real 3D physics" },
+    "🔒 Crear Club": { pt: "🔒 Criar Clube", en: "🔒 Create Club" },
+    "Versión Completa": { pt: "Versão Completa", en: "Full Version" },
+    "Editor de Clubes": { pt: "Editor de Clubes", en: "Club Editor" },
+    "Editor de Clubes Personalizados": { pt: "Editor de Clubes Personalizados", en: "Custom Club Editor" },
+    "Los 8 estadios y mesas 3D": { pt: "Os 8 estádios e mesas 3D", en: "All 8 3D stadiums & tables" },
+    "con estética y fricción propia": { pt: "com estética e atrito próprios", en: "with unique visuals & friction" },
+    "+ Editor de Clubes con evolución y escudos": { pt: "+ Editor de Clubes com evolução e escudos", en: "+ Club Editor with squad evolution & crests" },
+    "Multijugador Online ilimitado": { pt: "Multijogador Online ilimitado", en: "Unlimited Online Multiplayer" },
+    "(Ranked ELO, Bo3 y Modo Pro) + Mundial 32": { pt: "(Ranked ELO, Md3 e Modo Pro) + Copa do Mundo 32", en: "(Ranked ELO, Bo3 & Pro Mode) + World Cup 32" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
   const REGEX_RULES = {
     pt: [
+      // v1.9.33: Avisos Demo Gratuita / Versão Completa
+      [/⭐ "([^"]+)" está disponible en la Versión Completa de BotónFútbol 3D \(48 clubes, Carrera 3 Ligas \+ Copa Nacional, 8 estadios, 28 desafíos, 40 logros, IA Maestro, Editor de Clubes y Online ilimitado\)\./g, "⭐ \"$1\" está disponível na Versão Completa de BotónFútbol 3D (48 clubes, Carreira 3 Ligas + Copa Nacional, 8 estádios, 28 desafios, 40 conquistas, IA Mestre, Editor de Clubes e Online ilimitado)."],
+      [/🔒 (.+) pertenece a la Versión Completa\./g, "🔒 $1 pertence à Versão Completa."],
       // v1.9.32: Hero de Campeonato / Copa Nacional e níveis
       [/Copa Nacional • Ronda Preliminar/g, "Copa Nacional • Fase Preliminar"],
       [/Copa Nacional • Dieciseisavos de Final/g, "Copa Nacional • 16 avos de Final"],
@@ -2868,6 +2884,9 @@
       [/TIENDA OFICIAL 3D • 100% COSMÉTICA/g, "LOJA OFICIAL 3D • 100% COSMÉTICA"],
     ],
     en: [
+      // v1.9.33: Free Demo / Full Version prompts
+      [/⭐ "([^"]+)" está disponible en la Versión Completa de BotónFútbol 3D \(48 clubes, Carrera 3 Ligas \+ Copa Nacional, 8 estadios, 28 desafíos, 40 logros, IA Maestro, Editor de Clubes y Online ilimitado\)\./g, "⭐ \"$1\" is available in the Full Version of BotónFútbol 3D (48 clubs, 3-League Career + National Cup, 8 stadiums, 28 challenges, 40 achievements, Master AI, Club Editor & unlimited Online)."],
+      [/🔒 (.+) pertenece a la Versión Completa\./g, "🔒 $1 is part of the Full Version."],
       // v1.9.32: Championship Hero / National Cup & levels
       [/Copa Nacional • Ronda Preliminar/g, "National Cup • Preliminary Round"],
       [/Copa Nacional • Dieciseisavos de Final/g, "National Cup • Round of 32"],
