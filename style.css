@@ -4383,3 +4383,329 @@ button.rewards-kpi-pill:hover {
   margin-top: 0.12rem;
 }
 
+/* ==================== v1.9.28: SISTEMA VISUAL UNIFICADO ESTADIO NOCTURNO AAA ==================== */
+
+/* 1. Contenedores principales y sub-vistas en vidrio oscuro translúcido */
+.card {
+  background: linear-gradient(180deg, rgba(11, 23, 45, 0.84), rgba(6, 14, 28, 0.90));
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+#gameSetupCard:not(.is-home-view) {
+  padding: 1rem 1.1rem;
+  border-radius: 18px;
+}
+#gameSetupCard[data-subview="quick"] {
+  border-color: rgba(56, 189, 248, 0.44);
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.18), 0 14px 36px rgba(2, 132, 199, 0.22);
+}
+#gameSetupCard[data-subview="champ"] {
+  border-color: rgba(250, 204, 21, 0.48);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.18), 0 14px 36px rgba(217, 119, 6, 0.22);
+}
+#gameSetupCard[data-subview="challenges"] {
+  border-color: rgba(192, 132, 252, 0.50);
+  box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.20), 0 14px 36px rgba(147, 51, 234, 0.24);
+}
+#gameSetupCard[data-subview="online"] {
+  border-color: rgba(34, 211, 238, 0.46);
+  box-shadow: inset 0 1px 0 rgba(165, 243, 252, 0.18), 0 14px 36px rgba(6, 182, 212, 0.22);
+}
+#gameSetupCard[data-subview="rewards"] {
+  border-color: rgba(250, 204, 21, 0.50);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.20), 0 14px 36px rgba(217, 119, 6, 0.24);
+}
+
+.subnav-bar {
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(125, 211, 252, 0.22);
+}
+#gameSetupCard[data-subview="champ"] .subnav-bar {
+  border-bottom-color: rgba(250, 204, 21, 0.28);
+}
+#gameSetupCard[data-subview="challenges"] .subnav-bar {
+  border-bottom-color: rgba(192, 132, 252, 0.28);
+}
+#gameSetupCard[data-subview="rewards"] .subnav-bar {
+  border-bottom-color: rgba(250, 204, 21, 0.28);
+}
+.subnav-title {
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* 2. Sistema unificado de botones glossy pill (idéntico al Menú Principal) */
+.btn {
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+}
+.btn-primary {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 65%, #0369a1 100%);
+  border: 1px solid #bae6fd;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 4px 12px rgba(2, 132, 199, 0.32);
+}
+.btn-success {
+  background: linear-gradient(180deg, #7ee63c 0%, #41b319 56%, #29840d 100%);
+  border: 1px solid #b5fa82;
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 4px 14px rgba(74, 222, 128, 0.34);
+}
+.btn-outline {
+  background: linear-gradient(180deg, rgba(26, 44, 78, 0.88), rgba(10, 20, 40, 0.94));
+  border: 1px solid rgba(125, 211, 252, 0.30);
+  color: #f1f5f9;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+.btn-outline:hover:not(:disabled) {
+  border-color: rgba(125, 211, 252, 0.72);
+  background: linear-gradient(180deg, rgba(36, 62, 108, 0.92), rgba(14, 28, 54, 0.96));
+  transform: translateY(-1px);
+}
+.btn-danger {
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.36), rgba(127, 29, 29, 0.52));
+  border: 1px solid rgba(248, 113, 113, 0.62);
+  color: #fecaca;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 10px rgba(185, 28, 28, 0.25);
+}
+.btn-train-player {
+  border-radius: 8px;
+}
+
+.form-control {
+  background: rgba(8, 18, 36, 0.86);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.form-control:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+}
+
+/* 3. Campeonatos — Hero dorado translúcido y grilla equilibrada 2x2 */
+.champ-dashboard-hero {
+  background:
+    radial-gradient(circle at 12% 20%, rgba(250, 204, 21, 0.20), transparent 55%),
+    linear-gradient(135deg, rgba(16, 30, 56, 0.90), rgba(32, 22, 10, 0.88));
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.22), 0 10px 26px rgba(0, 0, 0, 0.40);
+}
+.champ-hero-crest {
+  background: linear-gradient(160deg, rgba(30, 48, 82, 0.92), rgba(11, 20, 38, 0.96));
+  border: 1.5px solid rgba(250, 204, 21, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.36);
+}
+.champ-hero-right {
+  background: rgba(7, 15, 31, 0.74);
+  border: 1px solid rgba(250, 204, 21, 0.30);
+  border-radius: 13px;
+  padding: 0.72rem 0.82rem;
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.champ-hero-next-lbl {
+  color: #fde68a;
+}
+.champ-hero-sub-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+.champ-hero-sub-actions .btn {
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.champ-hero-sub-actions:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 520px) {
+  .champ-hero-sub-actions,
+  .champ-hero-sub-actions:has(> :nth-child(3):last-child) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.champ-main-tabs,
+.champ-inline-seg {
+  background: rgba(8, 18, 36, 0.78);
+  border: 1px solid rgba(125, 211, 252, 0.26);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.champ-main-tabs .btn-primary {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(56, 189, 248, 0.34);
+}
+#gameSubView_champ .champ-main-tabs .btn-primary,
+#gameSubView_rewards .champ-main-tabs .btn-primary {
+  background: linear-gradient(180deg, #fde047 0%, #d97706 100%);
+  border-color: #fef08a;
+  color: #271302;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 4px 12px rgba(245, 158, 11, 0.34);
+}
+.champ-table {
+  background: rgba(8, 18, 36, 0.62);
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(125, 211, 252, 0.20);
+}
+.champ-table th {
+  background: linear-gradient(180deg, rgba(22, 42, 74, 0.90), rgba(11, 23, 45, 0.94));
+  color: #bae6fd;
+}
+.champ-match-card,
+.champ-picker-box,
+.champ-pick-chip {
+  background: linear-gradient(180deg, rgba(16, 30, 56, 0.80), rgba(8, 18, 36, 0.88));
+  border-color: rgba(125, 211, 252, 0.24);
+  backdrop-filter: blur(8px);
+}
+.champ-pick-chip.is-selected {
+  border-color: rgba(250, 204, 21, 0.70);
+  background: linear-gradient(155deg, rgba(250, 204, 21, 0.22), rgba(15, 23, 42, 0.88));
+}
+
+/* 4. Partido Rápido */
+.quick-matchup-card {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.16), transparent 62%),
+    linear-gradient(180deg, rgba(14, 29, 54, 0.88), rgba(8, 18, 36, 0.92));
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.16), 0 8px 22px rgba(0, 0, 0, 0.36);
+}
+.quick-crest-box {
+  background: linear-gradient(160deg, rgba(30, 48, 82, 0.92), rgba(11, 20, 38, 0.96));
+  border: 1px solid rgba(125, 211, 252, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.vs-divider {
+  background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.35), rgba(14, 29, 54, 0.94));
+  border: 1.5px solid rgba(125, 211, 252, 0.72);
+  color: #e0f2fe;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.34);
+}
+.quick-adv-details {
+  background: linear-gradient(180deg, rgba(12, 24, 46, 0.76), rgba(7, 15, 31, 0.84));
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  backdrop-filter: blur(8px);
+}
+
+/* 5. Desafíos */
+.challenges-hub-header {
+  background:
+    radial-gradient(circle at 12% 20%, rgba(192, 132, 252, 0.24), transparent 56%),
+    linear-gradient(135deg, rgba(44, 16, 86, 0.82), rgba(10, 20, 40, 0.90));
+  border: 1px solid rgba(192, 132, 252, 0.44);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.18), 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+.challenges-progress-fill {
+  background: linear-gradient(90deg, #4ade80, #84cc16);
+  box-shadow: 0 0 10px rgba(132, 204, 22, 0.52);
+}
+.challenge-card {
+  background: linear-gradient(180deg, rgba(18, 30, 58, 0.82), rgba(9, 18, 36, 0.90));
+  border: 1px solid rgba(192, 132, 252, 0.28);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.30);
+}
+.challenge-card:hover {
+  border-color: rgba(192, 132, 252, 0.72);
+  box-shadow: 0 8px 22px rgba(147, 51, 234, 0.26);
+}
+.challenge-card.is-done {
+  border-color: rgba(126, 230, 60, 0.60);
+  background: linear-gradient(155deg, rgba(34, 197, 94, 0.18), rgba(10, 22, 42, 0.90));
+}
+.challenge-result-card {
+  background: linear-gradient(180deg, rgba(14, 28, 54, 0.95), rgba(7, 15, 31, 0.98));
+  border: 2px solid rgba(125, 211, 252, 0.68);
+  backdrop-filter: blur(14px);
+}
+
+/* 6. Online y Premios / Misiones / Vitrina */
+.online-profile-strip,
+.online-play-card,
+.online-lobby-card,
+.online-my-stats,
+.online-season-banner,
+.online-mission-card,
+.online-weekend-box,
+.online-trophy-card,
+.online-highlight-card {
+  background: linear-gradient(180deg, rgba(14, 29, 54, 0.82), rgba(8, 17, 34, 0.90));
+  border-color: rgba(125, 211, 252, 0.28);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+.online-lobby-card.is-ranked,
+.online-weekend-box,
+.online-trophy-card {
+  border-color: rgba(250, 204, 21, 0.42);
+}
+.online-mission-card.is-done {
+  border-color: rgba(126, 230, 60, 0.62);
+  background: linear-gradient(155deg, rgba(34, 197, 94, 0.18), rgba(10, 22, 42, 0.90));
+}
+.online-progress-fill {
+  background: linear-gradient(90deg, #4ade80, #84cc16);
+  box-shadow: 0 0 8px rgba(132, 204, 22, 0.50);
+}
+
+/* 7. Modales (<dialog>) y tarjetas internas */
+.app-dialog {
+  background: linear-gradient(180deg, rgba(13, 25, 48, 0.94), rgba(7, 14, 28, 0.97));
+  border: 1.5px solid rgba(125, 211, 252, 0.36);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 64px rgba(0, 0, 0, 0.78);
+}
+.app-dialog::backdrop {
+  background: rgba(2, 6, 20, 0.76);
+  backdrop-filter: blur(6px);
+}
+.theme-modal-card,
+.ball-picker-card,
+.ach-card,
+.tutorial-card,
+.club-list-item,
+.club-roster-editor {
+  background: linear-gradient(180deg, rgba(18, 32, 60, 0.80), rgba(9, 18, 36, 0.88));
+  border-color: rgba(125, 211, 252, 0.24);
+}
+.theme-modal-card.is-active,
+.club-list-item.active {
+  border-color: #38bdf8;
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.22), rgba(12, 26, 50, 0.92));
+}
+.ach-card.is-unlocked,
+.ball-picker-card.is-equipped {
+  border-color: rgba(126, 230, 60, 0.62);
+  background: linear-gradient(155deg, rgba(34, 197, 94, 0.18), rgba(10, 22, 42, 0.90));
+}
+
+/* 8. Arena del partido (HUD en vidrio translúcido preservando altura fija de 54px) */
+.game-scoreboard,
+.game-phase-banner {
+  background: linear-gradient(180deg, rgba(12, 25, 48, 0.88), rgba(6, 14, 28, 0.94));
+  border-color: rgba(125, 211, 252, 0.30);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 22px rgba(0, 0, 0, 0.42);
+}
+.game-team-box.active-turn {
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.22), rgba(14, 29, 54, 0.82));
+  border-color: rgba(125, 211, 252, 0.66);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.24);
+}
+

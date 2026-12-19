@@ -2339,7 +2339,11 @@ window.BotonGame = window.BotonGame || {};
         ctaLabel = `🚀 Temp. ${(activeChamp.seasonNumber || 1) + 1}`;
       } else if (nextM) {
         const rival = nextM.home === activeChamp.userTeam ? nextM.away : nextM.home;
-        metaSub = `${isCupNow ? "🏅 Copa" : `Liga ${uDiv || ""}`} • ${escapeHtml(nextM.stage)}`;
+        const stageStr = String(nextM.stage || "");
+        const divTag = isCupNow ? "🏅 Copa" : `Liga ${uDiv || ""}`;
+        metaSub = (!isCupNow && uDiv && stageStr.toLowerCase().includes(`liga ${String(uDiv).toLowerCase()}`))
+          ? escapeHtml(stageStr)
+          : `${divTag} • ${escapeHtml(stageStr)}`;
         ctaLabel = isCupNow ? `🏆 Copa vs ${escapeHtml(rival)}` : `▶ vs ${escapeHtml(rival)}`;
       } else {
         metaSub = `Temp. ${activeChamp.seasonNumber || 1}`;
@@ -2819,7 +2823,11 @@ window.BotonGame = window.BotonGame || {};
       return;
     }
     const target = ["home", "quick", "online", "champ", "challenges", "rewards"].includes(view) ? view : "home";
-    el("gameSetupCard")?.classList.toggle("is-home-view", target === "home");
+    const setupCard = el("gameSetupCard");
+    if (setupCard) {
+      setupCard.classList.toggle("is-home-view", target === "home");
+      setupCard.setAttribute("data-subview", target);
+    }
     ["home", "quick", "online", "champ", "challenges", "rewards"].forEach((v) => {
       el(`gameSubView_${v}`)?.classList.toggle("hidden", v !== target);
       const b = el(`btnGameSub_${v}`);
@@ -4316,7 +4324,7 @@ window.BotonGame = window.BotonGame || {};
         const nextSeasonNum = (champ.seasonNumber || 1) + 1;
         nextKicker = `FIN DE TEMPORADA ${champ.seasonNumber || 1}`;
         primaryBtnHtml = `
-          <button type="button" class="btn btn-success btn-sm" style="font-weight:900;width:100%;padding:0.55rem 0.9rem;" onclick="BotonGame.UI.startNextCareerSeason()">
+          <button type="button" class="btn btn-glossy-green btn-sm" style="font-weight:900;width:100%;padding:0.58rem 0.95rem;" onclick="BotonGame.UI.startNextCareerSeason()">
             🚀 Comenzar Temporada ${nextSeasonNum}
           </button>`;
       } else if (champ.phase === "finished") {
@@ -4328,7 +4336,7 @@ window.BotonGame = window.BotonGame || {};
         nextKicker = nextMatch.isCup ? `🏅 ${nextMatch.cupStage || "COPA NACIONAL"}` : `📅 ${nextMatch.stage}`;
         const shortBtnLabel = nextMatch.isCup ? `🏆 Jugar Copa vs ${rival}` : `⚽ Jugar vs ${rival}`;
         primaryBtnHtml = `
-          <button type="button" id="btnChampPlayNext" class="btn btn-success btn-sm" style="font-weight:900;width:100%;padding:0.55rem 0.9rem;" onclick="BotonGame.UI.playNextChampionshipMatch()">
+          <button type="button" id="btnChampPlayNext" class="btn btn-glossy-green btn-sm" style="font-weight:900;width:100%;padding:0.58rem 0.95rem;" onclick="BotonGame.UI.playNextChampionshipMatch()">
             <span class="btn-play-label">${escapeHtml(shortBtnLabel)}</span>
           </button>`;
         if (isCareer) {
