@@ -2120,6 +2120,9 @@ window.BotonGame = window.BotonGame || {};
       return `<div class="cosmetic-swatch swatch-trail skin-${escapeHtml(id)}"></div>`;
     }
     if (item.kind === "theme") {
+      if (Array.isArray(item.swatch) && item.swatch.length >= 2) {
+        return `<div class="cosmetic-swatch swatch-theme" style="background:${item.swatch[1]};border-color:${item.swatch[0]};"></div>`;
+      }
       return `<div class="cosmetic-swatch swatch-theme skin-${escapeHtml(id)}"></div>`;
     }
     if (item.kind === "goal_fx") {
@@ -2523,6 +2526,7 @@ window.BotonGame = window.BotonGame || {};
     }
     const th = BG.TableThemes.setActive(id);
     renderTableThemeBar();
+    renderOnlineRewardsPanel(lastOnlineBoardRes || {});
     forceRenderNextFrame = true;
     if (matchState) syncHud();
     if (typeof window.showToast === "function") {
@@ -3220,9 +3224,32 @@ window.BotonGame = window.BotonGame || {};
         { id: "btn_finish", icon: "💎", label: "Botones", title: "💎 Acabados de Botones 3D" },
         { id: "goal_style", icon: "🥅", label: "Arcos", title: "🥅 Arcos y Redes 3D" },
         { id: "trail", icon: "✨", label: "Estelas", title: "✨ Estelas 3D de Pelota en Vuelo" },
-        { id: "theme", icon: "🏟️", label: "Estadios", title: "🏟️ Mesas Especiales de Prestigio" },
+        { id: "theme", icon: "🏟️", label: "Estadios", title: "🏟️ Estadios y Mesas 3D" },
         { id: "crest", icon: "🛡️", label: "Escudos", title: "🛡️ Escudos Sofisticados para tus Clubes" },
       ];
+      // Construir lista completa de 8 estadios (5 base incluidos + 3 de Prestigio)
+      const allThemeItems = (() => {
+        const premThemes = catalog.filter((c) => c.kind === "theme");
+        if (!BG.TableThemes || typeof BG.TableThemes.getAll !== "function") return premThemes;
+        return BG.TableThemes.getAll().map((t) => {
+          if (t.unlockCosmeticId) {
+            const match = premThemes.find((c) => c.id === t.unlockCosmeticId);
+            if (match) return Object.assign({}, match, { themeId: t.id, swatch: t.swatch });
+          }
+          return {
+            id: `base_theme_${t.id}`,
+            kind: "theme",
+            isBaseTheme: true,
+            themeId: t.id,
+            name: t.name,
+            icon: t.icon,
+            cost: 0,
+            desc: t.desc,
+            swatch: t.swatch,
+          };
+        });
+      })();
+      const itemsForCat = (catId) => (catId === "theme" ? allThemeItems : catalog.filter((item) => item.kind === catId));
       const eqBallItem = catalog.find((c) => c.id === eqBall);
       const eqGoalFxItem = catalog.find((c) => c.id === eqGoalFx);
       const eqFinishItem = catalog.find((c) => c.id === eqFinish);
@@ -3240,8 +3267,9 @@ window.BotonGame = window.BotonGame || {};
           </div>
           <div class="online-cosmetics-grid">
             ${items.map((item) => {
-              const isUnl = unlockedSet.has(item.id);
               const tId = item.kind === "theme" ? themeIdForCosmetic(item) : "";
+              const lockedDemo = item.kind === "theme" && BG.Edition && !BG.Edition.canUseTheme(tId);
+              const isUnl = item.isBaseTheme ? !lockedDemo : unlockedSet.has(item.id);
               const isEq = (item.kind === "ball" && eqBall === item.id)
                 || (item.kind === "trail" && eqTrail === item.id)
                 || (item.kind === "goal_fx" && eqGoalFx === item.id)
@@ -3251,7 +3279,9 @@ window.BotonGame = window.BotonGame || {};
               const freeGold = item.freeAtDiv === "gold" && peakElo >= 1200;
               const effCost = freeGold ? 0 : (item.cost || 0);
               let btnHtml = "";
-              if (isUnl) {
+              if (lockedDemo) {
+                btnHtml = `<button type="button" class="btn btn-outline btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('${tId}');">🔒 Versión Completa</button>`;
+              } else if (isUnl) {
                 if (item.kind === "theme") {
                   btnHtml = isEq
                     ? `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Mesa Activa</button>`
@@ -3277,12 +3307,15 @@ window.BotonGame = window.BotonGame || {};
                     <button type="button" class="btn ${canAfford ? "btn-glossy-green" : "btn-outline"} btn-xs" style="width:100%;" ${canAfford ? "" : "disabled"} onclick="BotonGame.UI.unlockOnlineCosmetic('${item.id}')">${effCost === 0 ? "🎁 Reclamar Gratis" : `🔓 Canjear (${effCost} ⭐)`}</button>
                   </div>`;
               }
-              const affordClass = !isUnl && unifiedPrestige >= effCost ? "is-affordable" : "";
+              const isUnlOrBase = (item.kind === "theme" && item.isBaseTheme) ? !lockedDemo : isUnl;
+              const affordClass = !lockedDemo && !isUnlOrBase && unifiedPrestige >= effCost ? "is-affordable" : "";
               const badgeHtml = isEq
                 ? `<span class="store-card-badge is-eq">✓ Activo</span>`
-                : isUnl
-                  ? `<span class="store-card-badge is-owned">Tuyo</span>`
-                  : `<span class="store-card-badge is-cost">${effCost === 0 ? "Gratis" : `${effCost} ⭐`}</span>`;
+                : lockedDemo
+                  ? `<span class="store-card-badge is-cost">🔒 Full</span>`
+                  : isUnlOrBase
+                    ? `<span class="store-card-badge is-owned">Tuyo</span>`
+                    : `<span class="store-card-badge is-cost">${effCost === 0 ? "Gratis" : `${effCost} ⭐`}</span>`;
               return `<div class="online-cosmetic-card is-store-card ${isEq ? "is-equipped" : ""} ${affordClass}">
                 <div class="store-card-top">
                   ${badgeHtml}
@@ -3343,7 +3376,7 @@ window.BotonGame = window.BotonGame || {};
         <div class="store-cat-bar">
           ${catMeta.map((c) => `<button type="button" class="store-cat-pill ${activeShopCategory === c.id ? "is-active" : ""}" onclick="BotonGame.UI.setShopCategory('${c.id}')">${c.icon} ${escapeHtml(c.label)}</button>`).join("")}
         </div>
-        ${visibleCats.map((c) => renderGroup(c.id, c.title, catalog.filter((item) => item.kind === c.id))).join("")}
+        ${visibleCats.map((c) => renderGroup(c.id, c.title, itemsForCat(c.id))).join("")}
         <div class="store-packs-teaser">
           <div class="store-section-head">
             <span>✨ Packs Especiales &amp; Expansiones</span>

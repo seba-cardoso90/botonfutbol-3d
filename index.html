@@ -23,12 +23,11 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.29</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.30</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
       <div class="header-actions">
-        <button type="button" id="btnHeaderTheme" class="btn btn-outline btn-sm" onclick="BotonGame.UI.openThemeModal()" title="Elegir Mesa / Estadio">🪵 Madera Clásica</button>
         <button type="button" id="btnHeaderAchievements" class="btn btn-outline btn-sm" onclick="BotonGame.Achievements.openModal()">🏅 Logros (0/40)</button>
         <button type="button" id="btnHeaderSound" class="btn btn-outline btn-sm" onclick="BotonSound.toggle()">🔊 Sonido: ON</button>
         <select id="langSelect" class="lang-select" aria-label="Idioma" onchange="BotonI18n.setLang(this.value)">
@@ -122,7 +121,6 @@
             <!-- 5. BARRA COMPACTA DE ACCESOS RÁPIDOS (1 fila limpia) -->
             <div class="home-bottom-bar is-footer-clean">
               <div class="home-footer-actions is-centered">
-                <button type="button" id="btnHomeTheme" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openThemeModal()">🎨 Estadio</button>
                 <button type="button" id="btnHomeShop" class="btn btn-glossy-gold btn-xs" onclick="BotonGame.UI.openPrestigeShop('shop')">⭐ Tienda &amp; Premios</button>
                 <button type="button" id="btnHomeMissions" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openPrestigeShop('missions')">🎯 Misiones</button>
                 <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_clubs" onclick="StandaloneApp.openClubEditor()">🛠️ Mis Clubes</button>
@@ -1052,8 +1050,8 @@
   <script src="game/challenges.js?v=1.9.11"></script>
   <script src="game/renderer.js?v=1.9.21"></script>
   <script src="game/renderer3d.js?v=1.9.20"></script>
-  <script src="game/game_ui.js?v=1.9.29"></script>
-  <script src="i18n.js?v=1.9.29"></script>
+  <script src="game/game_ui.js?v=1.9.30"></script>
+  <script src="i18n.js?v=1.9.30"></script>
   <script src="sound.js?v=1.9.15"></script>
   <script src="standalone_adapter.js?v=1.9.29"></script>
 </body>
