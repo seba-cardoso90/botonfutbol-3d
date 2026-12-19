@@ -18,6 +18,304 @@
   let clubByLowerName = new Map();
   let editingCustomIdx = -1;
   let pendingCrestDataUrl = "";
+  let pendingCrestConfig = null;
+  let crestBuilderOpen = false;
+  let crestUploadedCustom = false;
+
+  const PREMIUM_CREST_FRAMES = [
+    { id: "none",          label: "Básico",    icon: "🛡️", cost: 0 },
+    { id: "crest_crown",   label: "Corona",    icon: "👑", cost: 65 },
+    { id: "crest_laurel",  label: "Laureles",  icon: "🌿", cost: 80 },
+    { id: "crest_wings",   label: "Alas",      icon: "🦅", cost: 95 },
+    { id: "crest_diamond", label: "Diamante",  icon: "💎", cost: 110 },
+    { id: "crest_flame",   label: "Fénix",     icon: "🔥", cost: 125 },
+    { id: "crest_stars",   label: "Tricampeón",icon: "🌟", cost: 140 },
+  ];
+
+  const CREST_COLOR_PRESETS = [
+    ["#0284c7", "#f8fafc"],
+    ["#dc2626", "#111827"],
+    ["#16a34a", "#facc15"],
+    ["#1e3a8a", "#fbbf24"],
+    ["#7c3aed", "#e0f2fe"],
+    ["#111827", "#facc15"],
+  ];
+
+  function defaultCrestConfig(clubName) {
+    const words = String(clubName || "FC").trim().split(/\s+/).filter(Boolean);
+    const mono = words.length >= 2
+      ? (words[0][0] + words[1][0]).toUpperCase()
+      : String(words[0] || "FC").slice(0, 2).toUpperCase();
+    return {
+      shape: "classic",
+      pattern: "stripes",
+      color1: "#0284c7",
+      color2: "#f8fafc",
+      monogram: mono || "FC",
+      icon: "ball",
+      premiumFrame: "none",
+    };
+  }
+
+  function sanitizeHex(val, fallback) {
+    const s = String(val || "").trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+  }
+
+  function escXml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;");
+  }
+
+  function buildCrestSvgDataUrl(rawCfg) {
+    const cfg = Object.assign(defaultCrestConfig(""), rawCfg || {});
+    const shape = ["classic", "round", "heater"].includes(cfg.shape) ? cfg.shape : "classic";
+    const pattern = ["solid", "stripes", "half", "sash"].includes(cfg.pattern) ? cfg.pattern : "stripes";
+    const c1 = sanitizeHex(cfg.color1, "#0284c7");
+    const c2 = sanitizeHex(cfg.color2, "#f8fafc");
+    const mono = escXml(String(cfg.monogram || "").toUpperCase().replace(/[^A-Z0-9ÑÁÉÍÓÚ]/g, "").slice(0, 3));
+    const icon = ["none", "ball", "star"].includes(cfg.icon) ? cfg.icon : "ball";
+    const frame = String(cfg.premiumFrame || "none");
+    const isPrem = frame !== "none";
+
+    // Geometría principal del escudo
+    const shapeEl = shape === "round"
+      ? `<circle cx="60" cy="64" r="37"/>`
+      : shape === "heater"
+      ? `<path d="M24 30 L96 30 L96 66 Q96 92 60 106 Q24 92 24 66 Z"/>`
+      : `<path d="M25 28 Q60 20 95 28 L93 64 Q89 92 60 106 Q31 92 27 64 Z"/>`;
+
+    const borderColor = frame === "crest_wings"
+      ? "#e2e8f0"
+      : frame === "crest_flame"
+      ? "#fb923c"
+      : isPrem
+      ? "#facc15"
+      : "#e2e8f0";
+
+    const patternSvg = pattern === "stripes"
+      ? `<rect x="18" y="18" width="84" height="92" fill="${c1}"/>
+         <rect x="34" y="18" width="12" height="92" fill="${c2}"/>
+         <rect x="54" y="18" width="12" height="92" fill="${c2}"/>
+         <rect x="74" y="18" width="12" height="92" fill="${c2}"/>`
+      : pattern === "half"
+      ? `<rect x="18" y="18" width="42" height="92" fill="${c1}"/>
+         <rect x="60" y="18" width="42" height="92" fill="${c2}"/>`
+      : pattern === "sash"
+      ? `<rect x="18" y="18" width="84" height="92" fill="${c1}"/>
+         <polygon points="18,92 84,18 102,18 36,110" fill="${c2}"/>`
+      : `<rect x="18" y="18" width="84" height="92" fill="${c1}"/>`;
+
+    let iconSvg = "";
+    const iconY = mono ? 78 : 65;
+    if (icon === "ball") {
+      iconSvg = `<g transform="translate(60,${iconY})">
+        <circle r="10.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+        <polygon points="0,-5 4.8,-1.5 3,4.2 -3,4.2 -4.8,-1.5" fill="#0f172a"/>
+        <line x1="0" y1="-5" x2="0" y2="-10" stroke="#0f172a" stroke-width="1.2"/>
+        <line x1="4.8" y1="-1.5" x2="9.4" y2="-3.4" stroke="#0f172a" stroke-width="1.2"/>
+        <line x1="-4.8" y1="-1.5" x2="-9.4" y2="-3.4" stroke="#0f172a" stroke-width="1.2"/>
+        <line x1="3" y1="4.2" x2="5.6" y2="8.8" stroke="#0f172a" stroke-width="1.2"/>
+        <line x1="-3" y1="4.2" x2="-5.6" y2="8.8" stroke="#0f172a" stroke-width="1.2"/>
+      </g>`;
+    } else if (icon === "star") {
+      iconSvg = `<polygon transform="translate(60,${iconY})" points="0,-11 3.1,-3.5 11,-3.5 4.7,1.4 7,9 0,4.5 -7,9 -4.7,1.4 -11,-3.5 -3.1,-3.5" fill="#facc15" stroke="#78350f" stroke-width="1.4"/>`;
+    }
+
+    const monoSvg = mono
+      ? `<text x="60" y="${icon === "none" ? 72 : 58}" text-anchor="middle" font-family="Outfit,Arial,sans-serif" font-weight="900" font-size="${mono.length >= 3 ? 21 : 25}" fill="#ffffff" stroke="#0f172a" stroke-width="4.2" paint-order="stroke">${mono}</text>`
+      : "";
+
+    let backDeco = "";
+    let frontDeco = "";
+    if (frame === "crest_crown") {
+      frontDeco = `<g transform="translate(60,18)">
+        <polygon points="-20,12 -24,-6 -10,4 0,-11 10,4 24,-6 20,12" fill="url(#gGold)" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/>
+        <rect x="-20" y="9" width="40" height="5" rx="2" fill="#f59e0b" stroke="#78350f" stroke-width="1.2"/>
+        <circle cx="0" cy="-10" r="2.6" fill="#fef08a"/>
+        <circle cx="-23" cy="-5" r="2" fill="#fef08a"/>
+        <circle cx="23" cy="-5" r="2" fill="#fef08a"/>
+      </g>`;
+    } else if (frame === "crest_laurel") {
+      backDeco = `<g fill="none" stroke="url(#gGold)" stroke-width="4" stroke-linecap="round">
+        <path d="M22 92 Q6 68 18 36"/>
+        <path d="M98 92 Q114 68 102 36"/>
+      </g>
+      <g fill="#facc15" stroke="#78350f" stroke-width="0.9">
+        <ellipse cx="13" cy="78" rx="4.5" ry="2.6" transform="rotate(35 13 78)"/>
+        <ellipse cx="11" cy="64" rx="4.5" ry="2.6" transform="rotate(18 11 64)"/>
+        <ellipse cx="13" cy="50" rx="4.5" ry="2.6" transform="rotate(-8 13 50)"/>
+        <ellipse cx="107" cy="78" rx="4.5" ry="2.6" transform="rotate(-35 107 78)"/>
+        <ellipse cx="109" cy="64" rx="4.5" ry="2.6" transform="rotate(-18 109 64)"/>
+        <ellipse cx="107" cy="50" rx="4.5" ry="2.6" transform="rotate(8 107 50)"/>
+      </g>`;
+      frontDeco = `<polygon transform="translate(60,14)" points="0,-9 2.5,-2.6 9,-2.6 3.7,1.4 5.7,7.5 0,3.8 -5.7,7.5 -3.7,1.4 -9,-2.6 -2.5,-2.6" fill="url(#gGold)" stroke="#78350f" stroke-width="1.2"/>`;
+    } else if (frame === "crest_wings") {
+      backDeco = `<g fill="url(#gSilver)" stroke="#334155" stroke-width="1.2">
+        <path d="M28 52 L6 38 L13 51 L4 54 L17 65 L9 69 L28 74 Z"/>
+        <path d="M92 52 L114 38 L107 51 L116 54 L103 65 L111 69 L92 74 Z"/>
+      </g>`;
+      frontDeco = `<circle cx="60" cy="64" r="41" fill="none" stroke="rgba(226,232,240,0.5)" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+    } else if (frame === "crest_diamond") {
+      backDeco = `<polygon points="60,4 114,62 60,116 6,62" fill="rgba(56,189,248,0.18)" stroke="url(#gGold)" stroke-width="2.6"/>`;
+      frontDeco = `<g fill="#e0f2fe">
+        <polygon points="104,22 106,27 111,29 106,31 104,36 102,31 97,29 102,27"/>
+        <polygon points="16,24 17.6,28 21.6,29.6 17.6,31.2 16,35.2 14.4,31.2 10.4,29.6 14.4,28"/>
+      </g>`;
+    } else if (frame === "crest_flame") {
+      backDeco = `<path d="M60 4 C72 18 82 14 78 30 C92 24 99 38 96 58 C104 72 96 100 60 112 C24 100 16 72 24 58 C21 38 28 24 42 30 C38 14 48 18 60 4 Z" fill="url(#gFlame)" opacity="0.92"/>`;
+    } else if (frame === "crest_stars") {
+      frontDeco = `<g fill="url(#gGold)" stroke="#78350f" stroke-width="1.1">
+        <polygon transform="translate(36,19) scale(0.75)" points="0,-9 2.5,-2.6 9,-2.6 3.7,1.4 5.7,7.5 0,3.8 -5.7,7.5 -3.7,1.4 -9,-2.6 -2.5,-2.6"/>
+        <polygon transform="translate(60,13) scale(0.95)" points="0,-9 2.5,-2.6 9,-2.6 3.7,1.4 5.7,7.5 0,3.8 -5.7,7.5 -3.7,1.4 -9,-2.6 -2.5,-2.6"/>
+        <polygon transform="translate(84,19) scale(0.75)" points="0,-9 2.5,-2.6 9,-2.6 3.7,1.4 5.7,7.5 0,3.8 -5.7,7.5 -3.7,1.4 -9,-2.6 -2.5,-2.6"/>
+      </g>
+      <path d="M22 96 Q60 112 98 96 L94 105 Q60 120 26 105 Z" fill="url(#gGold)" stroke="#78350f" stroke-width="1.2"/>`;
+    }
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">`
+      + `<defs>`
+      + `<clipPath id="cl">${shapeEl}</clipPath>`
+      + `<linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient>`
+      + `<linearGradient id="gSilver" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></linearGradient>`
+      + `<linearGradient id="gFlame" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#dc2626"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#fef08a"/></linearGradient>`
+      + `<linearGradient id="gGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(255,255,255,0.34)"/><stop offset="48%" stop-color="rgba(255,255,255,0.05)"/><stop offset="100%" stop-color="rgba(0,0,0,0.22)"/></linearGradient>`
+      + `</defs>`
+      + backDeco
+      + `<g clip-path="url(#cl)">${patternSvg}<rect x="18" y="18" width="84" height="92" fill="url(#gGloss)"/></g>`
+      + `<g fill="none" stroke="${borderColor}" stroke-width="${isPrem ? 4.4 : 3.2}" stroke-linejoin="round">${shapeEl}</g>`
+      + (isPrem ? `<g fill="none" stroke="#78350f" stroke-width="1.1" opacity="0.65">${shapeEl}</g>` : "")
+      + monoSvg + iconSvg + frontDeco
+      + `</svg>`;
+
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  function isCrestUnlocked(frameId) {
+    if (!frameId || frameId === "none") return true;
+    const prog = window.BotonGame && window.BotonGame.Progression;
+    if (!prog || typeof prog.getState !== "function") return false;
+    const st = prog.getState();
+    return Array.isArray(st && st.unlockedCosmetics) && st.unlockedCosmetics.includes(frameId);
+  }
+
+  function renderCrestBuilder() {
+    const panel = document.getElementById("clubCrestBuilderPanel");
+    if (!panel) return;
+    panel.classList.toggle("hidden", !crestBuilderOpen);
+    if (!crestBuilderOpen) return;
+    const cfg = pendingCrestConfig || defaultCrestConfig(document.getElementById("clubEditorName")?.value);
+    pendingCrestConfig = cfg;
+
+    const prog = window.BotonGame && window.BotonGame.Progression;
+    const prest = prog && typeof prog.getPrestige === "function" ? prog.getPrestige() : 0;
+
+    const shapeSel = document.getElementById("crestShapeSel");
+    const patSel = document.getElementById("crestPatternSel");
+    const c1In = document.getElementById("crestColor1");
+    const c2In = document.getElementById("crestColor2");
+    const monoIn = document.getElementById("crestMonogram");
+    const iconSel = document.getElementById("crestIconSel");
+    if (shapeSel) shapeSel.value = cfg.shape;
+    if (patSel) patSel.value = cfg.pattern;
+    if (c1In) c1In.value = sanitizeHex(cfg.color1, "#0284c7");
+    if (c2In) c2In.value = sanitizeHex(cfg.color2, "#f8fafc");
+    if (monoIn && document.activeElement !== monoIn) monoIn.value = cfg.monogram || "";
+    if (iconSel) iconSel.value = cfg.icon;
+
+    const swBox = document.getElementById("crestColorPresets");
+    if (swBox) {
+      swBox.innerHTML = CREST_COLOR_PRESETS.map(([a, b]) =>
+        `<button type="button" class="crest-color-dot" title="${a} / ${b}" style="background:linear-gradient(135deg,${a} 50%,${b} 50%);" onclick="StandaloneApp.applyCrestColors('${a}','${b}')"></button>`
+      ).join("");
+    }
+
+    const prestEl = document.getElementById("crestPrestigeLabel");
+    if (prestEl) prestEl.textContent = `⭐ ${prest} Prestigio`;
+
+    const grid = document.getElementById("crestFramesGrid");
+    if (grid) {
+      grid.innerHTML = PREMIUM_CREST_FRAMES.map((fr) => {
+        const unlocked = isCrestUnlocked(fr.id);
+        const active = (cfg.premiumFrame || "none") === fr.id;
+        const previewUrl = buildCrestSvgDataUrl(Object.assign({}, cfg, { premiumFrame: fr.id }));
+        const canAfford = unlocked || prest >= fr.cost;
+        const foot = active
+          ? `<span class="crest-frame-tag is-active">✓ Activo</span>`
+          : unlocked
+          ? `<span class="crest-frame-tag">Usar</span>`
+          : `<span class="crest-frame-tag ${canAfford ? "is-buy" : "is-locked"}">🔓 ${fr.cost}⭐</span>`;
+        return `<button type="button" class="crest-frame-card ${active ? "is-active" : ""} ${!unlocked ? "is-locked" : ""}" onclick="StandaloneApp.selectCrestFrame('${fr.id}')">
+          <img src="${previewUrl}" alt="${escapeHtml(fr.label)}" class="crest-frame-img">
+          <span class="crest-frame-name">${fr.icon} ${escapeHtml(fr.label)}</span>
+          ${foot}
+        </button>`;
+      }).join("");
+    }
+  }
+
+  function toggleCrestBuilder() {
+    crestBuilderOpen = !crestBuilderOpen;
+    if (crestBuilderOpen && !pendingCrestConfig) {
+      pendingCrestConfig = defaultCrestConfig(document.getElementById("clubEditorName")?.value);
+    }
+    renderCrestBuilder();
+  }
+
+  function onCrestFieldChange() {
+    const cfg = pendingCrestConfig || defaultCrestConfig(document.getElementById("clubEditorName")?.value);
+    cfg.shape = document.getElementById("crestShapeSel")?.value || "classic";
+    cfg.pattern = document.getElementById("crestPatternSel")?.value || "stripes";
+    cfg.color1 = sanitizeHex(document.getElementById("crestColor1")?.value, "#0284c7");
+    cfg.color2 = sanitizeHex(document.getElementById("crestColor2")?.value, "#f8fafc");
+    cfg.monogram = String(document.getElementById("crestMonogram")?.value || "").toUpperCase().slice(0, 3);
+    cfg.icon = document.getElementById("crestIconSel")?.value || "ball";
+    pendingCrestConfig = cfg;
+    crestUploadedCustom = false;
+    pendingCrestDataUrl = buildCrestSvgDataUrl(cfg);
+    updateCrestPreview();
+    renderCrestBuilder();
+  }
+
+  function applyCrestColors(c1, c2) {
+    const cfg = pendingCrestConfig || defaultCrestConfig(document.getElementById("clubEditorName")?.value);
+    cfg.color1 = sanitizeHex(c1, "#0284c7");
+    cfg.color2 = sanitizeHex(c2, "#f8fafc");
+    pendingCrestConfig = cfg;
+    crestUploadedCustom = false;
+    pendingCrestDataUrl = buildCrestSvgDataUrl(cfg);
+    updateCrestPreview();
+    renderCrestBuilder();
+  }
+
+  function selectCrestFrame(frameId) {
+    const fr = PREMIUM_CREST_FRAMES.find((f) => f.id === frameId);
+    if (!fr) return;
+    if (!isCrestUnlocked(frameId)) {
+      const prog = window.BotonGame && window.BotonGame.Progression;
+      if (!prog || typeof prog.unlockCosmetic !== "function") return;
+      const res = prog.unlockCosmetic(frameId, 1000);
+      if (!res || !res.success) {
+        window.showToast((res && res.error) || "Prestigio insuficiente para este escudo.", "error");
+        return;
+      }
+      window.showToast(`🎉 ¡Escudo «${fr.icon} ${fr.label}» desbloqueado y aplicado!`, "success");
+      if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.renderHomeHub === "function") {
+        window.BotonGame.UI.renderHomeHub();
+      }
+    }
+    const cfg = pendingCrestConfig || defaultCrestConfig(document.getElementById("clubEditorName")?.value);
+    cfg.premiumFrame = frameId;
+    pendingCrestConfig = cfg;
+    crestUploadedCustom = false;
+    pendingCrestDataUrl = buildCrestSvgDataUrl(cfg);
+    updateCrestPreview();
+    renderCrestBuilder();
+  }
   let deferredInstallPrompt = null;
   let waitingServiceWorker = null;
   let swReloading = false;
@@ -413,11 +711,14 @@
   function startNewCustomClub() {
     editingCustomIdx = -1;
     pendingCrestDataUrl = "";
+    pendingCrestConfig = defaultCrestConfig("FC");
+    crestUploadedCustom = false;
     const nameIn = document.getElementById("clubEditorName");
     if (nameIn) nameIn.value = "";
     const delBtn = document.getElementById("btnDeleteCustomClub");
     if (delBtn) delBtn.classList.add("hidden");
     updateCrestPreview();
+    renderCrestBuilder();
     renderClubEditorEvoBar();
     renderRosterRows(null);
     renderCustomClubList();
@@ -428,11 +729,14 @@
     if (!c) return;
     editingCustomIdx = idx;
     pendingCrestDataUrl = c.escudo || "";
+    pendingCrestConfig = c.crestConfig ? Object.assign({}, c.crestConfig) : defaultCrestConfig(c.nombre);
+    crestUploadedCustom = !!(c.escudo && !String(c.escudo).startsWith("data:image/svg+xml"));
     const nameIn = document.getElementById("clubEditorName");
     if (nameIn) nameIn.value = c.nombre || "";
     const delBtn = document.getElementById("btnDeleteCustomClub");
     if (delBtn) delBtn.classList.remove("hidden");
     updateCrestPreview();
+    renderCrestBuilder();
     renderClubEditorEvoBar();
     renderRosterRows(c.jugadores || []);
     renderCustomClubList();
@@ -453,6 +757,7 @@
         const ctx = cv.getContext("2d");
         ctx.drawImage(img, 0, 0, cv.width, cv.height);
         pendingCrestDataUrl = cv.toDataURL("image/png");
+        crestUploadedCustom = true;
         updateCrestPreview();
       };
       img.src = reader.result;
@@ -501,9 +806,13 @@
       return;
     }
 
+    const finalCrestUrl = (!crestUploadedCustom && !pendingCrestDataUrl)
+      ? buildCrestSvgDataUrl(pendingCrestConfig || defaultCrestConfig(clubName))
+      : pendingCrestDataUrl || "";
     const record = {
       nombre: clubName,
-      escudo: pendingCrestDataUrl || "",
+      escudo: finalCrestUrl,
+      crestConfig: crestUploadedCustom ? null : (pendingCrestConfig || defaultCrestConfig(clubName)),
       apodo: "Club Personalizado",
       isCustom: true,
       trainingPoints: existingClub ? (Number(existingClub.trainingPoints) || 0) : 0,
@@ -931,6 +1240,11 @@
     startNewCustomClub,
     selectCustomClub,
     onCustomCrestFile,
+    toggleCrestBuilder,
+    onCrestFieldChange,
+    applyCrestColors,
+    selectCrestFrame,
+    buildCrestSvgDataUrl,
     saveCustomClub,
     deleteCustomClub,
     trainCustomPlayer,

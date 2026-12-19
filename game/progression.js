@@ -50,6 +50,13 @@ window.BotonGame = window.BotonGame || {};
     { id: "theme_callejera",  kind: "theme", name: "Cancha Callejera",     icon: "🌆", cost: 110, themeId: "callejera",  desc: "Concreto urbano con líneas neón vibrantes y juego ágil." },
     { id: "theme_campeones",  kind: "theme", name: "Salón de Campeones",   icon: "🏟️", cost: 150, themeId: "campeones",  desc: "Mesa exclusiva negro y oro de gala para torneos." },
     { id: "theme_final_copa", kind: "theme", name: "Estadio Final de Copa",icon: "🏆", cost: 220, themeId: "final_copa", desc: "Estadio monumental de gala con marco carmesí y oro." },
+    // Escudos sofisticados para clubes personalizados (6)
+    { id: "crest_crown",   kind: "crest", name: "Corona Real Dorada",   icon: "👑", cost: 65,  desc: "Escudo real con corona dorada, doble filete metálico y reflejo de gala." },
+    { id: "crest_laurel",  kind: "crest", name: "Laureles de Campeón",  icon: "🌿", cost: 80,  desc: "Escudo rodeado de laureles dorados y estrella de campeón." },
+    { id: "crest_wings",   kind: "crest", name: "Alas de Victoria",     icon: "🦅", cost: 95,  desc: "Emblema heráldico alado con filetes plateados y halo central." },
+    { id: "crest_diamond", kind: "crest", name: "Diamante Imperial",    icon: "💎", cost: 110, desc: "Escudo facetado en diamante con bisel dorado y destellos." },
+    { id: "crest_flame",   kind: "crest", name: "Fénix Incandescente",  icon: "🔥", cost: 125, desc: "Emblema competitivo con flama superior y ribete incandescente." },
+    { id: "crest_stars",   kind: "crest", name: "Galaxia Tricampeón",   icon: "🌟", cost: 140, desc: "Escudo de gala con triple estrella dorada, cinta inferior y brillo espejo." },
   ];
   const COSMETICS_BY_ID = new Map(COSMETICS_CATALOG.map((c) => [c.id, c]));
 

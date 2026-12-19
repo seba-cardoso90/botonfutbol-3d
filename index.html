@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.9.28">
+  <link rel="stylesheet" href="style.css?v=1.9.29">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.28</span></h1>
+          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.29</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Simulador Oficial de Fútbol de Botones • Edición Offline</p>
         </div>
       </div>
@@ -767,11 +767,56 @@
               <label for="clubEditorName" data-i18n="editor_name">Nombre del Club</label>
               <input type="text" id="clubEditorName" class="form-control" maxlength="28" placeholder="Ej: Atlético Botón FC">
             </div>
-            <div style="display:flex;align-items:center;gap:0.5rem;">
-              <div id="clubEditorCrestPreview" style="width:46px;height:46px;border-radius:10px;background:rgba(30,41,59,0.8);border:1px solid rgba(148,163,184,0.28);display:flex;align-items:center;justify-content:center;font-size:1.35rem;">🛡️</div>
+            <div style="display:flex;align-items:center;gap:0.42rem;flex-wrap:wrap;">
+              <div id="clubEditorCrestPreview" style="width:50px;height:50px;border-radius:12px;background:rgba(15,23,42,0.88);border:1.5px solid rgba(125,211,252,0.34);display:flex;align-items:center;justify-content:center;font-size:1.35rem;">🛡️</div>
               <input type="file" id="clubEditorCrestInput" accept="image/*" style="display:none;" onchange="StandaloneApp.onCustomCrestFile(event)">
-              <button type="button" class="btn btn-outline btn-xs" data-i18n="editor_crest" onclick="document.getElementById('clubEditorCrestInput').click()">📷 Escudo</button>
+              <button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.toggleCrestBuilder()">🎨 Diseñar Escudo</button>
+              <button type="button" class="btn btn-outline btn-xs" data-i18n="editor_crest" onclick="document.getElementById('clubEditorCrestInput').click()">📷 Subir</button>
             </div>
+          </div>
+          <div id="clubCrestBuilderPanel" class="crest-builder-panel hidden">
+            <div class="crest-builder-row">
+              <div class="form-group">
+                <label>Forma</label>
+                <select id="crestShapeSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
+                  <option value="classic">Clásico</option>
+                  <option value="round">Redondo</option>
+                  <option value="heater">Inglés</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Diseño</label>
+                <select id="crestPatternSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
+                  <option value="stripes">Rayas</option>
+                  <option value="half">Mitad y Mitad</option>
+                  <option value="sash">Banda Diagonal</option>
+                  <option value="solid">Liso</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Siglas</label>
+                <input type="text" id="crestMonogram" class="form-control" maxlength="3" placeholder="FC" style="text-transform:uppercase;text-align:center;" oninput="StandaloneApp.onCrestFieldChange()">
+              </div>
+              <div class="form-group">
+                <label>Ícono</label>
+                <select id="crestIconSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
+                  <option value="ball">⚽ Pelota</option>
+                  <option value="star">★ Estrella</option>
+                  <option value="none">Ninguno</option>
+                </select>
+              </div>
+            </div>
+            <div class="crest-builder-colors">
+              <label style="font-size:0.74rem;color:#cbd5e1;font-weight:700;">Colores:</label>
+              <input type="color" id="crestColor1" value="#0284c7" onchange="StandaloneApp.onCrestFieldChange()" class="crest-color-input">
+              <input type="color" id="crestColor2" value="#f8fafc" onchange="StandaloneApp.onCrestFieldChange()" class="crest-color-input">
+              <div id="crestColorPresets" class="crest-color-presets"></div>
+            </div>
+            <div class="crest-frames-head">
+              <strong>🛡️ Escudos Sofisticados</strong>
+              <span id="crestPrestigeLabel" class="home-mode-pill is-gold">⭐ 0 Prestigio</span>
+            </div>
+            <div id="crestFramesGrid" class="crest-frames-grid"></div>
           </div>
           <div id="clubEditorEvoBar" class="club-evo-bar"></div>
           <div data-i18n="editor_roster" style="font-size:0.78rem;color:#94a3b8;margin-bottom:0.35rem;font-weight:700;">Plantel (Dorsal • Nombre • Posición • Nivel y Entrenamiento — mín. 11):</div>
@@ -994,7 +1039,7 @@
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
   <script src="game/edition.js?v=1.9.26"></script>
-  <script src="game/progression.js?v=1.9.24"></script>
+  <script src="game/progression.js?v=1.9.29"></script>
   <script src="game/achievements.js?v=1.9.22"></script>
   <script src="game/themes.js?v=1.9.20"></script>
   <script src="game/attributes.js?v=1.9.18"></script>
@@ -1007,9 +1052,9 @@
   <script src="game/challenges.js?v=1.9.11"></script>
   <script src="game/renderer.js?v=1.9.21"></script>
   <script src="game/renderer3d.js?v=1.9.20"></script>
-  <script src="game/game_ui.js?v=1.9.28"></script>
-  <script src="i18n.js?v=1.9.28"></script>
+  <script src="game/game_ui.js?v=1.9.29"></script>
+  <script src="i18n.js?v=1.9.29"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.9.24"></script>
+  <script src="standalone_adapter.js?v=1.9.29"></script>
 </body>
 </html>

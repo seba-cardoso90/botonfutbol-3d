@@ -2096,7 +2096,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function setShopCategory(cat) {
-    const allowed = ["all", "ball", "goal_fx", "btn_finish", "goal_style", "trail", "theme"];
+    const allowed = ["all", "ball", "goal_fx", "btn_finish", "goal_style", "trail", "theme", "crest"];
     activeShopCategory = allowed.includes(cat) ? cat : "all";
     renderOnlineRewardsPanel(lastOnlineBoardRes || {});
   }
@@ -2104,6 +2104,15 @@ window.BotonGame = window.BotonGame || {};
   function renderCosmeticSwatch(item) {
     if (!item) return "";
     const id = item.id || "";
+    if (item.kind === "crest") {
+      if (window.StandaloneApp && typeof window.StandaloneApp.buildCrestSvgDataUrl === "function") {
+        const url = window.StandaloneApp.buildCrestSvgDataUrl({
+          shape: "classic", pattern: "stripes", color1: "#0284c7", color2: "#f8fafc", monogram: "BF", icon: "ball", premiumFrame: id,
+        });
+        return `<div class="cosmetic-swatch swatch-crest"><img src="${url}" alt="" style="width:40px;height:40px;object-fit:contain;"></div>`;
+      }
+      return `<div class="cosmetic-swatch swatch-title">${item.icon || "🛡️"}</div>`;
+    }
     if (item.kind === "ball") {
       return `<div class="cosmetic-swatch swatch-ball skin-${escapeHtml(id)}"></div>`;
     }
@@ -3212,6 +3221,7 @@ window.BotonGame = window.BotonGame || {};
         { id: "goal_style", icon: "🥅", label: "Arcos", title: "🥅 Arcos y Redes 3D" },
         { id: "trail", icon: "✨", label: "Estelas", title: "✨ Estelas 3D de Pelota en Vuelo" },
         { id: "theme", icon: "🏟️", label: "Estadios", title: "🏟️ Mesas Especiales de Prestigio" },
+        { id: "crest", icon: "🛡️", label: "Escudos", title: "🛡️ Escudos Sofisticados para tus Clubes" },
       ];
       const eqBallItem = catalog.find((c) => c.id === eqBall);
       const eqGoalFxItem = catalog.find((c) => c.id === eqGoalFx);
@@ -3246,6 +3256,8 @@ window.BotonGame = window.BotonGame || {};
                   btnHtml = isEq
                     ? `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Mesa Activa</button>`
                     : `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('${tId}');">🏟️ Activar Mesa</button>`;
+                } else if (item.kind === "crest") {
+                  btnHtml = `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="StandaloneApp.openClubEditor()">🛠️ Usar en Mis Clubes</button>`;
                 } else {
                   btnHtml = isEq
                     ? `<button type="button" class="btn btn-success btn-xs" disabled style="width:100%;">✓ Equipado</button>`
@@ -4324,20 +4336,30 @@ window.BotonGame = window.BotonGame || {};
         const nextSeasonNum = (champ.seasonNumber || 1) + 1;
         nextKicker = `FIN DE TEMPORADA ${champ.seasonNumber || 1}`;
         primaryBtnHtml = `
-          <button type="button" class="btn btn-glossy-green btn-sm" style="font-weight:900;width:100%;padding:0.58rem 0.95rem;" onclick="BotonGame.UI.startNextCareerSeason()">
-            🚀 Comenzar Temporada ${nextSeasonNum}
+          <button type="button" id="btnChampPlayNext" class="btn btn-glossy-green champ-play-tile" onclick="BotonGame.UI.startNextCareerSeason()">
+            <span class="champ-play-tile-kicker">${escapeHtml(nextKicker)}</span>
+            <span class="champ-play-tile-icon">🚀</span>
+            <span class="champ-play-tile-verb">Temporada ${nextSeasonNum}</span>
+            <span class="champ-play-tile-rival">Comenzar ahora</span>
           </button>`;
       } else if (champ.phase === "finished") {
         const won = champ.champion === champ.userTeam;
         nextKicker = "TORNEO FINALIZADO";
-        primaryBtnHtml = `<div style="font-size:0.95rem;font-weight:900;color:#facc15;text-align:center;padding:0.25rem 0;">${won ? "🎉 ¡SALISTE CAMPEÓN!" : `🏆 Campeón: ${escapeHtml(champ.champion || "-")}`}</div>`;
+        primaryBtnHtml = `<div class="champ-play-tile is-finished">
+          <span class="champ-play-tile-icon">${won ? "🎉" : "🏆"}</span>
+          <span class="champ-play-tile-verb" style="font-size:0.95rem;">${won ? "¡CAMPEÓN!" : "FINALIZADO"}</span>
+          <span class="champ-play-tile-rival">${escapeHtml(champ.champion || "-")}</span>
+        </div>`;
       } else if (nextMatch) {
         const rival = nextMatch.home === champ.userTeam ? nextMatch.away : nextMatch.home;
         nextKicker = nextMatch.isCup ? `🏅 ${nextMatch.cupStage || "COPA NACIONAL"}` : `📅 ${nextMatch.stage}`;
-        const shortBtnLabel = nextMatch.isCup ? `🏆 Jugar Copa vs ${rival}` : `⚽ Jugar vs ${rival}`;
+        const playVerb = nextMatch.isCup ? "JUGAR COPA" : "JUGAR";
         primaryBtnHtml = `
-          <button type="button" id="btnChampPlayNext" class="btn btn-glossy-green btn-sm" style="font-weight:900;width:100%;padding:0.58rem 0.95rem;" onclick="BotonGame.UI.playNextChampionshipMatch()">
-            <span class="btn-play-label">${escapeHtml(shortBtnLabel)}</span>
+          <button type="button" id="btnChampPlayNext" class="btn btn-glossy-green champ-play-tile" onclick="BotonGame.UI.playNextChampionshipMatch()">
+            <span class="champ-play-tile-kicker">${escapeHtml(nextKicker)}</span>
+            <span class="champ-play-tile-icon">${nextMatch.isCup ? "🏆" : "⚽"}</span>
+            <span class="champ-play-tile-verb">${playVerb}</span>
+            <span class="champ-play-tile-rival">vs ${escapeHtml(rival)}</span>
           </button>`;
         if (isCareer) {
           simBtn = `<button type="button" class="btn btn-outline btn-xs" title="Simular esta fecha completa sin jugar en vivo" onclick="BotonGame.UI.simulateChampionshipRound()">⏭️ Simular Fecha</button>`;
@@ -4345,13 +4367,16 @@ window.BotonGame = window.BotonGame || {};
       } else {
         nextKicker = "ELIMINADO";
         primaryBtnHtml = `
-          <button type="button" class="btn btn-primary btn-sm" style="font-weight:800;width:100%;" onclick="BotonGame.UI.simulateChampionshipRound()">
-            ⏭️ Simular Fecha Restante
+          <button type="button" id="btnChampPlayNext" class="btn btn-primary champ-play-tile" onclick="BotonGame.UI.simulateChampionshipRound()">
+            <span class="champ-play-tile-kicker">ELIMINADO</span>
+            <span class="champ-play-tile-icon">⏭️</span>
+            <span class="champ-play-tile-verb">Simular</span>
+            <span class="champ-play-tile-rival">Fecha Restante</span>
           </button>`;
       }
 
       const suspBadge = userSusp.length > 0
-        ? `<div style="font-size:0.73rem;color:#fca5a5;margin-top:0.25rem;">⛔ Sancionados: ${userSusp.map((s) => `${escapeHtml(s.player)} (${s.remaining}f)`).join(", ")}</div>`
+        ? `<div class="champ-hero-susp">⛔ Sancionados: ${userSusp.map((s) => `${escapeHtml(s.player)} (${s.remaining}f)`).join(", ")}</div>`
         : "";
 
       let phaseLabel = "Torneo Finalizado";
@@ -4377,34 +4402,46 @@ window.BotonGame = window.BotonGame || {};
       const cs = champ.careerStats || {};
       const userCrest = getBadgeUrl(champ.userTeam);
       const crestHtml = userCrest ? `<img src="${userCrest}" alt="">` : "🛡️";
+      const customMeta = (window.StandaloneApp && typeof window.StandaloneApp.getCustomClubMeta === "function")
+        ? window.StandaloneApp.getCustomClubMeta(champ.userTeam)
+        : null;
       const careerBadges = isCareer
         ? `<div class="champ-hero-badges">
             ${divPillHtml(userDiv)}
-            <span>🏆 Liga A: <strong style="color:#facc15;">${cs.titlesA || 0}</strong></span>
-            <span>• 🏅 Copa: <strong style="color:#fde047;">${cs.titlesCup || 0}</strong></span>
-            <span>• 🔺 <strong style="color:#34d399;">${cs.promotions || 0}</strong></span>
-            <span>• 🔻 <strong style="color:#f87171;">${cs.relegations || 0}</strong></span>
+            <span class="champ-stat-pill is-gold">🏆 Liga A: <strong>${cs.titlesA || 0}</strong></span>
+            <span class="champ-stat-pill is-amber">🏅 Copa: <strong>${cs.titlesCup || 0}</strong></span>
+            <span class="champ-stat-pill is-up">▲ <strong>${cs.promotions || 0}</strong></span>
+            <span class="champ-stat-pill is-down">▼ <strong>${cs.relegations || 0}</strong></span>
           </div>`
         : "";
 
       headerEl.innerHTML = `
         <div class="champ-hero-left">
           <div class="champ-hero-crest">${crestHtml}</div>
-          <div style="min-width:0;">
-            <div class="champ-hero-title">${escapeHtml(champ.userTeam)} <span style="color:#94a3b8;font-weight:600;font-size:0.84rem;">• ${escapeHtml(champ.formatName)}</span></div>
-            <div class="champ-hero-meta">${phaseLabel} • IA Nv.${champ.aiDifficulty} • ⏱️ ${champ.matchDurationMin || 15} min</div>
+          <div class="champ-hero-info">
+            <div class="champ-hero-fmt-row">
+              <span class="champ-fmt-pill">🏟️ ${escapeHtml(champ.formatName)}</span>
+              ${customMeta ? `<span class="home-mode-pill is-gold">Nv. ${customMeta.nivel}</span>` : ""}
+            </div>
+            <div class="champ-hero-title">${escapeHtml(champ.userTeam)}</div>
+            <div class="champ-hero-meta-pills">
+              <span class="champ-meta-pill">📅 ${phaseLabel}</span>
+              <span class="champ-meta-pill">🤖 IA Nv.${champ.aiDifficulty}</span>
+              <span class="champ-meta-pill">⏱️ ${champ.matchDurationMin || 15} min</span>
+            </div>
             ${careerBadges}
             ${suspBadge}
           </div>
         </div>
         <div class="champ-hero-right">
-          <div class="champ-hero-next-lbl">${escapeHtml(nextKicker)}</div>
-          ${primaryBtnHtml}
-          <div class="champ-hero-sub-actions">
-            <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openLineupModal('champActive')">👥 Elegir 11 inicial</button>
-            ${(window.StandaloneApp && typeof window.StandaloneApp.getCustomClubMeta === "function" && window.StandaloneApp.getCustomClubMeta(champ.userTeam)) ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:rgba(250,204,21,0.48);color:#fde68a;" onclick="StandaloneApp.openClubEditorFor('${escapeJs(champ.userTeam)}')">🏋️ Entrenar (${window.StandaloneApp.getCustomClubMeta(champ.userTeam).trainingPoints} PE)</button>` : ""}
-            ${simBtn}
-            <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.resetChampionship()">🗑️ Nuevo Torneo</button>
+          <div class="champ-hero-action-split">
+            <div class="champ-hero-play-col">${primaryBtnHtml}</div>
+            <div class="champ-hero-sub-actions">
+              <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openLineupModal('champActive')">👥 Elegir 11 inicial</button>
+              ${customMeta ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:rgba(250,204,21,0.52);color:#fde68a;" onclick="StandaloneApp.openClubEditorFor('${escapeJs(champ.userTeam)}')">🏋️ Entrenar (${customMeta.trainingPoints} PE)</button>` : ""}
+              ${simBtn}
+              <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.resetChampionship()">🗑️ Nuevo Torneo</button>
+            </div>
           </div>
         </div>
       `;
@@ -4909,7 +4946,12 @@ window.BotonGame = window.BotonGame || {};
             </table></div>`);
       } else {
         const compFilter = isCareer ? activeChampScorerFilter : "all";
-        const list = BG.Championship.getTopScorers(champ, 25, compFilter);
+        const rawList = BG.Championship.getTopScorers(champ, 25, compFilter);
+        const list = compFilter === "league"
+          ? rawList.filter((s) => (s.leagueGoals || 0) > 0)
+          : compFilter === "cup"
+          ? rawList.filter((s) => (s.cupGoals || 0) > 0)
+          : rawList;
         const filterBar = isCareer
           ? `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
               <div class="champ-inline-seg">
@@ -4927,6 +4969,26 @@ window.BotonGame = window.BotonGame || {};
             ? "Todavía no se convirtieron goles en la Liga esta temporada."
             : "Todavía no se convirtieron goles en el campeonato.";
           bodyEl.innerHTML = statsSubBar + filterBar + `<div class="text-muted" style="padding:0.75rem;">${emptyMsg}</div>`;
+        } else if (isCareer && compFilter === "league") {
+          bodyEl.innerHTML = statsSubBar + filterBar + `<div class="card" style="padding:0.75rem;overflow-x:auto;"><table class="champ-table">
+              <thead><tr><th>#</th><th>Jugador</th><th>Club</th><th>Goles Liga</th></tr></thead>
+              <tbody>${list.map((s, i) => `<tr class="${s.team === champ.userTeam ? "champ-row-user" : ""}">
+                <td>${i + 1}</td>
+                <td style="text-align:left;">${escapeHtml(s.player)}</td>
+                <td style="text-align:left;">${escapeHtml(s.team)}</td>
+                <td><strong style="color:#38bdf8;">⚽ ${s.leagueGoals || 0}</strong></td>
+              </tr>`).join("")}</tbody>
+            </table></div>`;
+        } else if (isCareer && compFilter === "cup") {
+          bodyEl.innerHTML = statsSubBar + filterBar + `<div class="card" style="padding:0.75rem;overflow-x:auto;"><table class="champ-table">
+              <thead><tr><th>#</th><th>Jugador</th><th>Club</th><th>Goles Copa</th></tr></thead>
+              <tbody>${list.map((s, i) => `<tr class="${s.team === champ.userTeam ? "champ-row-user" : ""}">
+                <td>${i + 1}</td>
+                <td style="text-align:left;">${escapeHtml(s.player)}</td>
+                <td style="text-align:left;">${escapeHtml(s.team)}</td>
+                <td><strong style="color:#facc15;">⚽ ${s.cupGoals || 0}</strong></td>
+              </tr>`).join("")}</tbody>
+            </table></div>`;
         } else if (isCareer) {
           bodyEl.innerHTML = statsSubBar + filterBar + `<div class="card" style="padding:0.75rem;overflow-x:auto;"><table class="champ-table">
               <thead><tr><th>#</th><th>Jugador</th><th>Club</th><th>Liga</th><th>Copa</th><th>Total</th></tr></thead>
@@ -4934,9 +4996,9 @@ window.BotonGame = window.BotonGame || {};
                 <td>${i + 1}</td>
                 <td style="text-align:left;">${escapeHtml(s.player)}</td>
                 <td style="text-align:left;">${escapeHtml(s.team)}</td>
-                <td style="${compFilter === "league" ? "color:#38bdf8;font-weight:800;" : "color:#cbd5e1;"}">${s.leagueGoals || 0}</td>
-                <td style="${compFilter === "cup" ? "color:#facc15;font-weight:800;" : "color:#cbd5e1;"}">${s.cupGoals || 0}</td>
-                <td><strong style="${compFilter === "all" ? "color:#34d399;" : ""}">⚽ ${s.goals}</strong></td>
+                <td style="color:#cbd5e1;">${s.leagueGoals || 0}</td>
+                <td style="color:#cbd5e1;">${s.cupGoals || 0}</td>
+                <td><strong style="color:#34d399;">⚽ ${s.goals}</strong></td>
               </tr>`).join("")}</tbody>
             </table></div>`;
         } else {
