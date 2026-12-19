@@ -2179,11 +2179,23 @@
     "Acrílico": { pt: "Acrílico", en: "Acrylic" },
     "Red Clásica": { pt: "Rede Clássica", en: "Classic Net" },
     "Equipado:": { pt: "Equipado:", en: "Equipped:" },
+    // v1.9.32: Hero de Campeonato / Copa Nacional
+    "🏅 Copa:": { pt: "🏅 Copa:", en: "🏅 Cup:" },
+    "Copa:": { pt: "Copa:", en: "Cup:" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
   const REGEX_RULES = {
     pt: [
+      // v1.9.32: Hero de Campeonato / Copa Nacional e níveis
+      [/Copa Nacional • Ronda Preliminar/g, "Copa Nacional • Fase Preliminar"],
+      [/Copa Nacional • Dieciseisavos de Final/g, "Copa Nacional • 16 avos de Final"],
+      [/Copa Nacional • Octavos de Final/g, "Copa Nacional • Oitavas de Final"],
+      [/Copa Nacional • Cuartos de Final/g, "Copa Nacional • Quartas de Final"],
+      [/Copa Nacional • Semifinales/g, "Copa Nacional • Semifinais"],
+      [/Copa Nacional • Final de Copa Nacional/g, "Copa Nacional • Final"],
+      [/Copa Nacional • Eliminatoria/g, "Copa Nacional • Mata-mata"],
+      [/Copa Nacional • /g, "Copa Nacional • "],
       // v1.9.31: Sorteio interativo Cara/Coroa e tempo limite dinâmico (10s / 20s)
       [/^(.+): elegí un lado de la moneda para el sorteo inicial\.$/g, "$1: escolha um lado da moeda para o sorteio inicial."],
       [/^Lanzando la moneda\.\.\. Elegiste Cara\.$/g, "Lançando a moeda... Você escolheu Cara."],
@@ -2856,6 +2868,18 @@
       [/TIENDA OFICIAL 3D • 100% COSMÉTICA/g, "LOJA OFICIAL 3D • 100% COSMÉTICA"],
     ],
     en: [
+      // v1.9.32: Championship Hero / National Cup & levels
+      [/Copa Nacional • Ronda Preliminar/g, "National Cup • Preliminary Round"],
+      [/Copa Nacional • Dieciseisavos de Final/g, "National Cup • Round of 32"],
+      [/Copa Nacional • Octavos de Final/g, "National Cup • Round of 16"],
+      [/Copa Nacional • Cuartos de Final/g, "National Cup • Quarterfinals"],
+      [/Copa Nacional • Semifinales/g, "National Cup • Semifinals"],
+      [/Copa Nacional • Final de Copa Nacional/g, "National Cup • Final"],
+      [/Copa Nacional • Eliminatoria/g, "National Cup • Knockout"],
+      [/\bIA Nv\.(\s?)(\d+)/g, "AI Lv.$1$2"],
+      [/\bIA Lv\.(\s?)(\d+)/g, "AI Lv.$1$2"],
+      [/\bNv\.\s+(\d+)/g, "Lv. $1"],
+      [/🏅 Copa:/g, "🏅 Cup:"],
       // v1.9.31: Interactive Coin Toss (Heads/Tails) & dynamic shot-clock (10s / 20s)
       [/^(.+): elegí un lado de la moneda para el sorteo inicial\.$/g, "$1: pick a side of the coin for the toss."],
       [/^Lanzando la moneda\.\.\. Elegiste Cara\.$/g, "Flipping the coin... You picked Heads."],
@@ -3563,6 +3587,7 @@
       [/Estelas/g, "Trails"],
       [/Estadios/g, "Stadiums"],
       [/TIENDA OFICIAL 3D • 100% COSMÉTICA/g, "OFFICIAL 3D STORE • 100% COSMETIC"],
+      [/Copa Nacional/g, "National Cup"],
     ],
   };
 
