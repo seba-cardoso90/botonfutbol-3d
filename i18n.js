@@ -2153,6 +2153,8 @@
       en: "This attribute is already at its optimal value for this position.",
     },
     // v1.10.0: ButtonPitch 3D, Feedback directo, Eventos Relámpago, Cosméticos y Tutorial Interactivo
+    "● EN CURSO": { pt: "● EM ANDAMENTO", en: "● IN PROGRESS" },
+    "✅ ¡Guardado!": { pt: "✅ Salvo!", en: "✅ Saved!" },
     "👥 11 Titular": { pt: "👥 11 Titular", en: "👥 Starting 11" },
     "⭐ Guardar 11 Predeterminado": { pt: "⭐ Salvar 11 Padrão", en: "⭐ Save Default 11" },
     "🎓 Repetir Tutorial": { pt: "🎓 Repetir Tutorial", en: "🎓 Replay Tutorial" },

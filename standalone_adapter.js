@@ -339,9 +339,26 @@
       .replace(/"/g, "&quot;");
   }
 
+  function syncToastHost() {
+    const container = document.getElementById("toastContainer");
+    if (!container) return null;
+    const openDlgs = document.querySelectorAll("dialog[open]");
+    const targetHost = openDlgs.length > 0 ? openDlgs[openDlgs.length - 1] : document.body;
+    if (container.parentElement !== targetHost) {
+      targetHost.appendChild(container);
+    }
+    if (targetHost && targetHost.tagName === "DIALOG" && !targetHost._toastCloseBound) {
+      targetHost._toastCloseBound = true;
+      targetHost.addEventListener("close", () => {
+        setTimeout(syncToastHost, 0);
+      });
+    }
+    return container;
+  }
+
   // ==================== TOAST NOTIFICATIONS ====================
   window.showToast = function (message, type) {
-    const container = document.getElementById("toastContainer");
+    const container = syncToastHost();
     if (!container) return;
     const item = document.createElement("div");
     const kind = type || "info";
@@ -374,17 +391,22 @@
   let trainingOpenIdx = -1;
 
   function ensurePlayerPhysicalAttrs(p) {
-    if (!p || typeof p !== "object") return p;
+    if (!p || typeof p !== "object") return false;
     const vals = PCF_ATTR_DEFS.map((d) => Number(p[d.key]));
     const allFinite = PCF_ATTR_DEFS.every((d, idx) =>
       p[d.key] !== undefined && p[d.key] !== null && p[d.key] !== "" && Number.isFinite(vals[idx])
     );
+    const hasDecimals = allFinite && vals.some((v) => Math.abs(v - Math.round(v)) > 0.001);
     const looksCorruptedAllTwelve = allFinite && vals.every((v) => Math.abs(v - 12) < 0.01);
     const gkWrongEdge = isGkPos(p.posicion_actual) && (!Number.isFinite(Number(p.angulo_borde)) || Number(p.angulo_borde) > 1.5);
-    if (allFinite && !looksCorruptedAllTwelve && !gkWrongEdge) return p;
+    if (allFinite && !hasDecimals && !looksCorruptedAllTwelve && !gkWrongEdge) return false;
 
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    if (attrMod && typeof attrMod.resolvePlayerAttributes === "function") {
+    if (hasDecimals && !looksCorruptedAllTwelve && !gkWrongEdge) {
+      PCF_ATTR_DEFS.forEach((d, idx) => {
+        p[d.key] = Math.max(1, Math.min(20, Math.round(vals[idx])));
+      });
+    } else if (attrMod && typeof attrMod.resolvePlayerAttributes === "function") {
       const cleanInput = { ...p };
       if (looksCorruptedAllTwelve || gkWrongEdge) {
         PCF_ATTR_DEFS.forEach((d) => { delete cleanInput[d.key]; });
@@ -395,7 +417,7 @@
         PCF_ATTR_DEFS.forEach((d) => {
           const v = Number(srcAttrs[d.key]);
           if (Number.isFinite(v)) {
-            p[d.key] = Math.round(v * 10) / 10;
+            p[d.key] = Math.max(1, Math.min(20, Math.round(v)));
           }
         });
       }
@@ -409,17 +431,17 @@
         p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcVal)));
       }
     }
-    return p;
+    return true;
   }
 
   function getAttrOptBounds(posKey, k, isNine) {
     if (k === "angulo_borde") {
-      if (posKey === "GK") return [1.0, 1.0];
-      if (posKey === "DL" || isNine) return [2.0, 8.0];
-      if (posKey === "LT") return [8.8, 11.2];
-      return [10.0, 18.5];
+      if (posKey === "GK") return [1, 1];
+      if (posKey === "DL" || isNine) return [2, 8];
+      if (posKey === "LT") return [9, 11];
+      return [10, 18];
     }
-    return [3.0, 20.0];
+    return [3, 20];
   }
 
   function upgradePlayerTowardOptimal(p, targetGain) {
@@ -437,7 +459,7 @@
     const targetVal = Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || startVal) + (targetGain || 1));
     const changed = {};
 
-    for (let stepIdx = 0; stepIdx < 45; stepIdx++) {
+    for (let stepIdx = 0; stepIdx < 24; stepIdx++) {
       const nowVal = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
       if (Number.isFinite(nowVal) && Math.round(nowVal) >= targetVal) break;
 
@@ -451,11 +473,11 @@
         if (!entry) continue;
         const [ideal, w] = entry;
         const bounds = getAttrOptBounds(posKey, d.key, isNine);
-        const cur = Number(p[d.key]);
+        const cur = Math.round(Number(p[d.key]));
         if (!Number.isFinite(cur)) continue;
-        const targetClamped = Math.max(bounds[0], Math.min(bounds[1], ideal));
+        const targetClamped = Math.round(Math.max(bounds[0], Math.min(bounds[1], ideal)));
         const dist = Math.abs(targetClamped - cur);
-        if (dist < 0.05) continue;
+        if (dist < 1) continue;
         const pen = dist * w;
         if (pen > bestPen) {
           bestPen = pen;
@@ -465,11 +487,10 @@
         }
       }
       if (!bestKey) break;
-      const cur = Number(p[bestKey]);
+      const cur = Math.round(Number(p[bestKey]));
       const dir = bestIdeal > cur ? 1 : -1;
-      const delta = Math.min(Math.abs(bestIdeal - cur), 0.4);
-      const next = Math.max(bestBounds[0], Math.min(bestBounds[1], cur + dir * delta));
-      p[bestKey] = Math.round(next * 10) / 10;
+      const next = Math.max(bestBounds[0], Math.min(bestBounds[1], cur + dir));
+      p[bestKey] = Math.round(next);
       changed[bestKey] = true;
     }
 
@@ -543,7 +564,7 @@
       if (!Number.isFinite(Number(p.goalsBank))) p.goalsBank = 0;
       if (!Number.isFinite(Number(p.careerCleanSheets))) p.careerCleanSheets = 0;
       if (!Number.isFinite(Number(p.csBank))) p.csBank = 0;
-      ensurePlayerPhysicalAttrs(p);
+      if (ensurePlayerPhysicalAttrs(p)) mutated = true;
     });
     const prevN = Number(club.nivel);
     const nextN = recomputeClubRating(club);
@@ -794,14 +815,13 @@
       const weight = entry ? entry[1] : 1.0;
       const bounds = getAttrOptBounds(posKey, d.key, isNine);
       const rawV = Number(p[d.key]);
-      const cur = Number.isFinite(rawV) ? rawV : 12;
-      const targetClamped = Math.max(bounds[0], Math.min(bounds[1], ideal));
+      const cur = Number.isFinite(rawV) ? Math.round(rawV) : 12;
+      const targetClamped = Math.round(Math.max(bounds[0], Math.min(bounds[1], ideal)));
       const dist = Math.abs(targetClamped - cur);
-      const canUpgrade = dist >= 0.05;
+      const canUpgrade = dist >= 1;
       const dir = targetClamped > cur ? 1 : -1;
-      const step = canUpgrade ? Math.min(dist, 1.0) : 0;
       const nextVal = canUpgrade
-        ? Math.round(Math.max(bounds[0], Math.min(bounds[1], cur + dir * step)) * 10) / 10
+        ? Math.max(bounds[0], Math.min(bounds[1], cur + dir))
         : cur;
       let ovrGain = 0;
       if (canUpgrade && attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
@@ -843,7 +863,7 @@
   }
 
   function formatStatNum(v) {
-    return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1);
+    return String(Math.round(Number(v) || 0));
   }
 
   function renderRosterRows(roster) {
@@ -867,7 +887,7 @@
 
     box.innerHTML = rows
       .map((p, i) => {
-        ensurePlayerPhysicalAttrs(p);
+        if (ensurePlayerPhysicalAttrs(p)) mutated = true;
         const curPos = p.posicion_actual || "Volante";
         const analysis = analyzePlayerUpgrades(p);
         const opts = positions
@@ -1163,6 +1183,16 @@
       window.BotonGame.Achievements.onCustomClubSaved();
     }
     window.showToast(`✅ Club "${clubName}" (Nv. ${record.nivel}) guardado y listo para jugar.`, "success");
+    const saveBtn = document.getElementById("btnSaveCustomClub");
+    if (saveBtn) {
+      const trS = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      if (!saveBtn._origHtml) saveBtn._origHtml = saveBtn.innerHTML;
+      saveBtn.textContent = trS("✅ ¡Guardado!");
+      clearTimeout(saveBtn._savedTimer);
+      saveBtn._savedTimer = setTimeout(() => {
+        if (saveBtn._origHtml) saveBtn.innerHTML = saveBtn._origHtml;
+      }, 1800);
+    }
   }
 
   function togglePlayerTraining(playerIdx) {
@@ -1449,7 +1479,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.10.0`,
+      `Versión: 1.10.1`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1495,7 +1525,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.10.0",
+          version: "1.10.1",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,

@@ -159,17 +159,17 @@ window.BotonGame = window.BotonGame || {};
 
   function getAttrBounds(pos, attr, ideal, isNumberNine) {
     if (attr === "angulo_borde") {
-      if (pos === "GK") return [1.0, 1.0];
-      if (pos === "DL" || isNumberNine) return [2.0, 8.0];
-      if (pos === "LT") return [8.8, 11.2];
-      return [10.0, 18.5];
+      if (pos === "GK") return [1, 1];
+      if (pos === "DL" || isNumberNine) return [2, 8];
+      if (pos === "LT") return [9, 11];
+      return [10, 18];
     }
-    const lo = 3.0;
-    let hi = 20.0;
+    const lo = 3;
+    let hi = 20;
     if (attr === "velocidad" && (pos === "GK" || pos === "DL")) {
-      hi = Math.min(9.5, ideal + 3.5);
+      hi = Math.min(9, Math.round(ideal + 3));
     } else if (attr !== "pulido" && attr !== "limado" && ideal < 20) {
-      hi = Math.min(20.0, ideal + 2.2);
+      hi = Math.min(20, Math.round(ideal + 2));
     }
     return [lo, hi];
   }
@@ -287,7 +287,7 @@ window.BotonGame = window.BotonGame || {};
         : rawPlayer[f];
       const realVal = validNum(rawFieldVal);
       if (realVal !== null) {
-        attrs[f] = clamp(realVal, 1, 20);
+        attrs[f] = Math.round(clamp(realVal, 1, 20));
         realCount++;
         const [ideal, w] = cfg[f];
         realPenalty += Math.abs(attrs[f] - ideal) * w;
@@ -369,7 +369,7 @@ window.BotonGame = window.BotonGame || {};
 
       for (const f of missingFields) {
         const [lo, hi] = boundsMap[f];
-        attrs[f] = Math.round(clamp(attrs[f], lo, hi) * 10) / 10;
+        attrs[f] = Math.round(clamp(attrs[f], lo, hi));
       }
     }
 

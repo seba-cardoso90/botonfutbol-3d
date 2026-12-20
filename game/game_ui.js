@@ -1484,14 +1484,14 @@ window.BotonGame = window.BotonGame || {};
         <div class="game-specs-elev-note">${escapeHtml(trCard(elevHint))}</div>
       </div>
       <div class="game-specs-grid">
-        <div class="game-stat-chip">Diám <strong>${a.diametro}</strong></div>
-        <div class="game-stat-chip">Alt <strong>${a.altura}</strong></div>
-        <div class="game-stat-chip">Peso <strong>${a.peso}</strong></div>
-        <div class="game-stat-chip">Pul <strong>${a.pulido}</strong></div>
-        <div class="game-stat-chip">Lim <strong>${a.limado}</strong></div>
-        <div class="game-stat-chip" ${isFlatOnly ? 'style="border-color:rgba(251,191,36,0.55);color:#fde68a;" title="Ángulo del borde 1: pared vertical, solo tiro raso"' : `title="Ángulo del borde ${a.angulo_borde}/20 (${elevHint})"`}>Áng <strong>${a.angulo_borde}</strong></div>
-        <div class="game-stat-chip">Vel <strong>${a.velocidad}</strong></div>
-        <div class="game-stat-chip" title="Dureza y rebote del material (${a.dureza}/20)">Dur <strong>${a.dureza}</strong></div>
+        <div class="game-stat-chip">Diám <strong>${Math.round(a.diametro)}</strong></div>
+        <div class="game-stat-chip">Alt <strong>${Math.round(a.altura)}</strong></div>
+        <div class="game-stat-chip">Peso <strong>${Math.round(a.peso)}</strong></div>
+        <div class="game-stat-chip">Pul <strong>${Math.round(a.pulido)}</strong></div>
+        <div class="game-stat-chip">Lim <strong>${Math.round(a.limado)}</strong></div>
+        <div class="game-stat-chip" ${isFlatOnly ? 'style="border-color:rgba(251,191,36,0.55);color:#fde68a;" title="Ángulo del borde 1: pared vertical, solo tiro raso"' : `title="Ángulo del borde ${Math.round(a.angulo_borde)}/20 (${elevHint})"`}>Áng <strong>${Math.round(a.angulo_borde)}</strong></div>
+        <div class="game-stat-chip">Vel <strong>${Math.round(a.velocidad)}</strong></div>
+        <div class="game-stat-chip" title="Dureza y rebote del material (${Math.round(a.dureza)}/20)">Dur <strong>${Math.round(a.dureza)}</strong></div>
       </div>
     `;
   }
@@ -2442,7 +2442,7 @@ window.BotonGame = window.BotonGame || {};
     return topKeys
       .map((k) => {
         const raw = Number(a[k]);
-        const val = Number.isFinite(raw) ? (Math.abs(raw - Math.round(raw)) < 0.05 ? String(Math.round(raw)) : raw.toFixed(1)) : "-";
+        const val = Number.isFinite(raw) ? String(Math.round(raw)) : "-";
         return `${tr(labels[k])} ${val}`;
       })
       .join(" • ");
@@ -2539,19 +2539,23 @@ window.BotonGame = window.BotonGame || {};
       } else {
         metaSub = `Temp. ${activeChamp.seasonNumber || 1}`;
       }
+      hero.classList.add("is-hero-3col");
       hero.innerHTML = `
         <div class="home-hero-compact-left">
-          <span class="hero-live-pill">▶ EN CURSO</span>
+          <span class="hero-live-pill">● EN CURSO</span>
           <strong class="home-hero-team">${escapeHtml(activeChamp.userTeam)}</strong>
           <span class="hero-sep">|</span>
           <span class="home-hero-sub-inline">${metaSub}</span>
           ${evoTag}
         </div>
-        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+        <div class="home-hero-center">
+          <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel} »</button>
+        </div>
+        <div class="home-hero-right">
           ${trainBtnHtml}
-          <button type="button" class="btn btn-glossy-green btn-sm" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel} »</button>
         </div>`;
     } else {
+      hero.classList.remove("is-hero-3col");
       const isDemoEd = !!(BG.Edition && BG.Edition.isDemo());
       if (champPill) champPill.textContent = isDemoEd ? "Copa 8" : "3 Ligas + Copa";
       if (isDemoEd) {
