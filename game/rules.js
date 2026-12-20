@@ -1671,10 +1671,15 @@ window.BotonGame = window.BotonGame || {};
     if (!tr.shooterCleanlyTouchedBall || tr.wasThrowIn) return false;
     // En campo propio el gol no vale, por lo que nunca puede ser ocasión real de gol
     if (!isInOpponentHalf(tr.ballStartX, attTeam, st.teamSides)) return false;
-    // Ocasión real de gol fallada: pasó sobre el travesaño, pegó en el palo o salió cerca de los postes (±8.5 cm)
     if (tr.overCrossbar || tr.hitPost) return true;
     const exitY = tr.outPos && typeof tr.outPos.y === "number" ? tr.outPos.y : st.ball.y;
-    return exitY >= C.GOAL_Y1 - 8.5 && exitY <= C.GOAL_Y2 + 8.5;
+    const attSide = st.teamSides[attTeam];
+    const oppGoalX = attSide === -1 ? C.PITCH_W : 0;
+    const distToOppGoalX = Math.abs(oppGoalX - tr.ballStartX);
+    // Desde zona de ataque (<= 62 cm del arco rival): cualquier remate que salga dentro del ancho del área grande (24..76, ±16 cm de los palos) es ocasión real de gol
+    if (distToOppGoalX <= 62 && exitY >= C.PEN_Y1 && exitY <= C.PEN_Y2) return true;
+    // Desde más lejos en campo rival: debe salir razonablemente cerca del arco (±12 cm de los palos: 28..72)
+    return exitY >= C.GOAL_Y1 - 12 && exitY <= C.GOAL_Y2 + 12;
   }
 
   function startGoalKick(st, defTeam, opts) {

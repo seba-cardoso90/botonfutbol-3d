@@ -371,6 +371,7 @@
   ];
 
   let lastUpgradedInfo = null;
+  let trainingOpenIdx = -1;
 
   function ensurePlayerPhysicalAttrs(p) {
     if (!p || typeof p !== "object") return p;
@@ -774,11 +775,81 @@
       .join("");
   }
 
+  function analyzePlayerUpgrades(p) {
+    ensurePlayerPhysicalAttrs(p);
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const posKey = attrMod && attrMod.normalizePos ? attrMod.normalizePos(p.posicion_actual) : "MC";
+    const cfg = (attrMod && attrMod.POSITION_WEIGHTS && (attrMod.POSITION_WEIGHTS[posKey] || attrMod.POSITION_WEIGHTS.MC)) || {};
+    const isNine = posKey !== "GK" && (posKey === "DL" || (String(p.numero_actual || "").trim() === "9" && posKey !== "DFC" && posKey !== "LT"));
+    const curOvrRaw = attrMod && typeof attrMod.calculateOfficialPlayerValue === "function"
+      ? attrMod.calculateOfficialPlayerValue(p, p.posicion_actual)
+      : Number(p.puntaje) || CUSTOM_CLUB_START_RATING;
+    const baseOvr = Number.isFinite(curOvrRaw) ? curOvrRaw : (Number(p.puntaje) || CUSTOM_CLUB_START_RATING);
+
+    const items = [];
+    const byKey = {};
+    for (const d of PCF_ATTR_DEFS) {
+      const entry = cfg[d.key];
+      const ideal = entry ? entry[0] : 12;
+      const weight = entry ? entry[1] : 1.0;
+      const bounds = getAttrOptBounds(posKey, d.key, isNine);
+      const rawV = Number(p[d.key]);
+      const cur = Number.isFinite(rawV) ? rawV : 12;
+      const targetClamped = Math.max(bounds[0], Math.min(bounds[1], ideal));
+      const dist = Math.abs(targetClamped - cur);
+      const canUpgrade = dist >= 0.05;
+      const dir = targetClamped > cur ? 1 : -1;
+      const step = canUpgrade ? Math.min(dist, 1.0) : 0;
+      const nextVal = canUpgrade
+        ? Math.round(Math.max(bounds[0], Math.min(bounds[1], cur + dir * step)) * 10) / 10
+        : cur;
+      let ovrGain = 0;
+      if (canUpgrade && attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
+        const probe = Object.assign({}, p, { [d.key]: nextVal });
+        const nextOvr = attrMod.calculateOfficialPlayerValue(probe, p.posicion_actual);
+        if (Number.isFinite(nextOvr)) ovrGain = Math.max(0, Math.round((nextOvr - baseOvr) * 10) / 10);
+      }
+      const penalty = dist * weight;
+      const info = {
+        key: d.key,
+        abbr: d.abbr,
+        name: d.name,
+        cur,
+        ideal,
+        targetClamped,
+        bounds,
+        weight,
+        dist,
+        penalty,
+        canUpgrade,
+        nextVal,
+        ovrGain,
+        recommended: false,
+        isTopRec: false,
+      };
+      items.push(info);
+      byKey[d.key] = info;
+    }
+
+    const upgradeable = items.filter((it) => it.canUpgrade).sort((a, b) => b.penalty - a.penalty);
+    if (upgradeable.length > 0) {
+      upgradeable[0].recommended = true;
+      upgradeable[0].isTopRec = true;
+      if (upgradeable.length > 1 && upgradeable[1].penalty >= upgradeable[0].penalty * 0.78) {
+        upgradeable[1].recommended = true;
+      }
+    }
+    return { posKey, baseOvr, items, byKey, upgradeable };
+  }
+
+  function formatStatNum(v) {
+    return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1);
+  }
+
   function renderRosterRows(roster) {
     const box = document.getElementById("clubEditorRosterRows");
     if (!box) return;
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
-    const attrMod = window.BotonGame && window.BotonGame.Attributes;
     const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
     const pe = club ? (club.trainingPoints || 0) : 0;
     const positions = ["Arquero", "Defensa", "Lateral", "Volante", "Mediocampista", "Extremo", "Delantero"];
@@ -798,8 +869,7 @@
       .map((p, i) => {
         ensurePlayerPhysicalAttrs(p);
         const curPos = p.posicion_actual || "Volante";
-        const posKey = attrMod && attrMod.normalizePos ? attrMod.normalizePos(curPos) : "MC";
-        const posWeights = (attrMod && attrMod.POSITION_WEIGHTS && (attrMod.POSITION_WEIGHTS[posKey] || attrMod.POSITION_WEIGHTS.MC)) || {};
+        const analysis = analyzePlayerUpgrades(p);
         const opts = positions
           .map((pos) => `<option value="${pos}"${curPos === pos ? " selected" : ""}>${escapeHtml(tr(pos))}</option>`)
           .join("");
@@ -809,32 +879,64 @@
         const statTip = isGkPos(curPos)
           ? `🧤 ${p.careerCleanSheets || 0} / ${p.csBank || 0}/3`
           : `⚽ ${p.careerGoals || 0} / ${p.goalsBank || 0}/5`;
+        const canOpenTraining = !!(club && cost !== null && pe >= cost && analysis.upgradeable.length > 0);
+        const isTrainingOpen = canOpenTraining && trainingOpenIdx === i;
+
         let trainHtml = "";
         if (!club) {
           trainHtml = `<button type="button" class="btn-train-player" disabled>${escapeHtml(tr(`Nv.${rat}`))}</button>`;
-        } else if (cost === null) {
+        } else if (cost === null || analysis.upgradeable.length === 0) {
           trainHtml = `<button type="button" class="btn-train-player is-max" disabled>✓ MAX</button>`;
+        } else if (isTrainingOpen) {
+          trainHtml = `<button type="button" class="btn-train-player can-train" onclick="StandaloneApp.togglePlayerTraining(${i})" title="${escapeHtml(statTip)}">${escapeHtml(tr("✕ Cerrar"))}</button>`;
         } else {
-          const canAfford = pe >= cost;
-          trainHtml = `<button type="button" class="btn-train-player ${canAfford ? "can-train" : ""}" ${canAfford ? "" : "disabled"} onclick="StandaloneApp.trainCustomPlayer(${i})" title="${escapeHtml(statTip)}">${escapeHtml(tr(`+1 (${cost} PE)`))}</button>`;
+          trainHtml = `<button type="button" class="btn-train-player ${canOpenTraining ? "can-train" : ""}" ${canOpenTraining ? "" : "disabled"} onclick="StandaloneApp.togglePlayerTraining(${i})" title="${escapeHtml(statTip)}">${escapeHtml(tr(`🏋️ Entrenar (${cost} PE)`))}</button>`;
         }
-        const cellsHtml = PCF_ATTR_DEFS.map((d) => {
-          const rawV = Number(p[d.key]);
-          const val = Number.isFinite(rawV) ? rawV : 12;
-          const valFmt = Math.abs(val - Math.round(val)) < 0.05 ? String(Math.round(val)) : val.toFixed(1);
-          const wEntry = posWeights[d.key];
-          const ideal = wEntry ? wEntry[0] : 12;
-          const diff = Math.abs(val - ideal);
+
+        const trainHintHtml = isTrainingOpen
+          ? `<div class="pcf-train-hint">${escapeHtml(tr(`🎯 Elegí qué atributo mejorar (${cost} PE) • ★ = Más conveniente para ${curPos}`))}</div>`
+          : "";
+
+        const cellsHtml = analysis.items.map((info) => {
+          const valFmt = formatStatNum(info.cur);
+          const nextFmt = formatStatNum(info.nextVal);
+          const diff = Math.abs(info.cur - info.ideal);
           const cls = diff <= 1.2 ? "is-opt" : diff <= 3.5 ? "is-mid" : "is-low";
-          const boosted = lastUpgradedInfo && lastUpgradedInfo.idx === i && lastUpgradedInfo.keys.has(d.key) ? " is-boosted" : "";
-          const pct = Math.max(5, Math.min(100, Math.round((val / 20) * 100)));
-          const tip = `${tr(d.name)}: ${valFmt} (${tr("Óptimo")}: ${ideal})`;
-          return `<div class="pcf-stat-cell ${cls}${boosted}" title="${escapeHtml(tip)}">
-            <div class="pcf-stat-head"><span>${escapeHtml(tr(d.abbr))}</span><strong>${valFmt}</strong></div>
+          const boosted = lastUpgradedInfo && lastUpgradedInfo.idx === i && lastUpgradedInfo.keys.has(info.key) ? " is-boosted" : "";
+          const pct = Math.max(5, Math.min(100, Math.round((info.cur / 20) * 100)));
+
+          if (isTrainingOpen) {
+            if (!info.canUpgrade) {
+              const maxTip = `${tr(info.name)}: ${valFmt} (${tr("Óptimo")})`;
+              return `<div class="pcf-stat-cell is-opt is-maxed" title="${escapeHtml(maxTip)}">
+                <div class="pcf-stat-head"><span>${escapeHtml(tr(info.abbr))}</span><strong>${valFmt} ✓</strong></div>
+                <div class="pcf-stat-bar"><i style="width:${pct}%;"></i></div>
+                <div class="pcf-stat-delta" style="color:#6ee7b7;">${escapeHtml(tr("Óptimo"))}</div>
+              </div>`;
+            }
+            const recCls = info.recommended ? " is-recommended" : "";
+            const starHtml = info.recommended ? `<span class="pcf-stat-star">★</span>` : "";
+            const recNote = info.recommended ? ` • ★ ${tr("Más conveniente para esta posición")}` : "";
+            const tip = `${tr(info.name)}: ${valFmt} → ${nextFmt} (${tr("Óptimo")}: ${info.ideal})${recNote}`;
+            const deltaText = info.ovrGain > 0 ? `+${info.ovrGain.toFixed(1)} OVR` : `${valFmt}→${nextFmt}`;
+            return `<button type="button" class="pcf-stat-cell is-pickable ${cls}${recCls}${boosted}" onclick="StandaloneApp.trainCustomPlayerAttr(${i}, '${info.key}')" title="${escapeHtml(tip)}">
+              <div class="pcf-stat-head"><span>${escapeHtml(tr(info.abbr))}${starHtml}</span><strong>${valFmt}→${nextFmt}</strong></div>
+              <div class="pcf-stat-bar"><i style="width:${pct}%;"></i></div>
+              <div class="pcf-stat-delta">${escapeHtml(deltaText)}</div>
+            </button>`;
+          }
+
+          const showRecStar = canOpenTraining && info.isTopRec;
+          const starHtml = showRecStar ? `<span class="pcf-stat-star">★</span>` : "";
+          const tip = showRecStar
+            ? `${tr(info.name)}: ${valFmt} (${tr("Óptimo")}: ${info.ideal}) • ★ ${tr("Más conveniente para esta posición")}`
+            : `${tr(info.name)}: ${valFmt} (${tr("Óptimo")}: ${info.ideal})`;
+          return `<div class="pcf-stat-cell ${cls}${showRecStar ? " is-recommended" : ""}${boosted}" title="${escapeHtml(tip)}">
+            <div class="pcf-stat-head"><span>${escapeHtml(tr(info.abbr))}${starHtml}</span><strong>${valFmt}</strong></div>
             <div class="pcf-stat-bar"><i style="width:${pct}%;"></i></div>
           </div>`;
         }).join("");
-        return `<div class="pcf-player-card" data-pcard-idx="${i}">
+        return `<div class="pcf-player-card${isTrainingOpen ? " is-training-open" : ""}" data-pcard-idx="${i}">
           <div class="pcf-player-top">
             <input type="text" class="form-control" data-field="num" data-idx="${i}" value="${escapeHtml(p.numero_actual || String(i + 1))}" maxlength="3" style="padding:0.25rem 0.35rem;font-size:0.76rem;text-align:center;">
             <input type="text" class="form-control" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="${escapeHtml(tr("Nombre del jugador"))}" style="padding:0.25rem 0.45rem;font-size:0.76rem;">
@@ -842,6 +944,7 @@
             <span class="club-rating-badge ${tierCls}" title="${escapeHtml(statTip)}">${rat}</span>
             ${trainHtml}
           </div>
+          ${trainHintHtml}
           <div class="pcf-stats-strip">${cellsHtml}</div>
         </div>`;
       })
@@ -902,6 +1005,7 @@
   function startNewCustomClub() {
     editingCustomIdx = -1;
     lastUpgradedInfo = null;
+    trainingOpenIdx = -1;
     pendingCrestDataUrl = "";
     pendingCrestConfig = defaultCrestConfig("FC");
     crestUploadedCustom = false;
@@ -921,6 +1025,7 @@
     if (!c) return;
     editingCustomIdx = idx;
     lastUpgradedInfo = null;
+    trainingOpenIdx = -1;
     pendingCrestDataUrl = c.escudo || "";
     pendingCrestConfig = c.crestConfig ? Object.assign({}, c.crestConfig) : defaultCrestConfig(c.nombre);
     crestUploadedCustom = !!(c.escudo && !String(c.escudo).startsWith("data:image/svg+xml"));
@@ -1060,7 +1165,32 @@
     window.showToast(`✅ Club "${clubName}" (Nv. ${record.nivel}) guardado y listo para jugar.`, "success");
   }
 
-  function trainCustomPlayer(playerIdx) {
+  function togglePlayerTraining(playerIdx) {
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    if (!club) {
+      window.showToast("Primero guardá el club para empezar a entrenarlo.", "info");
+      return;
+    }
+    normalizeCustomClub(club);
+    const p = club.jugadores && club.jugadores[playerIdx];
+    if (!p) return;
+    const cost = getTrainingCost(p.puntaje);
+    const analysis = analyzePlayerUpgrades(p);
+    if (cost === null || analysis.upgradeable.length === 0) {
+      window.showToast(`🏆 ${p.nombre_completo} ya alcanzó el nivel máximo (${CUSTOM_CLUB_MAX_RATING}).`, "info");
+      trainingOpenIdx = -1;
+      renderRosterRows(club.jugadores);
+      return;
+    }
+    if ((club.trainingPoints || 0) < cost) {
+      window.showToast(`Necesitás ${cost} PE para mejorar a este jugador (tenés ${club.trainingPoints || 0} PE).`, "warning");
+      return;
+    }
+    trainingOpenIdx = trainingOpenIdx === playerIdx ? -1 : playerIdx;
+    renderRosterRows(club.jugadores);
+  }
+
+  function trainCustomPlayerAttr(playerIdx, attrKey) {
     const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
     if (!club) {
       window.showToast("Primero guardá el club para empezar a entrenarlo.", "info");
@@ -1072,15 +1202,31 @@
     const cost = getTrainingCost(p.puntaje);
     if (cost === null) {
       window.showToast(`🏆 ${p.nombre_completo} ya alcanzó el nivel máximo (${CUSTOM_CLUB_MAX_RATING}).`, "info");
+      trainingOpenIdx = -1;
+      renderRosterRows(club.jugadores);
       return;
     }
     if ((club.trainingPoints || 0) < cost) {
       window.showToast(`Necesitás ${cost} PE para mejorar a este jugador (tenés ${club.trainingPoints || 0} PE).`, "warning");
       return;
     }
+    const analysis = analyzePlayerUpgrades(p);
+    const info = analysis.byKey[attrKey];
+    if (!info || !info.canUpgrade) {
+      window.showToast("Este atributo ya está en su valor óptimo para esta posición.", "info");
+      return;
+    }
+
     club.trainingPoints -= cost;
-    const improvedKeys = upgradePlayerTowardOptimal(p, 1);
-    lastUpgradedInfo = { idx: playerIdx, keys: new Set(improvedKeys) };
+    p[attrKey] = info.nextVal;
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
+      const calcV = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
+      if (Number.isFinite(calcV)) {
+        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
+      }
+    }
+    lastUpgradedInfo = { idx: playerIdx, keys: new Set([attrKey]) };
     recomputeClubRating(club);
     saveCustomClubsToStorage();
     rebuildClubIndex();
@@ -1088,16 +1234,27 @@
     if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.renderHomeHub === "function") {
       window.BotonGame.UI.renderHomeHub();
     }
+
+    const nextCost = getTrainingCost(p.puntaje);
+    const nextAnalysis = analyzePlayerUpgrades(p);
+    if (nextCost !== null && (club.trainingPoints || 0) >= nextCost && nextAnalysis.upgradeable.length > 0) {
+      trainingOpenIdx = playerIdx;
+    } else {
+      trainingOpenIdx = -1;
+    }
+
     renderClubEditorEvoBar();
     renderRosterRows(club.jugadores);
     renderCustomClubList();
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
-    const impLabels = improvedKeys.map((k) => {
-      const def = PCF_ATTR_DEFS.find((d) => d.key === k);
-      return def ? tr(def.abbr) : k;
-    });
-    const detailTxt = impLabels.length ? ` • ${impLabels.join(", ")}` : "";
-    window.showToast(`📈 ${p.nombre_completo} → ${p.puntaje}${detailTxt}`, "success");
+    window.showToast(
+      `📈 ${p.nombre_completo}: ${tr(info.name)} ${formatStatNum(info.cur)} → ${formatStatNum(info.nextVal)} (OVR ${p.puntaje})`,
+      "success"
+    );
+  }
+
+  function trainCustomPlayer(playerIdx) {
+    togglePlayerTraining(playerIdx);
   }
 
   function recordCustomClubMatch({ teamName, won, cleanSheet, scorerEntries, gkName }) {
@@ -1195,6 +1352,7 @@
 
   function deleteCustomClub() {
     if (editingCustomIdx < 0 || !customClubs[editingCustomIdx]) return;
+    trainingOpenIdx = -1;
     const removed = customClubs.splice(editingCustomIdx, 1)[0];
     saveCustomClubsToStorage();
     rebuildClubIndex();
@@ -1222,6 +1380,7 @@
 
   function closeClubEditor() {
     lastUpgradedInfo = null;
+    trainingOpenIdx = -1;
     document.getElementById("modalClubEditor")?.close();
   }
 
@@ -1468,6 +1627,8 @@
     saveCustomClub,
     deleteCustomClub,
     trainCustomPlayer,
+    togglePlayerTraining,
+    trainCustomPlayerAttr,
     onRosterPosChange,
     recordCustomClubMatch,
     recordCustomClubMilestone,

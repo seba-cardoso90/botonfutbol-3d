@@ -354,7 +354,8 @@ window.BotonGame = window.BotonGame || {};
     const btnStart = el("btnStartGameMatch");
     if (btnStart) {
       btnStart.disabled = true;
-      btnStart.textContent = "⏳ Preparando mesa y botones...";
+      const trS = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      btnStart.textContent = trS("⏳ Preparando mesa y botones...");
     }
 
     try {
@@ -637,7 +638,8 @@ window.BotonGame = window.BotonGame || {};
         const curCeil = Math.ceil(st.onlinePauseRemainingSec);
         if (curCeil !== prevCeil) {
           const cdEl = el("gamePauseCountdown");
-          if (cdEl) cdEl.textContent = `⏳ Se reanuda en ${curCeil}s`;
+          const trPause = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+          if (cdEl) cdEl.textContent = trPause(`⏳ Se reanuda en ${curCeil}s`);
         }
         if (st.onlinePauseRemainingSec <= 0) {
           const mySeat = st.onlineRoom ? st.onlineRoom.seat : 0;
@@ -939,19 +941,15 @@ window.BotonGame = window.BotonGame || {};
       lastSetupTimerKey = key;
       badge.classList.remove("hidden");
       badge.textContent = `${icon} ${sec}s`;
-      if (sec <= 3) {
-        badge.style.background = "#ef4444";
-        badge.style.color = "#fff";
-      } else if (sec <= 5) {
-        badge.style.background = "#f59e0b";
-        badge.style.color = "#0f172a";
-      } else {
-        badge.style.background = "rgba(56, 189, 248, 0.2)";
-        badge.style.color = "#7dd3fc";
-      }
+      badge.style.background = "";
+      badge.style.color = "";
+      badge.classList.toggle("timer-urgent", sec <= 4);
+      badge.classList.toggle("timer-warn", sec > 4 && sec <= 7);
+      badge.classList.toggle("timer-normal", sec > 7);
     } else if (lastSetupTimerKey !== "0") {
       lastSetupTimerKey = "0";
       badge.classList.add("hidden");
+      badge.classList.remove("timer-urgent", "timer-warn", "timer-normal");
     }
   }
 
@@ -960,8 +958,9 @@ window.BotonGame = window.BotonGame || {};
     if (!box) return;
     if (st && st.mode === "online" && st.onlineOpponentDisconnected && st.phase !== "FULL_TIME") {
       const rem = Math.max(0, Math.ceil(st.onlineForfeitCountdown !== null ? st.onlineForfeitCountdown : 15));
+      const trD = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
       box.classList.remove("hidden");
-      box.textContent = `📡 Tu rival se desconectó — esperando reconexión (${rem}s)... Si no vuelve, ganás el partido.`;
+      box.textContent = trD(`📡 Tu rival se desconectó — esperando reconexión (${rem}s)... Si no vuelve, ganás el partido.`);
     } else {
       box.classList.add("hidden");
     }
@@ -1034,20 +1033,22 @@ window.BotonGame = window.BotonGame || {};
     const iPausedOnline = isOnlineMatch && st.isPaused && st.onlinePauseBySeat === mySeatOnline;
     const oppPausedOnline = isOnlineMatch && st.isPaused && st.onlinePauseBySeat !== null && st.onlinePauseBySeat !== mySeatOnline;
 
+    const trHud = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const tHud = (k, fb) => (window.BotonI18n && typeof window.BotonI18n.t === "function" ? window.BotonI18n.t(k) : fb);
     if (pauseBtn) {
       if (isOnlineMatch) {
         if (iPausedOnline) {
-          pauseBtn.textContent = "▶ Reanudar";
+          pauseBtn.textContent = trHud("▶ Reanudar");
           pauseBtn.disabled = false;
         } else if (oppPausedOnline) {
-          pauseBtn.textContent = "⏸ Pausa rival";
+          pauseBtn.textContent = trHud("⏸ Pausa rival");
           pauseBtn.disabled = true;
         } else {
-          pauseBtn.textContent = `⏸ Pausar (${myPausesLeft}/${ONLINE_MAX_PAUSES})`;
+          pauseBtn.textContent = trHud(`⏸ Pausar (${myPausesLeft}/${ONLINE_MAX_PAUSES})`);
           pauseBtn.disabled = myPausesLeft <= 0 || st.phase === "FULL_TIME";
         }
       } else {
-        pauseBtn.textContent = st.isPaused ? "▶ Reanudar" : "⏸ Pausar";
+        pauseBtn.textContent = trHud(st.isPaused ? "▶ Reanudar" : "⏸ Pausar");
         pauseBtn.disabled = st.phase === "FULL_TIME";
       }
       pauseBtn.classList.toggle("btn-success", !!st.isPaused && !oppPausedOnline);
@@ -1065,20 +1066,22 @@ window.BotonGame = window.BotonGame || {};
         const pauserName = (bySeat === 0 ? st.onlineRoom.hostLabel : st.onlineRoom.guestLabel) || (st.teams[bySeat] && st.teams[bySeat].name) || "Jugador";
         const usedBy = pausesArr[bySeat] || 1;
         const secLeft = Math.max(0, Math.ceil(typeof st.onlinePauseRemainingSec === "number" ? st.onlinePauseRemainingSec : ONLINE_PAUSE_MAX_SEC));
-        if (pTitle) pTitle.textContent = `⏸ PAUSA DE ${pauserName.toUpperCase()} (${usedBy}/${ONLINE_MAX_PAUSES})`;
+        if (pTitle) pTitle.textContent = trHud(`⏸ PAUSA DE ${pauserName.toUpperCase()} (${usedBy}/${ONLINE_MAX_PAUSES})`);
         if (pDesc) {
-          pDesc.textContent = iPausedOnline
-            ? "Ambos jugadores están en pausa (máx. 30s). Tocá Reanudar cuando estés listo."
-            : "Tu rival pausó el partido. Ambos relojes están detenidos hasta que reanude o se cumplan los 30s.";
+          pDesc.textContent = trHud(
+            iPausedOnline
+              ? "Ambos jugadores están en pausa (máx. 30s). Tocá Reanudar cuando estés listo."
+              : "Tu rival pausó el partido. Ambos relojes están detenidos hasta que reanude o se cumplan los 30s."
+          );
         }
         if (pCd) {
           pCd.classList.remove("hidden");
-          pCd.textContent = `⏳ Se reanuda en ${secLeft}s`;
+          pCd.textContent = trHud(`⏳ Se reanuda en ${secLeft}s`);
         }
         if (pResBtn) pResBtn.classList.toggle("hidden", !iPausedOnline);
       } else {
-        if (pTitle) pTitle.textContent = "⏸ PARTIDO EN PAUSA";
-        if (pDesc) pDesc.textContent = "El tiempo está detenido. No se pueden mover botones ni realizar disparos hasta reanudar.";
+        if (pTitle) pTitle.textContent = tHud("pause_title", "⏸ PARTIDO EN PAUSA");
+        if (pDesc) pDesc.textContent = tHud("pause_desc", "El tiempo está detenido. No se pueden mover botones ni realizar disparos hasta reanudar.");
         if (pCd) pCd.classList.add("hidden");
         if (pResBtn) pResBtn.classList.remove("hidden");
       }
@@ -1089,7 +1092,7 @@ window.BotonGame = window.BotonGame || {};
     if (repBtn) {
       const cnt = Array.isArray(st.replays) ? st.replays.length : 0;
       const playingRep = !!(BG.Replays && BG.Replays.isPlaying());
-      repBtn.textContent = playingRep ? "🎬 Viendo Replay" : `🎬 Replays (${cnt})`;
+      repBtn.textContent = trHud(playingRep ? "🎬 Viendo Replay" : `🎬 Replays (${cnt})`);
       repBtn.classList.toggle("btn-primary", playingRep);
       repBtn.classList.toggle("btn-outline", !playingRep);
     }
@@ -1101,11 +1104,11 @@ window.BotonGame = window.BotonGame || {};
       const u0 = st.teams[0].subsUsed || 0;
       const u1 = st.teams[1].subsUsed || 0;
       if (st.mode === "2p") {
-        subsBtn.textContent = `🔄 Cambios (${u0}/${maxS} • ${u1}/${maxS})`;
+        subsBtn.textContent = trHud(`🔄 Cambios (${u0}/${maxS} • ${u1}/${maxS})`);
       } else {
         const myTeam = st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : (1 - st.aiTeam);
         const myUsed = st.teams[myTeam] ? (st.teams[myTeam].subsUsed || 0) : 0;
-        subsBtn.textContent = `🔄 Cambios (${myUsed}/${maxS})`;
+        subsBtn.textContent = trHud(`🔄 Cambios (${myUsed}/${maxS})`);
       }
       subsBtn.disabled = st.phase === "FULL_TIME" || st.phase === "RESOLVING" || !!(st.shootout && st.shootout.active);
     }
@@ -1457,6 +1460,8 @@ window.BotonGame = window.BotonGame || {};
     const elevHint = isFlatOnly
       ? "pared vertical (0% raso)"
       : `a 75% fuerza → ~${elevAt75}% elev.`;
+    const trCard = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const dimsStr = trCard(`Alt ${btn.phys.heightZ.toFixed(2)}cm • Ø${(btn.r * 2).toFixed(1)}cm`);
     card.innerHTML = `
       <div class="game-specs-head">
         <div class="game-specs-player">
@@ -1467,9 +1472,9 @@ window.BotonGame = window.BotonGame || {};
           </div>
         </div>
         <div class="game-specs-subrow">
-          <span class="game-specs-dims">Alt ${btn.phys.heightZ.toFixed(2)}cm • Ø${(btn.r * 2).toFixed(1)}cm</span>
+          <span class="game-specs-dims">${escapeHtml(dimsStr)}</span>
         </div>
-        <div class="game-specs-elev-note">${elevHint}</div>
+        <div class="game-specs-elev-note">${escapeHtml(trCard(elevHint))}</div>
       </div>
       <div class="game-specs-grid">
         <div class="game-stat-chip">Diám <strong>${a.diametro}</strong></div>
@@ -1690,8 +1695,9 @@ window.BotonGame = window.BotonGame || {};
           const baseMaxPull = interaction.aimIsTouch ? 22 : 34;
           let maxPullDist = baseMaxPull;
 
-          // Si el jugador apunta cerca del borde de la ventana/pantalla (ej: lateral abajo o córner),
+          // Si el jugador está apretado contra el borde de la ventana (ej: lateral abajo o córner),
           // ajustar proporcionalmente el recorrido máximo hacia ese borde para poder alcanzar 100% de potencia sin quedarse sin pantalla.
+          const isSetPieceEdge = st.currentShotType === "throwin" || st.currentShotType === "corner";
           const sx = interaction.aimStartClientX;
           const sy = interaction.aimStartClientY;
           const cx = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
@@ -1707,8 +1713,10 @@ window.BotonGame = window.BotonGame || {};
               const tX = ux > 0.001 ? (window.innerWidth - M - sx) / ux : ux < -0.001 ? (M - sx) / ux : Infinity;
               const tY = uy > 0.001 ? (window.innerHeight - M - sy) / uy : uy < -0.001 ? (M - sy) / uy : Infinity;
               const availPx = Math.max(24, Math.min(tX, tY));
-              const availWorldCm = availPx * (dist / pLen);
-              maxPullDist = Math.min(baseMaxPull, Math.max(7.5, availWorldCm * 0.94));
+              if (availPx < 135 || isSetPieceEdge) {
+                const availWorldCm = availPx * (dist / pLen);
+                maxPullDist = Math.min(baseMaxPull, Math.max(14.5, availWorldCm * 0.92));
+              }
             }
           }
           interaction.aimPower01 = clamp(dist / maxPullDist, 0, 1);
@@ -1997,7 +2005,8 @@ window.BotonGame = window.BotonGame || {};
     el("quickAdvAiAutoNote")?.classList.toggle("hidden", !isAi);
     const lblForm1 = el("lblQuickForm1");
     if (lblForm1) {
-      lblForm1.textContent = isAi ? "Formación inicial (Tu equipo)" : "Formación inicial (Local)";
+      const trF = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      lblForm1.textContent = trF(isAi ? "Formación inicial (Tu equipo)" : "Formación inicial (Local)");
     }
     if (isAi) renderAiMemoryBanner();
   }
@@ -3812,9 +3821,12 @@ window.BotonGame = window.BotonGame || {};
         });
       } else {
         if (el("gameOnlineWaitTitle")) {
-          el("gameOnlineWaitTitle").textContent = setup.mode === "ranked"
-            ? "🔎 Buscando rival Ranked — tu sala ya es visible en el Lobby (o compartí este código):"
-            : "🔎 Buscando rival — tu sala ya es visible en el Lobby (o compartí este código):";
+          const trW = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+          el("gameOnlineWaitTitle").textContent = trW(
+            setup.mode === "ranked"
+              ? "🔎 Buscando rival Ranked — tu sala ya es visible en el Lobby (o compartí este código):"
+              : "🔎 Buscando rival — tu sala ya es visible en el Lobby (o compartí este código):"
+          );
         }
         if (el("gameOnlineCodeDisplay")) el("gameOnlineCodeDisplay").textContent = res.code;
         el("gameOnlineLobbyBox")?.classList.remove("hidden");
@@ -3843,9 +3855,12 @@ window.BotonGame = window.BotonGame || {};
         return;
       }
       if (el("gameOnlineWaitTitle")) {
-        el("gameOnlineWaitTitle").textContent = setup.isPublic
-          ? "Sala pública creada (visible en Lobby) — También podés compartir este código:"
-          : "Sala privada creada — Compartí este código con tu rival:";
+        const trW = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+        el("gameOnlineWaitTitle").textContent = trW(
+          setup.isPublic
+            ? "Sala pública creada (visible en Lobby) — También podés compartir este código:"
+            : "Sala privada creada — Compartí este código con tu rival:"
+        );
       }
       el("gameOnlineCodeDisplay").textContent = res.code;
       el("gameOnlineLobbyBox")?.classList.remove("hidden");
@@ -4286,10 +4301,12 @@ window.BotonGame = window.BotonGame || {};
     }
     const hintEl = el("gameChampTeamsHint");
     if (hintEl) {
-      hintEl.textContent =
+      const trH = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      hintEl.textContent = trH(
         missing === 0
           ? `✅ Cupo completo (${targetCount} equipos listos para sortear). Podés cambiar cualquiera haciendo clic.`
-          : `Elegí ${missing} rival${missing === 1 ? "" : "es"} más o pulsá "Completar faltantes" / "Todos al azar" (al iniciar también se completan automáticamente).`;
+          : `Elegí ${missing} rival${missing === 1 ? "" : "es"} más o pulsá "Completar faltantes" / "Todos al azar" (al iniciar también se completan automáticamente).`
+      );
     }
 
     const q = (el("gameChampTeamSearch")?.value || "").trim().toLowerCase();

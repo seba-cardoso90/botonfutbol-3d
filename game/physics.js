@@ -35,6 +35,7 @@ window.BotonGame = window.BotonGame || {};
     GRAVITY: 360, // cm/s² calibrado para arco realista que entra debajo del travesaño
     BALL_GROUND_FRICTION: 128, // Disco plano frena rápido en la mesa
     BALL_EDGE_FRICTION: 38,    // Rodando sobre su borde desliza más antes de caer plano
+    MAX_BALL_SPEED: 295,       // Tope físico horizontal (cm/s) para evitar aceleraciones irreales en rebotes múltiples/pinch
     STOP_SPEED: 1.4,
     FIXED_DT: 1 / 240,
   };
@@ -124,6 +125,7 @@ window.BotonGame = window.BotonGame || {};
       ballStartY: ball.y,
       shooterTouchedBall: false,
       shooterCleanlyTouchedBall: false,
+      shooterBoostUsed: false,
       otherTouchedBallBeforeShooter: false,
       shooterTouchedRivalBeforeBall: false,
       rivalTouchedBallBeforeShooter: false,
@@ -392,6 +394,8 @@ window.BotonGame = window.BotonGame || {};
       if (ball.y < bMinY) { ball.y = bMinY; ball.vy = 0; ball.vx *= 0.4; }
       if (ball.y > bMaxY) { ball.y = bMaxY; ball.vy = 0; ball.vx *= 0.4; }
 
+      collideCircleWithGoalStructure(ball, true, tracker, prevBallX, prevBallY);
+
       // Si la pelota ya salió oficialmente de la cancha, frenar rápido AL TOCAR EL PISO (no en el aire!)
       // e impedir que vuelva a ingresar al campo. Así un tiro por encima del travesaño sigue su arco natural
       // por sobre el techo del arco y cae claramente por detrás/afuera de la red.
@@ -407,7 +411,16 @@ window.BotonGame = window.BotonGame || {};
         else if (tracker.outSide === "right" && ball.x < CONST.PITCH_W + 0.05) { ball.x = CONST.PITCH_W + 0.05; ball.vx = 0; }
       }
 
-      collideCircleWithGoalStructure(ball, true, tracker, prevBallX, prevBallY);
+      // Contención dentro del arco una vez convalidado el cruce de la línea de gol
+      if (tracker && tracker.goalSide) {
+        if (ball.z <= 0.25) {
+          const brake = Math.max(0, 1 - 5.5 * dt);
+          ball.vx *= brake;
+          ball.vy *= brake;
+        }
+        if (tracker.goalSide === "left" && ball.x > -0.1) { ball.x = -0.1; ball.vx = Math.min(0, ball.vx); }
+        else if (tracker.goalSide === "right" && ball.x < CONST.PITCH_W + 0.1) { ball.x = CONST.PITCH_W + 0.1; ball.vx = Math.max(0, ball.vx); }
+      }
     }
 
     // 3. Colisiones botón vs botón
@@ -430,6 +443,9 @@ window.BotonGame = window.BotonGame || {};
     //    Si la pelota ya salió de la cancha (tracker.outSide), no puede ser tocada ni rebotada de vuelta al campo
     if (!ball.restingOnButtonId && !(tracker && tracker.outSide)) {
       resolveBallAgainstAllButtons(_activeButtonsBuf, activeCount, ball, tracker, prevBallX, prevBallY, prevBallZ, dt);
+      if (!ball.restingOnButtonId && (ball.x < 10 || ball.x > CONST.PITCH_W - 10)) {
+        collideCircleWithGoalStructure(ball, true, tracker, prevBallX, prevBallY);
+      }
     }
 
     // 5. Verificar cruce de línea de gol o salida (> 50% de la pelota = centro cruzó línea)
@@ -438,24 +454,28 @@ window.BotonGame = window.BotonGame || {};
       const underBar = ball.z <= CONST.GOAL_CROSSBAR_Z;
 
       // En saque de banda, si durante el impacto inicial (< 0.18s) la pelota queda momentáneamente
-      // aprisionada entre el sacador y un rival pegado sobre la banda de origen, exigir salida real hacia afuera
-      // para evitar falsos positivos antes de que la pelota cruce el campo hacia otro lateral.
+      // aprisionada entre el sacador y un rival pegado sobre la banda (o junto al córner), exigir salida real hacia afuera
+      // para evitar falsos positivos antes de que la pelota salga realmente del campo.
       const isInitialThrowPinchTop =
         tracker.wasThrowIn && tracker.ballStartY < 4 && tracker.elapsed < 0.18 && (ball.vy > -1.0 || ball.y > -ball.r * 0.6);
       const isInitialThrowPinchBot =
         tracker.wasThrowIn && tracker.ballStartY > CONST.PITCH_H - 4 && tracker.elapsed < 0.18 && (ball.vy < 1.0 || ball.y < CONST.PITCH_H + ball.r * 0.6);
+      const isInitialThrowPinchLeft =
+        tracker.wasThrowIn && tracker.ballStartX < 5 && tracker.elapsed < 0.18 && (ball.vx > -1.0 || ball.x > -ball.r * 0.6);
+      const isInitialThrowPinchRight =
+        tracker.wasThrowIn && tracker.ballStartX > CONST.PITCH_W - 5 && tracker.elapsed < 0.18 && (ball.vx < 1.0 || ball.x < CONST.PITCH_W + ball.r * 0.6);
 
-      if (ball.x < 0) {
+      if (ball.x < 0 && !isInitialThrowPinchLeft) {
         if (inMouthY && underBar) {
-          tracker.goalSide = "left";
+          if (ball.x < -0.15) tracker.goalSide = "left";
         } else {
           tracker.outSide = "left";
           tracker.overCrossbar = inMouthY && !underBar;
           tracker.outPos = { x: 0, y: clamp(ball.y, 0, CONST.PITCH_H) };
         }
-      } else if (ball.x > CONST.PITCH_W) {
+      } else if (ball.x > CONST.PITCH_W && !isInitialThrowPinchRight) {
         if (inMouthY && underBar) {
-          tracker.goalSide = "right";
+          if (ball.x > CONST.PITCH_W + 0.15) tracker.goalSide = "right";
         } else {
           tracker.outSide = "right";
           tracker.overCrossbar = inMouthY && !underBar;
@@ -805,7 +825,8 @@ window.BotonGame = window.BotonGame || {};
     const invBtn = 1 / btn.phys.mass;
     const invBall = 1 / ball.mass;
 
-    const powerBoost = isShooter ? btn.phys.shotPowerFactor : 0.96;
+    const isFirstShooterStrike = isShooter && !(tracker && tracker.shooterBoostUsed);
+    const powerBoost = isFirstShooterStrike ? btn.phys.shotPowerFactor : (isShooter ? 0.86 : 0.96);
     const e = btn.phys && btn.phys.ballRestitution !== undefined ? btn.phys.ballRestitution : 0.72;
     const j = (-(1 + e) * velAlongNormal) / (invBtn + invBall);
 
@@ -821,7 +842,7 @@ window.BotonGame = window.BotonGame || {};
     // - angulo_borde == 20 con alta fuerza -> ~96% (~86°, prácticamente vertical)
     let didLoft = false;
     const edgeAngleVal = btn.attrs.angulo_borde !== undefined ? btn.attrs.angulo_borde : (btn.attrs.elevacion_tiro || 1);
-    if (isShooter && btnSpeed > 14) {
+    if (isFirstShooterStrike && btnSpeed > 14) {
       if (edgeAngleVal > 1.0) {
         const arrivalPower01 = clamp(btnSpeed / Math.max(40, btn.phys.maxLaunchSpeed), 0.06, 1.0);
         const effPower01 = btn._shotPower01 !== undefined
@@ -848,6 +869,17 @@ window.BotonGame = window.BotonGame || {};
         ball.edgeRollCurve = pCheck > 0.86 ? 0.5 : -0.5;
         tracker.edgeRolled = true;
       }
+    }
+
+    if (isFirstShooterStrike && tracker) {
+      tracker.shooterBoostUsed = true;
+    }
+
+    const postBallSp = hypot(ball.vx, ball.vy);
+    if (postBallSp > CONST.MAX_BALL_SPEED) {
+      const capScale = CONST.MAX_BALL_SPEED / postBallSp;
+      ball.vx *= capScale;
+      ball.vy *= capScale;
     }
 
     if (tracker && tracker.enableAudio && window.BotonSound && typeof window.BotonSound.playBallHit === "function") {
