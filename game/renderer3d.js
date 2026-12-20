@@ -5,7 +5,7 @@
  * - Las fotos reales recortadas de los botones físicos (Mostar Velez) o materiales variados por botón
  * - El vuelo parabólico 3D de la pelota-botón sobre barreras, golero y travesaño
  * - El rodado sobre el borde (pelota inclinada 90° girando de canto)
- * - Dos cámaras 3D suaves: "3D Mesa" (inclinada general) y "3D Púa" (agachado detrás del botón)
+ * - Cámara 3D Mesa (inclinada general) suave y estable
  */
 window.BotonGame = window.BotonGame || {};
 
@@ -44,7 +44,6 @@ window.BotonGame = window.BotonGame || {};
   let aimLine = null;
   let aimCone = null;
   let aimRing = null;
-  let aimArcLine = null;
   let pitchFxGroup = null;
   let lastPitchFxId = "";
   let zoneOverlayMesh = null;
@@ -644,15 +643,7 @@ window.BotonGame = window.BotonGame || {};
     );
     aimRing.rotation.x = -Math.PI / 2;
     aimRing.position.y = 0.15;
-    const arcGeo = new THREE.BufferGeometry();
-    arcGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(16 * 3), 3));
-    aimArcLine = new THREE.Line(
-      arcGeo,
-      new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92, depthWrite: false })
-    );
-    aimArcLine.frustumCulled = false;
-    aimArcLine.visible = false;
-    aimGroup.add(aimLine, aimCone, aimRing, aimArcLine);
+    aimGroup.add(aimLine, aimCone, aimRing);
     aimGroup.visible = false;
     scene.add(aimGroup);
 
@@ -1248,73 +1239,13 @@ window.BotonGame = window.BotonGame || {};
     return cachedFitCamera;
   }
 
-  function pickAimFocusButton(st) {
-    if (st.selectedButtonId) {
-      const sel = st.buttons.find((b) => b.id === st.selectedButtonId && !b.expelled && b.team === st.currentTurn);
-      if (sel) return sel;
-    }
-    if (st.forcedShooterId) {
-      const forced = st.buttons.find((b) => b.id === st.forcedShooterId && !b.expelled);
-      if (forced) return forced;
-    }
-    // Por defecto enfocar el botón activo del turno MÁS CERCANO a la pelota (no el golero)
-    const teamBtns = st.buttons.filter((b) => b.team === st.currentTurn && !b.expelled);
-    if (teamBtns.length === 0) return null;
-    teamBtns.sort((a, b) => hypot(a.x - st.ball.x, a.y - st.ball.y) - hypot(b.x - st.ball.x, b.y - st.ball.y));
-    return teamBtns[0];
-  }
-
   function updateCamera(st, interaction) {
-    // Mientras el jugador está estirando la flecha de disparo, mantener la cámara 100% fija para máxima precisión
-    if (st.cameraMode === "3d_aim" && interaction && interaction.aiming) {
-      camTransitionActive = false;
-      camera.position.copy(camPosCurrent);
-      camera.lookAt(camTargetCurrent);
-      return;
-    }
-
     const fitted = computeFittedTableCamera(camera ? camera.aspect : 1.6);
-    let desiredPos = fitted.pos;
-    let desiredTarget = fitted.target;
-    let targetFov = 36;
+    const desiredPos = fitted.pos;
+    const desiredTarget = fitted.target;
+    const targetFov = 36;
 
-    if (st.cameraMode === "3d_aim" && (st.phase === "PLAYING" || st.phase === "RESOLVING")) {
-      // Cámara 3D Púa rediseñada: mantiene la orientación natural izq→der (mismo control intuitivo que 3D Mesa),
-      // pero baja y acerca la toma hacia el plano de la mesa para apreciar bordes, elevación y arco 3D de tiro.
-      const perspTeam =
-        st.mode === "ai"
-          ? 1 - st.aiTeam
-          : st.mode === "online" && st.onlineRoom
-            ? st.onlineRoom.seat
-            : st.currentTurn;
-      const fwdX = st.teamSides[perspTeam] === -1 ? 1 : -1;
-      const ballP = worldTo3D(st.ball.x, st.ball.y);
-      if (st.phase === "RESOLVING") {
-        targetFov = 40;
-        const camX = Math.max(-56, Math.min(56, ballP.x * 0.75));
-        const camZ = Math.max(84, Math.min(144, ballP.z * 0.40 + 114));
-        const tgtX = Math.max(-66, Math.min(66, ballP.x * 0.85));
-        const tgtZ = Math.max(-34, Math.min(34, ballP.z * 0.55));
-        _tmpDesiredPos.set(camX, 90, camZ);
-        _tmpDesiredTarget.set(tgtX, Math.min(4.5, st.ball.z * 0.45), tgtZ);
-      } else {
-        const sel = pickAimFocusButton(st);
-        const selP = sel && sel.team === perspTeam ? worldTo3D(sel.x, sel.y) : ballP;
-        const focusX = ballP.x * 0.55 + selP.x * 0.45;
-        const focusZ = ballP.z * 0.55 + selP.z * 0.45;
-        targetFov = 38;
-        const camX = Math.max(-52, Math.min(52, focusX * 0.82));
-        const camZ = Math.max(74, Math.min(134, focusZ * 0.45 + 102));
-        const tgtX = Math.max(-58, Math.min(58, focusX + fwdX * 12));
-        const tgtZ = Math.max(-32, Math.min(32, focusZ * 0.62));
-        _tmpDesiredPos.set(camX, 76, camZ);
-        _tmpDesiredTarget.set(tgtX, 1.2, tgtZ);
-      }
-      desiredPos = _tmpDesiredPos;
-      desiredTarget = _tmpDesiredTarget;
-    }
-
-    // Transición suave de FOV (36° en 3D Mesa <-> 50° panorámico en 3D Púa)
+    // Transición suave de FOV hacia 36° estándar de 3D Mesa
     let fovMoving = false;
     if (camera && Math.abs(camera.fov - targetFov) > 0.08) {
       camera.fov += (targetFov - camera.fov) * 0.18;
@@ -1377,33 +1308,9 @@ window.BotonGame = window.BotonGame || {};
       aimCone.position.set(ex, baseY + 0.08, ez);
       aimCone.rotation.set(0, -ang, -Math.PI / 2);
       aimCone.material.color.copy(col);
-
-      // Arco parabólico 3D de vista previa en cámara "3D Púa" según el ángulo del borde real del botón
-      if (aimArcLine) {
-        const edgeVal = btn.attrs && (btn.attrs.angulo_borde !== undefined ? btn.attrs.angulo_borde : btn.attrs.elevacion_tiro);
-        const showArc = st.cameraMode === "3d_aim" && Number(edgeVal) > 1.0 && BG.Physics && typeof BG.Physics.computeAutoElevation === "function";
-        if (showArc) {
-          const elev01 = BG.Physics.computeAutoElevation(edgeVal, power);
-          const apex = Math.min(16, Math.max(0.8, elev01 * (8 + power * 18)));
-          const attr = aimArcLine.geometry.attributes.position;
-          const N = 16;
-          for (let i = 0; i < N; i++) {
-            const t = i / (N - 1);
-            const distT = len * t;
-            const yT = baseY + 4 * apex * t * (1 - t);
-            attr.setXYZ(i, p3.x + cosA * distT, yT, p3.z + sinA * distT);
-          }
-          attr.needsUpdate = true;
-          aimArcLine.material.color.setHex(elev01 > 0.35 ? 0xfde047 : 0x38bdf8);
-          aimArcLine.visible = true;
-        } else {
-          aimArcLine.visible = false;
-        }
-      }
     } else {
       aimLine.visible = false;
       aimCone.visible = false;
-      if (aimArcLine) aimArcLine.visible = false;
       aimRing.visible = true;
       aimRing.position.set(p3.x, 0.16, p3.z);
       const scaleR = btn.r + 1.0 + power * 4.2;
@@ -1497,7 +1404,7 @@ window.BotonGame = window.BotonGame || {};
     if (ballHalo) {
       ballHalo.visible = true;
       ballHalo.position.set(bp.x, 0.07, bp.z);
-      const haloScale = isAirborne ? 1.0 + Math.min(0.65, st.ball.z * 0.06) : (st.cameraMode === "3d_aim" ? 1.15 : 0.92);
+      const haloScale = isAirborne ? 1.0 + Math.min(0.65, st.ball.z * 0.06) : 0.92;
       ballHalo.scale.set(haloScale, haloScale, 1);
       if (isOverBarNow) {
         ballHalo.material.color.setHex(0xfb923c); // Naranja: por encima del travesaño
@@ -1506,8 +1413,8 @@ window.BotonGame = window.BotonGame || {};
         ballHalo.material.color.setHex(0xfde047); // Dorado: pelota en el aire
         ballHalo.material.opacity = 0.72;
       } else {
-        ballHalo.material.color.setHex(st.cameraMode === "3d_aim" ? 0xfef08a : 0xe0f2fe);
-        ballHalo.material.opacity = st.cameraMode === "3d_aim" ? 0.7 : 0.34;
+        ballHalo.material.color.setHex(0xe0f2fe);
+        ballHalo.material.opacity = 0.34;
       }
     }
 

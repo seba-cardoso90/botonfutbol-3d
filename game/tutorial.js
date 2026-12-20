@@ -66,9 +66,9 @@ window.BotonGame = window.BotonGame || {};
         text: "Este panel te indica de quién es el turno, qué pelota parada se cobra y cuándo pulsar Confirmar.",
       },
       {
-        selector: "#btnCam_3d_aim",
-        title: "🎥 Cámaras, pausa y cambios",
-        text: "Probá 3D Púa para ver de cerca el arco parabólico de elevación de tu tiro antes de soltar.",
+        selector: "#gameControlsStrip",
+        title: "🎛️ Barra de opciones agrupadas",
+        text: "Cambiá entre 3D Mesa y 2.5D, personalizá mesa y pelota, o usá cambios, replays y pausa desde cada grupo.",
       },
     ],
   };

@@ -153,7 +153,7 @@ window.BotonGame = window.BotonGame || {};
       showAimArrow: config.showAimArrow !== false,
       aimArrowLocked: mode === "2p" || mode === "online",
       buttonSkin: config.buttonSkin || "uniform", // 'uniform' (tapa uniforme del equipo) | 'portrait' (retrato jugador)
-      cameraMode: config.cameraMode || "3d_table", // '3d_table' | '3d_aim' | '2d'
+      cameraMode: config.cameraMode === "2d" ? "2d" : "3d_table", // '3d_table' | '2d'
       teams,
       buttons,
       ball: BG.Physics.createBall(C.CENTER_X, C.CENTER_Y),

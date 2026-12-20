@@ -1,7 +1,7 @@
 /**
  * BotonGame - Interfaz de Usuario, Ciclo 60 FPS y Controlador Interactivo (2.5D + 3D WebGL)
  * Incluye:
- * - Selector de cámara en vivo: 3D Mesa (inclinada), 3D Púa (agachado detrás del botón) y 2.5D Cenital
+ * - Selector de cámara en vivo: 3D Mesa (inclinada) y 2.5D Cenital
  * - Selector de aspecto de botones: Botón físico real vs Retrato del jugador
  * - Formaciones guardadas personalizables (aplicar globalmente + ajustar a mano)
  * - Flecha opcional (fija en 1v1 tras iniciar, conmutable en 1vIA)
@@ -1137,8 +1137,8 @@ window.BotonGame = window.BotonGame || {};
       phaseSubEl.title = st.bannerSubtext || "";
     }
 
-    // Botones de cámara (3D Mesa / 3D Púa / 2.5D)
-    ["3d_table", "3d_aim", "2d"].forEach((cm) => {
+    // Botones de cámara (3D Mesa / 2.5D)
+    ["3d_table", "2d"].forEach((cm) => {
       const b = el(`btnCam_${cm}`);
       if (b) {
         b.classList.toggle("btn-primary", st.cameraMode === cm);
@@ -1809,11 +1809,12 @@ window.BotonGame = window.BotonGame || {};
 
   function setCameraMode(mode) {
     if (!matchState) return;
-    if (mode !== "2d" && !(BG.Renderer3D && BG.Renderer3D.isAvailable())) {
+    const safeMode = mode === "2d" ? "2d" : "3d_table";
+    if (safeMode !== "2d" && !(BG.Renderer3D && BG.Renderer3D.isAvailable())) {
       if (typeof window.showToast === "function") window.showToast("Vista 3D no disponible en este navegador", "error");
       return;
     }
-    matchState.cameraMode = mode;
+    matchState.cameraMode = safeMode;
     syncCanvasVisibility();
     syncHud();
   }

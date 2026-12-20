@@ -1998,11 +1998,75 @@ body {
   min-width: 0;
   max-width: 100%;
   display: flex;
-  gap: 0.28rem;
+  gap: 0.42rem;
   justify-content: center;
+  align-items: center;
   flex-wrap: wrap;
-  padding-top: 0.35rem;
+  padding-top: 0.34rem;
   border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 2px 4px 2px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+.ctrl-group.is-view {
+  border-color: rgba(56, 189, 248, 0.36);
+  background: rgba(12, 34, 58, 0.52);
+}
+.ctrl-group.is-style {
+  border-color: rgba(167, 139, 250, 0.36);
+  background: rgba(36, 20, 62, 0.48);
+}
+.ctrl-group.is-match {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(10, 40, 34, 0.48);
+}
+.ctrl-group.is-sys {
+  border-color: rgba(251, 191, 36, 0.30);
+  background: rgba(30, 34, 48, 0.56);
+}
+.ctrl-group-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding-right: 0.18rem;
+  white-space: nowrap;
+  user-select: none;
+  color: #94a3b8;
+}
+.ctrl-group.is-view .ctrl-group-label { color: #7dd3fc; }
+.ctrl-group.is-style .ctrl-group-label { color: #c4b5fd; }
+.ctrl-group.is-match .ctrl-group-label { color: #6ee7b7; }
+.ctrl-group.is-sys .ctrl-group-label { color: #fcd34d; }
+.ctrl-group .btn {
+  min-height: 24px;
+  height: 24px;
+  padding: 0 0.52rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  border-radius: 999px;
+}
+.btn-ctrl-exit {
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+.btn-ctrl-exit:hover {
+  border-color: rgba(248, 113, 113, 0.75);
+  background: rgba(127, 29, 29, 0.48);
+  color: #fee2e2;
 }
 .game-phase-info {
   display: flex;
@@ -2158,8 +2222,8 @@ body.match-active .game-clock-val {
   font-size: 1.08rem;
 }
 body.match-active .game-controls-strip {
-  padding-top: 0.24rem;
-  gap: 0.22rem;
+  padding-top: 0.22rem;
+  gap: 0.36rem;
 }
 /* Layout principal en 3 columnas (Ficha Física izq | Cancha 3D/2.5D centro | Relato der)
    Aprovecha las franjas laterales vacías para dar ~110 px extra de altura a la cancha (normal y pantalla completa) */
@@ -2429,6 +2493,10 @@ body.match-active .game-controls-strip {
   }
   .game-controls-strip::-webkit-scrollbar {
     display: none;
+  }
+  .ctrl-group {
+    flex: 0 0 auto;
+    padding: 2px 3px 2px 8px;
   }
   .game-controls-strip .btn {
     flex: 0 0 auto;
