@@ -1261,6 +1261,13 @@ window.BotonGame = window.BotonGame || {};
       } else {
         tossPanel.classList.add("hidden");
         lastTossRenderKey = "";
+        if (!st.challenge && BG.Tutorial && typeof BG.Tutorial.maybeStart === "function" && st.phase !== "FULL_TIME") {
+          setTimeout(() => {
+            if (matchState && !matchState.challenge && matchState.phase !== "TOSS" && matchState.phase !== "FULL_TIME") {
+              BG.Tutorial.maybeStart("match");
+            }
+          }, 420);
+        }
       }
     }
 
@@ -2136,6 +2143,9 @@ window.BotonGame = window.BotonGame || {};
       if (res && res.weeklyMissionsCompleted && res.weeklyMissionsCompleted.length > 0) {
         parts.push(`🎯 +${res.weeklyMissionsCompleted.length} Misión Semanal`);
       }
+      if (res && res.flashCompleted) {
+        parts.push(`⚡ Evento Relámpago completado (+${res.flashCompleted.prestige} ⭐)`);
+      }
       if (res && res.consistencyAward) parts.push(`🗓️ Constancia ${res.consistencyAward.days}d`);
       if (evoRes && evoRes.peGained > 0) parts.push(`🏋️ +${evoRes.peGained} PE (${evoRes.clubName})`);
       if (parts.length > 0) {
@@ -2174,7 +2184,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function setShopCategory(cat) {
-    const allowed = ["all", "ball", "goal_fx", "btn_finish", "goal_style", "trail", "theme", "crest"];
+    const allowed = ["all", "ball", "goal_fx", "btn_finish", "goal_style", "trail", "pitch_fx", "theme", "crest"];
     activeShopCategory = allowed.includes(cat) ? cat : "all";
     renderOnlineRewardsPanel(lastOnlineBoardRes || {});
   }
@@ -2211,6 +2221,9 @@ window.BotonGame = window.BotonGame || {};
     }
     if (item.kind === "goal_style") {
       return `<div class="cosmetic-swatch swatch-net skin-${escapeHtml(id)}"></div>`;
+    }
+    if (item.kind === "pitch_fx") {
+      return `<div class="cosmetic-swatch swatch-pitch-fx">${item.icon || "🚩"}</div>`;
     }
     return `<div class="cosmetic-swatch swatch-title">${item.icon || "🎨"}</div>`;
   }
@@ -2342,12 +2355,21 @@ window.BotonGame = window.BotonGame || {};
     if (wkBox && typeof BG.Progression.getUnifiedWeeklyMissions === "function") {
       const wMissions = BG.Progression.getUnifiedWeeklyMissions();
       const doneCnt = wMissions.filter((m) => m.completed).length;
+      const fe = typeof BG.Progression.getFlashEvent === "function" ? BG.Progression.getFlashEvent() : null;
+      const flashPillHtml = fe
+        ? `<button type="button" class="home-flash-pill ${fe.completed ? "is-done" : ""}" onclick="BotonGame.UI.openPrestigeShop('missions')" title="${escapeHtml(fe.desc)}">
+             ${fe.icon} ${escapeHtml(fe.title)} ${fe.completed ? "✓" : `${fe.progress}/${fe.target} • ${fe.hoursLeft}h`}
+           </button>`
+        : "";
       wkBox.innerHTML = `
-        <button type="button" class="home-wm-tab is-clickable" onclick="BotonGame.UI.openPrestigeShop('missions')" title="Ver todas las misiones semanales y el Desafío de Fin de Semana">
-          <strong>📊 Semanales (Offline + Online)</strong>
-          <span class="home-mode-pill ${doneCnt === wMissions.length ? "is-green" : ""}">${doneCnt}/${wMissions.length} listas</span>
-          <span class="home-wm-more">Ver todas ▸</span>
-        </button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;">
+          <button type="button" class="home-wm-tab is-clickable" onclick="BotonGame.UI.openPrestigeShop('missions')" title="Ver todas las misiones semanales y el Desafío de Fin de Semana">
+            <strong>📊 Semanales (Offline + Online)</strong>
+            <span class="home-mode-pill ${doneCnt === wMissions.length ? "is-green" : ""}">${doneCnt}/${wMissions.length} listas</span>
+            <span class="home-wm-more">Ver todas ▸</span>
+          </button>
+          ${flashPillHtml}
+        </div>
         <div class="home-weekly-missions-grid">
           ${wMissions.map((m) => {
             const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
@@ -3280,7 +3302,26 @@ window.BotonGame = window.BotonGame || {};
     if (uniBox && BG.Progression && typeof BG.Progression.getUnifiedWeeklyMissions === "function") {
       const wMissions = BG.Progression.getUnifiedWeeklyMissions();
       const doneCnt = wMissions.filter((m) => m.completed).length;
+      const fe = typeof BG.Progression.getFlashEvent === "function" ? BG.Progression.getFlashEvent() : null;
+      const fePct = fe ? Math.min(100, Math.round(((fe.progress || 0) / Math.max(1, fe.target || 1)) * 100)) : 0;
+      const flashCardHtml = fe
+        ? `<div class="online-weekend-box" style="margin-bottom:0.85rem;border-color:rgba(250,204,21,0.55);background:linear-gradient(135deg,rgba(88,28,135,0.28),rgba(15,23,42,0.88));">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
+              <div>
+                <div style="font-weight:900;font-size:0.9rem;color:#fde68a;">${fe.icon} Evento Relámpago: ${escapeHtml(fe.title)}</div>
+                <div style="font-size:0.76rem;color:#cbd5e1;">${escapeHtml(fe.desc)}</div>
+              </div>
+              <span class="home-mode-pill ${fe.completed ? "is-green" : "is-gold"}">${fe.completed ? "✓ Completado" : `⏳ ${fe.hoursLeft}h • +${fe.prestige} ⭐`}</span>
+            </div>
+            <div class="online-progress-track" style="margin-top:0.5rem;"><div class="online-progress-fill" style="width:${fePct}%;"></div></div>
+            <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:space-between;margin-top:0.25rem;">
+              <span>Progreso: <strong>${fe.progress}/${fe.target}</strong></span>
+              <span>+${fe.xp} XP • Eventos completados: ${fe.totalCompleted}</span>
+            </div>
+          </div>`
+        : "";
       uniBox.innerHTML = `
+        ${flashCardHtml}
         <div style="margin-bottom:0.85rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
             <strong style="font-size:0.86rem;color:#bae6fd;">🗓️ Misiones Semanales Unificadas (Offline + Online)</strong>
@@ -3378,6 +3419,7 @@ window.BotonGame = window.BotonGame || {};
     const eqGoalFx = (progSt && progSt.equippedGoalFx) || "goal_classic";
     const eqFinish = (progSt && progSt.equippedButtonFinish) || "finish_classic";
     const eqNet = (progSt && progSt.equippedGoalStyle) || "net_classic";
+    const eqPitchFx = (progSt && progSt.equippedPitchFx) || "pfx_classic";
     const peakElo = srvMe ? Math.max(srvMe.elo || 1000, srvMe.peakElo || 1000) : 1000;
     const catalog = BG.Progression ? BG.Progression.getCatalog() : [];
 
@@ -3396,6 +3438,7 @@ window.BotonGame = window.BotonGame || {};
         { id: "btn_finish", icon: "💎", label: "Botones", title: "💎 Acabados de Botones 3D" },
         { id: "goal_style", icon: "🥅", label: "Arcos", title: "🥅 Arcos y Redes 3D" },
         { id: "trail", icon: "✨", label: "Estelas", title: "✨ Estelas 3D de Pelota en Vuelo" },
+        { id: "pitch_fx", icon: "🚩", label: "Cancha", title: "🚩 Accesorios de Cancha 3D" },
         { id: "theme", icon: "🏟️", label: "Estadios", title: "🏟️ Estadios y Mesas 3D" },
         { id: "crest", icon: "🛡️", label: "Escudos", title: "🛡️ Escudos Sofisticados para tus Clubes" },
       ];
@@ -3447,6 +3490,7 @@ window.BotonGame = window.BotonGame || {};
                 || (item.kind === "goal_fx" && eqGoalFx === item.id)
                 || (item.kind === "btn_finish" && eqFinish === item.id)
                 || (item.kind === "goal_style" && eqNet === item.id)
+                || (item.kind === "pitch_fx" && eqPitchFx === item.id)
                 || (item.kind === "theme" && BG.TableThemes && BG.TableThemes.getActiveId() === tId);
               const freeGold = item.freeAtDiv === "gold" && peakElo >= 1200;
               const effCost = freeGold ? 0 : (item.cost || 0);
@@ -5315,9 +5359,15 @@ window.BotonGame = window.BotonGame || {};
     return (formSelId && el(formSelId)?.value) || "4.3.3 Saque inicial";
   }
 
-  async function openLineupModal(slotKey) {
+  async function openLineupModalForTeam(teamName) {
+    return openLineupModal("clubEditor", teamName);
+  }
+
+  async function openLineupModal(slotKey, explicitTeamName) {
     let teamName = "";
-    if (slotKey === "champActive") {
+    if (explicitTeamName) {
+      teamName = String(explicitTeamName);
+    } else if (slotKey === "champActive") {
       teamName = activeChamp ? activeChamp.userTeam : "";
     } else {
       const selId = SLOT_SELECT_MAP[slotKey];
@@ -5621,8 +5671,8 @@ window.BotonGame = window.BotonGame || {};
           ${hasDef ? `<button type="button" class="btn btn-outline btn-xs" style="color:#fca5a5;border-color:rgba(248,113,113,0.45);" onclick="BotonGame.UI.lineupClearDefault()">🗑️ Quitar Predeterminado</button>` : ""}
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline btn-sm" ${isValid ? "" : "disabled"} onclick="BotonGame.UI.lineupApply(false)">✅ Usar solo este partido</button>
-          <button type="button" class="btn btn-success btn-sm" style="font-weight:800;" ${isValid ? "" : "disabled"} onclick="BotonGame.UI.lineupApply(true)">⭐ Guardar Predeterminado y Usar</button>
+          ${ed.slotKey === "clubEditor" ? "" : `<button type="button" class="btn btn-outline btn-sm" ${isValid ? "" : "disabled"} onclick="BotonGame.UI.lineupApply(false)">✅ Usar solo este partido</button>`}
+          <button type="button" class="btn btn-success btn-sm" style="font-weight:800;" ${isValid ? "" : "disabled"} onclick="BotonGame.UI.lineupApply(true)">${ed.slotKey === "clubEditor" ? "⭐ Guardar 11 Predeterminado" : "⭐ Guardar Predeterminado y Usar"}</button>
         </div>`;
     }
   }
@@ -6071,6 +6121,7 @@ window.BotonGame = window.BotonGame || {};
     togglePauseClock,
     resetAiMemory,
     openLineupModal,
+    openLineupModalForTeam,
     closeLineupModal,
     lineupChangeFormation,
     lineupClearSelection,

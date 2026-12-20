@@ -1,7 +1,7 @@
 {
-  "name": "BotónFútbol 3D",
-  "short_name": "BotónFútbol",
-  "description": "Simulador realista de Fútbol de Botones 3D/2.5D con IA táctica, campeonatos, alargue y tanda de penales.",
+  "name": "ButtonPitch 3D: Button Football",
+  "short_name": "ButtonPitch 3D",
+  "description": "ButtonPitch 3D: Button Football — Simulador realista de Fútbol de Botones 3D/2.5D con IA táctica, campeonatos, alargue y tanda de penales.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

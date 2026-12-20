@@ -415,6 +415,21 @@ window.BotonGame = window.BotonGame || {};
       c2dRim: "#facc15",
       c2dCore: "#fde047",
     },
+    ball_galaxy: {
+      id: "ball_galaxy",
+      topHex: 0x312e81,
+      emissiveHex: 0x6366f1,
+      emissiveIntensity: 0.42,
+      roughness: 0.12,
+      metalness: 0.58,
+      rimHex: 0xc084fc,
+      coreHex: 0x38bdf8,
+      c2dLight: "#a78bfa",
+      c2dMid: "#4338ca",
+      c2dEdge: "#1e1b4b",
+      c2dRim: "#38bdf8",
+      c2dCore: "#e879f9",
+    },
   };
 
   const TRAIL_SKINS = {
@@ -422,6 +437,7 @@ window.BotonGame = window.BotonGame || {};
     trail_cyan:    { id: "trail_cyan",    lowHex: 0x38bdf8, airHex: 0x22d3ee, overHex: 0xfb923c, opacity: 0.95 },
     trail_gold:    { id: "trail_gold",    lowHex: 0xfde047, airHex: 0xfacc15, overHex: 0xf97316, opacity: 0.96 },
     trail_fire:    { id: "trail_fire",    lowHex: 0xfb923c, airHex: 0xf97316, overHex: 0xef4444, opacity: 0.98 },
+    trail_rainbow: { id: "trail_rainbow", lowHex: 0x38bdf8, airHex: 0xe879f9, overHex: 0x34d399, opacity: 0.98 },
   };
 
   const GOAL_FX_SKINS = {
@@ -430,6 +446,7 @@ window.BotonGame = window.BotonGame || {};
     goal_fireworks: { id: "goal_fireworks" },
     goal_shockwave: { id: "goal_shockwave" },
     goal_flames:    { id: "goal_flames" },
+    goal_aurora:    { id: "goal_aurora" },
   };
 
   const BUTTON_FINISHES = {
@@ -474,6 +491,14 @@ window.BotonGame = window.BotonGame || {};
       rimVisible: true, rimHex: 0xf8fafc, rimMetalness: 0.96, rimRoughness: 0.06,
       c2dRim: "#f8fafc",
     },
+    finish_emerald: {
+      id: "finish_emerald",
+      sideRoughness: 0.12, sideMetalness: 0.42,
+      capRoughness: 0.16, capMetalness: 0.18,
+      emissiveHex: 0x059669, emissiveIntensity: 0.16,
+      rimVisible: true, rimHex: 0x34d399, rimMetalness: 0.86, rimRoughness: 0.14,
+      c2dRim: "#34d399",
+    },
   };
 
   const GOAL_STYLES = {
@@ -507,7 +532,27 @@ window.BotonGame = window.BotonGame || {};
       netColor1: "#fef9c3", netColor2: "#facc15", netOpacity: 0.58, netEmissive: 0x854d0e, netEmissiveInt: 0.12, lineWidth: 2.4,
       c2dPost: "#fde047", c2dFrame: "#facc15", c2dNet: "rgba(254, 240, 138, 0.48)", c2dFill: "rgba(250, 204, 21, 0.14)",
     },
+    net_emerald: {
+      id: "net_emerald",
+      postHex: 0x34d399, postRoughness: 0.18, postMetalness: 0.56, postEmissive: 0x065f46, postEmissiveInt: 0.25,
+      netColor1: "#a7f3d0", netColor2: "#10b981", netOpacity: 0.62, netEmissive: 0x059669, netEmissiveInt: 0.28, lineWidth: 2.5,
+      c2dPost: "#34d399", c2dFrame: "#10b981", c2dNet: "rgba(52, 211, 153, 0.55)", c2dFill: "rgba(16, 185, 129, 0.15)",
+    },
   };
+
+  const PITCH_FX_SKINS = {
+    pfx_classic:      { id: "pfx_classic",      poleHex: 0xf8fafc, flagHex: 0xef4444, emissiveHex: 0x000000, emissiveInt: 0,    cup: false },
+    pfx_gold_flags:   { id: "pfx_gold_flags",   poleHex: 0xfacc15, flagHex: 0xfde047, emissiveHex: 0x854d0e, emissiveInt: 0.25, cup: false },
+    pfx_neon_lines:   { id: "pfx_neon_lines",   poleHex: 0x22d3ee, flagHex: 0x38bdf8, emissiveHex: 0x06b6d4, emissiveInt: 0.85, cup: false },
+    pfx_champion_cup: { id: "pfx_champion_cup", poleHex: 0xfacc15, flagHex: 0xfde047, emissiveHex: 0xb45309, emissiveInt: 0.35, cup: true },
+  };
+
+  function getActivePitchFx() {
+    const id = (BG.Progression && typeof BG.Progression.getEquippedPitchFx === "function")
+      ? BG.Progression.getEquippedPitchFx()
+      : "pfx_classic";
+    return PITCH_FX_SKINS[id] || PITCH_FX_SKINS.pfx_classic;
+  }
 
   const BY_ID = new Map(THEMES.map((t) => [t.id, t]));
   let activeId = "clasica";
@@ -754,6 +799,7 @@ window.BotonGame = window.BotonGame || {};
     GOAL_FX_SKINS,
     BUTTON_FINISHES,
     GOAL_STYLES,
+    PITCH_FX_SKINS,
     getAll,
     get,
     isThemeUnlocked,
@@ -764,6 +810,7 @@ window.BotonGame = window.BotonGame || {};
     getActiveGoalFx,
     getActiveButtonFinish,
     getActiveGoalStyle,
+    getActivePitchFx,
     setActive,
     paintTableSurface,
   };

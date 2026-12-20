@@ -13,7 +13,7 @@ window.BotonGame = window.BotonGame || {};
 
   const STORAGE_KEY = "botonfutbol_progression_v1";
   const OFFLINE_DAILY_PRESTIGE_CAP = 120;
-  const DEFAULT_UNLOCKED = ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "title_none"];
+  const DEFAULT_UNLOCKED = ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "pfx_classic", "title_none"];
 
   const COSMETICS_CATALOG = [
     // Pelotas 3D (6)
@@ -23,29 +23,39 @@ window.BotonGame = window.BotonGame || {};
     { id: "ball_retro",    kind: "ball",  name: "Cuero Retro '70",     shortName: "Retro '70", icon: "🟤", cost: 100, desc: "Estilo tiento clásico de cuero marrón." },
     { id: "ball_gold",     kind: "ball",  name: "Dorada de Campeón",   shortName: "Dorada",    icon: "🟡", cost: 180, desc: "Acabado oro metálico (o gratis al alcanzar Oro).", freeAtDiv: "gold" },
     { id: "ball_obsidian", kind: "ball",  name: "Obsidiana & Oro",     shortName: "Obsidiana", icon: "🖤", cost: 240, desc: "Edición lujo negro brillante con aro dorado." },
-    // Celebraciones de Gol 3D (5)
+    { id: "ball_galaxy",   kind: "ball",  name: "Galaxia Cósmica",     shortName: "Galaxia",   icon: "🌌", cost: 280, desc: "Esfera astral violeta-índigo con destellos estelares." },
+    // Celebraciones de Gol 3D (6)
     { id: "goal_classic",   kind: "goal_fx", name: "Clásica",             icon: "⚽", cost: 0,   desc: "Celebración oficial estándar de mesa." },
     { id: "goal_confetti",  kind: "goal_fx", name: "Lluvia de Papelitos", icon: "🎊", cost: 75,  desc: "Confeti 3D con los colores de tu club cayendo sobre el arco." },
     { id: "goal_fireworks", kind: "goal_fx", name: "Fuegos Artificiales", icon: "🎆", cost: 120, desc: "Estallido de chispas doradas y celestes detrás del arco." },
     { id: "goal_shockwave", kind: "goal_fx", name: "Onda de Choque Neón", icon: "⚡", cost: 150, desc: "Anillo expansivo luminoso y destello eléctrico desde la red." },
     { id: "goal_flames",    kind: "goal_fx", name: "Llamarada de Final",  icon: "🔥", cost: 195, desc: "Llamaradas festivas doradas y naranjas en ambos postes." },
-    // Acabados de Botones 3D (5)
+    { id: "goal_aurora",    kind: "goal_fx", name: "Aurora Estelar 3D",   icon: "🌈", cost: 230, desc: "Cortina luminosa esmeralda y cian elevándose detrás del arco." },
+    // Acabados de Botones 3D (6)
     { id: "finish_classic",  kind: "btn_finish", name: "Acrílico Clásico",      icon: "⚪", cost: 0,   desc: "Acabado acrílico oficial estándar para tus botones." },
     { id: "finish_gold_rim", kind: "btn_finish", name: "Aro Dorado de Campeón", icon: "🥇", cost: 80,  desc: "Filete metálico dorado brillante en el borde de tu equipo." },
     { id: "finish_pearl",    kind: "btn_finish", name: "Cristal Perlado",       icon: "💎", cost: 110, desc: "Brillo vidriado artesanal estilo botón de colección." },
     { id: "finish_carbon",   kind: "btn_finish", name: "Carbono Pro",           icon: "⚫", cost: 140, desc: "Cuerpo deportivo mate profundo con arista brillante." },
     { id: "finish_chrome",   kind: "btn_finish", name: "Aro Cromado Espejo",    icon: "🪞", cost: 185, desc: "Aro metálico espejo que refleja los reflectores del estadio." },
-    // Arcos y Redes 3D (5)
+    { id: "finish_emerald",  kind: "btn_finish", name: "Esmeralda de Torneo",   icon: "✳️", cost: 210, desc: "Bisel verde esmeralda metálico de edición campeonato." },
+    // Arcos y Redes 3D (6)
     { id: "net_classic", kind: "goal_style", name: "Red Blanca Clásica",     icon: "🥅", cost: 0,   desc: "Postes blancos y malla oficial clásica." },
     { id: "net_club",    kind: "goal_style", name: "Red Bicolor de tu Club", icon: "🎨", cost: 65,  desc: "La malla de los arcos adopta los colores de tu club." },
     { id: "net_retro",   kind: "goal_style", name: "Red Retro '80",          icon: "🧶", cost: 95,  desc: "Hilo grueso color crema de torneo tradicional." },
     { id: "net_neon",    kind: "goal_style", name: "Red Neón Nocturna",      icon: "⚡", cost: 135, desc: "Malla brillante celeste neón de alta visibilidad." },
     { id: "net_gold",    kind: "goal_style", name: "Arco Dorado de Final",   icon: "🏆", cost: 175, desc: "Postes dorado metálico y red blanca tensa de gala." },
-    // Estelas 3D de Pelota en Vuelo (4)
+    { id: "net_emerald", kind: "goal_style", name: "Arco Esmeralda Pro",     icon: "💚", cost: 200, desc: "Postes esmeralda brillantes con red verde luminosa." },
+    // Estelas 3D de Pelota en Vuelo (5)
     { id: "trail_classic", kind: "trail", name: "Estela Clásica",        icon: "✨", cost: 0,   desc: "Trazo luminoso blanco estándar en tiros elevados." },
     { id: "trail_cyan",    kind: "trail", name: "Estela Celeste Neón",   icon: "⚡", cost: 70,  desc: "Estela eléctrica cian de alta visibilidad." },
     { id: "trail_gold",    kind: "trail", name: "Estela Dorada",         icon: "🌟", cost: 130, desc: "Destello dorado de campeonato al volar." },
     { id: "trail_fire",    kind: "trail", name: "Estela Fuego Volcánico",icon: "🔥", cost: 190, desc: "Estela naranja incandescente para bombazos." },
+    { id: "trail_rainbow", kind: "trail", name: "Estela Prisma Campeón", icon: "🌈", cost: 240, desc: "Trazo prisma multicolor para disparos legendarios." },
+    // Accesorios de Cancha 3D (4)
+    { id: "pfx_classic",      kind: "pitch_fx", name: "Banderines Clásicos",       icon: "🚩", cost: 0,   desc: "Banderines de córner tradicionales en las 4 esquinas." },
+    { id: "pfx_gold_flags",   kind: "pitch_fx", name: "Banderines Dorados de Gala",icon: "✨", cost: 90,  desc: "Banderines metálicos dorados con mástil satinado." },
+    { id: "pfx_neon_lines",   kind: "pitch_fx", name: "Córners Neón LED",          icon: "⚡", cost: 130, desc: "Postes LED cian luminosos en las 4 esquinas de la mesa." },
+    { id: "pfx_champion_cup", kind: "pitch_fx", name: "Trofeo al Borde de Cancha", icon: "🏆", cost: 180, desc: "Copa dorada 3D exhibida junto a la mesa + banderines de gala." },
     // Mesas especiales desbloqueables (3)
     { id: "theme_callejera",  kind: "theme", name: "Cancha Callejera",     icon: "🌆", cost: 110, themeId: "callejera",  desc: "Concreto urbano con líneas neón vibrantes y juego ágil." },
     { id: "theme_campeones",  kind: "theme", name: "Salón de Campeones",   icon: "🏟️", cost: 150, themeId: "campeones",  desc: "Mesa exclusiva negro y oro de gala para torneos." },
@@ -85,6 +95,31 @@ window.BotonGame = window.BotonGame || {};
     { id: "wu_career_3", icon: "📋", title: "Estrella de Torneo",   desc: "Ganá 3 partidos en Campeonato o Carrera",         metric: "careerWins",    target: 3,  prestige: 50, xp: 120 },
     { id: "wu_chal_3",   icon: "🎯", title: "Entrenamiento Activo", desc: "Superá 3 Desafíos esta semana",                   metric: "challenges",    target: 3,  prestige: 35, xp: 90 },
   ];
+
+  // Etapa 2: Eventos Relámpago rotativos cada 72 horas (Offline + Online)
+  const FLASH_EVENTS_POOL = [
+    { id: "fe_goals_6",   icon: "⚡", title: "Festival de Goles",    desc: "Convertí 6 goles en 72 horas (cualquier modo)",   metric: "goals",         target: 6, prestige: 65, xp: 150 },
+    { id: "fe_wins_3",    icon: "🏆", title: "Racha Relámpago",      desc: "Ganá 3 partidos en 72 horas (IA, Torneo u Online)", metric: "wins",        target: 3, prestige: 60, xp: 140 },
+    { id: "fe_clean_2",   icon: "🧤", title: "Muralla Invicta",      desc: "Lográ 2 vallas invictas durante el evento",       metric: "cleanSheets",   target: 2, prestige: 70, xp: 160 },
+    { id: "fe_chal_3",    icon: "🎯", title: "Maestro de Desafíos",  desc: "Superá 3 desafíos cortos en 72 horas",            metric: "challenges",    target: 3, prestige: 55, xp: 130 },
+    { id: "fe_clubs_3",   icon: "🌍", title: "Gira Mundial",         desc: "Disputá partidos con 3 clubes distintos",         metric: "distinctClubs", target: 3, prestige: 60, xp: 140 },
+    { id: "fe_matches_4", icon: "🔥", title: "Maratón de Mesa",      desc: "Completá 4 partidos en 72 horas",                 metric: "matches",       target: 4, prestige: 75, xp: 180 },
+  ];
+  const FLASH_BY_ID = new Map(FLASH_EVENTS_POOL.map((f) => [f.id, f]));
+
+  function currentFlashBucket() {
+    const now = Date.now();
+    const epochDay = Math.floor(now / 86400000);
+    const bucketId = Math.floor(epochDay / 3);
+    const endMs = (bucketId + 1) * 3 * 86400000;
+    const hoursLeft = Math.max(1, Math.ceil((endMs - now) / 3600000));
+    const idx = ((bucketId * 5 + 1) % FLASH_EVENTS_POOL.length + FLASH_EVENTS_POOL.length) % FLASH_EVENTS_POOL.length;
+    return { bucketId, def: FLASH_EVENTS_POOL[idx], hoursLeft };
+  }
+
+  function defaultFlashFor(bucketInfo) {
+    return { bucketId: bucketInfo.bucketId, eventId: bucketInfo.def.id, progress: 0, clubsUsed: [], completed: false };
+  }
 
   function todayStr() {
     const d = new Date();
@@ -166,6 +201,8 @@ window.BotonGame = window.BotonGame || {};
       offlineCapUsed: 0,
       daily: defaultDailyFor(day),
       weekly: defaultWeeklyFor(currentIsoWeekId()),
+      flashEvent: defaultFlashFor(currentFlashBucket()),
+      flashEventsCompleted: 0,
       lastClubUsed: "",
       awardedChallenges: [],
       unlockedCosmetics: DEFAULT_UNLOCKED.slice(),
@@ -174,6 +211,7 @@ window.BotonGame = window.BotonGame || {};
       equippedGoalFx: "goal_classic",
       equippedButtonFinish: "finish_classic",
       equippedGoalStyle: "net_classic",
+      equippedPitchFx: "pfx_classic",
       equippedTitle: "title_none",
       localSpentPrestige: 0,
       lastServerPrestige: null,
@@ -233,7 +271,14 @@ window.BotonGame = window.BotonGame || {};
     if (!st.unlockedCosmetics.includes(st.equippedGoalFx)) st.equippedGoalFx = "goal_classic";
     if (!st.unlockedCosmetics.includes(st.equippedButtonFinish)) st.equippedButtonFinish = "finish_classic";
     if (!st.unlockedCosmetics.includes(st.equippedGoalStyle)) st.equippedGoalStyle = "net_classic";
+    if (!st.unlockedCosmetics.includes(st.equippedPitchFx)) st.equippedPitchFx = "pfx_classic";
     if (!st.unlockedCosmetics.includes(st.equippedTitle)) st.equippedTitle = "title_none";
+
+    const fbInfo = currentFlashBucket();
+    if (!st.flashEvent || st.flashEvent.bucketId !== fbInfo.bucketId || !FLASH_BY_ID.has(st.flashEvent.eventId)) {
+      st.flashEvent = defaultFlashFor(fbInfo);
+    }
+    st.flashEventsCompleted = Number(st.flashEventsCompleted) || 0;
 
     const day = todayStr();
     if (!st.daily || st.daily.day !== day) {
@@ -270,6 +315,7 @@ window.BotonGame = window.BotonGame || {};
           equippedGoalFx: state.equippedGoalFx,
           equippedButtonFinish: state.equippedButtonFinish,
           equippedGoalStyle: state.equippedGoalStyle,
+          equippedPitchFx: state.equippedPitchFx,
           equippedTitle: state.equippedTitle,
         })
       );
@@ -294,6 +340,11 @@ window.BotonGame = window.BotonGame || {};
     const wk = currentIsoWeekId();
     if (!state.weekly || state.weekly.weekId !== wk || !state.weekly.stats) {
       state.weekly = normalizeWeeklyBucket(state.weekly, wk);
+      changed = true;
+    }
+    const fb = currentFlashBucket();
+    if (!state.flashEvent || state.flashEvent.bucketId !== fb.bucketId || !FLASH_BY_ID.has(state.flashEvent.eventId)) {
+      state.flashEvent = defaultFlashFor(fb);
       changed = true;
     }
     if (changed) saveState();
@@ -453,6 +504,33 @@ window.BotonGame = window.BotonGame || {};
     return { completedList, prestigeGain: totalP, xpGain: totalXp, leveledUp: leveled, newLevel: maxLvl };
   }
 
+  function advanceFlashEvent(metrics) {
+    ensureFreshPeriods();
+    const fe = state.flashEvent;
+    if (!fe || fe.completed) return null;
+    const def = FLASH_BY_ID.get(fe.eventId) || currentFlashBucket().def;
+    if (def.metric === "distinctClubs") {
+      if (!Array.isArray(fe.clubsUsed)) fe.clubsUsed = [];
+      if (metrics.clubName && !fe.clubsUsed.includes(metrics.clubName)) {
+        fe.clubsUsed.push(metrics.clubName);
+      }
+      fe.progress = Math.min(def.target, fe.clubsUsed.length);
+    } else {
+      const inc = Number(metrics[def.metric] || 0);
+      if (inc <= 0) return null;
+      fe.progress = Math.min(def.target, (fe.progress || 0) + inc);
+    }
+    if (fe.progress >= def.target) {
+      fe.completed = true;
+      state.flashEventsCompleted = (Number(state.flashEventsCompleted) || 0) + 1;
+      const r = addUnifiedRewards(def.prestige, def.xp, { respectDailyCap: false });
+      saveState();
+      return { def, prestige: def.prestige, xp: def.xp, leveledUp: r.leveledUp, newLevel: r.newLevel };
+    }
+    saveState();
+    return null;
+  }
+
   function recordMatchCompleted({ mode, won, goalsScored, goalsConceded, clubName, isChampionship, tableThemeId }) {
     ensureFreshPeriods();
     const isOnline = mode === "online";
@@ -490,6 +568,13 @@ window.BotonGame = window.BotonGame || {};
       careerMatches: isCareer ? 1 : 0,
       careerWins: isCareer && won ? 1 : 0,
     });
+    const flashCompleted = advanceFlashEvent({
+      matches: 1,
+      goals: goalsFor,
+      wins: won ? 1 : 0,
+      cleanSheets: isCleanSheet ? 1 : 0,
+      clubName: cleanClub,
+    });
     if (cleanClub) {
       state.lastClubUsed = cleanClub;
     }
@@ -500,20 +585,24 @@ window.BotonGame = window.BotonGame || {};
         baseRes.prestigeGain +
         (dailyCompleted ? dailyCompleted.prestige : 0) +
         weeklyMissionsRes.prestigeGain +
+        (flashCompleted ? flashCompleted.prestige : 0) +
         (consistencyAward ? consistencyAward.prestige : 0),
       xpGain:
         baseRes.xpGain +
         (dailyCompleted ? dailyCompleted.xp : 0) +
         weeklyMissionsRes.xpGain +
+        (flashCompleted ? flashCompleted.xp : 0) +
         (consistencyAward ? consistencyAward.xp : 0),
       leveledUp:
         baseRes.leveledUp ||
         !!(dailyCompleted && dailyCompleted.leveledUp) ||
         weeklyMissionsRes.leveledUp ||
+        !!(flashCompleted && flashCompleted.leveledUp) ||
         !!(consistencyAward && consistencyAward.leveledUp),
       newLevel: computeLevelInfo(state.xp).level,
       dailyCompleted,
       weeklyMissionsCompleted: weeklyMissionsRes.completedList,
+      flashCompleted,
       consistencyAward,
     };
   }
@@ -529,6 +618,7 @@ window.BotonGame = window.BotonGame || {};
     }
     const dailyCompleted = advanceDailyMission({ challenges: 1, activity: 1 });
     const weeklyMissionsRes = advanceUnifiedWeekly({ challenges: 1 });
+    const flashCompleted = advanceFlashEvent({ challenges: 1 });
     const consistencyAward = markTodayActive();
     syncWithServer();
     return {
@@ -536,20 +626,24 @@ window.BotonGame = window.BotonGame || {};
         baseRes.prestigeGain +
         (dailyCompleted ? dailyCompleted.prestige : 0) +
         weeklyMissionsRes.prestigeGain +
+        (flashCompleted ? flashCompleted.prestige : 0) +
         (consistencyAward ? consistencyAward.prestige : 0),
       xpGain:
         baseRes.xpGain +
         (dailyCompleted ? dailyCompleted.xp : 0) +
         weeklyMissionsRes.xpGain +
+        (flashCompleted ? flashCompleted.xp : 0) +
         (consistencyAward ? consistencyAward.xp : 0),
       leveledUp:
         baseRes.leveledUp ||
         !!(dailyCompleted && dailyCompleted.leveledUp) ||
         weeklyMissionsRes.leveledUp ||
+        !!(flashCompleted && flashCompleted.leveledUp) ||
         !!(consistencyAward && consistencyAward.leveledUp),
       newLevel: computeLevelInfo(state.xp).level,
       dailyCompleted,
       weeklyMissionsCompleted: weeklyMissionsRes.completedList,
+      flashCompleted,
       consistencyAward,
     };
   }
@@ -698,6 +792,7 @@ window.BotonGame = window.BotonGame || {};
     else if (item.kind === "goal_fx") state.equippedGoalFx = cosmeticId;
     else if (item.kind === "btn_finish") state.equippedButtonFinish = cosmeticId;
     else if (item.kind === "goal_style") state.equippedGoalStyle = cosmeticId;
+    else if (item.kind === "pitch_fx") state.equippedPitchFx = cosmeticId;
     else if (item.kind === "title") state.equippedTitle = cosmeticId;
     state.localCosmeticTouched = true;
     saveState();
@@ -751,6 +846,21 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
+  function getFlashEvent() {
+    ensureFreshPeriods();
+    const info = currentFlashBucket();
+    const fe = state.flashEvent || defaultFlashFor(info);
+    const def = FLASH_BY_ID.get(fe.eventId) || info.def;
+    return {
+      ...def,
+      bucketId: info.bucketId,
+      hoursLeft: info.hoursLeft,
+      progress: Math.min(fe.progress || 0, def.target),
+      completed: !!fe.completed,
+      totalCompleted: Number(state.flashEventsCompleted) || 0,
+    };
+  }
+
   BG.Progression = {
     COSMETICS_CATALOG,
     getState: () => {
@@ -766,6 +876,7 @@ window.BotonGame = window.BotonGame || {};
     rerollDailyMission,
     getUnifiedWeeklyMissions,
     getWeeklyConsistency,
+    getFlashEvent,
     getCatalog: () => COSMETICS_CATALOG.slice(),
     hasCosmetic: (id) => state.unlockedCosmetics.includes(id),
     getEquippedBall: () => state.equippedBall || "ball_classic",
@@ -773,6 +884,7 @@ window.BotonGame = window.BotonGame || {};
     getEquippedGoalFx: () => state.equippedGoalFx || "goal_classic",
     getEquippedButtonFinish: () => state.equippedButtonFinish || "finish_classic",
     getEquippedGoalStyle: () => state.equippedGoalStyle || "net_classic",
+    getEquippedPitchFx: () => state.equippedPitchFx || "pfx_classic",
     getEquippedTitle: () => state.equippedTitle || "title_none",
     recordMatchCompleted,
     recordChallengeWon,

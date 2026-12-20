@@ -1361,6 +1361,15 @@
     window.showToast(`🗑️ Club "${removed.nombre}" eliminado.`, "info");
   }
 
+  function openClubLineup() {
+    saveCustomClub();
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    if (!club) return;
+    if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.openLineupModalForTeam === "function") {
+      window.BotonGame.UI.openLineupModalForTeam(club.nombre);
+    }
+  }
+
   function openClubEditor() {
     if (window.BotonGame && window.BotonGame.Edition && !window.BotonGame.Edition.canUseClubEditor()) {
       window.BotonGame.Edition.openUpgradePrompt("Editor de Clubes Personalizados");
@@ -1429,6 +1438,7 @@
   async function copyFeedbackReport() {
     const typeEl = document.getElementById("feedbackType");
     const msgEl = document.getElementById("feedbackMessage");
+    const contactEl = document.getElementById("feedbackContact");
     const msg = String((msgEl && msgEl.value) || "").trim();
     const tr = (k, fb) => (window.BotonI18n ? window.BotonI18n.t(k) : fb);
     if (!msg) {
@@ -1436,8 +1446,10 @@
       return;
     }
     const report = [
-      "=== BotónFútbol 3D — Feedback ===",
+      "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
+      `Contacto: ${(contactEl && contactEl.value) || "-"}`,
+      `Versión: 1.10.0`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1448,10 +1460,63 @@
       await navigator.clipboard.writeText(report);
       window.showToast(tr("fb_copied", "✅ Reporte copiado al portapapeles."), "success");
       if (msgEl) msgEl.value = "";
+      if (contactEl) contactEl.value = "";
       closeFeedbackModal();
     } catch (_) {
       const copyPrompt = window.BotonI18n ? window.BotonI18n.tr("Copiá este reporte:") : "Copiá este reporte:";
       window.prompt(copyPrompt, report);
+    }
+  }
+
+  async function submitFeedbackReport() {
+    const typeEl = document.getElementById("feedbackType");
+    const msgEl = document.getElementById("feedbackMessage");
+    const contactEl = document.getElementById("feedbackContact");
+    const btn = document.getElementById("btnSubmitFeedback");
+    const msg = String((msgEl && msgEl.value) || "").trim();
+    const trS = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    if (msg.length < 3) {
+      window.showToast(trS("Escribí un breve comentario antes de enviar."), "warning");
+      return;
+    }
+    const base = (typeof window.BOTON_ONLINE_API_BASE === "string" && window.BOTON_ONLINE_API_BASE.trim())
+      ? window.BOTON_ONLINE_API_BASE.trim().replace(/\/+$/, "")
+      : "https://botonapp.onrender.com";
+    const origLabel = btn ? btn.textContent : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = trS("⏳ Enviando...");
+    }
+    try {
+      const res = await nativeFetch(`${base}/api/game/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: (typeEl && typeEl.value) || "General",
+          message: msg,
+          contact: String((contactEl && contactEl.value) || "").trim(),
+          version: "1.10.0",
+          lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
+          screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
+          userAgent: navigator.userAgent,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json && json.success) {
+        window.showToast(trS("✅ ¡Gracias! Tu comentario fue enviado correctamente."), "success");
+        if (msgEl) msgEl.value = "";
+        if (contactEl) contactEl.value = "";
+        closeFeedbackModal();
+      } else {
+        window.showToast(trS((json && json.error) || "⚠️ No se pudo enviar ahora. Probá '📋 Copiar'."), "warning");
+      }
+    } catch (_) {
+      window.showToast(trS("⚠️ Sin conexión para enviar ahora. Podés usar '📋 Copiar' como respaldo."), "warning");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origLabel || trS("📨 Enviar Feedback");
+      }
     }
   }
 
@@ -1486,7 +1551,7 @@
     deferredInstallPrompt = null;
     const btn = document.getElementById("btnPwaInstall");
     if (btn) btn.classList.add("hidden");
-    window.showToast("📲 ¡BotónFútbol 3D instalado en tu dispositivo!", "success");
+    window.showToast("📲 ¡ButtonPitch 3D instalado en tu dispositivo!", "success");
   });
 
   async function promptInstallPwa() {
@@ -1600,21 +1665,19 @@
       }
     } catch (_) {}
 
-    // Mostrar tip de tutorial solo la primera vez que entra un tester nuevo
-    try {
-      if (!localStorage.getItem("botonfutbol_seen_welcome_v1")) {
-        localStorage.setItem("botonfutbol_seen_welcome_v1", "1");
-        setTimeout(() => {
-          window.showToast("👋 ¡Bienvenido! Tocá '📖 Cómo Jugar' arriba para ver los controles y reglas.", "info");
-        }, 700);
+    // Lanzar tutorial interactivo con burbujas en el menú principal la primera vez
+    setTimeout(() => {
+      if (window.BotonGame && window.BotonGame.Tutorial && typeof window.BotonGame.Tutorial.maybeStart === "function") {
+        window.BotonGame.Tutorial.maybeStart("home");
       }
-    } catch (_) {}
+    }, 650);
   }
 
   window.StandaloneApp = {
     init,
     openClubEditor,
     openClubEditorFor,
+    openClubLineup,
     closeClubEditor,
     startNewCustomClub,
     selectCustomClub,
@@ -1639,6 +1702,7 @@
     openFeedbackModal,
     closeFeedbackModal,
     copyFeedbackReport,
+    submitFeedbackReport,
     promptInstallPwa,
     closeInstallModal,
     toggleArenaControls,

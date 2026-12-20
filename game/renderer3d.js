@@ -44,6 +44,9 @@ window.BotonGame = window.BotonGame || {};
   let aimLine = null;
   let aimCone = null;
   let aimRing = null;
+  let aimArcLine = null;
+  let pitchFxGroup = null;
+  let lastPitchFxId = "";
   let zoneOverlayMesh = null;
   let zoneOverlayCanvas = null;
   let zoneOverlayTex = null;
@@ -641,7 +644,15 @@ window.BotonGame = window.BotonGame || {};
     );
     aimRing.rotation.x = -Math.PI / 2;
     aimRing.position.y = 0.15;
-    aimGroup.add(aimLine, aimCone, aimRing);
+    const arcGeo = new THREE.BufferGeometry();
+    arcGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(16 * 3), 3));
+    aimArcLine = new THREE.Line(
+      arcGeo,
+      new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92, depthWrite: false })
+    );
+    aimArcLine.frustumCulled = false;
+    aimArcLine.visible = false;
+    aimGroup.add(aimLine, aimCone, aimRing, aimArcLine);
     aimGroup.visible = false;
     scene.add(aimGroup);
 
@@ -1256,49 +1267,37 @@ window.BotonGame = window.BotonGame || {};
     let targetFov = 36;
 
     if (st.cameraMode === "3d_aim" && (st.phase === "PLAYING" || st.phase === "RESOLVING")) {
-      // Determinar el equipo desde cuya perspectiva atacamos:
-      // - En 1 vs IA: siempre la perspectiva del jugador humano (nunca gira para mirar hacia tu propio arco)
-      // - En Online: siempre tu propio asiento
-      // - En 1 vs 1 local: el equipo del turno actual
+      // Cámara 3D Púa rediseñada: mantiene la orientación natural izq→der (mismo control intuitivo que 3D Mesa),
+      // pero baja y acerca la toma hacia el plano de la mesa para apreciar bordes, elevación y arco 3D de tiro.
       const perspTeam =
         st.mode === "ai"
           ? 1 - st.aiTeam
           : st.mode === "online" && st.onlineRoom
             ? st.onlineRoom.seat
             : st.currentTurn;
-      const fwdX = st.teamSides[perspTeam] === -1 ? 1 : -1; // Dirección fija SIEMPRE hacia el arco rival
+      const fwdX = st.teamSides[perspTeam] === -1 ? 1 : -1;
       const ballP = worldTo3D(st.ball.x, st.ball.y);
-      const sel = st.phase === "PLAYING" ? pickAimFocusButton(st) : null;
-      const selP = sel && sel.team === perspTeam ? worldTo3D(sel.x, sel.y) : ballP;
-
-      // Campo visual panorámico amplio para abarcar bandas, compañeros, rivales y arco rival
-      targetFov = st.phase === "RESOLVING" ? 52 : 54;
-
-      // Anclar la cámara SIEMPRE por detrás de la pelota y del botón seleccionado (lado propio),
-      // mirando de frente hacia el arco rival (jamás gira 180° hacia el arco propio)
-      const rearX = fwdX === 1 ? Math.min(ballP.x, selP.x) : Math.max(ballP.x, selP.x);
-      const focusX = ballP.x * 0.55 + selP.x * 0.45;
-      const focusZ = ballP.z * 0.55 + selP.z * 0.45;
-
-      const backDist = st.phase === "RESOLVING" ? 104 : 92;
-      const camHeight = st.phase === "RESOLVING" ? 112 : 98;
-
-      const rawCamX = rearX - fwdX * backDist;
-      // Limitar para que nunca se aleje de más detrás del arco propio ni pase por delante de la jugada
-      const camX = fwdX === 1
-        ? Math.max(-152, Math.min(28, rawCamX))
-        : Math.min(152, Math.max(-28, rawCamX));
-      const camZ = Math.max(-18, Math.min(18, focusZ * 0.34));
-
-      // Punto de mira proyectado hacia adelante (arco rival) conservando visibilidad de toda la cancha
-      const rawTgtX = focusX + fwdX * 36;
-      const tgtX = fwdX === 1
-        ? Math.max(-35, Math.min(68, rawTgtX))
-        : Math.min(35, Math.max(-68, rawTgtX));
-      const tgtZ = Math.max(-16, Math.min(16, focusZ * 0.32));
-
-      _tmpDesiredPos.set(camX, camHeight, camZ);
-      _tmpDesiredTarget.set(tgtX, st.phase === "RESOLVING" ? Math.min(3.5, st.ball.z * 0.35) : 0.5, tgtZ);
+      if (st.phase === "RESOLVING") {
+        targetFov = 40;
+        const camX = Math.max(-56, Math.min(56, ballP.x * 0.75));
+        const camZ = Math.max(84, Math.min(144, ballP.z * 0.40 + 114));
+        const tgtX = Math.max(-66, Math.min(66, ballP.x * 0.85));
+        const tgtZ = Math.max(-34, Math.min(34, ballP.z * 0.55));
+        _tmpDesiredPos.set(camX, 90, camZ);
+        _tmpDesiredTarget.set(tgtX, Math.min(4.5, st.ball.z * 0.45), tgtZ);
+      } else {
+        const sel = pickAimFocusButton(st);
+        const selP = sel && sel.team === perspTeam ? worldTo3D(sel.x, sel.y) : ballP;
+        const focusX = ballP.x * 0.55 + selP.x * 0.45;
+        const focusZ = ballP.z * 0.55 + selP.z * 0.45;
+        targetFov = 38;
+        const camX = Math.max(-52, Math.min(52, focusX * 0.82));
+        const camZ = Math.max(74, Math.min(134, focusZ * 0.45 + 102));
+        const tgtX = Math.max(-58, Math.min(58, focusX + fwdX * 12));
+        const tgtZ = Math.max(-32, Math.min(32, focusZ * 0.62));
+        _tmpDesiredPos.set(camX, 76, camZ);
+        _tmpDesiredTarget.set(tgtX, 1.2, tgtZ);
+      }
       desiredPos = _tmpDesiredPos;
       desiredTarget = _tmpDesiredTarget;
     }
@@ -1366,9 +1365,33 @@ window.BotonGame = window.BotonGame || {};
       aimCone.position.set(ex, baseY + 0.08, ez);
       aimCone.rotation.set(0, -ang, -Math.PI / 2);
       aimCone.material.color.copy(col);
+
+      // Arco parabólico 3D de vista previa en cámara "3D Púa" según el ángulo del borde real del botón
+      if (aimArcLine) {
+        const edgeVal = btn.attrs && (btn.attrs.angulo_borde !== undefined ? btn.attrs.angulo_borde : btn.attrs.elevacion_tiro);
+        const showArc = st.cameraMode === "3d_aim" && Number(edgeVal) > 1.0 && BG.Physics && typeof BG.Physics.computeAutoElevation === "function";
+        if (showArc) {
+          const elev01 = BG.Physics.computeAutoElevation(edgeVal, power);
+          const apex = Math.min(16, Math.max(0.8, elev01 * (8 + power * 18)));
+          const attr = aimArcLine.geometry.attributes.position;
+          const N = 16;
+          for (let i = 0; i < N; i++) {
+            const t = i / (N - 1);
+            const distT = len * t;
+            const yT = baseY + 4 * apex * t * (1 - t);
+            attr.setXYZ(i, p3.x + cosA * distT, yT, p3.z + sinA * distT);
+          }
+          attr.needsUpdate = true;
+          aimArcLine.material.color.setHex(elev01 > 0.35 ? 0xfde047 : 0x38bdf8);
+          aimArcLine.visible = true;
+        } else {
+          aimArcLine.visible = false;
+        }
+      }
     } else {
       aimLine.visible = false;
       aimCone.visible = false;
+      if (aimArcLine) aimArcLine.visible = false;
       aimRing.visible = true;
       aimRing.position.set(p3.x, 0.16, p3.z);
       const scaleR = btn.r + 1.0 + power * 4.2;
@@ -1415,6 +1438,7 @@ window.BotonGame = window.BotonGame || {};
 
     let shadowDirty = syncButtonMeshes(st);
     syncGoalStyle3D(st);
+    syncPitchFx3D();
     updateGoalFx3D(st);
     syncBench3D(st);
     updateZoneOverlay3D(st);
@@ -1642,6 +1666,79 @@ window.BotonGame = window.BotonGame || {};
     return tex;
   }
 
+  function syncPitchFx3D() {
+    if (!scene || !BG.TableThemes || typeof BG.TableThemes.getActivePitchFx !== "function") return;
+    const fx = BG.TableThemes.getActivePitchFx();
+    if (!fx || fx.id === lastPitchFxId) return;
+    lastPitchFxId = fx.id;
+
+    if (pitchFxGroup) {
+      scene.remove(pitchFxGroup);
+      disposeGroup3D(pitchFxGroup);
+      pitchFxGroup = null;
+    }
+
+    const grp = new THREE.Group();
+    const poleMat = new THREE.MeshStandardMaterial({
+      color: fx.poleHex,
+      roughness: 0.25,
+      metalness: fx.id === "pfx_classic" ? 0.15 : 0.72,
+      emissive: fx.emissiveHex || 0x000000,
+      emissiveIntensity: fx.emissiveInt || 0,
+    });
+    const flagMat = new THREE.MeshStandardMaterial({
+      color: fx.flagHex,
+      roughness: 0.35,
+      metalness: fx.id === "pfx_classic" ? 0.05 : 0.55,
+      side: THREE.DoubleSide,
+      emissive: fx.emissiveHex || 0x000000,
+      emissiveIntensity: (fx.emissiveInt || 0) * 0.85,
+    });
+
+    const corners = [
+      [-C.CENTER_X, -C.CENTER_Y, 1, 1],
+      [C.CENTER_X, -C.CENTER_Y, -1, 1],
+      [-C.CENTER_X, C.CENTER_Y, 1, -1],
+      [C.CENTER_X, C.CENTER_Y, -1, -1],
+    ];
+    const poleGeo = new THREE.CylinderGeometry(0.24, 0.28, 4.6, 8);
+    const flagGeo = new THREE.PlaneGeometry(2.4, 1.5);
+    corners.forEach(([cx, cz, sx, sz]) => {
+      const p = new THREE.Mesh(poleGeo, poleMat);
+      p.position.set(cx - sx * 0.7, 2.3, cz - sz * 0.7);
+      const f = new THREE.Mesh(flagGeo, flagMat);
+      f.position.set(cx - sx * 0.7 + sx * 1.15, 3.85, cz - sz * 0.7);
+      grp.add(p, f);
+    });
+
+    if (fx.cup) {
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        roughness: 0.14,
+        metalness: 0.92,
+        emissive: 0x854d0e,
+        emissiveIntensity: 0.28,
+      });
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.45 });
+      const cupGrp = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, 1.5, 16), baseMat);
+      base.position.y = 0.75;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.25, 3.6, 12), goldMat);
+      stem.position.y = 3.2;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 1.1, 4.2, 18), goldMat);
+      bowl.position.y = 6.8;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.34, 8, 20), goldMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 8.9;
+      cupGrp.add(base, stem, bowl, rim);
+      cupGrp.position.set(0, 0, -(C.CENTER_Y + 7.2));
+      grp.add(cupGrp);
+    }
+
+    scene.add(grp);
+    pitchFxGroup = grp;
+  }
+
   function syncGoalStyle3D(st) {
     if (!BG.TableThemes || typeof BG.TableThemes.getActiveGoalStyle !== "function" || goalMatsRefs.length === 0) return;
     const gStyle = BG.TableThemes.getActiveGoalStyle(st);
@@ -1799,6 +1896,27 @@ window.BotonGame = window.BotonGame || {};
         }
       });
       goalFx.durationMs = 2300;
+    } else if (kind === "goal_aurora") {
+      const cols = [0x34d399, 0x22d3ee, 0x818cf8, 0xe879f9];
+      const geo = new THREE.PlaneGeometry(1.6, 6.2);
+      for (let i = 0; i < 28; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false });
+        const m = new THREE.Mesh(geo, mat);
+        const sz = z1 + (i / 27) * (z2 - z1);
+        const sx = goalX + ev.side * (1.8 + (i % 3) * 1.4);
+        m.position.set(sx, 2.5, sz);
+        grp.add(m);
+        items.push({
+          type: "flame",
+          mesh: m,
+          sx, sz,
+          delay: (i % 7) * 0.06,
+          speedY: 7 + (i % 5) * 1.6,
+          radius: 0.65,
+          phase: i * 0.6,
+        });
+      }
+      goalFx.durationMs = 2400;
     }
 
     scene.add(grp);

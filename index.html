@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#0b172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="BotónFútbol 3D — Simulador realista de Fútbol de Botones con física 3D/2.5D, IA táctica adaptativa, campeonatos, alargue y tanda de penales.">
-  <title>BotónFútbol 3D — Fútbol de Botones</title>
+  <meta name="description" content="ButtonPitch 3D: Button Football — Simulador realista de Fútbol de Botones con física 3D/2.5D, IA táctica adaptativa, campeonatos, alargue y tanda de penales.">
+  <title>ButtonPitch 3D: Button Football</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.9.39">
+  <link rel="stylesheet" href="style.css?v=1.10.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,8 +23,8 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BOTÓNFÚTBOL 3D <span class="app-version-pill">v1.9.39</span></h1>
-          <p class="brand-subtitle" data-i18n="brand_sub">Simulador Auténtico de Fútbol de Botones</p>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.10.0</span></h1>
+          <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
       <div class="header-actions">
@@ -769,6 +769,7 @@
               <div id="clubEditorCrestPreview" style="width:50px;height:50px;border-radius:12px;background:rgba(15,23,42,0.88);border:1.5px solid rgba(125,211,252,0.34);display:flex;align-items:center;justify-content:center;font-size:1.35rem;">🛡️</div>
               <input type="file" id="clubEditorCrestInput" accept="image/*" style="display:none;" onchange="StandaloneApp.onCustomCrestFile(event)">
               <button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.toggleCrestBuilder()">🎨 Diseñar Escudo</button>
+              <button type="button" id="btnClubEditorLineup" class="btn btn-outline btn-xs" onclick="StandaloneApp.openClubLineup()">👥 11 Titular</button>
               <button type="button" class="btn btn-outline btn-xs" data-i18n="editor_crest" onclick="document.getElementById('clubEditorCrestInput').click()">📷 Subir</button>
             </div>
           </div>
@@ -836,7 +837,7 @@
     <div class="dialog-content" style="padding:1.15rem 1.35rem;">
       <div class="dialog-header">
         <div>
-          <h3 data-i18n="help_title" style="margin:0;">📖 Cómo Jugar a BotónFútbol 3D</h3>
+          <h3 data-i18n="help_title" style="margin:0;">📖 Cómo Jugar a ButtonPitch 3D</h3>
           <div data-i18n="help_sub" style="font-size:0.78rem;color:#94a3b8;margin-top:0.15rem;">Guía rápida de controles y reglamento oficial</div>
         </div>
         <button type="button" class="btn-close-dialog" onclick="StandaloneApp.closeHelpModal()">✕</button>
@@ -886,6 +887,7 @@
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.9rem;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="StandaloneApp.closeHelpModal(); if(window.BotonGame && BotonGame.Tutorial) BotonGame.Tutorial.replay();">🎓 Repetir Tutorial</button>
         <button type="button" id="btnHelpToggleRules" class="btn btn-outline btn-sm" data-i18n="help_open_rules" onclick="StandaloneApp.switchHelpTab('rules')">📜 Leer Reglamento Completo</button>
         <button type="button" class="btn btn-primary btn-sm" data-i18n="help_ok" onclick="StandaloneApp.closeHelpModal()">¡Entendido, a jugar!</button>
       </div>
@@ -912,12 +914,17 @@
           </select>
         </div>
         <div class="form-group">
+          <label for="feedbackContact">Contacto (opcional)</label>
+          <input type="text" id="feedbackContact" class="form-control" maxlength="100" data-i18n-placeholder="fb_contact_ph" placeholder="Tu nombre o email (opcional, por si querés respuesta)">
+        </div>
+        <div class="form-group">
           <label for="feedbackMessage" data-i18n="fb_msg">Contanos qué pasó o qué mejorarías</label>
           <textarea id="feedbackMessage" class="form-control" rows="4" data-i18n-placeholder="fb_ph" placeholder="Ej: En celular..."></textarea>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;margin-top:0.25rem;">
           <button type="button" class="btn btn-outline btn-sm" data-i18n="fb_close" onclick="StandaloneApp.closeFeedbackModal()">Cerrar</button>
-          <button type="button" class="btn btn-success btn-sm" data-i18n="fb_copy" onclick="StandaloneApp.copyFeedbackReport()">📋 Copiar reporte para WhatsApp / Email</button>
+          <button type="button" class="btn btn-outline btn-sm" data-i18n="fb_copy" onclick="StandaloneApp.copyFeedbackReport()">📋 Copiar</button>
+          <button type="button" id="btnSubmitFeedback" class="btn btn-success btn-sm" style="font-weight:800;" onclick="StandaloneApp.submitFeedbackReport()">📨 Enviar Feedback</button>
         </div>
       </div>
     </div>
@@ -1037,9 +1044,9 @@
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
   <script src="game/edition.js?v=1.9.33"></script>
-  <script src="game/progression.js?v=1.9.29"></script>
+  <script src="game/progression.js?v=1.10.0"></script>
   <script src="game/achievements.js?v=1.9.22"></script>
-  <script src="game/themes.js?v=1.9.20"></script>
+  <script src="game/themes.js?v=1.10.0"></script>
   <script src="game/attributes.js?v=1.9.18"></script>
   <script src="game/physics.js?v=1.9.39"></script>
   <script src="game/rules.js?v=1.9.39"></script>
@@ -1049,10 +1056,11 @@
   <script src="game/championship.js?v=1.9.36"></script>
   <script src="game/challenges.js?v=1.9.34"></script>
   <script src="game/renderer.js?v=1.9.21"></script>
-  <script src="game/renderer3d.js?v=1.9.20"></script>
-  <script src="game/game_ui.js?v=1.9.39"></script>
-  <script src="i18n.js?v=1.9.39"></script>
+  <script src="game/renderer3d.js?v=1.10.0"></script>
+  <script src="game/tutorial.js?v=1.10.0"></script>
+  <script src="game/game_ui.js?v=1.10.0"></script>
+  <script src="i18n.js?v=1.10.0"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.9.39"></script>
+  <script src="standalone_adapter.js?v=1.10.0"></script>
 </body>
 </html>
