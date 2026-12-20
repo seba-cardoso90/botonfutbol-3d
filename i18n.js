@@ -2122,6 +2122,10 @@
       pt: "Salve-o para começar a ganhar 🏋️ Pontos de Treino (PE) e evoluí-lo até o Nv. 93.",
       en: "Save it to start earning 🏋️ Training Points (PE) and evolve it up to Lv. 93.",
     },
+    "+1 PE por partido • +2 por victoria • +1 valla invicta • Costo y metas suben progresivamente con el nivel": {
+      pt: "+1 PT por partida • +2 por vitória • +1 sem sofrer gols • Custo e metas sobem progressivamente com o nível",
+      en: "+1 TP per match • +2 per win • +1 clean sheet • Cost & milestones scale progressively with rating",
+    },
     "+2 PE por partido • +2 por victoria • +1 por valla invicta • Suba automática cada 5 goles o 3 vallas invictas": {
       pt: "+2 PT por partida • +2 por vitória • +1 sem sofrer gols • Evolução automática a cada 5 gols ou 3 jogos sem sofrer gols",
       en: "+2 TP per match • +2 per win • +1 clean sheet • Auto +1 upgrade every 5 goals or 3 clean sheets",

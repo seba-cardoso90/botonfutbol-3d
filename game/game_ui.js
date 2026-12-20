@@ -2495,7 +2495,7 @@ window.BotonGame = window.BotonGame || {};
         if (pick && meta) {
           const pe = meta.trainingPoints || 0;
           myClubBtn.textContent = `🛡️ ${pick.nombre} • ${tr(`Nv.${meta.nivel}`)}${pe > 0 ? ` (${tr(`${pe} PE`)})` : ""}`;
-          myClubBtn.classList.toggle("has-pe", pe >= 2);
+          myClubBtn.classList.toggle("has-pe", pe >= 3);
         } else {
           myClubBtn.textContent = tr("🛡️ Crear Mi Club");
           myClubBtn.classList.remove("has-pe");
@@ -2519,7 +2519,7 @@ window.BotonGame = window.BotonGame || {};
         ? ` <span class="home-mode-pill is-gold">Nv.${clubMeta.nivel} • 🏋️ ${clubMeta.trainingPoints} PE</span>`
         : "";
       const trainBtnHtml = clubMeta
-        ? `<button type="button" class="btn btn-xs home-club-cta-btn ${clubMeta.trainingPoints >= 2 ? "has-pe" : ""}" onclick="StandaloneApp.openClubEditorFor('${escapeJs(activeChamp.userTeam)}')">🛡️ ${escapeHtml(activeChamp.userTeam)} • ${clubMeta.trainingPoints} PE</button>`
+        ? `<button type="button" class="btn btn-xs home-club-cta-btn ${clubMeta.trainingPoints >= 3 ? "has-pe" : ""}" onclick="StandaloneApp.openClubEditorFor('${escapeJs(activeChamp.userTeam)}')">🛡️ ${escapeHtml(activeChamp.userTeam)} • ${clubMeta.trainingPoints} PE</button>`
         : "";
       let metaSub = "";
       let ctaLabel = "▶ Continuar";
@@ -4677,7 +4677,7 @@ window.BotonGame = window.BotonGame || {};
             <div class="champ-hero-play-col">${primaryBtnHtml}</div>
             <div class="champ-hero-sub-actions">
               <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openLineupModal('champActive')">👥 Elegir 11 inicial</button>
-              ${customMeta ? `<button type="button" class="btn btn-xs home-club-cta-btn ${customMeta.trainingPoints >= 2 ? "has-pe" : ""}" onclick="StandaloneApp.openClubEditorFor('${escapeJs(champ.userTeam)}')">🏋️ Entrenar (${customMeta.trainingPoints} PE)</button>` : ""}
+              ${customMeta ? `<button type="button" class="btn btn-xs home-club-cta-btn ${customMeta.trainingPoints >= 3 ? "has-pe" : ""}" onclick="StandaloneApp.openClubEditorFor('${escapeJs(champ.userTeam)}')">🏋️ Entrenar (${customMeta.trainingPoints} PE)</button>` : ""}
               ${simBtn}
               <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.resetChampionship()">🗑️ Nuevo Torneo</button>
             </div>

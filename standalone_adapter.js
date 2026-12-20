@@ -505,10 +505,30 @@
   function getTrainingCost(rating) {
     const r = Math.round(Number(rating) || CUSTOM_CLUB_START_RATING);
     if (r >= CUSTOM_CLUB_MAX_RATING) return null;
-    if (r < 70) return 2;
-    if (r < 80) return 3;
-    if (r < 87) return 5;
-    return 8;
+    if (r < 65) return 3;
+    if (r < 70) return 4;
+    if (r < 75) return 6;
+    if (r < 80) return 9;
+    if (r < 84) return 13;
+    if (r < 87) return 18;
+    if (r < 90) return 25;
+    return 35;
+  }
+
+  function getGoalsForAutoUpgrade(rating) {
+    const r = Math.round(Number(rating) || CUSTOM_CLUB_START_RATING);
+    if (r < 70) return 6;
+    if (r < 80) return 10;
+    if (r < 87) return 16;
+    return 24;
+  }
+
+  function getCleanSheetsForAutoUpgrade(rating) {
+    const r = Math.round(Number(rating) || CUSTOM_CLUB_START_RATING);
+    if (r < 70) return 4;
+    if (r < 80) return 7;
+    if (r < 87) return 12;
+    return 18;
   }
 
   function recomputeClubRating(club) {
@@ -765,7 +785,7 @@
         </div>
       </div>
       <div class="online-progress-track" style="height:5px;margin:0.28rem 0;"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
-      <div class="club-evo-sub">+2 PE por partido • +2 por victoria • +1 por valla invicta • Suba automática cada 5 goles o 3 vallas invictas</div>`;
+      <div class="club-evo-sub">+1 PE por partido • +2 por victoria • +1 valla invicta • Costo y metas suben progresivamente con el nivel</div>`;
   }
 
   function renderCustomClubList() {
@@ -897,8 +917,8 @@
         const cost = getTrainingCost(rat);
         const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "is-base";
         const statTip = isGkPos(curPos)
-          ? `🧤 ${p.careerCleanSheets || 0} / ${p.csBank || 0}/3`
-          : `⚽ ${p.careerGoals || 0} / ${p.goalsBank || 0}/5`;
+          ? `🧤 ${p.careerCleanSheets || 0} / ${p.csBank || 0}/${getCleanSheetsForAutoUpgrade(rat)}`
+          : `⚽ ${p.careerGoals || 0} / ${p.goalsBank || 0}/${getGoalsForAutoUpgrade(rat)}`;
         const canOpenTraining = !!(club && cost !== null && pe >= cost && analysis.upgradeable.length > 0);
         const isTrainingOpen = canOpenTraining && trainingOpenIdx === i;
 
@@ -1292,7 +1312,7 @@
     const club = customClubs.find((c) => normKey(c.nombre) === key);
     if (!club) return null;
     normalizeCustomClub(club);
-    const peGained = 2 + (won ? 2 : 0) + (cleanSheet ? 1 : 0);
+    const peGained = 1 + (won ? 2 : 0) + (cleanSheet ? 1 : 0);
     club.trainingPoints = (club.trainingPoints || 0) + peGained;
     club.matchesPlayed = (club.matchesPlayed || 0) + 1;
     if (won) club.wins = (club.wins || 0) + 1;
@@ -1309,10 +1329,12 @@
         if (!player) return;
         player.careerGoals = (player.careerGoals || 0) + 1;
         player.goalsBank = (player.goalsBank || 0) + 1;
-        while (player.goalsBank >= 5 && player.puntaje < CUSTOM_CLUB_MAX_RATING) {
-          player.goalsBank -= 5;
+        let needGoals = getGoalsForAutoUpgrade(player.puntaje);
+        while (player.goalsBank >= needGoals && player.puntaje < CUSTOM_CLUB_MAX_RATING) {
+          player.goalsBank -= needGoals;
           upgradePlayerTowardOptimal(player, 1);
-          levelUps.push({ name: player.nombre_completo, newRating: player.puntaje, reason: "5 goles" });
+          levelUps.push({ name: player.nombre_completo, newRating: player.puntaje, reason: `${needGoals} goles` });
+          needGoals = getGoalsForAutoUpgrade(player.puntaje);
         }
       });
     }
@@ -1323,10 +1345,12 @@
       if (gk) {
         gk.careerCleanSheets = (gk.careerCleanSheets || 0) + 1;
         gk.csBank = (gk.csBank || 0) + 1;
-        while (gk.csBank >= 3 && gk.puntaje < CUSTOM_CLUB_MAX_RATING) {
-          gk.csBank -= 3;
+        let needCs = getCleanSheetsForAutoUpgrade(gk.puntaje);
+        while (gk.csBank >= needCs && gk.puntaje < CUSTOM_CLUB_MAX_RATING) {
+          gk.csBank -= needCs;
           upgradePlayerTowardOptimal(gk, 1);
-          levelUps.push({ name: gk.nombre_completo, newRating: gk.puntaje, reason: "3 vallas invictas" });
+          levelUps.push({ name: gk.nombre_completo, newRating: gk.puntaje, reason: `${needCs} vallas invictas` });
+          needCs = getCleanSheetsForAutoUpgrade(gk.puntaje);
         }
       }
     }
@@ -1349,7 +1373,7 @@
     const club = customClubs.find((c) => normKey(c.nombre) === key);
     if (!club) return null;
     normalizeCustomClub(club);
-    const peGained = kind === "title" ? 15 : 10;
+    const peGained = kind === "title" ? 12 : 8;
     club.trainingPoints = (club.trainingPoints || 0) + peGained;
     if (kind === "title") club.titles = (club.titles || 0) + 1;
     else club.promotions = (club.promotions || 0) + 1;
@@ -1479,7 +1503,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.10.1`,
+      `Versión: 1.10.2`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1525,7 +1549,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.10.1",
+          version: "1.10.2",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
