@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.10.4">
+  <link rel="stylesheet" href="style.css?v=1.10.5">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.10.4</span></h1>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.10.5</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
@@ -755,88 +755,115 @@
     </div>
   </dialog>
 
-  <!-- Modal Editor de Clubes Personalizados -->
-  <dialog id="modalClubEditor" class="app-dialog" style="max-width:980px;width:96vw;">
-    <div class="dialog-content" style="padding:1.15rem 1.35rem;">
-      <div class="dialog-header">
+  <!-- Modal Editor de Clubes Personalizados (Fusión Moderno + PC Fútbol) -->
+  <dialog id="modalClubEditor" class="app-dialog club-manager-dialog" style="max-width:1220px;width:97vw;">
+    <div class="dialog-content club-mgr-shell">
+      <div class="dialog-header club-mgr-header">
         <div>
           <h3 data-i18n="editor_title" style="margin:0;">🛠️ Mis Clubes Personalizados</h3>
-          <div data-i18n="editor_sub" style="font-size:0.78rem;color:#94a3b8;margin-top:0.15rem;">Creá tus propios equipos con escudo y plantel.</div>
+          <div data-i18n="editor_sub" style="font-size:0.78rem;color:#94a3b8;margin-top:0.12rem;">Creá tus propios equipos con escudo y plantel.</div>
         </div>
         <button type="button" class="btn-close-dialog" onclick="StandaloneApp.closeClubEditor()">✕</button>
       </div>
       <div class="club-editor-stack">
-        <div class="club-selector-bar">
-          <button type="button" class="btn btn-primary btn-xs" data-i18n="editor_new" onclick="StandaloneApp.startNewCustomClub()">➕ Nuevo Club</button>
-          <div id="customClubsList" class="club-list-strip"></div>
-        </div>
-        <div>
-          <div style="display:grid;grid-template-columns:1fr auto;gap:0.75rem;align-items:end;margin-bottom:0.75rem;">
-            <div class="form-group">
+        <!-- 1. Barra superior compacta: Selector de club + Identidad y Escudo -->
+        <div class="club-mgr-topbar">
+          <div class="club-selector-bar">
+            <button type="button" class="btn btn-primary btn-xs" data-i18n="editor_new" onclick="StandaloneApp.startNewCustomClub()">➕ Nuevo Club</button>
+            <div id="customClubsList" class="club-list-strip"></div>
+          </div>
+          <div class="club-identity-bar">
+            <div id="clubEditorCrestPreview" class="club-crest-preview">🛡️</div>
+            <div class="club-name-inline">
               <label for="clubEditorName" data-i18n="editor_name">Nombre del Club</label>
               <input type="text" id="clubEditorName" class="form-control" maxlength="28" placeholder="Ej: Atlético Botón FC">
             </div>
-            <div style="display:flex;align-items:center;gap:0.42rem;flex-wrap:wrap;">
-              <div id="clubEditorCrestPreview" style="width:50px;height:50px;border-radius:12px;background:rgba(15,23,42,0.88);border:1.5px solid rgba(125,211,252,0.34);display:flex;align-items:center;justify-content:center;font-size:1.35rem;">🛡️</div>
+            <div class="club-identity-actions">
               <input type="file" id="clubEditorCrestInput" accept="image/*" style="display:none;" onchange="StandaloneApp.onCustomCrestFile(event)">
               <button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.toggleCrestBuilder()">🎨 Diseñar Escudo</button>
-              <button type="button" id="btnClubEditorLineup" class="btn btn-outline btn-xs" onclick="StandaloneApp.openClubLineup()">👥 11 Titular</button>
+              <button type="button" id="btnClubEditorLineup" class="btn btn-outline btn-xs btn-club-lineup" onclick="StandaloneApp.openClubLineup()">👥 11 Titular</button>
               <button type="button" class="btn btn-outline btn-xs" data-i18n="editor_crest" onclick="document.getElementById('clubEditorCrestInput').click()">📷 Subir</button>
             </div>
           </div>
-          <div id="clubCrestBuilderPanel" class="crest-builder-panel hidden">
-            <div class="crest-builder-row">
-              <div class="form-group">
-                <label>Forma</label>
-                <select id="crestShapeSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
-                  <option value="classic">Clásico</option>
-                  <option value="round">Redondo</option>
-                  <option value="heater">Inglés</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>Diseño</label>
-                <select id="crestPatternSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
-                  <option value="stripes">Rayas</option>
-                  <option value="half">Mitad y Mitad</option>
-                  <option value="sash">Banda Diagonal</option>
-                  <option value="solid">Liso</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>Siglas</label>
-                <input type="text" id="crestMonogram" class="form-control" maxlength="3" placeholder="FC" style="text-transform:uppercase;text-align:center;" oninput="StandaloneApp.onCrestFieldChange()">
-              </div>
-              <div class="form-group">
-                <label>Ícono</label>
-                <select id="crestIconSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
-                  <option value="ball">⚽ Pelota</option>
-                  <option value="star">★ Estrella</option>
-                  <option value="none">Ninguno</option>
-                </select>
-              </div>
+        </div>
+
+        <div id="clubCrestBuilderPanel" class="crest-builder-panel hidden">
+          <div class="crest-builder-row">
+            <div class="form-group">
+              <label>Forma</label>
+              <select id="crestShapeSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
+                <option value="classic">Clásico</option>
+                <option value="round">Redondo</option>
+                <option value="heater">Inglés</option>
+              </select>
             </div>
-            <div class="crest-builder-colors">
-              <label style="font-size:0.74rem;color:#cbd5e1;font-weight:700;">Colores:</label>
-              <input type="color" id="crestColor1" value="#0284c7" onchange="StandaloneApp.onCrestFieldChange()" class="crest-color-input">
-              <input type="color" id="crestColor2" value="#f8fafc" onchange="StandaloneApp.onCrestFieldChange()" class="crest-color-input">
-              <div id="crestColorPresets" class="crest-color-presets"></div>
+            <div class="form-group">
+              <label>Diseño</label>
+              <select id="crestPatternSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
+                <option value="stripes">Rayas</option>
+                <option value="half">Mitad y Mitad</option>
+                <option value="sash">Banda Diagonal</option>
+                <option value="solid">Liso</option>
+              </select>
             </div>
-            <div class="crest-frames-head">
-              <strong>🛡️ Escudos Sofisticados</strong>
-              <span id="crestPrestigeLabel" class="home-mode-pill is-gold">⭐ 0 Prestigio</span>
+            <div class="form-group">
+              <label>Siglas</label>
+              <input type="text" id="crestMonogram" class="form-control" maxlength="3" placeholder="FC" style="text-transform:uppercase;text-align:center;" oninput="StandaloneApp.onCrestFieldChange()">
             </div>
-            <div id="crestFramesGrid" class="crest-frames-grid"></div>
+            <div class="form-group">
+              <label>Ícono</label>
+              <select id="crestIconSel" class="form-control" onchange="StandaloneApp.onCrestFieldChange()">
+                <option value="ball">⚽ Pelota</option>
+                <option value="star">★ Estrella</option>
+                <option value="none">Ninguno</option>
+              </select>
+            </div>
           </div>
-          <div id="clubEditorEvoBar" class="club-evo-bar"></div>
-          <div data-i18n="editor_roster" style="font-size:0.78rem;color:#94a3b8;margin-bottom:0.35rem;font-weight:700;">Plantel (Dorsal • Nombre • Posición • Nivel y Entrenamiento — mín. 11):</div>
-          <div id="clubEditorRosterRows" class="club-roster-editor"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-top:0.85rem;flex-wrap:wrap;">
-            <button type="button" id="btnDeleteCustomClub" class="btn btn-danger btn-sm hidden" data-i18n="editor_del" onclick="StandaloneApp.deleteCustomClub()">🗑️ Eliminar Club</button>
-            <div style="display:flex;gap:0.45rem;margin-left:auto;">
-              <button type="button" class="btn btn-outline btn-sm" data-i18n="editor_close" onclick="StandaloneApp.closeClubEditor()">Cerrar</button>
-              <button type="button" id="btnSaveCustomClub" class="btn btn-success btn-sm" data-i18n="editor_save" onclick="StandaloneApp.saveCustomClub()">💾 Guardar Club</button>
+          <div class="crest-builder-colors">
+            <label style="font-size:0.74rem;color:#cbd5e1;font-weight:700;">Colores:</label>
+            <input type="color" id="crestColor1" value="#0284c7" onchange="StandaloneApp.onCrestFieldChange()" class="crest-color-input">
+            <input type="color" id="crestColor2" value="#f8fafc" onchange="StandaloneApp.onCrestFieldChange()" class="crest-color-input">
+            <div id="crestColorPresets" class="crest-color-presets"></div>
+          </div>
+          <div class="crest-frames-head">
+            <strong>🛡️ Escudos Sofisticados</strong>
+            <span id="crestPrestigeLabel" class="home-mode-pill is-gold">⭐ 0 Prestigio</span>
+          </div>
+          <div id="crestFramesGrid" class="crest-frames-grid"></div>
+        </div>
+
+        <!-- 2. Barra de progreso y Puntos de Entrenamiento -->
+        <div id="clubEditorEvoBar" class="club-evo-bar"></div>
+
+        <!-- 3. Área principal 2 columnas: Tabla estilo PC Fútbol + Resumen / Mini-Cancha -->
+        <div class="pcf-workspace">
+          <div class="pcf-roster-pane">
+            <div class="pcf-pane-head">
+              <span class="pcf-pane-title">👥 Plantel del Club</span>
+              <span class="pcf-pane-tip">Tocá Entrenar en un jugador para elegir qué atributo mejorar</span>
             </div>
+            <div id="clubEditorRosterRows" class="club-roster-editor pcf-table-wrap"></div>
+          </div>
+          <aside id="clubEditorSidePanel" class="pcf-side-pane"></aside>
+        </div>
+
+        <!-- 4. Pie: Leyenda de los 8 atributos + Acciones -->
+        <div class="club-mgr-footer">
+          <div class="club-attr-legend">
+            <span class="club-legend-chip"><b>DIÁ</b> Diámetro</span>
+            <span class="club-legend-chip"><b>ALT</b> Altura</span>
+            <span class="club-legend-chip"><b>PES</b> Peso</span>
+            <span class="club-legend-chip"><b>PUL</b> Pulido</span>
+            <span class="club-legend-chip"><b>LIM</b> Limado</span>
+            <span class="club-legend-chip"><b>VEL</b> Velocidad</span>
+            <span class="club-legend-chip"><b>ÁNG</b> Ángulo borde</span>
+            <span class="club-legend-chip"><b>DUR</b> Dureza</span>
+            <span class="club-legend-chip is-star"><b>★</b> Recomendado</span>
+          </div>
+          <div class="club-mgr-actions">
+            <button type="button" id="btnDeleteCustomClub" class="btn btn-danger btn-sm hidden" data-i18n="editor_del" onclick="StandaloneApp.deleteCustomClub()">🗑️ Eliminar Club</button>
+            <button type="button" class="btn btn-outline btn-sm" data-i18n="editor_close" onclick="StandaloneApp.closeClubEditor()">Cerrar</button>
+            <button type="button" id="btnSaveCustomClub" class="btn btn-success btn-sm club-save-cta" onclick="StandaloneApp.saveCustomClub()">✓ Guardar Cambios</button>
           </div>
         </div>
       </div>
@@ -1069,9 +1096,9 @@
   <script src="game/renderer.js?v=1.9.21"></script>
   <script src="game/renderer3d.js?v=1.10.4"></script>
   <script src="game/tutorial.js?v=1.10.4"></script>
-  <script src="game/game_ui.js?v=1.10.4"></script>
-  <script src="i18n.js?v=1.10.4"></script>
+  <script src="game/game_ui.js?v=1.10.5"></script>
+  <script src="i18n.js?v=1.10.5"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.10.4"></script>
+  <script src="standalone_adapter.js?v=1.10.5"></script>
 </body>
 </html>

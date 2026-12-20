@@ -2395,6 +2395,30 @@
     "JUGAR PARTIDO": { pt: "JOGAR PARTIDA", en: "PLAY MATCH" },
     "JUGAR COPA": { pt: "JOGAR COPA", en: "PLAY CUP" },
     "Cancelar": { pt: "Cancelar", en: "Cancel" },
+    // v1.10.5: Editor de Clubes Fusión Moderno + PC Fútbol
+    "👥 Plantel del Club": { pt: "👥 Elenco do Clube", en: "👥 Club Squad" },
+    "Plantel del Club": { pt: "Elenco do Clube", en: "Club Squad" },
+    "Tocá Entrenar en un jugador para elegir qué atributo mejorar": {
+      pt: "Toque em Treinar em um jogador para escolher qual atributo evoluir",
+      en: "Click Train on a player to choose which attribute to upgrade",
+    },
+    "TITULARES": { pt: "TITULARES", en: "STARTING XI" },
+    "SUPLENTES": { pt: "RESERVAS", en: "SUBSTITUTES" },
+    "MEDIA DEL EQUIPO": { pt: "MÉDIA DA EQUIPE", en: "TEAM RATING" },
+    "ARCO": { pt: "GOL", en: "GK" },
+    "DEFENSA": { pt: "DEFESA", en: "DEF" },
+    "MEDIO": { pt: "MEIO", en: "MID" },
+    "ATAQUE": { pt: "ATAQUE", en: "FWD" },
+    "11 Titular en Cancha": { pt: "11 Titular em Campo", en: "Starting XI on Pitch" },
+    "Tocá la cancha para editar el 11 titular": {
+      pt: "Toque no campo para editar o 11 titular",
+      en: "Tap the pitch to edit the Starting XI",
+    },
+    "✓ Guardar Cambios": { pt: "✓ Salvar Alterações", en: "✓ Save Changes" },
+    "Guardar Cambios": { pt: "Salvar Alterações", en: "Save Changes" },
+    "Entrenar": { pt: "Treinar", en: "Train" },
+    "Editar": { pt: "Editar", en: "Edit" },
+    "Recomendado": { pt: "Recomendado", en: "Recommended" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================

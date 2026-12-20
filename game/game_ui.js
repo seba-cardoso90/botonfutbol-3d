@@ -5841,6 +5841,9 @@ window.BotonGame = window.BotonGame || {};
     }
     updateLineupBadges();
     closeLineupModal();
+    if (window.StandaloneApp && typeof window.StandaloneApp.refreshClubEditorView === "function") {
+      window.StandaloneApp.refreshClubEditorView();
+    }
   }
 
   // ==================== CAMBIOS EN VIVO DURANTE EL PARTIDO (MÁX. 5 POR EQUIPO) ====================

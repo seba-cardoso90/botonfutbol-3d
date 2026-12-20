@@ -886,6 +886,196 @@
     return String(Math.round(Number(v) || 0));
   }
 
+  function lineClassForPos(pos) {
+    const p = String(pos || "");
+    if (isGkPos(p)) return "is-line-gk";
+    if (/defens|central|lateral|dfc|lt/i.test(p)) return "is-line-def";
+    if (/delanter|extremo|dl|ext/i.test(p)) return "is-line-fwd";
+    return "is-line-mid";
+  }
+
+  function shortPlayerLabel(name, fallback) {
+    const s = String(name || "").trim();
+    if (!s) return fallback || "";
+    const parts = s.split(/\s+/);
+    const chosen = parts.length >= 2 && parts[0].length <= 10 ? parts[parts.length - 1] : parts[0];
+    return chosen.length > 10 ? chosen.slice(0, 9) + "…" : chosen;
+  }
+
+  function resolveClubStartersSplit(club, rows) {
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const saved = club && club.nombre && attrMod && typeof attrMod.loadDefaultLineup === "function"
+      ? attrMod.loadDefaultLineup(club.nombre)
+      : null;
+
+    const used = new Set();
+    const starterEntries = [];
+
+    if (saved && saved.gk && Array.isArray(saved.outfield)) {
+      const findByName = (nm) => {
+        const nk = normKey(nm);
+        return rows.findIndex((r, idx) => !used.has(idx) && normKey(r.nombre_completo) === nk);
+      };
+      const gkIdx = findByName(saved.gk);
+      if (gkIdx >= 0) {
+        used.add(gkIdx);
+        starterEntries.push({ player: rows[gkIdx], origIdx: gkIdx, slotIdx: 0 });
+      }
+      saved.outfield.slice(0, 10).forEach((nm, i) => {
+        const oIdx = findByName(nm);
+        if (oIdx >= 0) {
+          used.add(oIdx);
+          starterEntries.push({ player: rows[oIdx], origIdx: oIdx, slotIdx: i + 1 });
+        }
+      });
+    }
+
+    // Completar hasta 11 titulares con el primer arquero disponible + jugadores de campo en orden
+    if (!starterEntries.some((e) => e.slotIdx === 0)) {
+      const firstGk = rows.findIndex((r, idx) => !used.has(idx) && isGkPos(r.posicion_actual));
+      if (firstGk >= 0) {
+        used.add(firstGk);
+        starterEntries.unshift({ player: rows[firstGk], origIdx: firstGk, slotIdx: 0 });
+      }
+    }
+    const usedSlots = new Set(starterEntries.map((e) => e.slotIdx));
+    let nextSlot = 0;
+    for (let i = 0; i < rows.length && starterEntries.length < 11; i++) {
+      if (used.has(i)) continue;
+      while (usedSlots.has(nextSlot) && nextSlot < 11) nextSlot++;
+      used.add(i);
+      usedSlots.add(nextSlot);
+      starterEntries.push({ player: rows[i], origIdx: i, slotIdx: nextSlot });
+    }
+    starterEntries.sort((a, b) => a.slotIdx - b.slotIdx);
+
+    const benchEntries = [];
+    for (let i = 0; i < rows.length; i++) {
+      if (!used.has(i)) benchEntries.push({ player: rows[i], origIdx: i, slotIdx: -1 });
+    }
+    return { starterEntries, benchEntries };
+  }
+
+  function renderStarsHtml(rating) {
+    const val = Math.max(1, Math.min(5, 1 + ((Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, rating)) - 50) / (CUSTOM_CLUB_MAX_RATING - 50)) * 4));
+    const full = Math.round(val * 2) / 2;
+    let out = "";
+    for (let i = 1; i <= 5; i++) {
+      if (full >= i) out += `<span class="pcf-star is-full">★</span>`;
+      else if (full >= i - 0.5) out += `<span class="pcf-star is-half">★</span>`;
+      else out += `<span class="pcf-star is-empty">☆</span>`;
+    }
+    return out;
+  }
+
+  // Coordenadas 4-3-3 en mini-cancha horizontal (propio arco a la izquierda, ataque a la derecha)
+  const MINI_PITCH_SLOTS = [
+    [9, 50],   // 0: GK
+    [28, 36],  // 1: DFC
+    [28, 64],  // 2: DFC
+    [32, 16],  // 3: LT
+    [32, 84],  // 4: LT
+    [53, 50],  // 5: MC
+    [56, 26],  // 6: MC
+    [56, 74],  // 7: MC
+    [78, 20],  // 8: EXT
+    [82, 50],  // 9: DL
+    [78, 80],  // 10: EXT
+  ];
+
+  function renderClubSummarySidebar(club, rows, split) {
+    const side = document.getElementById("clubEditorSidePanel");
+    if (!side) return;
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const useRows = Array.isArray(rows) ? rows : [];
+    const starters = split ? split.starterEntries : resolveClubStartersSplit(club, useRows).starterEntries;
+    const stPlayers = starters.map((e) => e.player).filter(Boolean);
+
+    const avgOf = (arr, fallback) => {
+      if (!arr.length) return fallback;
+      const sum = arr.reduce((acc, p) => acc + Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING))), 0);
+      return Math.round(sum / arr.length);
+    };
+
+    const teamAvg = avgOf(stPlayers.length ? stPlayers : useRows, CUSTOM_CLUB_START_RATING);
+    const gkList = stPlayers.filter((p) => isGkPos(p.posicion_actual));
+    const defList = stPlayers.filter((p) => lineClassForPos(p.posicion_actual) === "is-line-def");
+    const midList = stPlayers.filter((p) => lineClassForPos(p.posicion_actual) === "is-line-mid");
+    const fwdList = stPlayers.filter((p) => lineClassForPos(p.posicion_actual) === "is-line-fwd");
+
+    const allDef = useRows.filter((p) => lineClassForPos(p.posicion_actual) === "is-line-def");
+    const allMid = useRows.filter((p) => lineClassForPos(p.posicion_actual) === "is-line-mid");
+    const allFwd = useRows.filter((p) => lineClassForPos(p.posicion_actual) === "is-line-fwd");
+    const allGk = useRows.filter((p) => isGkPos(p.posicion_actual));
+
+    const lines = [
+      { key: "gk", label: "ARCO", icon: "🧤", val: avgOf(gkList.length ? gkList : allGk, teamAvg), cls: "is-gk" },
+      { key: "def", label: "DEFENSA", icon: "🛡️", val: avgOf(defList.length ? defList : allDef, teamAvg), cls: "is-def" },
+      { key: "mid", label: "MEDIO", icon: "⚙️", val: avgOf(midList.length ? midList : allMid, teamAvg), cls: "is-mid" },
+      { key: "fwd", label: "ATAQUE", icon: "⚡", val: avgOf(fwdList.length ? fwdList : allFwd, teamAvg), cls: "is-fwd" },
+    ];
+
+    const crestSrc = pendingCrestDataUrl || (club && club.escudo) || "";
+    const crestHtml = crestSrc
+      ? `<img src="${escapeHtml(crestSrc)}" alt="" class="pcf-ovr-crest">`
+      : `<div class="pcf-ovr-crest is-fallback">🛡️</div>`;
+
+    const c1 = (pendingCrestConfig && pendingCrestConfig.c1) || (club && club.crestConfig && club.crestConfig.c1) || "#0284c7";
+    const c2 = (pendingCrestConfig && pendingCrestConfig.c2) || (club && club.crestConfig && club.crestConfig.c2) || "#f8fafc";
+
+    const linesHtml = lines.map((ln) => {
+      const pct = Math.max(8, Math.min(100, Math.round(((ln.val - 45) / (CUSTOM_CLUB_MAX_RATING - 45)) * 100)));
+      return `<div class="pcf-line-row ${ln.cls}">
+        <span class="pcf-line-name">${ln.icon} ${escapeHtml(tr(ln.label))}</span>
+        <div class="pcf-line-track"><i style="width:${pct}%;"></i></div>
+        <strong class="pcf-line-val">${ln.val}</strong>
+      </div>`;
+    }).join("");
+
+    const tokensHtml = starters.slice(0, 11).map((e, i) => {
+      const coords = MINI_PITCH_SLOTS[e.slotIdx >= 0 && e.slotIdx < 11 ? e.slotIdx : i] || [50, 50];
+      const p = e.player || {};
+      const isGk = e.slotIdx === 0 || isGkPos(p.posicion_actual);
+      const num = escapeHtml(String(p.numero_actual || (i + 1)));
+      const lbl = escapeHtml(shortPlayerLabel(p.nombre_completo, num));
+      const bg = isGk ? "linear-gradient(135deg,#f59e0b,#eab308)" : c1;
+      const border = isGk ? "#fef08a" : c2;
+      return `<div class="pcf-pitch-token${isGk ? " is-gk" : ""}" style="left:${coords[0]}%;top:${coords[1]}%;" title="${escapeHtml(`${p.nombre_completo || ""} (${p.posicion_actual || ""}) • OVR ${Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING)}`)}">
+        <span class="pcf-token-dot" style="background:${bg};border-color:${border};">${num}</span>
+        <span class="pcf-token-name">${lbl}</span>
+      </div>`;
+    }).join("");
+
+    side.innerHTML = `
+      <div class="pcf-ovr-card">
+        <div class="pcf-ovr-head">
+          ${crestHtml}
+          <div class="pcf-ovr-meta">
+            <div class="pcf-ovr-label">${escapeHtml(tr("MEDIA DEL EQUIPO"))}</div>
+            <div class="pcf-ovr-stars">${renderStarsHtml(teamAvg)}</div>
+          </div>
+          <div class="pcf-ovr-big">${teamAvg}</div>
+        </div>
+        <div class="pcf-line-bars">${linesHtml}</div>
+      </div>
+
+      <div class="pcf-pitch-card">
+        <div class="pcf-pitch-card-head">
+          <span>📋 ${escapeHtml(tr("11 Titular en Cancha"))}</span>
+          <button type="button" class="btn btn-outline btn-xs pcf-pitch-edit-btn" onclick="StandaloneApp.openClubLineup()">✏️ ${escapeHtml(tr("Editar"))}</button>
+        </div>
+        <div class="pcf-mini-pitch" role="button" tabindex="0" onclick="StandaloneApp.openClubLineup()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();StandaloneApp.openClubLineup();}" title="${escapeHtml(tr("Tocá la cancha para editar el 11 titular"))}">
+          <div class="pcf-pitch-halfline"></div>
+          <div class="pcf-pitch-circle"></div>
+          <div class="pcf-pitch-box is-left"></div>
+          <div class="pcf-pitch-box is-right"></div>
+          ${tokensHtml}
+        </div>
+        <div class="pcf-pitch-hint">${escapeHtml(tr("Tocá la cancha para editar el 11 titular"))}</div>
+      </div>
+    `;
+  }
+
   function renderRosterRows(roster) {
     const box = document.getElementById("clubEditorRosterRows");
     if (!box) return;
@@ -904,131 +1094,165 @@
       };
       return ensurePlayerPhysicalAttrs(dp);
     });
+    rows.forEach((p) => { ensurePlayerPhysicalAttrs(p); });
 
-    box.innerHTML = rows
-      .map((p, i) => {
-        if (ensurePlayerPhysicalAttrs(p)) mutated = true;
-        const curPos = p.posicion_actual || "Volante";
-        const analysis = analyzePlayerUpgrades(p);
-        const opts = positions
-          .map((pos) => `<option value="${pos}"${curPos === pos ? " selected" : ""}>${escapeHtml(tr(pos))}</option>`)
-          .join("");
-        const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || starterInitialRating(i, curPos))));
-        const cost = getTrainingCost(rat);
-        const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "is-base";
-        const statTip = isGkPos(curPos)
-          ? `🧤 ${p.careerCleanSheets || 0} / ${p.csBank || 0}/${getCleanSheetsForAutoUpgrade(rat)}`
-          : `⚽ ${p.careerGoals || 0} / ${p.goalsBank || 0}/${getGoalsForAutoUpgrade(rat)}`;
-        const canOpenTraining = !!(club && cost !== null && pe >= cost && analysis.upgradeable.length > 0);
-        const isTrainingOpen = canOpenTraining && trainingOpenIdx === i;
+    const split = resolveClubStartersSplit(club, rows);
 
-        let trainHtml = "";
-        if (!club) {
-          trainHtml = `<button type="button" class="btn-train-player" disabled>${escapeHtml(tr(`Nv.${rat}`))}</button>`;
-        } else if (cost === null || analysis.upgradeable.length === 0) {
-          trainHtml = `<button type="button" class="btn-train-player is-max" disabled>✓ MAX</button>`;
-        } else if (isTrainingOpen) {
-          trainHtml = `<button type="button" class="btn-train-player can-train" onclick="StandaloneApp.togglePlayerTraining(${i})" title="${escapeHtml(statTip)}">${escapeHtml(tr("✕ Cerrar"))}</button>`;
-        } else {
-          trainHtml = `<button type="button" class="btn-train-player ${canOpenTraining ? "can-train" : ""}" ${canOpenTraining ? "" : "disabled"} onclick="StandaloneApp.togglePlayerTraining(${i})" title="${escapeHtml(statTip)}">${escapeHtml(tr(`🏋️ Entrenar (${cost} PE)`))}</button>`;
+    const headCols = PCF_ATTR_DEFS.map(
+      (d) => `<span class="pcf-th-attr" title="${escapeHtml(tr(d.name))}">${escapeHtml(tr(d.abbr))}</span>`
+    ).join("");
+    const headerHtml = `<div class="pcf-table-head">
+      <span class="pcf-th-num">#</span>
+      <span class="pcf-th-name">${escapeHtml(tr("Jugador"))}</span>
+      <span class="pcf-th-pos">${escapeHtml(tr("Pos."))}</span>
+      ${headCols}
+      <span class="pcf-th-ovr">OVR</span>
+      <span class="pcf-th-act">${escapeHtml(tr("Entrenar"))}</span>
+    </div>`;
+
+    const buildRowHtml = (entry) => {
+      const p = entry.player;
+      const i = entry.origIdx;
+      const curPos = p.posicion_actual || "Volante";
+      const lineCls = lineClassForPos(curPos);
+      const analysis = analyzePlayerUpgrades(p);
+      const opts = positions
+        .map((pos) => `<option value="${pos}"${curPos === pos ? " selected" : ""}>${escapeHtml(tr(pos))}</option>`)
+        .join("");
+      const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || starterInitialRating(i, curPos))));
+      const cost = getTrainingCost(rat);
+      const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "is-base";
+      const statTip = isGkPos(curPos)
+        ? `🧤 ${p.careerCleanSheets || 0} / ${p.csBank || 0}/${getCleanSheetsForAutoUpgrade(rat)}`
+        : `⚽ ${p.careerGoals || 0} / ${p.goalsBank || 0}/${getGoalsForAutoUpgrade(rat)}`;
+      const canOpenTraining = !!(club && cost !== null && pe >= cost && analysis.upgradeable.length > 0);
+      const isTrainingOpen = canOpenTraining && trainingOpenIdx === i;
+
+      let trainHtml = "";
+      if (!club) {
+        trainHtml = `<button type="button" class="btn-train-player pcf-train-btn" disabled>${escapeHtml(tr(`Nv.${rat}`))}</button>`;
+      } else if (cost === null || analysis.upgradeable.length === 0) {
+        trainHtml = `<button type="button" class="btn-train-player pcf-train-btn is-max" disabled>✓ MAX</button>`;
+      } else if (isTrainingOpen) {
+        trainHtml = `<button type="button" class="btn-train-player pcf-train-btn can-train" onclick="StandaloneApp.togglePlayerTraining(${i})" title="${escapeHtml(statTip)}">${escapeHtml(tr("✕ Cerrar"))}</button>`;
+      } else {
+        trainHtml = `<button type="button" class="btn-train-player pcf-train-btn ${canOpenTraining ? "can-train" : ""}" ${canOpenTraining ? "" : "disabled"} onclick="StandaloneApp.togglePlayerTraining(${i})" title="${escapeHtml(statTip)}">🏋️ ${cost} PE</button>`;
+      }
+
+      const cellsHtml = analysis.items.map((info) => {
+        const valFmt = formatStatNum(info.cur);
+        const nextFmt = formatStatNum(info.nextVal);
+        const diff = Math.abs(info.cur - info.ideal);
+        const cls = diff <= 1.2 ? "is-opt" : diff <= 3.5 ? "is-mid" : "is-low";
+        const boosted = lastUpgradedInfo && lastUpgradedInfo.idx === i && lastUpgradedInfo.keys.has(info.key) ? " is-boosted" : "";
+        const pct = Math.max(5, Math.min(100, Math.round((info.cur / 20) * 100)));
+
+        if (isTrainingOpen) {
+          if (!info.canUpgrade) {
+            const maxTip = `${tr(info.name)}: ${valFmt} (${tr("Óptimo")})`;
+            return `<div class="pcf-cell is-opt is-maxed" title="${escapeHtml(maxTip)}">
+              <strong>${valFmt}✓</strong>
+              <span class="pcf-mini-bar"><i style="width:${pct}%;"></i></span>
+            </div>`;
+          }
+          const recCls = info.recommended ? " is-recommended" : "";
+          const starHtml = info.recommended ? `<em class="pcf-stat-star">★</em>` : "";
+          const recNote = info.recommended ? ` • ★ ${tr("Más conveniente para esta posición")}` : "";
+          const tip = `${tr(info.name)}: ${valFmt} → ${nextFmt} (${tr("Óptimo")}: ${info.ideal})${recNote}`;
+          return `<button type="button" class="pcf-cell is-pickable ${cls}${recCls}${boosted}" onclick="StandaloneApp.trainCustomPlayerAttr(${i}, '${info.key}')" title="${escapeHtml(tip)}">
+            <strong>${valFmt}→${nextFmt}${starHtml}</strong>
+            <span class="pcf-mini-bar"><i style="width:${pct}%;"></i></span>
+          </button>`;
         }
 
-        const trainHintHtml = isTrainingOpen
-          ? `<div class="pcf-train-hint">${escapeHtml(tr(`🎯 Elegí qué atributo mejorar (${cost} PE) • ★ = Más conveniente para ${curPos}`))}</div>`
-          : "";
-
-        const cellsHtml = analysis.items.map((info) => {
-          const valFmt = formatStatNum(info.cur);
-          const nextFmt = formatStatNum(info.nextVal);
-          const diff = Math.abs(info.cur - info.ideal);
-          const cls = diff <= 1.2 ? "is-opt" : diff <= 3.5 ? "is-mid" : "is-low";
-          const boosted = lastUpgradedInfo && lastUpgradedInfo.idx === i && lastUpgradedInfo.keys.has(info.key) ? " is-boosted" : "";
-          const pct = Math.max(5, Math.min(100, Math.round((info.cur / 20) * 100)));
-
-          if (isTrainingOpen) {
-            if (!info.canUpgrade) {
-              const maxTip = `${tr(info.name)}: ${valFmt} (${tr("Óptimo")})`;
-              return `<div class="pcf-stat-cell is-opt is-maxed" title="${escapeHtml(maxTip)}">
-                <div class="pcf-stat-head"><span>${escapeHtml(tr(info.abbr))}</span><strong>${valFmt} ✓</strong></div>
-                <div class="pcf-stat-bar"><i style="width:${pct}%;"></i></div>
-                <div class="pcf-stat-delta" style="color:#6ee7b7;">${escapeHtml(tr("Óptimo"))}</div>
-              </div>`;
-            }
-            const recCls = info.recommended ? " is-recommended" : "";
-            const starHtml = info.recommended ? `<span class="pcf-stat-star">★</span>` : "";
-            const recNote = info.recommended ? ` • ★ ${tr("Más conveniente para esta posición")}` : "";
-            const tip = `${tr(info.name)}: ${valFmt} → ${nextFmt} (${tr("Óptimo")}: ${info.ideal})${recNote}`;
-            const deltaText = info.ovrGain > 0 ? `+${info.ovrGain.toFixed(1)} OVR` : `${valFmt}→${nextFmt}`;
-            return `<button type="button" class="pcf-stat-cell is-pickable ${cls}${recCls}${boosted}" onclick="StandaloneApp.trainCustomPlayerAttr(${i}, '${info.key}')" title="${escapeHtml(tip)}">
-              <div class="pcf-stat-head"><span>${escapeHtml(tr(info.abbr))}${starHtml}</span><strong>${valFmt}→${nextFmt}</strong></div>
-              <div class="pcf-stat-bar"><i style="width:${pct}%;"></i></div>
-              <div class="pcf-stat-delta">${escapeHtml(deltaText)}</div>
-            </button>`;
-          }
-
-          const showRecStar = canOpenTraining && info.isTopRec;
-          const starHtml = showRecStar ? `<span class="pcf-stat-star">★</span>` : "";
-          const tip = showRecStar
-            ? `${tr(info.name)}: ${valFmt} (${tr("Óptimo")}: ${info.ideal}) • ★ ${tr("Más conveniente para esta posición")}`
-            : `${tr(info.name)}: ${valFmt} (${tr("Óptimo")}: ${info.ideal})`;
-          return `<div class="pcf-stat-cell ${cls}${showRecStar ? " is-recommended" : ""}${boosted}" title="${escapeHtml(tip)}">
-            <div class="pcf-stat-head"><span>${escapeHtml(tr(info.abbr))}${starHtml}</span><strong>${valFmt}</strong></div>
-            <div class="pcf-stat-bar"><i style="width:${pct}%;"></i></div>
-          </div>`;
-        }).join("");
-        return `<div class="pcf-player-card${isTrainingOpen ? " is-training-open" : ""}" data-pcard-idx="${i}">
-          <div class="pcf-player-top">
-            <input type="text" class="form-control" data-field="num" data-idx="${i}" value="${escapeHtml(p.numero_actual || String(i + 1))}" maxlength="3" style="padding:0.25rem 0.35rem;font-size:0.76rem;text-align:center;">
-            <input type="text" class="form-control" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="${escapeHtml(tr("Nombre del jugador"))}" style="padding:0.25rem 0.45rem;font-size:0.76rem;">
-            <select class="form-control" data-field="pos" data-idx="${i}" onchange="StandaloneApp.onRosterPosChange(${i}, this.value)" style="padding:0.25rem 0.3rem;font-size:0.74rem;">${opts}</select>
-            <span class="club-rating-badge ${tierCls}" title="${escapeHtml(statTip)}">${rat}</span>
-            ${trainHtml}
-          </div>
-          ${trainHintHtml}
-          <div class="pcf-stats-strip">${cellsHtml}</div>
+        const showRecStar = canOpenTraining && info.isTopRec;
+        const starHtml = showRecStar ? `<em class="pcf-stat-star">★</em>` : "";
+        const tip = showRecStar
+          ? `${tr(info.name)}: ${valFmt} (${tr("Óptimo")}: ${info.ideal}) • ★ ${tr("Más conveniente para esta posición")}`
+          : `${tr(info.name)}: ${valFmt} (${tr("Óptimo")}: ${info.ideal})`;
+        return `<div class="pcf-cell ${cls}${showRecStar ? " is-recommended" : ""}${boosted}" title="${escapeHtml(tip)}">
+          <strong>${valFmt}${starHtml}</strong>
+          <span class="pcf-mini-bar"><i style="width:${pct}%;"></i></span>
         </div>`;
-      })
-      .join("");
+      }).join("");
+
+      const hintHtml = isTrainingOpen
+        ? `<div class="pcf-train-hint pcf-row-hint">${escapeHtml(tr(`🎯 Elegí qué atributo mejorar (${cost} PE) • ★ = Más conveniente para ${curPos}`))}</div>`
+        : "";
+
+      return `<div class="pcf-row ${lineCls}${isTrainingOpen ? " is-training-open" : ""}" data-pcard-idx="${i}">
+        <input type="text" class="pcf-in-num" data-field="num" data-idx="${i}" value="${escapeHtml(p.numero_actual || String(i + 1))}" maxlength="3" aria-label="#">
+        <input type="text" class="pcf-in-name" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="${escapeHtml(tr("Nombre del jugador"))}">
+        <select class="pcf-in-pos" data-field="pos" data-idx="${i}" onchange="StandaloneApp.onRosterPosChange(${i}, this.value)">${opts}</select>
+        ${cellsHtml}
+        <span class="club-rating-badge pcf-ovr-pill ${tierCls}" title="${escapeHtml(statTip)}">${rat}</span>
+        ${trainHtml}
+      </div>${hintHtml}`;
+    };
+
+    const startersHtml = `<div class="pcf-section-divider is-starters"><span>⚽ ${escapeHtml(tr("TITULARES"))} (${split.starterEntries.length})</span></div>`
+      + split.starterEntries.map(buildRowHtml).join("");
+    const benchHtml = split.benchEntries.length
+      ? `<div class="pcf-section-divider is-bench"><span>🪑 ${escapeHtml(tr("SUPLENTES"))} (${split.benchEntries.length})</span></div>`
+        + split.benchEntries.map(buildRowHtml).join("")
+      : "";
+
+    box.innerHTML = `<div class="pcf-table-inner">${headerHtml}${startersHtml}${benchHtml}</div>`;
+    renderClubSummarySidebar(club, rows, split);
   }
 
   function onRosterPosChange(playerIdx, newPos) {
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    const card = document.querySelector(`[data-pcard-idx="${playerIdx}"]`);
-    if (!card || !attrMod) return;
+    const row = document.querySelector(`.pcf-row[data-pcard-idx="${playerIdx}"]`);
+    if (!row || !attrMod) return;
     const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
-    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? { ...club.jugadores[playerIdx] } : null;
+    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
     if (!p) return;
     p.posicion_actual = newPos;
     ensurePlayerPhysicalAttrs(p);
+    row.classList.remove("is-line-gk", "is-line-def", "is-line-mid", "is-line-fwd");
+    row.classList.add(lineClassForPos(newPos));
+
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const posKey = attrMod.normalizePos(newPos);
     const posWeights = (attrMod.POSITION_WEIGHTS && (attrMod.POSITION_WEIGHTS[posKey] || attrMod.POSITION_WEIGHTS.MC)) || {};
-    const strip = card.querySelector(".pcf-stats-strip");
-    if (strip) {
-      strip.innerHTML = PCF_ATTR_DEFS.map((d) => {
-        const rawV = Number(p[d.key]);
-        const val = Number.isFinite(rawV) ? rawV : 12;
-        const valFmt = Math.abs(val - Math.round(val)) < 0.05 ? String(Math.round(val)) : val.toFixed(1);
-        const wEntry = posWeights[d.key];
-        const ideal = wEntry ? wEntry[0] : 12;
-        const diff = Math.abs(val - ideal);
-        const cls = diff <= 1.2 ? "is-opt" : diff <= 3.5 ? "is-mid" : "is-low";
-        const pct = Math.max(5, Math.min(100, Math.round((val / 20) * 100)));
-        const tip = `${tr(d.name)}: ${valFmt} (${tr("Óptimo")}: ${ideal})`;
-        return `<div class="pcf-stat-cell ${cls}" title="${escapeHtml(tip)}">
-          <div class="pcf-stat-head"><span>${escapeHtml(tr(d.abbr))}</span><strong>${valFmt}</strong></div>
-          <div class="pcf-stat-bar"><i style="width:${pct}%;"></i></div>
-        </div>`;
-      }).join("");
-    }
-    const badge = card.querySelector(".club-rating-badge");
+    const cells = row.querySelectorAll(".pcf-cell");
+    PCF_ATTR_DEFS.forEach((d, idx) => {
+      const cell = cells[idx];
+      if (!cell) return;
+      const valFmt = formatStatNum(p[d.key]);
+      const wEntry = posWeights[d.key];
+      const ideal = wEntry ? wEntry[0] : 12;
+      const diff = Math.abs(Math.round(Number(p[d.key]) || 12) - ideal);
+      cell.classList.remove("is-opt", "is-mid", "is-low");
+      cell.classList.add(diff <= 1.2 ? "is-opt" : diff <= 3.5 ? "is-mid" : "is-low");
+      const strong = cell.querySelector("strong");
+      if (strong) strong.textContent = valFmt;
+      const barI = cell.querySelector(".pcf-mini-bar > i");
+      if (barI) barI.style.width = `${Math.max(5, Math.min(100, Math.round(((Number(p[d.key]) || 12) / 20) * 100)))}%`;
+      cell.title = `${tr(d.name)}: ${valFmt} (${tr("Óptimo")}: ${ideal})`;
+    });
+    const badge = row.querySelector(".club-rating-badge");
     if (badge && typeof attrMod.calculateOfficialPlayerValue === "function") {
       const calcV = attrMod.calculateOfficialPlayerValue(p, newPos);
       if (Number.isFinite(calcV)) {
         const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
+        p.puntaje = rat;
         badge.textContent = String(rat);
-        badge.className = `club-rating-badge ${rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "is-base"}`;
+        badge.className = `club-rating-badge pcf-ovr-pill ${rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "is-base"}`;
       }
+    }
+    renderClubSummarySidebar(club, club.jugadores || []);
+  }
+
+  function refreshClubEditorView() {
+    const dlg = document.getElementById("modalClubEditor");
+    if (!dlg || !dlg.open) return;
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    if (club) {
+      renderClubEditorEvoBar();
+      renderRosterRows(club.jugadores || []);
+      renderCustomClubList();
     }
   }
 
@@ -1118,22 +1342,26 @@
     const prevRoster = existingClub && Array.isArray(existingClub.jugadores) ? existingClub.jugadores : [];
 
     const box = document.getElementById("clubEditorRosterRows");
-    const nums = box ? box.querySelectorAll('[data-field="num"]') : [];
-    const names = box ? box.querySelectorAll('[data-field="name"]') : [];
-    const poss = box ? box.querySelectorAll('[data-field="pos"]') : [];
+    const rowNodes = box ? Array.from(box.querySelectorAll(".pcf-row[data-pcard-idx]")) : [];
+    rowNodes.sort((a, b) => Number(a.getAttribute("data-pcard-idx")) - Number(b.getAttribute("data-pcard-idx")));
     const roster = [];
-    for (let i = 0; i < names.length; i++) {
-      const pName = String(names[i].value || "").trim();
+    for (let k = 0; k < rowNodes.length; k++) {
+      const rowNode = rowNodes[k];
+      const origIdx = Number(rowNode.getAttribute("data-pcard-idx"));
+      const numEl = rowNode.querySelector('[data-field="num"]');
+      const nameEl = rowNode.querySelector('[data-field="name"]');
+      const posEl = rowNode.querySelector('[data-field="pos"]');
+      const pName = String((nameEl && nameEl.value) || "").trim();
       if (!pName) continue;
-      const pPos = (poss[i] && poss[i].value) || "Volante";
-      const prevP = prevRoster[i] || prevRoster.find((rp) => normKey(rp.nombre_completo) === normKey(pName)) || null;
+      const pPos = (posEl && posEl.value) || "Volante";
+      const prevP = prevRoster[origIdx] || prevRoster.find((rp) => normKey(rp.nombre_completo) === normKey(pName)) || null;
       const pRec = {
         nombre_completo: pName,
         club_actual: clubName,
-        numero_actual: String((nums[i] && nums[i].value) || i + 1).trim(),
+        numero_actual: String((numEl && numEl.value) || origIdx + 1).trim(),
         posicion_actual: pPos,
         foto: (prevP && prevP.foto) || "",
-        puntaje: prevP && Number.isFinite(Number(prevP.puntaje)) ? Number(prevP.puntaje) : starterInitialRating(i, pPos),
+        puntaje: prevP && Number.isFinite(Number(prevP.puntaje)) ? Number(prevP.puntaje) : starterInitialRating(origIdx, pPos),
         careerGoals: prevP ? (Number(prevP.careerGoals) || 0) : 0,
         goalsBank: prevP ? (Number(prevP.goalsBank) || 0) : 0,
         careerCleanSheets: prevP ? (Number(prevP.careerCleanSheets) || 0) : 0,
@@ -1503,7 +1731,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.10.4`,
+      `Versión: 1.10.5`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1549,7 +1777,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.10.4",
+          version: "1.10.5",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -1747,6 +1975,7 @@
     togglePlayerTraining,
     trainCustomPlayerAttr,
     onRosterPosChange,
+    refreshClubEditorView,
     recordCustomClubMatch,
     recordCustomClubMilestone,
     getCustomClubMeta,
