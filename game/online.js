@@ -134,24 +134,26 @@ window.BotonGame = window.BotonGame || {};
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           return {
-            unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "title_none"],
+            unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "pfx_classic", "title_none"],
             equippedBall: parsed.equippedBall || "ball_classic",
             equippedTrail: parsed.equippedTrail || "trail_classic",
             equippedGoalFx: parsed.equippedGoalFx || "goal_classic",
             equippedButtonFinish: parsed.equippedButtonFinish || "finish_classic",
             equippedGoalStyle: parsed.equippedGoalStyle || "net_classic",
+            equippedPitchFx: parsed.equippedPitchFx || "pfx_classic",
             equippedTitle: parsed.equippedTitle || "title_none",
           };
         }
       }
     } catch (_) {}
     return {
-      unlocked: ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "title_none"],
+      unlocked: ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "pfx_classic", "title_none"],
       equippedBall: "ball_classic",
       equippedTrail: "trail_classic",
       equippedGoalFx: "goal_classic",
       equippedButtonFinish: "finish_classic",
       equippedGoalStyle: "net_classic",
+      equippedPitchFx: "pfx_classic",
       equippedTitle: "title_none",
     };
   }
@@ -159,12 +161,13 @@ window.BotonGame = window.BotonGame || {};
   function syncLocalCosmeticsFromProfile(prof, skipProgressionMerge) {
     if (!prof) return;
     const obj = {
-      unlocked: Array.isArray(prof.unlockedCosmetics) ? prof.unlockedCosmetics : ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "title_none"],
+      unlocked: Array.isArray(prof.unlockedCosmetics) ? prof.unlockedCosmetics : ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "pfx_classic", "title_none"],
       equippedBall: prof.equippedBall || "ball_classic",
       equippedTrail: prof.equippedTrail || "trail_classic",
       equippedGoalFx: prof.equippedGoalFx || "goal_classic",
       equippedButtonFinish: prof.equippedButtonFinish || "finish_classic",
       equippedGoalStyle: prof.equippedGoalStyle || "net_classic",
+      equippedPitchFx: prof.equippedPitchFx || "pfx_classic",
       equippedTitle: prof.equippedTitle || "title_none",
     };
     try {

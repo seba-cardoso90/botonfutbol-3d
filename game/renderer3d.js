@@ -907,17 +907,29 @@ window.BotonGame = window.BotonGame || {};
 
   function disposeGroup3D(grp) {
     if (!grp) return;
+    const geos = new Set();
+    const mats = new Set();
+    const texs = new Set();
     grp.traverse((obj) => {
-      if (obj.geometry && obj.geometry !== sharedCardGeo) obj.geometry.dispose();
+      if (obj.geometry && obj.geometry !== sharedCardGeo) geos.add(obj.geometry);
       if (obj.material) {
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          if (m === sharedCardMat) return;
-          if (m.map) m.map.dispose();
-          m.dispose();
-        });
+        if (Array.isArray(obj.material)) {
+          for (let i = 0; i < obj.material.length; i++) {
+            const m = obj.material[i];
+            if (m && m !== sharedCardMat) {
+              mats.add(m);
+              if (m.map) texs.add(m.map);
+            }
+          }
+        } else if (obj.material !== sharedCardMat) {
+          mats.add(obj.material);
+          if (obj.material.map) texs.add(obj.material.map);
+        }
       }
     });
+    geos.forEach((g) => g.dispose());
+    texs.forEach((t) => t.dispose());
+    mats.forEach((m) => m.dispose());
   }
 
   /**

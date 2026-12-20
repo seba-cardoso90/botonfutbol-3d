@@ -97,6 +97,8 @@ window.BotonGame = window.BotonGame || {};
   let lastSetupTimerKey = "";
   let lastToastKey = "";
   let lastAimHudKey = "";
+  let lastHudTeamsKey = "";
+  let matchTutorialScheduled = false;
   let lastTexRev3D = -1;
   let lastTexRev2D = -1;
   let tossFlipTimerId = null;
@@ -555,6 +557,8 @@ window.BotonGame = window.BotonGame || {};
     lastSetupTimerKey = "";
     lastToastKey = "";
     lastAimHudKey = "";
+    lastHudTeamsKey = "";
+    matchTutorialScheduled = false;
     lastTexRev3D = -1;
     lastTexRev2D = -1;
 
@@ -981,16 +985,20 @@ window.BotonGame = window.BotonGame || {};
     const st = matchState;
     forceRenderNextFrame = true;
 
-    if (el("gameScoreName0")) {
-      el("gameScoreName0").innerHTML = `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${st.teams[0].palette.primary};border:2px solid ${st.teams[0].palette.accent || "#fff"};margin-right:0.35rem;vertical-align:middle;"></span>${escapeHtml(st.teams[0].name)}`;
-    }
-    if (el("gameScoreName1")) {
-      el("gameScoreName1").innerHTML = `${escapeHtml(st.teams[1].name)}<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${st.teams[1].palette.primary};border:2px solid ${st.teams[1].palette.accent || "#fff"};margin-left:0.35rem;vertical-align:middle;"></span>`;
+    const hudTeamsKey = `${st.teams[0].name}|${st.teams[0].badge || ""}|${st.teams[0].palette.primary}|${st.teams[0].palette.accent || ""}|${st.teams[1].name}|${st.teams[1].badge || ""}|${st.teams[1].palette.primary}|${st.teams[1].palette.accent || ""}`;
+    if (hudTeamsKey !== lastHudTeamsKey) {
+      lastHudTeamsKey = hudTeamsKey;
+      if (el("gameScoreName0")) {
+        el("gameScoreName0").innerHTML = `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${st.teams[0].palette.primary};border:2px solid ${st.teams[0].palette.accent || "#fff"};margin-right:0.35rem;vertical-align:middle;"></span>${escapeHtml(st.teams[0].name)}`;
+      }
+      if (el("gameScoreName1")) {
+        el("gameScoreName1").innerHTML = `${escapeHtml(st.teams[1].name)}<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${st.teams[1].palette.primary};border:2px solid ${st.teams[1].palette.accent || "#fff"};margin-left:0.35rem;vertical-align:middle;"></span>`;
+      }
+      if (el("gameBadge0")) el("gameBadge0").innerHTML = st.teams[0].badge ? `<img src="${st.teams[0].badge}" alt="" style="width:28px;height:28px;object-fit:contain;">` : "🛡️";
+      if (el("gameBadge1")) el("gameBadge1").innerHTML = st.teams[1].badge ? `<img src="${st.teams[1].badge}" alt="" style="width:28px;height:28px;object-fit:contain;">` : "🛡️";
     }
     if (el("gameScoreVal0")) el("gameScoreVal0").textContent = st.teams[0].score;
     if (el("gameScoreVal1")) el("gameScoreVal1").textContent = st.teams[1].score;
-    if (el("gameBadge0")) el("gameBadge0").innerHTML = st.teams[0].badge ? `<img src="${st.teams[0].badge}" alt="" style="width:28px;height:28px;object-fit:contain;">` : "🛡️";
-    if (el("gameBadge1")) el("gameBadge1").innerHTML = st.teams[1].badge ? `<img src="${st.teams[1].badge}" alt="" style="width:28px;height:28px;object-fit:contain;">` : "🛡️";
 
     // Mostrar contador de expulsados si hay rojas
     if (el("gameReds0")) el("gameReds0").textContent = st.teams[0].reds > 0 ? `🟥×${st.teams[0].reds}` : "";
@@ -1261,7 +1269,8 @@ window.BotonGame = window.BotonGame || {};
       } else {
         tossPanel.classList.add("hidden");
         lastTossRenderKey = "";
-        if (!st.challenge && BG.Tutorial && typeof BG.Tutorial.maybeStart === "function" && st.phase !== "FULL_TIME") {
+        if (!matchTutorialScheduled && !st.challenge && BG.Tutorial && typeof BG.Tutorial.maybeStart === "function" && st.phase !== "FULL_TIME") {
+          matchTutorialScheduled = true;
           setTimeout(() => {
             if (matchState && !matchState.challenge && matchState.phase !== "TOSS" && matchState.phase !== "FULL_TIME") {
               BG.Tutorial.maybeStart("match");

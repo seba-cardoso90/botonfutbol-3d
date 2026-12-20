@@ -585,7 +585,10 @@ window.BotonGame = window.BotonGame || {};
    * Encuentra el primer instante t ∈ [0, 1] del sub-paso donde la pelota y un botón entran en contacto
    * (detección continua de colisiones / CCD) para impedir que tiros rápidos atraviesen o salgan por el lado opuesto de un botón.
    */
-  function findSweptBallButtonHit(btn, ball, prevBallX, prevBallY, prevBallZ) {
+  const _hitBufA = { tHit: 0, bxHit: 0, byHit: 0, hitX: 0, hitY: 0, hitZ: 0, prevBallZ: 0, blockH: 0, prevBallX: 0, prevBallY: 0, bPrevX: 0, bPrevY: 0 };
+  const _hitBufB = { tHit: 0, bxHit: 0, byHit: 0, hitX: 0, hitY: 0, hitZ: 0, prevBallZ: 0, blockH: 0, prevBallX: 0, prevBallY: 0, bPrevX: 0, bPrevY: 0 };
+
+  function findSweptBallButtonHit(btn, ball, prevBallX, prevBallY, prevBallZ, outBuf) {
     const minDist = btn.r + ball.r;
     const minDistSq = minDist * minDist;
     const bPrevX = btn._prevX !== undefined ? btn._prevX : btn.x;
@@ -669,6 +672,21 @@ window.BotonGame = window.BotonGame || {};
     const byHit = bPrevY + (btn.y - bPrevY) * tHit;
     const hitX = prevBallX + (ball.x - prevBallX) * tHit;
     const hitY = prevBallY + (ball.y - prevBallY) * tHit;
+    if (outBuf) {
+      outBuf.tHit = tHit;
+      outBuf.bxHit = bxHit;
+      outBuf.byHit = byHit;
+      outBuf.hitX = hitX;
+      outBuf.hitY = hitY;
+      outBuf.hitZ = hitZ;
+      outBuf.prevBallZ = prevBallZ;
+      outBuf.blockH = blockH;
+      outBuf.prevBallX = prevBallX;
+      outBuf.prevBallY = prevBallY;
+      outBuf.bPrevX = bPrevX;
+      outBuf.bPrevY = bPrevY;
+      return outBuf;
+    }
     return { tHit, bxHit, byHit, hitX, hitY, hitZ, prevBallZ, blockH, prevBallX, prevBallY, bPrevX, bPrevY };
   }
 
@@ -685,14 +703,16 @@ window.BotonGame = window.BotonGame || {};
     for (let pass = 0; pass < 4; pass++) {
       let bestBtn = null;
       let bestHit = null;
+      let candBuf = _hitBufA;
       for (let i = 0; i < activeCount; i++) {
         const btn = activeButtons[i];
         if (btn.id === lastHitBtnId) continue;
         if (tracker && tracker.exitedButtons && tracker.exitedButtons.has(btn.id)) continue;
-        const hit = findSweptBallButtonHit(btn, ball, pX, pY, pZ);
+        const hit = findSweptBallButtonHit(btn, ball, pX, pY, pZ, candBuf);
         if (hit && (!bestHit || hit.tHit < bestHit.tHit)) {
           bestHit = hit;
           bestBtn = btn;
+          candBuf = candBuf === _hitBufA ? _hitBufB : _hitBufA;
         }
       }
       if (!bestBtn || !bestHit) break;

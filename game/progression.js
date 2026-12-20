@@ -699,6 +699,9 @@ window.BotonGame = window.BotonGame || {};
       if (state.equippedGoalStyle === "net_classic" && prof.equippedGoalStyle && state.unlockedCosmetics.includes(prof.equippedGoalStyle)) {
         state.equippedGoalStyle = prof.equippedGoalStyle;
       }
+      if (state.equippedPitchFx === "pfx_classic" && prof.equippedPitchFx && state.unlockedCosmetics.includes(prof.equippedPitchFx)) {
+        state.equippedPitchFx = prof.equippedPitchFx;
+      }
     }
     saveState();
   }
@@ -720,6 +723,7 @@ window.BotonGame = window.BotonGame || {};
         equippedGoalFx: state.equippedGoalFx,
         equippedButtonFinish: state.equippedButtonFinish,
         equippedGoalStyle: state.equippedGoalStyle,
+        equippedPitchFx: state.equippedPitchFx,
         equippedTitle: state.equippedTitle,
       });
       if (res && res.success && res.profile) {

@@ -607,22 +607,30 @@ window.BotonGame = window.BotonGame || {};
    */
   function simulateCandidateShot(st, btnId, angleRad, power01, dtSim) {
     const aiTeam = st.aiTeam;
-    const simButtons = st.buttons.map((b) => ({
-      id: b.id,
-      team: b.team,
-      slot: b.slot,
-      isGK: b.isGK,
-      r: b.r,
-      x: b.x,
-      y: b.y,
-      vx: 0,
-      vy: 0,
-      yellowCards: b.yellowCards || 0,
-      expelled: b.expelled,
-      phys: b.phys,
-      attrs: b.attrs,
-    }));
-    const shooter = simButtons.find((b) => b.id === btnId);
+    const srcBtns = st.buttons;
+    const nBtns = srcBtns.length;
+    const simButtons = new Array(nBtns);
+    let shooter = null;
+    for (let i = 0; i < nBtns; i++) {
+      const b = srcBtns[i];
+      const clone = {
+        id: b.id,
+        team: b.team,
+        slot: b.slot,
+        isGK: b.isGK,
+        r: b.r,
+        x: b.x,
+        y: b.y,
+        vx: 0,
+        vy: 0,
+        yellowCards: b.yellowCards || 0,
+        expelled: b.expelled,
+        phys: b.phys,
+        attrs: b.attrs,
+      };
+      simButtons[i] = clone;
+      if (clone.id === btnId) shooter = clone;
+    }
     if (!shooter || shooter.expelled) return null;
 
     const simBall = BG.Physics.createBall(st.ball.x, st.ball.y);
