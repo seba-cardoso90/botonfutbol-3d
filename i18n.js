@@ -2419,6 +2419,22 @@
     "Entrenar": { pt: "Treinar", en: "Train" },
     "Editar": { pt: "Editar", en: "Edit" },
     "Recomendado": { pt: "Recomendado", en: "Recommended" },
+    // v1.10.6: Selector 11 Inicial y Posiciones (Fusión PC Fútbol + Swaps 1–2 clics)
+    "MEDIA DEL 11": { pt: "MÉDIA DO 11", en: "XI RATING" },
+    "Puesto": { pt: "Posição", en: "Spot" },
+    "Atributos clave": { pt: "Atributos chave", en: "Key stats" },
+    "Suplente elegido": { pt: "Reserva escolhido", en: "Selected sub" },
+    "Tocá un titular o puesto en la cancha para hacer el cambio.": {
+      pt: "Toque em um titular ou posição no campo para fazer a troca.",
+      en: "Tap a starter or pitch spot to make the swap.",
+    },
+    "💡 Tocá o arrastrá un jugador sobre otro (titular o suplente) para cambiar posiciones en 1 clic.": {
+      pt: "💡 Toque ou arraste um jogador sobre outro (titular ou reserva) para trocar posições em 1 clique.",
+      en: "💡 Tap or drag any player onto another (starter or sub) to swap spots in 1 click.",
+    },
+    "Intercambiar con la selección": { pt: "Trocar com a seleção", en: "Swap with selected" },
+    "Cambiar": { pt: "Trocar", en: "Swap" },
+    "Elegir": { pt: "Escolher", en: "Pick" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
