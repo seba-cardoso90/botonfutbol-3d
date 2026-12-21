@@ -1151,8 +1151,8 @@
       <span class="pcf-th-name">${escapeHtml(tr("Jugador"))}</span>
       <span class="pcf-th-pos">${escapeHtml(tr("Pos."))}</span>
       ${headCols}
-      <span class="pcf-th-attr" title="${escapeHtml(tr("Molde físico del botón (gratis, no baja el OVR)"))}">${escapeHtml(tr("Molde"))}</span>
-      <span class="pcf-th-attr" title="${escapeHtml(tr("Corte de borde / elevación de tiro (gratis, no baja el OVR)"))}">${escapeHtml(tr("Borde"))}</span>
+      <span class="pcf-th-attr" title="${escapeHtml(tr("Molde físico: afecta física 3D y OVR según posición (★ = ideal)"))}">${escapeHtml(tr("Molde"))}</span>
+      <span class="pcf-th-attr" title="${escapeHtml(tr("Corte de borde: afecta elevación 3D y OVR según posición (★ = ideal)"))}">${escapeHtml(tr("Borde"))}</span>
       <span class="pcf-th-ovr">OVR</span>
       <span class="pcf-th-act">${escapeHtml(tr("Entrenar"))}</span>
     </div>`;
@@ -1223,15 +1223,24 @@
       }).join("");
 
       const isGkRow = isGkPos(curPos);
-      const moldOptsHtml = Object.values(moldsMap).map((m) =>
-        `<option value="${m.id}"${p.molde === m.id ? " selected" : ""} title="${escapeHtml(tr(m.desc))}">${m.icon} ${escapeHtml(tr(m.label))}</option>`
-      ).join("");
+      const posKeyRow = attrMod && attrMod.normalizePos ? attrMod.normalizePos(curPos) : "MC";
+      const moldDeltaMap = (attrMod && attrMod.MOLD_FIT_DELTA_BY_POS && attrMod.MOLD_FIT_DELTA_BY_POS[posKeyRow]) || {};
+      const cutDeltaMap = (attrMod && attrMod.CUT_FIT_DELTA_BY_POS && attrMod.CUT_FIT_DELTA_BY_POS[posKeyRow]) || {};
+      const fmtPhysOpt = (icon, labelTxt, delta) => {
+        const d = Number.isFinite(delta) ? delta : 0;
+        return d === 0 ? `${icon} ${labelTxt} ★` : `${icon} ${labelTxt} (${d})`;
+      };
+      const moldOptsHtml = Object.values(moldsMap).map((m) => {
+        const d = Object.prototype.hasOwnProperty.call(moldDeltaMap, m.id) ? moldDeltaMap[m.id] : 0;
+        return `<option value="${m.id}"${p.molde === m.id ? " selected" : ""} title="${escapeHtml(tr(m.desc))}">${escapeHtml(fmtPhysOpt(m.icon, tr(m.label), d))}</option>`;
+      }).join("");
       const cutList = isGkRow ? [cutsMap.pared].filter(Boolean) : Object.values(cutsMap).filter((c) => c.id !== "pared");
-      const cutOptsHtml = cutList.map((c) =>
-        `<option value="${c.id}"${p.corte === c.id ? " selected" : ""} title="${escapeHtml(tr(c.desc))}">${c.icon} ${escapeHtml(tr(c.label))}</option>`
-      ).join("");
-      const physHtml = `<select class="pcf-in-phys" data-field="molde" data-idx="${i}" onchange="StandaloneApp.onRosterMoldChange(${i}, this.value)" title="${escapeHtml(tr("Molde físico (tamaño/altura/peso) — gratis, no afecta OVR"))}">${moldOptsHtml}</select>`
-        + `<select class="pcf-in-phys" data-field="corte" data-idx="${i}" onchange="StandaloneApp.onRosterCutChange(${i}, this.value)"${isGkRow ? " disabled" : ""} title="${escapeHtml(tr(isGkRow ? "El arquero usa pared vertical 0°" : "Corte de borde (elevación de tiro) — gratis, no afecta OVR"))}">${cutOptsHtml}</select>`;
+      const cutOptsHtml = cutList.map((c) => {
+        const d = Object.prototype.hasOwnProperty.call(cutDeltaMap, c.id) ? cutDeltaMap[c.id] : 0;
+        return `<option value="${c.id}"${p.corte === c.id ? " selected" : ""} title="${escapeHtml(tr(c.desc))}">${escapeHtml(fmtPhysOpt(c.icon, tr(c.label), d))}</option>`;
+      }).join("");
+      const physHtml = `<select class="pcf-in-phys" data-field="molde" data-idx="${i}" onchange="StandaloneApp.onRosterMoldChange(${i}, this.value)" title="${escapeHtml(tr("Molde físico (tamaño/altura/peso) — afecta física 3D y OVR según posición"))}">${moldOptsHtml}</select>`
+        + `<select class="pcf-in-phys" data-field="corte" data-idx="${i}" onchange="StandaloneApp.onRosterCutChange(${i}, this.value)"${isGkRow ? " disabled" : ""} title="${escapeHtml(tr(isGkRow ? "El arquero usa pared vertical 0°" : "Corte de borde (elevación de tiro) — afecta física 3D y OVR según posición"))}">${cutOptsHtml}</select>`;
 
       const hintHtml = isTrainingOpen
         ? `<div class="pcf-train-hint pcf-row-hint">${escapeHtml(tr(`🎯 Elegí qué atributo mejorar (${cost} PE) • ★ = Más conveniente para ${curPos}`))}</div>`
@@ -1263,12 +1272,28 @@
     renderClubSummarySidebar(club, rows, split);
   }
 
+  function syncPlayerOvrAfterPhysChange(club, p) {
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
+      const calcV = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
+      if (Number.isFinite(calcV)) {
+        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
+      }
+    }
+    if (club) {
+      recomputeClubRating(club);
+      renderClubEditorEvoBar();
+      renderRosterRows(club.jugadores || []);
+    }
+  }
+
   function onRosterMoldChange(playerIdx, moldId) {
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
     const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
     const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
     if (!p || !attrMod || typeof attrMod.applyMoldAndCutToPlayer !== "function") return;
     attrMod.applyMoldAndCutToPlayer(p, moldId, p.corte);
+    syncPlayerOvrAfterPhysChange(club, p);
   }
 
   function onRosterCutChange(playerIdx, cutId) {
@@ -1277,6 +1302,7 @@
     const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
     if (!p || !attrMod || typeof attrMod.applyMoldAndCutToPlayer !== "function") return;
     attrMod.applyMoldAndCutToPlayer(p, p.molde, cutId);
+    syncPlayerOvrAfterPhysChange(club, p);
   }
 
   function onRosterPosChange(playerIdx, newPos) {
@@ -1300,12 +1326,26 @@
     row.classList.add(lineClassForPos(newPos));
 
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const fmtPhysOptPos = (icon, labelTxt, delta) => {
+      const d = Number.isFinite(delta) ? delta : 0;
+      return d === 0 ? `${icon} ${labelTxt} ★` : `${icon} ${labelTxt} (${d})`;
+    };
+    const moldSel = row.querySelector('[data-field="molde"]');
+    if (moldSel && attrMod.BUTTON_MOLDS) {
+      const mMap = (attrMod.MOLD_FIT_DELTA_BY_POS && attrMod.MOLD_FIT_DELTA_BY_POS[newPosKey]) || {};
+      moldSel.innerHTML = Object.values(attrMod.BUTTON_MOLDS).map((m) => {
+        const d = Object.prototype.hasOwnProperty.call(mMap, m.id) ? mMap[m.id] : 0;
+        return `<option value="${m.id}"${p.molde === m.id ? " selected" : ""} title="${escapeHtml(tr(m.desc))}">${escapeHtml(fmtPhysOptPos(m.icon, tr(m.label), d))}</option>`;
+      }).join("");
+    }
     const cutSel = row.querySelector('[data-field="corte"]');
     if (cutSel && attrMod.EDGE_CUTS) {
+      const cMap = (attrMod.CUT_FIT_DELTA_BY_POS && attrMod.CUT_FIT_DELTA_BY_POS[newPosKey]) || {};
       const cutList = isGkNew ? [attrMod.EDGE_CUTS.pared] : Object.values(attrMod.EDGE_CUTS).filter((c) => c.id !== "pared");
-      cutSel.innerHTML = cutList.map((c) =>
-        `<option value="${c.id}"${p.corte === c.id ? " selected" : ""} title="${escapeHtml(tr(c.desc))}">${c.icon} ${escapeHtml(tr(c.label))}</option>`
-      ).join("");
+      cutSel.innerHTML = cutList.map((c) => {
+        const d = Object.prototype.hasOwnProperty.call(cMap, c.id) ? cMap[c.id] : 0;
+        return `<option value="${c.id}"${p.corte === c.id ? " selected" : ""} title="${escapeHtml(tr(c.desc))}">${escapeHtml(fmtPhysOptPos(c.icon, tr(c.label), d))}</option>`;
+      }).join("");
       cutSel.disabled = isGkNew;
     }
 
@@ -1833,7 +1873,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.11.0`,
+      `Versión: 1.11.1`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1879,7 +1919,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.11.0",
+          version: "1.11.1",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,

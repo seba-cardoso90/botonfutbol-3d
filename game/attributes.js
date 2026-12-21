@@ -236,6 +236,48 @@ window.BotonGame = window.BotonGame || {};
     return p;
   }
 
+  // Impacto de ajuste físico en el OVR según posición (★ = ideal = 0; otros perfiles siguen siendo usables según tu estilo)
+  const MOLD_FIT_DELTA_BY_POS = {
+    GK:  { muralla: 0, pesado: -3, estandar: -5, agil: -8 },
+    DFC: { muralla: 0, pesado: 0,  estandar: -2, agil: -4 },
+    LT:  { estandar: 0, agil: -1,  pesado: -1,   muralla: -3 },
+    MC:  { estandar: 0, pesado: -1, agil: -1,    muralla: -3 },
+    ARM: { agil: 0,    estandar: 0, pesado: -2,  muralla: -4 },
+    EXT: { agil: 0,    estandar: -1, pesado: -2, muralla: -4 },
+    DL:  { pesado: 0,  estandar: -1, muralla: -1, agil: -2 },
+  };
+  const CUT_FIT_DELTA_BY_POS = {
+    GK:  { pared: 0, raso: -6, medio: -8, globo: -10 },
+    DFC: { medio: 0, globo: -1, raso: -1, pared: -4 },
+    LT:  { medio: 0, raso: -1,  globo: -1, pared: -4 },
+    MC:  { globo: 0, medio: 0,  raso: -2,  pared: -5 },
+    ARM: { medio: 0, globo: 0,  raso: -2,  pared: -5 },
+    EXT: { globo: 0, medio: 0,  raso: -2,  pared: -5 },
+    DL:  { raso: 0,  medio: -2, globo: -4, pared: -3 },
+  };
+
+  function getPhysicalFitDelta(attrs, pos) {
+    const posKey = normalizePos(pos);
+    const hasShape = attrs && (
+      Number.isFinite(Number(attrs.diametro)) ||
+      Number.isFinite(Number(attrs.altura)) ||
+      Number.isFinite(Number(attrs.peso))
+    );
+    const moldId = (attrs && attrs.molde && BUTTON_MOLDS[attrs.molde])
+      ? attrs.molde
+      : (hasShape ? inferMoldFromAttrs(attrs, posKey) : (DEFAULT_MOLD_BY_POS[posKey] || "estandar"));
+    const cutId = (attrs && attrs.corte && EDGE_CUTS[attrs.corte])
+      ? attrs.corte
+      : (attrs && Number.isFinite(Number(attrs.angulo_borde))
+          ? inferCutFromAngle(attrs.angulo_borde, posKey === "GK")
+          : (DEFAULT_CUT_BY_POS[posKey] || "medio"));
+    const moldMap = MOLD_FIT_DELTA_BY_POS[posKey] || MOLD_FIT_DELTA_BY_POS.MC;
+    const cutMap = CUT_FIT_DELTA_BY_POS[posKey] || CUT_FIT_DELTA_BY_POS.MC;
+    const moldDelta = Object.prototype.hasOwnProperty.call(moldMap, moldId) ? moldMap[moldId] : 0;
+    const cutDelta = Object.prototype.hasOwnProperty.call(cutMap, cutId) ? cutMap[cutId] : 0;
+    return { moldId, cutId, moldDelta, cutDelta, totalDelta: moldDelta + cutDelta };
+  }
+
   function calculateOfficialPlayerValue(attrs, pos) {
     const weights = SKILL_WEIGHTS_BY_POS[normalizePos(pos)] || SKILL_WEIGHTS_BY_POS.MC;
     let sum = 0;
@@ -248,8 +290,9 @@ window.BotonGame = window.BotonGame || {};
     }
     if (wSum <= 0) return null;
     const weightedAvg = sum / wSum;
-    const ovr = 45 + ((weightedAvg - 1) / 19) * 54;
-    return Math.round(clamp(ovr, 45, 99) * 10) / 10;
+    const skillOvr = 45 + ((weightedAvg - 1) / 19) * 54;
+    const fit = getPhysicalFitDelta(attrs, pos);
+    return Math.round(clamp(skillOvr + fit.totalDelta, 45, 99) * 10) / 10;
   }
 
   function synthesizeSkillsForRating(targetRating, pos, seedName) {
@@ -1179,6 +1222,9 @@ window.BotonGame = window.BotonGame || {};
     EDGE_CUTS,
     DEFAULT_MOLD_BY_POS,
     DEFAULT_CUT_BY_POS,
+    MOLD_FIT_DELTA_BY_POS,
+    CUT_FIT_DELTA_BY_POS,
+    getPhysicalFitDelta,
     inferMoldFromAttrs,
     inferCutFromAngle,
     applyMoldAndCutToPlayer,

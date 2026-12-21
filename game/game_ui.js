@@ -1572,8 +1572,8 @@ window.BotonGame = window.BotonGame || {};
         <div class="game-stat-chip" title="${escapeHtml(trCard("Impacto (Dureza): calidad del material, rebote limpio y pegada."))}"><span>${escapeHtml(trCard("Impacto (Dur)"))}</span> <strong>${Math.round(a.dureza)}</strong></div>
       </div>
       <div class="game-specs-phys-strip">
-        <span class="game-specs-phys-pill" title="${escapeHtml(trCard("Molde físico (no afecta el OVR)"))}">${moldDef.icon} ${escapeHtml(trCard(moldDef.label))}</span>
-        <span class="game-specs-phys-pill ${isFlatOnly ? "is-flat" : ""}" title="${escapeHtml(trCard("Corte de borde / elevación (no afecta el OVR)"))}">${cutDef.icon} ${escapeHtml(trCard(cutDef.label))}</span>
+        <span class="game-specs-phys-pill" title="${escapeHtml(trCard("Molde físico: afecta tamaño, bloqueo, potencia de tiro y OVR según posición"))}">${moldDef.icon} ${escapeHtml(trCard(moldDef.label))}</span>
+        <span class="game-specs-phys-pill ${isFlatOnly ? "is-flat" : ""}" title="${escapeHtml(trCard("Corte de borde: afecta elevación de tiro y OVR según posición"))}">${cutDef.icon} ${escapeHtml(trCard(cutDef.label))}</span>
       </div>
     `;
   }
