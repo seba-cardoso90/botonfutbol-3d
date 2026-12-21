@@ -440,16 +440,22 @@ window.BotonGame = window.BotonGame || {};
     return {
       gk: String(entry.gk),
       outfield: entry.outfield.map(String),
+      bench: Array.isArray(entry.bench) ? entry.bench.map(String) : null,
+      formation: entry.formation ? String(entry.formation) : "",
     };
   }
 
   function saveDefaultLineup(teamName, lineup) {
     if (!teamName || !lineup || !lineup.gk || !Array.isArray(lineup.outfield)) return false;
     const map = loadDefaultLineupsMap();
+    const prev = map[teamName] && typeof map[teamName] === "object" ? map[teamName] : {};
     map[teamName] = {
       gk: String(lineup.gk),
       outfield: lineup.outfield.slice(0, 10).map(String),
+      bench: Array.isArray(lineup.bench) ? lineup.bench.slice(0, 7).map(String) : (Array.isArray(prev.bench) ? prev.bench : undefined),
+      formation: lineup.formation ? String(lineup.formation) : (prev.formation || "4.3.3 Saque inicial"),
     };
+    if (map[teamName].bench === undefined) delete map[teamName].bench;
     try {
       localStorage.setItem(DEFAULT_LINEUPS_KEY, JSON.stringify(map));
       return true;
@@ -798,20 +804,43 @@ window.BotonGame = window.BotonGame || {};
       if (!p.number) p.number = allocNum();
     });
 
-    // 3. Banco de suplentes: TODOS los jugadores reales restantes del plantel (excluyendo sancionados)
-    const bench = remaining.map((p) => {
+    // 3. Armar banco oficial de 7 suplentes (prioriza bench guardado; si faltan por suspensión/titularidad,
+    //    incorpora automáticamente desde los 3 No Convocados SIN inventar jugadores si el club ya tiene >=18).
+    const MAX_MATCH_BENCH = 7;
+    const bench = [];
+    const savedBenchList = activeLineup && Array.isArray(activeLineup.bench) ? activeLineup.bench : null;
+    if (savedBenchList && savedBenchList.length > 0) {
+      for (let i = 0; i < savedBenchList.length && bench.length < MAX_MATCH_BENCH; i++) {
+        const picked = takeByName(savedBenchList[i]);
+        if (picked) bench.push(picked);
+      }
+    }
+
+    // Completar hasta 7 suplentes con los disponibles restantes (No Convocados), priorizando 1 GK suplente
+    if (bench.length < MAX_MATCH_BENCH && remaining.length > 0) {
+      if (!bench.some((p) => p.isGK)) {
+        const gkRemIdx = remaining.findIndex((p) => p.isGK);
+        if (gkRemIdx >= 0) bench.push(remaining.splice(gkRemIdx, 1)[0]);
+      }
+      while (bench.length < MAX_MATCH_BENCH && remaining.length > 0) {
+        bench.push(remaining.shift());
+      }
+    }
+
+    // Los jugadores reales que sobran después de completar 11+7 quedan como No Convocados
+    const reserves = remaining.map((p) => {
       if (!p.number) p.number = allocNum();
       return p;
     });
+    bench.forEach((p) => {
+      if (!p.number) p.number = allocNum();
+    });
     const realBenchCount = bench.length;
 
-    // 4. Lógica de suplentes respetando expulsados/sancionados:
-    //    El plantel base de cualquier club tiene al menos 18 jugadores (11 titulares + 7 suplentes).
-    //    Si hay jugadores suspendidos, esos cupos NO se rellenan con ficticios: vuelven recién al cumplir la pena.
-    //    Ej: 19 reales (11+8) con 2 expulsados => 11 titulares + 6 suplentes (0 ficticios).
+    // 4. Solo inventar suplentes ficticios si el club base ni siquiera tiene 18 jugadores en total.
     const fullSquadSize = Math.max(allResolved.length, 18);
     const totalSuspendedCount = suspSet.size;
-    const targetBenchMin = Math.max(0, fullSquadSize - 11 - totalSuspendedCount);
+    const targetBenchMin = Math.min(MAX_MATCH_BENCH, Math.max(0, fullSquadSize - 11 - totalSuspendedCount));
 
     const benchFillRoles = ["GK", "DFC", "LT", "MC", "ARM", "EXT", "EXT"];
     let fictionalBenchCount = 0;
@@ -828,24 +857,29 @@ window.BotonGame = window.BotonGame || {};
       fictionalBenchCount++;
     }
 
-    // Garantizar siempre al menos 1 golero suplente en el banco (incluso en clubes personalizados o tras expulsiones)
+    // Garantizar al menos 1 golero suplente en el banco (si había uno en No Convocados ya se subió arriba)
     if (!bench.some((p) => p.isGK)) {
       const backupGk = makeFictionalPlayer(teamName, fictCounter++, "GK", allocNum("12"));
+      if (bench.length >= MAX_MATCH_BENCH) {
+        const displaced = bench.pop();
+        if (displaced && !displaced.isFictional) reserves.unshift(displaced);
+      }
       bench.unshift(backupGk);
       fictionalBenchCount++;
     } else {
-      // Ubicar al golero suplente primero en el banco para fácil acceso en Cambios
       bench.sort((a, b) => (b.isGK ? 1 : 0) - (a.isGK ? 1 : 0));
     }
 
     return {
       starters: [gk, ...outfield],
       bench,
+      reserves,
       suspended,
       usedDefault,
       usedCustom,
       realBenchCount,
       fictionalBenchCount,
+      formationName: (activeLineup && activeLineup.formation) || formationName || "4.3.3 Saque inicial",
     };
   }
 

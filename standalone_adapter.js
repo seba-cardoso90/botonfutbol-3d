@@ -570,6 +570,39 @@
     club.promotions = Math.max(0, Math.floor(Number(club.promotions) || 0));
     club.titles = Math.max(0, Math.floor(Number(club.titles) || 0));
     if (!Array.isArray(club.jugadores)) club.jugadores = [];
+    // Completar clubes personalizados antiguos hasta 21 jugadores (11 titulares + 7 suplentes + 3 no convocados)
+    // sin alterar ninguno de los jugadores ni atributos ya entrenados.
+    if (club.jugadores.length < 21) {
+      const usedNums = new Set(club.jugadores.map((p) => String((p && p.numero_actual) || "").trim()).filter(Boolean));
+      const usedNames = new Set(club.jugadores.map((p) => normKey((p && p.nombre_completo) || "")).filter(Boolean));
+      for (let ti = 0; ti < DEFAULT_ROSTER_TEMPLATE.length && club.jugadores.length < 21; ti++) {
+        const tpl = DEFAULT_ROSTER_TEMPLATE[ti];
+        if (usedNames.has(normKey(tpl.name))) continue;
+        let num = tpl.num;
+        let nextFree = 1;
+        while (usedNums.has(String(num))) {
+          num = String(nextFree++);
+        }
+        usedNums.add(String(num));
+        usedNames.add(normKey(tpl.name));
+        const addIdx = club.jugadores.length;
+        const added = {
+          nombre_completo: tpl.name,
+          club_actual: club.nombre || "",
+          numero_actual: String(num),
+          posicion_actual: tpl.pos,
+          foto: "",
+          puntaje: starterInitialRating(addIdx, tpl.pos),
+          careerGoals: 0,
+          goalsBank: 0,
+          careerCleanSheets: 0,
+          csBank: 0,
+        };
+        ensurePlayerPhysicalAttrs(added);
+        club.jugadores.push(added);
+        mutated = true;
+      }
+    }
     club.jugadores.forEach((p, idx) => {
       if (!p || typeof p !== "object") return;
       const curR = Number(p.puntaje);
@@ -757,9 +790,14 @@
     { num: "11", pos: "Extremo", name: "Extremo Izquierdo" },
     { num: "12", pos: "Arquero", name: "Arquero Suplente" },
     { num: "13", pos: "Defensa", name: "Defensor Suplente" },
-    { num: "14", pos: "Volante", name: "Volante Suplente" },
-    { num: "15", pos: "Mediocampista", name: "Medio Suplente" },
-    { num: "16", pos: "Delantero", name: "Delantero Suplente" },
+    { num: "14", pos: "Lateral", name: "Lateral Suplente" },
+    { num: "15", pos: "Volante", name: "Volante Suplente" },
+    { num: "16", pos: "Mediocampista", name: "Medio Suplente" },
+    { num: "17", pos: "Extremo", name: "Extremo Suplente" },
+    { num: "18", pos: "Delantero", name: "Delantero Suplente" },
+    { num: "19", pos: "Defensa", name: "Defensor Reserva" },
+    { num: "20", pos: "Volante", name: "Volante Reserva" },
+    { num: "21", pos: "Delantero", name: "Delantero Reserva" },
   ];
 
   function renderClubEditorEvoBar() {
@@ -911,11 +949,12 @@
     const used = new Set();
     const starterEntries = [];
 
+    const findByName = (nm) => {
+      const nk = normKey(nm);
+      return rows.findIndex((r, idx) => !used.has(idx) && normKey(r.nombre_completo) === nk);
+    };
+
     if (saved && saved.gk && Array.isArray(saved.outfield)) {
-      const findByName = (nm) => {
-        const nk = normKey(nm);
-        return rows.findIndex((r, idx) => !used.has(idx) && normKey(r.nombre_completo) === nk);
-      };
       const gkIdx = findByName(saved.gk);
       if (gkIdx >= 0) {
         used.add(gkIdx);
@@ -949,11 +988,37 @@
     }
     starterEntries.sort((a, b) => a.slotIdx - b.slotIdx);
 
+    // 7 Suplentes habituales (priorizando saved.bench; luego GK suplente + primeros disponibles)
     const benchEntries = [];
-    for (let i = 0; i < rows.length; i++) {
-      if (!used.has(i)) benchEntries.push({ player: rows[i], origIdx: i, slotIdx: -1 });
+    if (saved && Array.isArray(saved.bench)) {
+      for (let i = 0; i < saved.bench.length && benchEntries.length < 7; i++) {
+        const bIdx = findByName(saved.bench[i]);
+        if (bIdx >= 0) {
+          used.add(bIdx);
+          benchEntries.push({ player: rows[bIdx], origIdx: bIdx, slotIdx: -1 });
+        }
+      }
     }
-    return { starterEntries, benchEntries };
+    if (benchEntries.length < 7 && !benchEntries.some((e) => isGkPos(e.player.posicion_actual))) {
+      const gkB = rows.findIndex((r, idx) => !used.has(idx) && isGkPos(r.posicion_actual));
+      if (gkB >= 0) {
+        used.add(gkB);
+        benchEntries.unshift({ player: rows[gkB], origIdx: gkB, slotIdx: -1 });
+      }
+    }
+    for (let i = 0; i < rows.length && benchEntries.length < 7; i++) {
+      if (used.has(i)) continue;
+      used.add(i);
+      benchEntries.push({ player: rows[i], origIdx: i, slotIdx: -1 });
+    }
+
+    // Resto = No Convocados (3 en plantel de 21)
+    const reserveEntries = [];
+    for (let i = 0; i < rows.length; i++) {
+      if (!used.has(i)) reserveEntries.push({ player: rows[i], origIdx: i, slotIdx: -1 });
+    }
+    const formationName = (saved && saved.formation) || "4.3.3 Saque inicial";
+    return { starterEntries, benchEntries, reserveEntries, formationName };
   }
 
   function renderStarsHtml(rating) {
@@ -968,27 +1033,14 @@
     return out;
   }
 
-  // Coordenadas 4-3-3 en mini-cancha horizontal (propio arco a la izquierda, ataque a la derecha)
-  const MINI_PITCH_SLOTS = [
-    [9, 50],   // 0: GK
-    [28, 36],  // 1: DFC
-    [28, 64],  // 2: DFC
-    [32, 16],  // 3: LT
-    [32, 84],  // 4: LT
-    [53, 50],  // 5: MC
-    [56, 26],  // 6: MC
-    [56, 74],  // 7: MC
-    [78, 20],  // 8: EXT
-    [82, 50],  // 9: DL
-    [78, 80],  // 10: EXT
-  ];
-
   function renderClubSummarySidebar(club, rows, split) {
     const side = document.getElementById("clubEditorSidePanel");
     if (!side) return;
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const useRows = Array.isArray(rows) ? rows : [];
-    const starters = split ? split.starterEntries : resolveClubStartersSplit(club, useRows).starterEntries;
+    const activeSplit = split || resolveClubStartersSplit(club, useRows);
+    const starters = activeSplit.starterEntries;
+    const formName = activeSplit.formationName || "4.3.3 Saque inicial";
     const stPlayers = starters.map((e) => e.player).filter(Boolean);
 
     const avgOf = (arr, fallback) => {
@@ -1032,15 +1084,68 @@
       </div>`;
     }).join("");
 
+    // Usar exactamente las coordenadas reales de la formación guardada (100% consistente con el modal 11 Inicial)
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const slotDescs = attrMod && typeof attrMod.getFormationSlotDescriptors === "function"
+      ? attrMod.getFormationSlotDescriptors(formName)
+      : [];
+    const visPos = slotDescs.length >= 11
+      ? slotDescs.slice(0, 11).map((d) => ({ px: d.px, py: d.py, origPx: d.px, origPy: d.py }))
+      : [
+          { px: 8, py: 50, origPx: 8, origPy: 50 },
+          { px: 25, py: 36, origPx: 25, origPy: 36 },
+          { px: 25, py: 64, origPx: 25, origPy: 64 },
+          { px: 28, py: 15, origPx: 28, origPy: 15 },
+          { px: 28, py: 85, origPx: 28, origPy: 85 },
+          { px: 50, py: 50, origPx: 50, origPy: 50 },
+          { px: 52, py: 25, origPx: 52, origPy: 25 },
+          { px: 52, py: 75, origPx: 52, origPy: 75 },
+          { px: 76, py: 18, origPx: 76, origPy: 18 },
+          { px: 80, py: 50, origPx: 80, origPy: 50 },
+          { px: 76, py: 82, origPx: 76, origPy: 82 },
+        ];
+    const minDx = 12.2;
+    const minDy = 20.0;
+    for (let it = 0; it < 16; it++) {
+      for (let i = 0; i < visPos.length; i++) {
+        for (let j = i + 1; j < visPos.length; j++) {
+          const a = visPos[i], b = visPos[j];
+          const dx = b.px - a.px, dy = b.py - a.py;
+          if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+            if (Math.abs(b.origPx - a.origPx) < 7 || (Math.abs(dy) / minDy) >= (Math.abs(dx) / minDx)) {
+              const push = (minDy - Math.abs(dy)) * 0.52;
+              const sgn = dy >= 0 ? 1 : -1;
+              if (i !== 0) a.py -= sgn * push;
+              b.py += sgn * push;
+            } else {
+              const push = (minDx - Math.abs(dx)) * 0.5;
+              const sgn = dx >= 0 ? 1 : -1;
+              if (i !== 0) a.px -= sgn * push;
+              b.px += sgn * push;
+            }
+          }
+        }
+      }
+      for (let i = 0; i < visPos.length; i++) {
+        if (i === 0) visPos[i].px = Math.max(7.2, Math.min(10.5, visPos[i].px));
+        else {
+          visPos[i].px += (visPos[i].origPx - visPos[i].px) * 0.14;
+          visPos[i].px = Math.max(15, Math.min(91, visPos[i].px));
+        }
+        visPos[i].py = Math.max(12, Math.min(84, visPos[i].py));
+      }
+    }
+
     const tokensHtml = starters.slice(0, 11).map((e, i) => {
-      const coords = MINI_PITCH_SLOTS[e.slotIdx >= 0 && e.slotIdx < 11 ? e.slotIdx : i] || [50, 50];
+      const sIdx = e.slotIdx >= 0 && e.slotIdx < 11 ? e.slotIdx : i;
+      const vp = visPos[sIdx] || { px: 50, py: 50 };
       const p = e.player || {};
-      const isGk = e.slotIdx === 0 || isGkPos(p.posicion_actual);
+      const isGk = sIdx === 0 || isGkPos(p.posicion_actual);
       const num = escapeHtml(String(p.numero_actual || (i + 1)));
       const lbl = escapeHtml(shortPlayerLabel(p.nombre_completo, num));
       const bg = isGk ? "linear-gradient(135deg,#f59e0b,#eab308)" : c1;
       const border = isGk ? "#fef08a" : c2;
-      return `<div class="pcf-pitch-token${isGk ? " is-gk" : ""}" style="left:${coords[0]}%;top:${coords[1]}%;" title="${escapeHtml(`${p.nombre_completo || ""} (${p.posicion_actual || ""}) • OVR ${Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING)}`)}">
+      return `<div class="pcf-pitch-token${isGk ? " is-gk" : ""}" style="left:${vp.px.toFixed(1)}%;top:${vp.py.toFixed(1)}%;">
         <span class="pcf-token-dot" style="background:${bg};border-color:${border};">${num}</span>
         <span class="pcf-token-name">${lbl}</span>
       </div>`;
@@ -1061,10 +1166,10 @@
 
       <div class="pcf-pitch-card">
         <div class="pcf-pitch-card-head">
-          <span>📋 ${escapeHtml(tr("11 Titular en Cancha"))}</span>
+          <span>📋 ${escapeHtml(tr(formName))}</span>
           <button type="button" class="btn btn-outline btn-xs pcf-pitch-edit-btn" onclick="StandaloneApp.openClubLineup()">✏️ ${escapeHtml(tr("Editar"))}</button>
         </div>
-        <div class="pcf-mini-pitch" role="button" tabindex="0" onclick="StandaloneApp.openClubLineup()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();StandaloneApp.openClubLineup();}" title="${escapeHtml(tr("Tocá la cancha para editar el 11 titular"))}">
+        <div class="pcf-mini-pitch" role="button" tabindex="0" onclick="StandaloneApp.openClubLineup()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();StandaloneApp.openClubLineup();}">
           <div class="pcf-pitch-halfline"></div>
           <div class="pcf-pitch-circle"></div>
           <div class="pcf-pitch-box is-left"></div>
@@ -1196,8 +1301,12 @@
       ? `<div class="pcf-section-divider is-bench"><span>🪑 ${escapeHtml(tr("SUPLENTES"))} (${split.benchEntries.length})</span></div>`
         + split.benchEntries.map(buildRowHtml).join("")
       : "";
+    const reservesHtml = split.reserveEntries && split.reserveEntries.length
+      ? `<div class="pcf-section-divider is-reserves"><span>📋 ${escapeHtml(tr("NO CONVOCADOS"))} (${split.reserveEntries.length})</span></div>`
+        + split.reserveEntries.map(buildRowHtml).join("")
+      : "";
 
-    box.innerHTML = `<div class="pcf-table-inner">${headerHtml}${startersHtml}${benchHtml}</div>`;
+    box.innerHTML = `<div class="pcf-table-inner">${headerHtml}${startersHtml}${benchHtml}${reservesHtml}</div>`;
     renderClubSummarySidebar(club, rows, split);
   }
 
@@ -1731,7 +1840,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.10.6`,
+      `Versión: 1.10.7`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1777,7 +1886,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.10.6",
+          version: "1.10.7",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,

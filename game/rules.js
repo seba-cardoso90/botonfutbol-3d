@@ -26,6 +26,8 @@ window.BotonGame = window.BotonGame || {};
   const ALLOWED_DURATIONS_MIN = [5, 10, 15];
   const MATCH_DURATION_SEC = 15 * 60; // 15 minutos corridos por defecto
   const SETUP_TIMER_SEC = 15.0;       // 15 segundos para acomodar en modo 1 vs 1
+  const GOAL_KICK_SETUP_TIMER_SEC = 20.0; // 20 segundos para acomodar en Saque de Arco
+  const GOAL_KICK_SHOT_TIMER_SEC = 20.0;  // 20 segundos para ejecutar el Saque de Arco
   const SHOT_TIMER_SEC = 10.0;        // 10 segundos límite por tiro en modo multijugador (1 vs 1 local u online)
   const AI_USER_SHOT_TIMER_SEC = 20.0; // 20 segundos límite por tiro del usuario en partidos 1 vs IA
   const MAX_SUBS_PER_MATCH = 3;       // Máximo de cambios permitidos por equipo
@@ -225,8 +227,19 @@ window.BotonGame = window.BotonGame || {};
     return SETUP_PHASES.has(phase);
   }
 
+  function isGoalKickSetupPhase(phase) {
+    return phase === "GOAL_KICK_DEF_PLACE" || phase === "GOAL_KICK_OPP_PLACE";
+  }
+
   function resetSetupTimer(st) {
-    if ((st.mode === "2p" || st.mode === "online") && isSetupPhase(st.phase)) {
+    if (isGoalKickSetupPhase(st.phase)) {
+      const hasHumanTimer =
+        st.mode === "2p" ||
+        st.mode === "online" ||
+        (st.mode === "ai" && !st.challenge && st.phaseTeam !== st.aiTeam);
+      st.setupTimerSec = hasHumanTimer ? GOAL_KICK_SETUP_TIMER_SEC : 0;
+      st.shotTimerSec = 0;
+    } else if ((st.mode === "2p" || st.mode === "online") && isSetupPhase(st.phase)) {
       st.setupTimerSec = SETUP_TIMER_SEC;
       st.shotTimerSec = 0;
     } else {
@@ -578,6 +591,13 @@ window.BotonGame = window.BotonGame || {};
       st.setupContext = null;
       st.setupTimerSec = 0;
       resetShotTimer(st);
+      if (
+        st.mode === "2p" ||
+        st.mode === "online" ||
+        (st.mode === "ai" && !st.challenge && ctx.defTeam !== st.aiTeam)
+      ) {
+        st.shotTimerSec = GOAL_KICK_SHOT_TIMER_SEC;
+      }
       addLog(st, "⚽", `¡Pitazo! Saca ${st.teams[koTeam].name}.`);
       updateTurnBanner(st);
     }
@@ -1376,6 +1396,13 @@ window.BotonGame = window.BotonGame || {};
       st.setupContext = null;
       st.setupTimerSec = 0;
       resetShotTimer(st);
+      if (
+        st.mode === "2p" ||
+        st.mode === "online" ||
+        (st.mode === "ai" && !st.challenge && ctx.defTeam !== st.aiTeam)
+      ) {
+        st.shotTimerSec = GOAL_KICK_SHOT_TIMER_SEC;
+      }
       st.bannerText = `🎯 ¡EJECUTA EL PENAL — ${st.teams[ctx.attTeam].name}!`;
       st.bannerSubtext = "Disparo directo desde el punto central con gol habilitado.";
     }
@@ -1514,6 +1541,13 @@ window.BotonGame = window.BotonGame || {};
       st.setupContext = null;
       st.setupTimerSec = 0;
       resetShotTimer(st);
+      if (
+        st.mode === "2p" ||
+        st.mode === "online" ||
+        (st.mode === "ai" && !st.challenge && ctx.defTeam !== st.aiTeam)
+      ) {
+        st.shotTimerSec = GOAL_KICK_SHOT_TIMER_SEC;
+      }
       st.bannerText = `Tiro Libre — ¡Dispara ${st.teams[ctx.attTeam].name}!`;
       st.bannerSubtext = "🎯 Campo rival: ¡Gol habilitado! Ajustá dirección y potencia (la elevación surge de la inclinación del botón).";
     } else if (st.phase === "FK_OWN_SELECT") {
@@ -1535,6 +1569,13 @@ window.BotonGame = window.BotonGame || {};
       st.setupContext = null;
       st.setupTimerSec = 0;
       resetShotTimer(st);
+      if (
+        st.mode === "2p" ||
+        st.mode === "online" ||
+        (st.mode === "ai" && !st.challenge && ctx.defTeam !== st.aiTeam)
+      ) {
+        st.shotTimerSec = GOAL_KICK_SHOT_TIMER_SEC;
+      }
       st.bannerText = `Tiro Libre — Ejecuta ${st.teams[ctx.attTeam].name}`;
       st.bannerSubtext = "📍 Campo propio (no vale gol directo). Ejecutá el pase o despeje.";
     }
@@ -1630,6 +1671,13 @@ window.BotonGame = window.BotonGame || {};
       st.setupContext = null;
       st.setupTimerSec = 0;
       resetShotTimer(st);
+      if (
+        st.mode === "2p" ||
+        st.mode === "online" ||
+        (st.mode === "ai" && !st.challenge && ctx.defTeam !== st.aiTeam)
+      ) {
+        st.shotTimerSec = GOAL_KICK_SHOT_TIMER_SEC;
+      }
       st.bannerText = `Córner — ¡Ejecuta ${st.teams[ctx.attTeam].name}!`;
       st.bannerSubtext = "Apuntá dirección y fuerza para enviar el centro o buscar el gol olímpico.";
     }
@@ -1834,6 +1882,13 @@ window.BotonGame = window.BotonGame || {};
       st.setupContext = null;
       st.setupTimerSec = 0;
       resetShotTimer(st);
+      if (
+        st.mode === "2p" ||
+        st.mode === "online" ||
+        (st.mode === "ai" && !st.challenge && ctx.defTeam !== st.aiTeam)
+      ) {
+        st.shotTimerSec = GOAL_KICK_SHOT_TIMER_SEC;
+      }
       if (isGkSave) {
         const gk = st.buttons.find((b) => b.id === st.forcedShooterId && !b.expelled);
         st.bannerText = `🧤 Saque de Golero — Ejecuta ${gk ? gk.shortName : st.teams[ctx.defTeam].name}`;
@@ -2649,13 +2704,25 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // Cronómetro de 15 segundos para acomodar equipos en modo 1 vs 1 local (u online solo si sos el turno activo)
-    const timerApplies = st.mode === "2p" || (st.mode === "online" && st.onlineRoom && st.onlineRoom.seat === st.phaseTeam);
+    // Cronómetro para acomodar equipos (20s en Saque de Arco; 15s en otras pelotas paradas multijugador)
+    const isHumanGkSetup =
+      st.mode === "ai" && !st.challenge && st.phaseTeam !== st.aiTeam && isGoalKickSetupPhase(st.phase);
+    const timerApplies =
+      st.mode === "2p" ||
+      (st.mode === "online" && st.onlineRoom && st.onlineRoom.seat === st.phaseTeam) ||
+      isHumanGkSetup;
     if (timerApplies && isSetupPhase(st.phase) && st.setupTimerSec > 0) {
       st.setupTimerSec -= dt;
       if (st.setupTimerSec <= 0) {
         st.setupTimerSec = 0;
-        addLog(st, "⏱️", `Tiempo de acomodamiento (15s) cumplido para ${st.teams[st.phaseTeam].name}.`);
+        if (st.phase === "GOAL_KICK_OPP_PLACE" && st.setupContext) {
+          const oppName = st.teams[st.phaseTeam].name;
+          const defName = st.teams[st.setupContext.defTeam].name;
+          addLog(st, "⏱️", `Tiempo cumplido (20s): ${oppName} queda con sus jugadores en esa posición. ¡20s para el saque de arco de ${defName}!`);
+        } else {
+          const secLbl = isGoalKickSetupPhase(st.phase) ? 20 : 15;
+          addLog(st, "⏱️", `Tiempo de acomodamiento (${secLbl}s) cumplido para ${st.teams[st.phaseTeam].name}.`);
+        }
         if (st.mode === "online" && BG.Online && BG.Online.sendConfirmPhase) {
           BG.Online.sendConfirmPhase(st);
         }
@@ -2927,6 +2994,13 @@ window.BotonGame = window.BotonGame || {};
       st.setupContext = null;
       st.setupTimerSec = 0;
       resetShotTimer(st);
+      if (
+        st.mode === "2p" ||
+        st.mode === "online" ||
+        (st.mode === "ai" && !st.challenge && ctx.defTeam !== st.aiTeam)
+      ) {
+        st.shotTimerSec = GOAL_KICK_SHOT_TIMER_SEC;
+      }
       const sh = st.buttons.find((b) => b.id === ctx.shooterId);
       const shLabel = sh ? `#${sh.number} ${sh.shortName}` : st.teams[ctx.attTeam].name;
       st.bannerText = `🎯 ¡PATEA ${shLabel} (${st.teams[ctx.attTeam].name})! • Penales ${so.scores[0]}-${so.scores[1]}`;
@@ -3110,26 +3184,57 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function listSavedFormations() {
+    const customMap = loadCustomFormationsMap();
+    const builtInNames = new Set(Object.keys(BG.Attributes.FORMATIONS));
     const builtIn = Object.keys(BG.Attributes.FORMATIONS).map((k) => {
+      const override = Array.isArray(customMap[k]) && customMap[k].length >= 11 ? customMap[k] : null;
       const entry = BG.Attributes.FORMATIONS[k];
       const isObj = entry && !Array.isArray(entry) && Array.isArray(entry.slots);
       return {
         id: "builtin:" + k,
         name: k,
         custom: false,
-        fullPitch: isObj ? !!entry.fullPitch : false,
-        slots: isObj ? entry.slots : entry,
+        modifiedBuiltIn: !!override,
+        fullPitch: override ? true : (isObj ? !!entry.fullPitch : false),
+        slots: override ? override : (isObj ? entry.slots : entry),
       };
     });
-    const customMap = loadCustomFormationsMap();
-    const customs = Object.keys(customMap).map((k) => ({
-      id: "custom:" + k,
-      name: k,
-      custom: true,
-      fullPitch: true,
-      slots: customMap[k],
-    }));
+    const customs = Object.keys(customMap)
+      .filter((k) => !builtInNames.has(k))
+      .map((k) => ({
+        id: "custom:" + k,
+        name: k,
+        custom: true,
+        modifiedBuiltIn: false,
+        fullPitch: true,
+        slots: customMap[k],
+      }));
     return [...customs, ...builtIn];
+  }
+
+  function saveFormationBySlots(name, slots11, fullPitch) {
+    const clean = String(name || "").trim().slice(0, 32);
+    if (!clean || !Array.isArray(slots11) || slots11.length < 11) return false;
+    const normSlots = slots11.slice(0, 11).map((s, idx) => ({
+      role: s.role || (idx === 0 ? "GK" : "MC"),
+      fx: Math.round(clamp(Number(s.fx) || 0, 0, 1) * 1000) / 1000,
+      fy: Math.round(clamp(Number(s.fy) || 0.5, 0, 1) * 1000) / 1000,
+      alignBallY: !!s.alignBallY,
+    }));
+    const map = loadCustomFormationsMap();
+    map[clean] = normSlots;
+    try {
+      localStorage.setItem(SAVED_FORMATIONS_KEY, JSON.stringify(map));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function resetBuiltInFormation(name) {
+    const clean = String(name || "").trim();
+    if (!clean || !BG.Attributes.FORMATIONS[clean]) return false;
+    return deleteSavedFormation(clean);
   }
 
   function saveTeamFormation(st, teamIdx, name) {
@@ -3140,13 +3245,28 @@ window.BotonGame = window.BotonGame || {};
     const gk = teamBtns.find((b) => b.isGK);
     const field = teamBtns.filter((b) => !b.isGK);
 
-    const toRel = (b) => {
-      const fx = side === -1 ? b.x / C.PITCH_W : (C.PITCH_W - b.x) / C.PITCH_W;
-      const fy = b.y / C.PITCH_H;
-      return { fx: Math.round(clamp(fx, 0, 1) * 1000) / 1000, fy: Math.round(clamp(fy, 0, 1) * 1000) / 1000 };
+    const inferSlotRole = (b, isGkFlag) => {
+      if (isGkFlag) return "GK";
+      const p = String(b.pos || "").toUpperCase();
+      if (p.includes("DFC") || p.includes("DEF")) return "DFC";
+      if (p.includes("LT") || p.includes("LAT")) return "LT";
+      if (p.includes("ARM") || p.includes("ENG")) return "ARM";
+      if (p.includes("EXT") || p.includes("PUN")) return "EXT";
+      if (p.includes("DL") || p.includes("DEL")) return "DL";
+      return "MC";
     };
 
-    const slots = [gk ? toRel(gk) : { fx: 0, fy: 0.5 }, ...field.map(toRel)];
+    const toRel = (b, isGkFlag) => {
+      const fx = side === -1 ? b.x / C.PITCH_W : (C.PITCH_W - b.x) / C.PITCH_W;
+      const fy = b.y / C.PITCH_H;
+      return {
+        role: inferSlotRole(b, isGkFlag),
+        fx: Math.round(clamp(fx, 0, 1) * 1000) / 1000,
+        fy: Math.round(clamp(fy, 0, 1) * 1000) / 1000,
+      };
+    };
+
+    const slots = [gk ? toRel(gk, true) : { role: "GK", fx: 0, fy: 0.5 }, ...field.map((b) => toRel(b, false))];
     const map = loadCustomFormationsMap();
     map[clean] = slots;
     try {
@@ -3387,6 +3507,8 @@ window.BotonGame = window.BotonGame || {};
     formatDurationLabel,
     MATCH_DURATION_SEC,
     SETUP_TIMER_SEC,
+    GOAL_KICK_SETUP_TIMER_SEC,
+    GOAL_KICK_SHOT_TIMER_SEC,
     SHOT_TIMER_SEC,
     AI_USER_SHOT_TIMER_SEC,
     MAX_SUBS_PER_MATCH,
@@ -3415,6 +3537,8 @@ window.BotonGame = window.BotonGame || {};
     dragBallInGoalKick,
     autoArrangeForCurrentPhase,
     listSavedFormations,
+    saveFormationBySlots,
+    resetBuiltInFormation,
     saveTeamFormation,
     deleteSavedFormation,
     applySavedFormationInPhase,

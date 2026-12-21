@@ -617,6 +617,42 @@ body {
   background: linear-gradient(90deg, rgba(100, 116, 139, 0.26), rgba(15, 23, 42, 0.68));
   color: #cbd5e1;
 }
+.pcf-section-divider.is-reserves {
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.28), rgba(15, 23, 42, 0.72));
+  color: #fde68a;
+}
+.lp-row.is-reserve {
+  opacity: 0.86;
+}
+.lp-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.lp-form-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  width: 100%;
+  margin-top: 0.22rem;
+  padding-top: 0.32rem;
+  border-top: 1px dashed rgba(250, 204, 21, 0.32);
+}
+.game-lineup-pitch.is-free-edit {
+  border-color: #fde047;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.32), 0 0 12px rgba(250, 204, 21, 0.22);
+}
+.lineup-pitch-node.is-free-edit {
+  cursor: grab;
+  touch-action: none;
+}
+.lineup-pitch-node.is-dragging-free {
+  cursor: grabbing;
+  transform: translate(-50%, -50%) scale(1.2) !important;
+  z-index: 20 !important;
+  transition: none !important;
+}
 .pcf-row {
   min-height: 33px;
   padding-top: 2px;

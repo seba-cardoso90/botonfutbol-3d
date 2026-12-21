@@ -2435,6 +2435,22 @@
     "Intercambiar con la selección": { pt: "Trocar com a seleção", en: "Swap with selected" },
     "Cambiar": { pt: "Trocar", en: "Swap" },
     "Elegir": { pt: "Escolher", en: "Pick" },
+    // v1.10.7: Planteles 21 (11+7+3), Editor Libre de Formaciones y 20s en Saque de Arco
+    "NO CONVOCADOS": { pt: "NÃO RELACIONADOS", en: "RESERVES" },
+    "Jugadores": { pt: "Jogadores", en: "Players" },
+    "Editar Formación": { pt: "Editar Formação", en: "Edit Formation" },
+    "Guardar cambios": { pt: "Salvar alterações", en: "Save changes" },
+    "Guardar como Nueva": { pt: "Salvar como Nova", en: "Save as New" },
+    "Restaurar": { pt: "Restaurar", en: "Restore" },
+    "Eliminar": { pt: "Excluir", en: "Delete" },
+    "Arrastrá cualquier botón libremente sobre la cancha y guardá la formación.": {
+      pt: "Arraste qualquer botão livremente no campo e salve a formação.",
+      en: "Drag any player freely on the pitch and save the formation.",
+    },
+    "Nombre para la nueva formación:": {
+      pt: "Nome para a nova formação:",
+      en: "Name for the new formation:",
+    },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================
