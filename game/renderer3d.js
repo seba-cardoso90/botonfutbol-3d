@@ -103,6 +103,8 @@ window.BotonGame = window.BotonGame || {};
 
   const imgCache = new Map();
   const texRevision = { v: 0 };
+  let contextLost = false;
+  let runtimeFailed = false;
 
   function loadImageCached(url) {
     if (!url) return null;
@@ -127,7 +129,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function isAvailable() {
-    return typeof window.THREE !== "undefined";
+    return typeof window.THREE !== "undefined" && !contextLost && !runtimeFailed;
   }
 
   function buildPitchTexture(themeOpt) {
@@ -447,7 +449,7 @@ window.BotonGame = window.BotonGame || {};
     if (renderer && hostCanvas === canvas) return true;
 
     hostCanvas = canvas;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "default" });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "default" });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -457,10 +459,45 @@ window.BotonGame = window.BotonGame || {};
     // Resiliencia WebGL en iPadOS Safari y Windows WebView2 al suspender/volver a la app
     canvas.addEventListener("webglcontextlost", (ev) => {
       ev.preventDefault();
+      contextLost = true;
+      window.dispatchEvent(new CustomEvent("boton3d:context", { detail: { lost: true } }));
     }, false);
     canvas.addEventListener("webglcontextrestored", () => {
+      contextLost = false;
+      runtimeFailed = false;
       layoutDirty = true;
-      if (renderer) renderer.shadowMap.needsUpdate = true;
+      lastCanvasW = 0;
+      lastCanvasH = 0;
+      lastZoneKey = "";
+      lastBenchKey = "";
+      lastBallShadowKey = "";
+      lastAppliedBallSkinId = null;
+      lastAppliedGoalStyleKey = "";
+      lastPitchFxId = "";
+      if (scene && typeof scene.traverse === "function") {
+        const texSlots = ["map", "alphaMap", "emissiveMap", "roughnessMap", "metalnessMap"];
+        scene.traverse((obj) => {
+          if (!obj || !obj.material) return;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (let i = 0; i < mats.length; i++) {
+            const mat = mats[i];
+            if (!mat) continue;
+            for (let k = 0; k < texSlots.length; k++) {
+              const t = mat[texSlots[k]];
+              if (t) t.needsUpdate = true;
+            }
+            mat.needsUpdate = true;
+          }
+        });
+      }
+      if (tableTopMatRef && tableTopMatRef.map) tableTopMatRef.map.needsUpdate = true;
+      if (zoneOverlayTex) zoneOverlayTex.needsUpdate = true;
+      if (activeNetTex) activeNetTex.needsUpdate = true;
+      if (renderer) {
+        if (typeof renderer.resetState === "function") renderer.resetState();
+        renderer.shadowMap.needsUpdate = true;
+      }
+      window.dispatchEvent(new CustomEvent("boton3d:context", { detail: { lost: false } }));
     }, false);
 
     sharedCardGeo = new THREE.BoxGeometry(1.1, 1.5, 0.15);
@@ -488,6 +525,7 @@ window.BotonGame = window.BotonGame || {};
     // Iluminación realista adaptada al tema de mesa activo
     const activeTheme = BG.TableThemes ? BG.TableThemes.getActive() : null;
     if (activeTheme) scene.background = new THREE.Color(activeTheme.sceneBg);
+    renderer.setClearColor(scene.background, 1);
 
     hemiLightRef = new THREE.HemisphereLight(
       activeTheme ? activeTheme.hemiSky : 0xf8fafc,
@@ -1256,6 +1294,12 @@ window.BotonGame = window.BotonGame || {};
       camera.updateProjectionMatrix();
     }
 
+    if (!Number.isFinite(camPosCurrent.x) || !Number.isFinite(camPosCurrent.y) || !Number.isFinite(camPosCurrent.z)) {
+      camPosCurrent.copy(desiredPos);
+    }
+    if (!Number.isFinite(camTargetCurrent.x) || !Number.isFinite(camTargetCurrent.y) || !Number.isFinite(camTargetCurrent.z)) {
+      camTargetCurrent.copy(desiredTarget);
+    }
     const distPos = camPosCurrent.distanceTo(desiredPos);
     const distTgt = camTargetCurrent.distanceTo(desiredTarget);
     camTransitionActive = distPos > 0.25 || distTgt > 0.15 || fovMoving;
@@ -1320,7 +1364,15 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function renderFrame3D(canvas, st, interaction) {
-    if (!ensureScene(canvas) || !st) return null;
+    if (contextLost || runtimeFailed || !ensureScene(canvas) || !st) return null;
+    const gl = renderer && typeof renderer.getContext === "function" ? renderer.getContext() : null;
+    if (gl && typeof gl.isContextLost === "function" && gl.isContextLost()) {
+      if (!contextLost) {
+        contextLost = true;
+        window.dispatchEvent(new CustomEvent("boton3d:context", { detail: { lost: true } }));
+      }
+      return null;
+    }
 
     const totalW = C.PITCH_W + C.MARGIN_X * 2;
     const totalH = C.PITCH_H + C.MARGIN_Y * 2;
@@ -1345,6 +1397,8 @@ window.BotonGame = window.BotonGame || {};
         if (canvas.style.width !== "100%") canvas.style.width = "100%";
         if (canvas.style.height !== cssH + "px") canvas.style.height = cssH + "px";
       }
+      if (!Number.isFinite(cssW) || cssW < 16) cssW = 960;
+      if (!Number.isFinite(cssH) || cssH < 16) cssH = 600;
 
       if (cssW !== lastCanvasW || cssH !== lastCanvasH) {
         lastCanvasW = cssW;
@@ -1376,8 +1430,11 @@ window.BotonGame = window.BotonGame || {};
         if (ballCoreMesh) ballCoreMesh.material.color.setHex(bSkin.coreHex);
       }
     }
-    const bp = worldTo3D(st.ball.x, st.ball.y);
-    const ballY = Math.max(0.24, st.ball.z + 0.24);
+    const safeBx = Number.isFinite(st.ball.x) ? st.ball.x : C.CENTER_X;
+    const safeBy = Number.isFinite(st.ball.y) ? st.ball.y : C.CENTER_Y;
+    const safeBz = Number.isFinite(st.ball.z) ? st.ball.z : 0;
+    const bp = worldTo3D(safeBx, safeBy);
+    const ballY = Math.max(0.24, safeBz + 0.24);
     ballGroup.position.set(bp.x, ballY, bp.z);
     if (st.ball.edgeRollTimer > 0) {
       // Rodando sobre su borde (inclinada 90°)
@@ -1540,6 +1597,7 @@ window.BotonGame = window.BotonGame || {};
     currentThemeId = theme.id;
 
     scene.background = new THREE.Color(theme.sceneBg);
+    if (renderer) renderer.setClearColor(scene.background, 1);
     if (hemiLightRef) {
       hemiLightRef.color.setHex(theme.hemiSky);
       hemiLightRef.groundColor.setHex(theme.hemiGround);
@@ -1919,6 +1977,8 @@ window.BotonGame = window.BotonGame || {};
 
   BG.Renderer3D = {
     isAvailable,
+    isContextLost: () => contextLost,
+    markRuntimeFailed: () => { runtimeFailed = true; },
     renderFrame3D,
     raycastToWorld,
     resetSceneButtons,

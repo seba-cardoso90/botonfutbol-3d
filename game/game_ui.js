@@ -654,9 +654,28 @@ window.BotonGame = window.BotonGame || {};
             lastRenderTs = now;
             if (use3DNow) {
               const c3d = el("gameCanvas3D");
-              if (c3d) lastViewport = BG.Renderer3D.renderFrame3D(c3d, matchState, interaction);
+              if (c3d && c3d.classList.contains("hidden")) syncCanvasVisibility();
+              let vp = null;
+              let failed3d = false;
+              if (c3d) {
+                try {
+                  vp = BG.Renderer3D.renderFrame3D(c3d, matchState, interaction);
+                } catch (err) {
+                  failed3d = true;
+                  console.error("[Renderer3D] Falling back to 2.5D:", err);
+                  if (BG.Renderer3D && BG.Renderer3D.markRuntimeFailed) BG.Renderer3D.markRuntimeFailed();
+                }
+              }
+              if (vp && !failed3d) {
+                lastViewport = vp;
+              } else {
+                syncCanvasVisibility();
+                const c2d = el("gameCanvas");
+                if (c2d) lastViewport = BG.Renderer.renderFrame(c2d, matchState, interaction);
+              }
             } else {
               const c2d = el("gameCanvas");
+              if (c2d && c2d.classList.contains("hidden")) syncCanvasVisibility();
               if (c2d) lastViewport = BG.Renderer.renderFrame(c2d, matchState, interaction);
             }
             updateFloatingEventBanner(matchState);
@@ -1175,12 +1194,12 @@ window.BotonGame = window.BotonGame || {};
     const phaseTitleEl = el("gamePhaseTitle");
     if (phaseTitleEl) {
       phaseTitleEl.textContent = st.bannerText || "";
-      phaseTitleEl.title = st.bannerText || "";
+      phaseTitleEl.title = trHud(st.bannerText || "");
     }
     const phaseSubEl = el("gamePhaseSub");
     if (phaseSubEl) {
       phaseSubEl.textContent = st.bannerSubtext || "";
-      phaseSubEl.title = st.bannerSubtext || "";
+      phaseSubEl.title = trHud(st.bannerSubtext || "");
     }
 
     // Botones de cámara (3D Mesa / 2.5D)
@@ -2687,6 +2706,24 @@ window.BotonGame = window.BotonGame || {};
       window.addEventListener("resize", () => {
         if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
         forceRenderNextFrame = true;
+      });
+      window.addEventListener("boton3d:context", () => {
+        syncCanvasVisibility();
+        forceRenderNextFrame = true;
+        if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && matchState) {
+          syncCanvasVisibility();
+          forceRenderNextFrame = true;
+          if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
+        }
+      });
+      window.addEventListener("focus", () => {
+        if (matchState) {
+          forceRenderNextFrame = true;
+          if (BG.Renderer3D && BG.Renderer3D.markLayoutDirty) BG.Renderer3D.markLayoutDirty();
+        }
       });
       if (typeof ResizeObserver !== "undefined") {
         const shellEl = document.querySelector("#gameArenaWrap .game-table-shell");
