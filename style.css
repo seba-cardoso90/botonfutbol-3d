@@ -573,10 +573,32 @@ body {
 .pcf-table-head,
 .pcf-row {
   display: grid;
-  grid-template-columns: 32px minmax(118px, 1.45fr) 92px repeat(8, minmax(38px, 1fr)) 40px 84px;
+  grid-template-columns: 32px minmax(118px, 1.45fr) 92px repeat(4, minmax(52px, 1fr)) 88px 86px 40px 82px;
   gap: 3px;
   align-items: center;
   padding: 0 0.42rem;
+}
+.pcf-in-phys {
+  height: 25px;
+  width: 100%;
+  min-width: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(125, 211, 252, 0.25);
+  background: rgba(10, 22, 44, 0.88);
+  color: #e2e8f0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.pcf-in-phys:hover:not(:disabled) {
+  border-color: rgba(56, 189, 248, 0.65);
+}
+.pcf-in-phys:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fde68a;
 }
 .pcf-table-head {
   position: sticky;
@@ -3073,6 +3095,39 @@ body.match-active .game-controls-strip {
   gap: 0.28rem;
   font-size: 0.72rem;
 }
+.game-specs-grid.is-four-skills .game-stat-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.28rem 0.48rem;
+  text-align: left;
+  font-size: 0.7rem;
+}
+.game-specs-phys-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  margin-top: 0.32rem;
+}
+.game-specs-phys-pill {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(30, 58, 102, 0.55);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #e0f2fe;
+}
+.game-specs-phys-pill.is-flat {
+  background: rgba(113, 63, 18, 0.42);
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
 
 /* Pantallas medianas/notebooks (<= 760px de alto): compactar un poco más la barra de fase */
 @media (max-height: 760px) {
@@ -3345,8 +3400,8 @@ body.match-active .game-controls-strip {
   display: none;
 }
 #gameArenaWrap.game-fullscreen .game-specs-grid {
-  grid-template-columns: repeat(8, 1fr);
-  gap: 0.22rem;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.24rem;
   font-size: 0.69rem;
 }
 #gameArenaWrap.game-fullscreen .game-bottom-grid {

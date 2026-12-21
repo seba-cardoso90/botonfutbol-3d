@@ -376,15 +376,12 @@
     return /arquero|golero|portero|gk/i.test(String(pos || ""));
   }
 
+  // v1.11.0: 4 Habilidades Entrenables (FIFA + referencia real entre paréntesis). SIEMPRE subir = mejorar.
   const PCF_ATTR_DEFS = [
-    { key: "diametro", abbr: "DIÁ", name: "Diámetro" },
-    { key: "altura", abbr: "ALT", name: "Altura" },
-    { key: "peso", abbr: "PES", name: "Peso" },
-    { key: "pulido", abbr: "PUL", name: "Pulido" },
-    { key: "limado", abbr: "LIM", name: "Limado" },
-    { key: "velocidad", abbr: "VEL", name: "Velocidad" },
-    { key: "angulo_borde", abbr: "ÁNG", name: "Ángulo borde" },
-    { key: "dureza", abbr: "DUR", name: "Dureza" },
+    { key: "limado",    abbr: "PRE", name: "Precisión (Limado)",     tip: "Precisión (Limado): menor desvío angular al apuntar y tiro más estable." },
+    { key: "pulido",    abbr: "DES", name: "Deslizamiento (Pulido)", tip: "Deslizamiento (Pulido): menos rozamiento, desliza más lejos y suave." },
+    { key: "velocidad", abbr: "POT", name: "Potencia (Impulso)",     tip: "Potencia (Impulso): mayor velocidad de disparo y alcance." },
+    { key: "dureza",    abbr: "IMP", name: "Impacto (Dureza)",       tip: "Impacto (Dureza): calidad del material, rebote limpio y pegada." },
   ];
 
   let lastUpgradedInfo = null;
@@ -392,39 +389,43 @@
 
   function ensurePlayerPhysicalAttrs(p) {
     if (!p || typeof p !== "object") return false;
-    const vals = PCF_ATTR_DEFS.map((d) => Number(p[d.key]));
-    const allFinite = PCF_ATTR_DEFS.every((d, idx) =>
-      p[d.key] !== undefined && p[d.key] !== null && p[d.key] !== "" && Number.isFinite(vals[idx])
-    );
-    const hasDecimals = allFinite && vals.some((v) => Math.abs(v - Math.round(v)) > 0.001);
-    const looksCorruptedAllTwelve = allFinite && vals.every((v) => Math.abs(v - 12) < 0.01);
-    const gkWrongEdge = isGkPos(p.posicion_actual) && (!Number.isFinite(Number(p.angulo_borde)) || Number(p.angulo_borde) > 1.5);
-    if (allFinite && !hasDecimals && !looksCorruptedAllTwelve && !gkWrongEdge) return false;
-
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    if (hasDecimals && !looksCorruptedAllTwelve && !gkWrongEdge) {
-      PCF_ATTR_DEFS.forEach((d, idx) => {
-        p[d.key] = Math.max(1, Math.min(20, Math.round(vals[idx])));
-      });
-    } else if (attrMod && typeof attrMod.resolvePlayerAttributes === "function") {
-      const cleanInput = { ...p };
-      if (looksCorruptedAllTwelve || gkWrongEdge) {
-        PCF_ATTR_DEFS.forEach((d) => { delete cleanInput[d.key]; });
-      }
-      const resolved = attrMod.resolvePlayerAttributes(cleanInput);
-      const srcAttrs = (resolved && resolved.attrs) || resolved;
-      if (srcAttrs) {
+    const skillVals = PCF_ATTR_DEFS.map((d) => Number(p[d.key]));
+    const skillsOk = PCF_ATTR_DEFS.every((d, idx) =>
+      p[d.key] !== undefined && p[d.key] !== null && p[d.key] !== "" &&
+      Number.isFinite(skillVals[idx]) && skillVals[idx] >= 1 && skillVals[idx] <= 20 &&
+      Math.abs(skillVals[idx] - Math.round(skillVals[idx])) <= 0.001
+    );
+    const hasSchemaV2 = p.attrSchemaVer === 2;
+    const isGk = isGkPos(p.posicion_actual);
+    const molds = (attrMod && attrMod.BUTTON_MOLDS) || {};
+    const cuts = (attrMod && attrMod.EDGE_CUTS) || {};
+    const shapeOk = !!(p.molde && molds[p.molde] && p.corte && cuts[p.corte] && (!isGk || p.corte === "pared"));
+    if (hasSchemaV2 && skillsOk && shapeOk) return false;
+
+    const preservedOvr = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING)));
+    const posKey = attrMod && attrMod.normalizePos ? attrMod.normalizePos(p.posicion_actual) : "MC";
+
+    if (attrMod && typeof attrMod.applyMoldAndCutToPlayer === "function") {
+      const mId = (p.molde && molds[p.molde]) ? p.molde : attrMod.inferMoldFromAttrs(p, posKey);
+      const cId = isGk ? "pared" : ((p.corte && cuts[p.corte]) ? p.corte : attrMod.inferCutFromAngle(p.angulo_borde, false));
+      attrMod.applyMoldAndCutToPlayer(p, mId, cId);
+    }
+
+    if (!hasSchemaV2 || !skillsOk) {
+      if (attrMod && typeof attrMod.synthesizeSkillsForRating === "function") {
+        const syn = attrMod.synthesizeSkillsForRating(preservedOvr, posKey, p.nombre_completo || p.numero_actual || posKey);
         PCF_ATTR_DEFS.forEach((d) => {
-          const v = Number(srcAttrs[d.key]);
-          if (Number.isFinite(v)) {
-            p[d.key] = Math.max(1, Math.min(20, Math.round(v)));
-          }
+          p[d.key] = Math.max(1, Math.min(20, Math.round(syn[d.key] || 10)));
+        });
+      } else {
+        PCF_ATTR_DEFS.forEach((d) => {
+          p[d.key] = Math.max(1, Math.min(20, Math.round(Number(p[d.key]) || 10)));
         });
       }
     }
-    if (isGkPos(p.posicion_actual)) {
-      p.angulo_borde = 1;
-    }
+    p.attrSchemaVer = 2;
+
     if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
       const calcVal = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
       if (Number.isFinite(calcVal)) {
@@ -434,63 +435,38 @@
     return true;
   }
 
-  function getAttrOptBounds(posKey, k, isNine) {
-    if (k === "angulo_borde") {
-      if (posKey === "GK") return [1, 1];
-      if (posKey === "DL" || isNine) return [2, 8];
-      if (posKey === "LT") return [9, 11];
-      return [10, 18];
-    }
-    return [3, 20];
-  }
-
   function upgradePlayerTowardOptimal(p, targetGain) {
     ensurePlayerPhysicalAttrs(p);
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    if (!attrMod || !attrMod.POSITION_WEIGHTS || typeof attrMod.calculateOfficialPlayerValue !== "function") {
+    if (!attrMod || !attrMod.SKILL_WEIGHTS_BY_POS || typeof attrMod.calculateOfficialPlayerValue !== "function") {
       p.puntaje = Math.min(CUSTOM_CLUB_MAX_RATING, (Number(p.puntaje) || CUSTOM_CLUB_START_RATING) + (targetGain || 1));
       return [];
     }
     const posKey = attrMod.normalizePos(p.posicion_actual);
-    const cfg = attrMod.POSITION_WEIGHTS[posKey] || attrMod.POSITION_WEIGHTS.MC;
-    const isNine = posKey !== "GK" && (posKey === "DL" || (String(p.numero_actual || "").trim() === "9" && posKey !== "DFC" && posKey !== "LT"));
+    const weights = attrMod.SKILL_WEIGHTS_BY_POS[posKey] || attrMod.SKILL_WEIGHTS_BY_POS.MC;
     const curRaw = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
     const startVal = Number.isFinite(curRaw) ? curRaw : (Number(p.puntaje) || CUSTOM_CLUB_START_RATING);
     const targetVal = Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || startVal) + (targetGain || 1));
     const changed = {};
 
-    for (let stepIdx = 0; stepIdx < 24; stepIdx++) {
+    for (let stepIdx = 0; stepIdx < 16; stepIdx++) {
       const nowVal = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
       if (Number.isFinite(nowVal) && Math.round(nowVal) >= targetVal) break;
 
       let bestKey = null;
-      let bestPen = 0;
-      let bestIdeal = 0;
-      let bestBounds = [3, 20];
-
+      let bestScore = -1;
       for (const d of PCF_ATTR_DEFS) {
-        const entry = cfg[d.key];
-        if (!entry) continue;
-        const [ideal, w] = entry;
-        const bounds = getAttrOptBounds(posKey, d.key, isNine);
         const cur = Math.round(Number(p[d.key]));
-        if (!Number.isFinite(cur)) continue;
-        const targetClamped = Math.round(Math.max(bounds[0], Math.min(bounds[1], ideal)));
-        const dist = Math.abs(targetClamped - cur);
-        if (dist < 1) continue;
-        const pen = dist * w;
-        if (pen > bestPen) {
-          bestPen = pen;
+        if (!Number.isFinite(cur) || cur >= 20) continue;
+        const w = weights[d.key] || 0.25;
+        const score = w * (20 - cur);
+        if (score > bestScore) {
+          bestScore = score;
           bestKey = d.key;
-          bestIdeal = targetClamped;
-          bestBounds = bounds;
         }
       }
       if (!bestKey) break;
-      const cur = Math.round(Number(p[bestKey]));
-      const dir = bestIdeal > cur ? 1 : -1;
-      const next = Math.max(bestBounds[0], Math.min(bestBounds[1], cur + dir));
-      p[bestKey] = Math.round(next);
+      p[bestKey] = Math.min(20, Math.round(Number(p[bestKey])) + 1);
       changed[bestKey] = true;
     }
 
@@ -858,8 +834,7 @@
     ensurePlayerPhysicalAttrs(p);
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
     const posKey = attrMod && attrMod.normalizePos ? attrMod.normalizePos(p.posicion_actual) : "MC";
-    const cfg = (attrMod && attrMod.POSITION_WEIGHTS && (attrMod.POSITION_WEIGHTS[posKey] || attrMod.POSITION_WEIGHTS.MC)) || {};
-    const isNine = posKey !== "GK" && (posKey === "DL" || (String(p.numero_actual || "").trim() === "9" && posKey !== "DFC" && posKey !== "LT"));
+    const weights = (attrMod && attrMod.SKILL_WEIGHTS_BY_POS && (attrMod.SKILL_WEIGHTS_BY_POS[posKey] || attrMod.SKILL_WEIGHTS_BY_POS.MC)) || {};
     const curOvrRaw = attrMod && typeof attrMod.calculateOfficialPlayerValue === "function"
       ? attrMod.calculateOfficialPlayerValue(p, p.posicion_actual)
       : Number(p.puntaje) || CUSTOM_CLUB_START_RATING;
@@ -868,37 +843,27 @@
     const items = [];
     const byKey = {};
     for (const d of PCF_ATTR_DEFS) {
-      const entry = cfg[d.key];
-      const ideal = entry ? entry[0] : 12;
-      const weight = entry ? entry[1] : 1.0;
-      const bounds = getAttrOptBounds(posKey, d.key, isNine);
+      const weight = weights[d.key] || 0.25;
       const rawV = Number(p[d.key]);
-      const cur = Number.isFinite(rawV) ? Math.round(rawV) : 12;
-      const targetClamped = Math.round(Math.max(bounds[0], Math.min(bounds[1], ideal)));
-      const dist = Math.abs(targetClamped - cur);
-      const canUpgrade = dist >= 1;
-      const dir = targetClamped > cur ? 1 : -1;
-      const nextVal = canUpgrade
-        ? Math.max(bounds[0], Math.min(bounds[1], cur + dir))
-        : cur;
+      const cur = Number.isFinite(rawV) ? Math.max(1, Math.min(20, Math.round(rawV))) : 10;
+      const canUpgrade = cur < 20;
+      const nextVal = canUpgrade ? cur + 1 : 20;
       let ovrGain = 0;
       if (canUpgrade && attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
         const probe = Object.assign({}, p, { [d.key]: nextVal });
         const nextOvr = attrMod.calculateOfficialPlayerValue(probe, p.posicion_actual);
         if (Number.isFinite(nextOvr)) ovrGain = Math.max(0, Math.round((nextOvr - baseOvr) * 10) / 10);
       }
-      const penalty = dist * weight;
+      const priority = weight * (20 - cur);
       const info = {
         key: d.key,
         abbr: d.abbr,
         name: d.name,
+        tip: d.tip,
         cur,
-        ideal,
-        targetClamped,
-        bounds,
+        ideal: 20,
         weight,
-        dist,
-        penalty,
+        priority,
         canUpgrade,
         nextVal,
         ovrGain,
@@ -909,11 +874,11 @@
       byKey[d.key] = info;
     }
 
-    const upgradeable = items.filter((it) => it.canUpgrade).sort((a, b) => b.penalty - a.penalty);
+    const upgradeable = items.filter((it) => it.canUpgrade).sort((a, b) => b.priority - a.priority);
     if (upgradeable.length > 0) {
       upgradeable[0].recommended = true;
       upgradeable[0].isTopRec = true;
-      if (upgradeable.length > 1 && upgradeable[1].penalty >= upgradeable[0].penalty * 0.78) {
+      if (upgradeable.length > 1 && upgradeable[1].priority >= upgradeable[0].priority * 0.82) {
         upgradeable[1].recommended = true;
       }
     }
@@ -1175,14 +1140,19 @@
 
     const split = resolveClubStartersSplit(club, rows);
 
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const moldsMap = (attrMod && attrMod.BUTTON_MOLDS) || {};
+    const cutsMap = (attrMod && attrMod.EDGE_CUTS) || {};
     const headCols = PCF_ATTR_DEFS.map(
-      (d) => `<span class="pcf-th-attr" title="${escapeHtml(tr(d.name))}">${escapeHtml(tr(d.abbr))}</span>`
+      (d) => `<span class="pcf-th-attr" title="${escapeHtml(tr(d.tip || d.name))}">${escapeHtml(tr(d.abbr))}</span>`
     ).join("");
     const headerHtml = `<div class="pcf-table-head">
       <span class="pcf-th-num">#</span>
       <span class="pcf-th-name">${escapeHtml(tr("Jugador"))}</span>
       <span class="pcf-th-pos">${escapeHtml(tr("Pos."))}</span>
       ${headCols}
+      <span class="pcf-th-attr" title="${escapeHtml(tr("Molde físico del botón (gratis, no baja el OVR)"))}">${escapeHtml(tr("Molde"))}</span>
+      <span class="pcf-th-attr" title="${escapeHtml(tr("Corte de borde / elevación de tiro (gratis, no baja el OVR)"))}">${escapeHtml(tr("Borde"))}</span>
       <span class="pcf-th-ovr">OVR</span>
       <span class="pcf-th-act">${escapeHtml(tr("Entrenar"))}</span>
     </div>`;
@@ -1219,23 +1189,22 @@
       const cellsHtml = analysis.items.map((info) => {
         const valFmt = formatStatNum(info.cur);
         const nextFmt = formatStatNum(info.nextVal);
-        const diff = Math.abs(info.cur - info.ideal);
-        const cls = diff <= 1.2 ? "is-opt" : diff <= 3.5 ? "is-mid" : "is-low";
+        const cls = info.cur >= 15 ? "is-opt" : info.cur >= 10 ? "is-mid" : "is-low";
         const boosted = lastUpgradedInfo && lastUpgradedInfo.idx === i && lastUpgradedInfo.keys.has(info.key) ? " is-boosted" : "";
         const pct = Math.max(5, Math.min(100, Math.round((info.cur / 20) * 100)));
 
         if (isTrainingOpen) {
           if (!info.canUpgrade) {
-            const maxTip = `${tr(info.name)}: ${valFmt} (${tr("Óptimo")})`;
+            const maxTip = `${tr(info.name)}: 20 (${tr("Máximo")})`;
             return `<div class="pcf-cell is-opt is-maxed" title="${escapeHtml(maxTip)}">
-              <strong>${valFmt}✓</strong>
-              <span class="pcf-mini-bar"><i style="width:${pct}%;"></i></span>
+              <strong>20✓</strong>
+              <span class="pcf-mini-bar"><i style="width:100%;"></i></span>
             </div>`;
           }
           const recCls = info.recommended ? " is-recommended" : "";
           const starHtml = info.recommended ? `<em class="pcf-stat-star">★</em>` : "";
           const recNote = info.recommended ? ` • ★ ${tr("Más conveniente para esta posición")}` : "";
-          const tip = `${tr(info.name)}: ${valFmt} → ${nextFmt} (${tr("Óptimo")}: ${info.ideal})${recNote}`;
+          const tip = `${tr(info.name)}: ${valFmt} → ${nextFmt}/20${recNote}`;
           return `<button type="button" class="pcf-cell is-pickable ${cls}${recCls}${boosted}" onclick="StandaloneApp.trainCustomPlayerAttr(${i}, '${info.key}')" title="${escapeHtml(tip)}">
             <strong>${valFmt}→${nextFmt}${starHtml}</strong>
             <span class="pcf-mini-bar"><i style="width:${pct}%;"></i></span>
@@ -1245,13 +1214,24 @@
         const showRecStar = canOpenTraining && info.isTopRec;
         const starHtml = showRecStar ? `<em class="pcf-stat-star">★</em>` : "";
         const tip = showRecStar
-          ? `${tr(info.name)}: ${valFmt} (${tr("Óptimo")}: ${info.ideal}) • ★ ${tr("Más conveniente para esta posición")}`
-          : `${tr(info.name)}: ${valFmt} (${tr("Óptimo")}: ${info.ideal})`;
+          ? `${tr(info.tip || info.name)} • ${valFmt}/20 • ★ ${tr("Más conveniente para esta posición")}`
+          : `${tr(info.tip || info.name)} • ${valFmt}/20`;
         return `<div class="pcf-cell ${cls}${showRecStar ? " is-recommended" : ""}${boosted}" title="${escapeHtml(tip)}">
           <strong>${valFmt}${starHtml}</strong>
           <span class="pcf-mini-bar"><i style="width:${pct}%;"></i></span>
         </div>`;
       }).join("");
+
+      const isGkRow = isGkPos(curPos);
+      const moldOptsHtml = Object.values(moldsMap).map((m) =>
+        `<option value="${m.id}"${p.molde === m.id ? " selected" : ""} title="${escapeHtml(tr(m.desc))}">${m.icon} ${escapeHtml(tr(m.label))}</option>`
+      ).join("");
+      const cutList = isGkRow ? [cutsMap.pared].filter(Boolean) : Object.values(cutsMap).filter((c) => c.id !== "pared");
+      const cutOptsHtml = cutList.map((c) =>
+        `<option value="${c.id}"${p.corte === c.id ? " selected" : ""} title="${escapeHtml(tr(c.desc))}">${c.icon} ${escapeHtml(tr(c.label))}</option>`
+      ).join("");
+      const physHtml = `<select class="pcf-in-phys" data-field="molde" data-idx="${i}" onchange="StandaloneApp.onRosterMoldChange(${i}, this.value)" title="${escapeHtml(tr("Molde físico (tamaño/altura/peso) — gratis, no afecta OVR"))}">${moldOptsHtml}</select>`
+        + `<select class="pcf-in-phys" data-field="corte" data-idx="${i}" onchange="StandaloneApp.onRosterCutChange(${i}, this.value)"${isGkRow ? " disabled" : ""} title="${escapeHtml(tr(isGkRow ? "El arquero usa pared vertical 0°" : "Corte de borde (elevación de tiro) — gratis, no afecta OVR"))}">${cutOptsHtml}</select>`;
 
       const hintHtml = isTrainingOpen
         ? `<div class="pcf-train-hint pcf-row-hint">${escapeHtml(tr(`🎯 Elegí qué atributo mejorar (${cost} PE) • ★ = Más conveniente para ${curPos}`))}</div>`
@@ -1262,6 +1242,7 @@
         <input type="text" class="pcf-in-name" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="${escapeHtml(tr("Nombre del jugador"))}">
         <select class="pcf-in-pos" data-field="pos" data-idx="${i}" onchange="StandaloneApp.onRosterPosChange(${i}, this.value)">${opts}</select>
         ${cellsHtml}
+        ${physHtml}
         <span class="club-rating-badge pcf-ovr-pill ${tierCls}" title="${escapeHtml(statTip)}">${rat}</span>
         ${trainHtml}
       </div>${hintHtml}`;
@@ -1282,6 +1263,22 @@
     renderClubSummarySidebar(club, rows, split);
   }
 
+  function onRosterMoldChange(playerIdx, moldId) {
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
+    if (!p || !attrMod || typeof attrMod.applyMoldAndCutToPlayer !== "function") return;
+    attrMod.applyMoldAndCutToPlayer(p, moldId, p.corte);
+  }
+
+  function onRosterCutChange(playerIdx, cutId) {
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
+    if (!p || !attrMod || typeof attrMod.applyMoldAndCutToPlayer !== "function") return;
+    attrMod.applyMoldAndCutToPlayer(p, p.molde, cutId);
+  }
+
   function onRosterPosChange(playerIdx, newPos) {
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
     const row = document.querySelector(`.pcf-row[data-pcard-idx="${playerIdx}"]`);
@@ -1290,28 +1287,41 @@
     const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
     if (!p) return;
     p.posicion_actual = newPos;
+    const newPosKey = attrMod.normalizePos(newPos);
+    const isGkNew = newPosKey === "GK";
+    if (typeof attrMod.applyMoldAndCutToPlayer === "function") {
+      const nextCut = isGkNew
+        ? "pared"
+        : (p.corte && p.corte !== "pared" ? p.corte : (attrMod.DEFAULT_CUT_BY_POS[newPosKey] || "medio"));
+      attrMod.applyMoldAndCutToPlayer(p, p.molde, nextCut);
+    }
     ensurePlayerPhysicalAttrs(p);
     row.classList.remove("is-line-gk", "is-line-def", "is-line-mid", "is-line-fwd");
     row.classList.add(lineClassForPos(newPos));
 
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
-    const posKey = attrMod.normalizePos(newPos);
-    const posWeights = (attrMod.POSITION_WEIGHTS && (attrMod.POSITION_WEIGHTS[posKey] || attrMod.POSITION_WEIGHTS.MC)) || {};
+    const cutSel = row.querySelector('[data-field="corte"]');
+    if (cutSel && attrMod.EDGE_CUTS) {
+      const cutList = isGkNew ? [attrMod.EDGE_CUTS.pared] : Object.values(attrMod.EDGE_CUTS).filter((c) => c.id !== "pared");
+      cutSel.innerHTML = cutList.map((c) =>
+        `<option value="${c.id}"${p.corte === c.id ? " selected" : ""} title="${escapeHtml(tr(c.desc))}">${c.icon} ${escapeHtml(tr(c.label))}</option>`
+      ).join("");
+      cutSel.disabled = isGkNew;
+    }
+
     const cells = row.querySelectorAll(".pcf-cell");
     PCF_ATTR_DEFS.forEach((d, idx) => {
       const cell = cells[idx];
       if (!cell) return;
-      const valFmt = formatStatNum(p[d.key]);
-      const wEntry = posWeights[d.key];
-      const ideal = wEntry ? wEntry[0] : 12;
-      const diff = Math.abs(Math.round(Number(p[d.key]) || 12) - ideal);
+      const numV = Math.max(1, Math.min(20, Math.round(Number(p[d.key]) || 10)));
+      const valFmt = formatStatNum(numV);
       cell.classList.remove("is-opt", "is-mid", "is-low");
-      cell.classList.add(diff <= 1.2 ? "is-opt" : diff <= 3.5 ? "is-mid" : "is-low");
+      cell.classList.add(numV >= 15 ? "is-opt" : numV >= 10 ? "is-mid" : "is-low");
       const strong = cell.querySelector("strong");
       if (strong) strong.textContent = valFmt;
       const barI = cell.querySelector(".pcf-mini-bar > i");
-      if (barI) barI.style.width = `${Math.max(5, Math.min(100, Math.round(((Number(p[d.key]) || 12) / 20) * 100)))}%`;
-      cell.title = `${tr(d.name)}: ${valFmt} (${tr("Óptimo")}: ${ideal})`;
+      if (barI) barI.style.width = `${Math.max(5, Math.min(100, Math.round((numV / 20) * 100)))}%`;
+      cell.title = `${tr(d.tip || d.name)} • ${valFmt}/20`;
     });
     const badge = row.querySelector(".club-rating-badge");
     if (badge && typeof attrMod.calculateOfficialPlayerValue === "function") {
@@ -1448,11 +1458,22 @@
         careerCleanSheets: prevP ? (Number(prevP.careerCleanSheets) || 0) : 0,
         csBank: prevP ? (Number(prevP.csBank) || 0) : 0,
       };
+      const moldEl = rowNode.querySelector('[data-field="molde"]');
+      const cutEl = rowNode.querySelector('[data-field="corte"]');
       if (prevP) {
         PCF_ATTR_DEFS.forEach((d) => {
           const v = Number(prevP[d.key]);
           if (Number.isFinite(v)) pRec[d.key] = v;
         });
+        if (prevP.attrSchemaVer === 2) pRec.attrSchemaVer = 2;
+        if (prevP.molde) pRec.molde = prevP.molde;
+        if (prevP.corte) pRec.corte = prevP.corte;
+      }
+      const chosenMold = (moldEl && moldEl.value) || pRec.molde;
+      const chosenCut = (cutEl && cutEl.value) || pRec.corte;
+      const attrModSave = window.BotonGame && window.BotonGame.Attributes;
+      if (attrModSave && typeof attrModSave.applyMoldAndCutToPlayer === "function" && (chosenMold || chosenCut)) {
+        attrModSave.applyMoldAndCutToPlayer(pRec, chosenMold, chosenCut);
       }
       ensurePlayerPhysicalAttrs(pRec);
       roster.push(pRec);
@@ -1812,7 +1833,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.10.10`,
+      `Versión: 1.11.0`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1858,7 +1879,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.10.10",
+          version: "1.11.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -2056,6 +2077,8 @@
     togglePlayerTraining,
     trainCustomPlayerAttr,
     onRosterPosChange,
+    onRosterMoldChange,
+    onRosterCutChange,
     refreshClubEditorView,
     recordCustomClubMatch,
     recordCustomClubMilestone,

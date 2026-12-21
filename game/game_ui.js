@@ -1531,7 +1531,7 @@ window.BotonGame = window.BotonGame || {};
     if (!card) return;
     const btn = st.buttons.find((b) => b.id === (st.selectedButtonId || interaction.hoverButtonId));
     if (!btn) {
-      card.innerHTML = `<div style="font-size:0.8rem;color:#94a3b8;">Tocá o arrastrá cualquiera de tus botones para ver sus atributos físicos (diámetro, altura, peso, pulido, limado, velocidad, ángulo del borde y dureza).</div>`;
+      card.innerHTML = `<div style="font-size:0.8rem;color:#94a3b8;">Tocá o arrastrá cualquiera de tus botones para ver sus habilidades (Precisión, Deslizamiento, Potencia, Impacto) y su Molde/Borde.</div>`;
       return;
     }
     const thumbUrl = st.buttonSkin === "physical" && btn.buttonTexture ? btn.buttonTexture : btn.foto;
@@ -1543,6 +1543,14 @@ window.BotonGame = window.BotonGame || {};
       : `a 75% fuerza → ~${elevAt75}% elev.`;
     const trCard = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const dimsStr = trCard(`Alt ${btn.phys.heightZ.toFixed(2)}cm • Ø${(btn.r * 2).toFixed(1)}cm`);
+    const moldId = (BG.Attributes && typeof BG.Attributes.inferMoldFromAttrs === "function")
+      ? (btn.moldId || BG.Attributes.inferMoldFromAttrs(a, btn.pos))
+      : "estandar";
+    const cutId = (BG.Attributes && typeof BG.Attributes.inferCutFromAngle === "function")
+      ? (btn.cutId || BG.Attributes.inferCutFromAngle(a.angulo_borde, btn.isGK))
+      : (isFlatOnly ? "pared" : "medio");
+    const moldDef = (BG.Attributes && BG.Attributes.BUTTON_MOLDS && BG.Attributes.BUTTON_MOLDS[moldId]) || { icon: "⚖️", label: "Estándar", desc: "Equilibrado" };
+    const cutDef = (BG.Attributes && BG.Attributes.EDGE_CUTS && BG.Attributes.EDGE_CUTS[cutId]) || { icon: "📐", label: "Medio", desc: "Equilibrado" };
     card.innerHTML = `
       <div class="game-specs-head">
         <div class="game-specs-player">
@@ -1557,15 +1565,15 @@ window.BotonGame = window.BotonGame || {};
         </div>
         <div class="game-specs-elev-note">${escapeHtml(trCard(elevHint))}</div>
       </div>
-      <div class="game-specs-grid">
-        <div class="game-stat-chip">Diám <strong>${Math.round(a.diametro)}</strong></div>
-        <div class="game-stat-chip">Alt <strong>${Math.round(a.altura)}</strong></div>
-        <div class="game-stat-chip">Peso <strong>${Math.round(a.peso)}</strong></div>
-        <div class="game-stat-chip">Pul <strong>${Math.round(a.pulido)}</strong></div>
-        <div class="game-stat-chip">Lim <strong>${Math.round(a.limado)}</strong></div>
-        <div class="game-stat-chip" ${isFlatOnly ? 'style="border-color:rgba(251,191,36,0.55);color:#fde68a;" title="Ángulo del borde 1: pared vertical, solo tiro raso"' : `title="Ángulo del borde ${Math.round(a.angulo_borde)}/20 (${elevHint})"`}>Áng <strong>${Math.round(a.angulo_borde)}</strong></div>
-        <div class="game-stat-chip">Vel <strong>${Math.round(a.velocidad)}</strong></div>
-        <div class="game-stat-chip" title="Dureza y rebote del material (${Math.round(a.dureza)}/20)">Dur <strong>${Math.round(a.dureza)}</strong></div>
+      <div class="game-specs-grid is-four-skills">
+        <div class="game-stat-chip" title="${escapeHtml(trCard("Precisión (Limado): menor desvío angular al apuntar y tiro más estable."))}"><span>${escapeHtml(trCard("Precisión (Lim)"))}</span> <strong>${Math.round(a.limado)}</strong></div>
+        <div class="game-stat-chip" title="${escapeHtml(trCard("Deslizamiento (Pulido): menos rozamiento, desliza más lejos y suave."))}"><span>${escapeHtml(trCard("Desliz. (Pul)"))}</span> <strong>${Math.round(a.pulido)}</strong></div>
+        <div class="game-stat-chip" title="${escapeHtml(trCard("Potencia (Impulso): mayor velocidad de disparo y alcance."))}"><span>${escapeHtml(trCard("Potencia (Imp)"))}</span> <strong>${Math.round(a.velocidad)}</strong></div>
+        <div class="game-stat-chip" title="${escapeHtml(trCard("Impacto (Dureza): calidad del material, rebote limpio y pegada."))}"><span>${escapeHtml(trCard("Impacto (Dur)"))}</span> <strong>${Math.round(a.dureza)}</strong></div>
+      </div>
+      <div class="game-specs-phys-strip">
+        <span class="game-specs-phys-pill" title="${escapeHtml(trCard("Molde físico (no afecta el OVR)"))}">${moldDef.icon} ${escapeHtml(trCard(moldDef.label))}</span>
+        <span class="game-specs-phys-pill ${isFlatOnly ? "is-flat" : ""}" title="${escapeHtml(trCard("Corte de borde / elevación (no afecta el OVR)"))}">${cutDef.icon} ${escapeHtml(trCard(cutDef.label))}</span>
       </div>
     `;
   }
@@ -2494,33 +2502,28 @@ window.BotonGame = window.BotonGame || {};
     const posKey = (BG.Attributes && BG.Attributes.normalizePos)
       ? BG.Attributes.normalizePos(slotPosOverride || (p && p.pos) || "MC")
       : "MC";
-    const weights = (BG.Attributes && BG.Attributes.POSITION_WEIGHTS && (BG.Attributes.POSITION_WEIGHTS[posKey] || BG.Attributes.POSITION_WEIGHTS.MC)) || {};
+    const weights = (BG.Attributes && BG.Attributes.SKILL_WEIGHTS_BY_POS && (BG.Attributes.SKILL_WEIGHTS_BY_POS[posKey] || BG.Attributes.SKILL_WEIGHTS_BY_POS.MC)) || {};
     const labels = {
-      diametro: "Diám",
-      altura: "Alt",
-      peso: "Peso",
-      pulido: "Pul",
-      limado: "Lim",
-      velocidad: "Vel",
-      angulo_borde: "Áng",
-      dureza: "Dur",
+      limado: "PRE",
+      pulido: "DES",
+      velocidad: "POT",
+      dureza: "IMP",
     };
-    const tieOrder = { diametro: 6, altura: 5, angulo_borde: 4, pulido: 3, dureza: 2, peso: 1, limado: 0, velocidad: 0 };
-    const topKeys = Object.keys(labels)
-      .sort((ka, kb) => {
-        const wa = weights[ka] ? weights[ka][1] : 0;
-        const wb = weights[kb] ? weights[kb][1] : 0;
-        if (wb !== wa) return wb - wa;
-        return (tieOrder[kb] || 0) - (tieOrder[ka] || 0);
-      })
-      .slice(0, 3);
-    return topKeys
+    const topTwo = Object.keys(labels)
+      .sort((ka, kb) => (weights[kb] || 0) - (weights[ka] || 0))
+      .slice(0, 2)
       .map((k) => {
         const raw = Number(a[k]);
         const val = Number.isFinite(raw) ? String(Math.round(raw)) : "-";
         return `${tr(labels[k])} ${val}`;
-      })
-      .join(" • ");
+      });
+    const isGk = posKey === "GK" || !!(p && p.isGK);
+    const cutId = (BG.Attributes && typeof BG.Attributes.inferCutFromAngle === "function")
+      ? ((p && p.cutId) || BG.Attributes.inferCutFromAngle(a.angulo_borde, isGk))
+      : (isGk ? "pared" : "medio");
+    const cutDef = (BG.Attributes && BG.Attributes.EDGE_CUTS && BG.Attributes.EDGE_CUTS[cutId]) || null;
+    if (cutDef) topTwo.push(`${cutDef.icon} ${tr(cutDef.label)}`);
+    return topTwo.join(" • ");
   }
 
   function renderHomeHub() {

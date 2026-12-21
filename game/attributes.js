@@ -112,8 +112,7 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
-  // Matriz oficial de ideales y ponderaciones por posición (Botones - Simulación Liga v2.xltm / Botonapp)
-  // Valor = 100 - SUM(ABS(Attr_i - Ideal_pos_i) * Ponderación_pos_i)
+  // Matriz oficial heredada (solo referencia / compatibilidad)
   const POSITION_WEIGHTS = {
     LT: {
       angulo_borde: [10, 1.8], altura: [12, 0.7], diametro: [16, 0.8], peso: [12, 1.0],
@@ -145,16 +144,141 @@ window.BotonGame = window.BotonGame || {};
     },
   };
 
-  function calculateOfficialPlayerValue(attrs, pos) {
-    const cfg = POSITION_WEIGHTS[normalizePos(pos)] || POSITION_WEIGHTS.MC;
-    let pen = 0;
-    for (const [k, [ideal, w]] of Object.entries(cfg)) {
-      const val = Number(attrs && attrs[k]);
-      if (!Number.isFinite(val)) return null;
-      pen += Math.abs(val - ideal) * w;
+  // ===== v1.11.0: Fusión Opción 1 (FIFA) + Opción 2 (Taller de Botones) =====
+  // 4 Habilidades Entrenables (SIEMPRE más alto = mejor, SIEMPRE suben el OVR)
+  const SKILL_DEFS = [
+    { key: "limado",    abbr: "PRE", name: "Precisión (Limado)",      shortName: "Precisión",  realName: "Limado" },
+    { key: "pulido",    abbr: "DES", name: "Deslizamiento (Pulido)",  shortName: "Desliz.",    realName: "Pulido" },
+    { key: "velocidad", abbr: "POT", name: "Potencia (Impulso)",      shortName: "Potencia",   realName: "Impulso" },
+    { key: "dureza",    abbr: "IMP", name: "Impacto (Dureza)",        shortName: "Impacto",    realName: "Dureza" },
+  ];
+
+  // Pesos monotónicos por posición (suman 1.0)
+  const SKILL_WEIGHTS_BY_POS = {
+    GK:  { pulido: 0.30, limado: 0.30, dureza: 0.25, velocidad: 0.15 },
+    DFC: { dureza: 0.32, limado: 0.26, pulido: 0.24, velocidad: 0.18 },
+    LT:  { pulido: 0.32, velocidad: 0.26, limado: 0.24, dureza: 0.18 },
+    MC:  { limado: 0.30, pulido: 0.28, velocidad: 0.22, dureza: 0.20 },
+    ARM: { limado: 0.36, pulido: 0.32, dureza: 0.16, velocidad: 0.16 },
+    EXT: { velocidad: 0.30, pulido: 0.30, limado: 0.26, dureza: 0.14 },
+    DL:  { velocidad: 0.34, dureza: 0.28, limado: 0.26, pulido: 0.12 },
+  };
+
+  // Fisonomía libre (Taller): NO penaliza el OVR, define estilo físico real del botón
+  const BUTTON_MOLDS = {
+    agil:     { id: "agil",     icon: "⚡", label: "Ágil",     desc: "Chico • Liviano",  diametro: 11, altura: 10, peso: 9  },
+    estandar: { id: "estandar", icon: "⚖️", label: "Estándar", desc: "Equilibrado",      diametro: 14, altura: 13, peso: 13 },
+    pesado:   { id: "pesado",   icon: "🔨", label: "Potente",  desc: "Alto • Pesado",    diametro: 13, altura: 15, peso: 18 },
+    muralla:  { id: "muralla",  icon: "🛡️", label: "Muralla",  desc: "Grande • Alto",    diametro: 19, altura: 19, peso: 16 },
+  };
+
+  const EDGE_CUTS = {
+    pared: { id: "pared", icon: "🧱", label: "Pared 0°", desc: "Raso puro",    angulo_borde: 1  },
+    raso:  { id: "raso",  icon: "🎯", label: "Raso",     desc: "Tiro seco",    angulo_borde: 6  },
+    medio: { id: "medio", icon: "📐", label: "Medio",    desc: "Equilibrado",  angulo_borde: 11 },
+    globo: { id: "globo", icon: "🎈", label: "Globo",    desc: "Elevador",     angulo_borde: 15 },
+  };
+
+  const DEFAULT_MOLD_BY_POS = {
+    GK: "muralla", DFC: "pesado", LT: "estandar", MC: "estandar", ARM: "agil", EXT: "agil", DL: "pesado",
+  };
+  const DEFAULT_CUT_BY_POS = {
+    GK: "pared", DFC: "medio", LT: "medio", MC: "globo", ARM: "medio", EXT: "globo", DL: "raso",
+  };
+
+  function inferMoldFromAttrs(attrs, pos) {
+    const p = normalizePos(pos);
+    if (!attrs) return DEFAULT_MOLD_BY_POS[p] || "estandar";
+    const d = Number(attrs.diametro);
+    const a = Number(attrs.altura);
+    const w = Number(attrs.peso);
+    if (!Number.isFinite(d) && !Number.isFinite(a) && !Number.isFinite(w)) {
+      return DEFAULT_MOLD_BY_POS[p] || "estandar";
     }
-    const val = 100 - pen;
-    return Math.round((val < 1 ? 1 : val) * 10) / 10;
+    const cd = Number.isFinite(d) ? d : 14;
+    const ca = Number.isFinite(a) ? a : 13;
+    const cw = Number.isFinite(w) ? w : 13;
+    let bestId = "estandar";
+    let bestDist = 1e9;
+    for (const [id, m] of Object.entries(BUTTON_MOLDS)) {
+      const dist = Math.abs(cd - m.diametro) + Math.abs(ca - m.altura) + Math.abs(cw - m.peso);
+      if (dist < bestDist) { bestDist = dist; bestId = id; }
+    }
+    return bestId;
+  }
+
+  function inferCutFromAngle(ang, isGK) {
+    if (isGK) return "pared";
+    const v = Number(ang);
+    if (!Number.isFinite(v)) return "medio";
+    if (v <= 2) return "pared";
+    if (v <= 8) return "raso";
+    if (v <= 13) return "medio";
+    return "globo";
+  }
+
+  function applyMoldAndCutToPlayer(p, moldId, cutId) {
+    if (!p || typeof p !== "object") return p;
+    const pos = normalizePos(p.posicion_actual || p.posicion_ideal);
+    const isGK = pos === "GK";
+    const mKey = BUTTON_MOLDS[moldId] ? moldId : (DEFAULT_MOLD_BY_POS[pos] || "estandar");
+    const cKey = isGK
+      ? "pared"
+      : (EDGE_CUTS[cutId] && cutId !== "pared" ? cutId : (EDGE_CUTS[cutId] ? cutId : (DEFAULT_CUT_BY_POS[pos] || "medio")));
+    const mDef = BUTTON_MOLDS[mKey];
+    const cDef = EDGE_CUTS[cKey];
+    p.molde = mKey;
+    p.corte = cKey;
+    p.diametro = mDef.diametro;
+    p.altura = mDef.altura;
+    p.peso = mDef.peso;
+    p.angulo_borde = cDef.angulo_borde;
+    return p;
+  }
+
+  function calculateOfficialPlayerValue(attrs, pos) {
+    const weights = SKILL_WEIGHTS_BY_POS[normalizePos(pos)] || SKILL_WEIGHTS_BY_POS.MC;
+    let sum = 0;
+    let wSum = 0;
+    for (const [k, w] of Object.entries(weights)) {
+      const val = Number(attrs && attrs[k]);
+      if (!Number.isFinite(val)) continue;
+      sum += clamp(val, 1, 20) * w;
+      wSum += w;
+    }
+    if (wSum <= 0) return null;
+    const weightedAvg = sum / wSum;
+    const ovr = 45 + ((weightedAvg - 1) / 19) * 54;
+    return Math.round(clamp(ovr, 45, 99) * 10) / 10;
+  }
+
+  function synthesizeSkillsForRating(targetRating, pos, seedName) {
+    const posKey = normalizePos(pos);
+    const weights = SKILL_WEIGHTS_BY_POS[posKey] || SKILL_WEIGHTS_BY_POS.MC;
+    const clampedTarget = clamp(Number(targetRating) || 74, 45, 99);
+    const targetAvg = 1 + ((clampedTarget - 45) / 54) * 19;
+    const keys = ["limado", "pulido", "velocidad", "dureza"];
+    const skills = {};
+    for (const k of keys) {
+      const jitter = seededRange(seedName || posKey, "sk:" + k, -1.65, 1.65);
+      skills[k] = Math.round(clamp(targetAvg + jitter, 1, 20));
+    }
+    // Ajuste fino para que calculateOfficialPlayerValue quede dentro de ±0.6 del puntaje objetivo
+    for (let iter = 0; iter < 16; iter++) {
+      const cur = calculateOfficialPlayerValue(skills, posKey);
+      const diff = clampedTarget - cur;
+      if (Math.abs(diff) <= 0.65) break;
+      const dir = diff > 0 ? 1 : -1;
+      const candidates = keys
+        .filter((k) => (dir > 0 ? skills[k] < 20 : skills[k] > 1))
+        .sort((ka, kb) => {
+          if (dir > 0) return (skills[ka] - skills[kb]) || (weights[kb] - weights[ka]);
+          return (skills[kb] - skills[ka]) || (weights[kb] - weights[ka]);
+        });
+      if (candidates.length === 0) break;
+      skills[candidates[0]] = clamp(skills[candidates[0]] + dir, 1, 20);
+    }
+    return skills;
   }
 
   function getAttrBounds(pos, attr, ideal, isNumberNine) {
@@ -256,121 +380,69 @@ window.BotonGame = window.BotonGame || {};
         : 74;
     const targetRating = clamp(
       validNum(rawPlayer.puntaje) || validNum(rawPlayer.valor) || clubBaseRating || 74,
-      25,
+      45,
       99
     );
-    const cfg = POSITION_WEIGHTS[pos] || POSITION_WEIGHTS.MC;
-
-    const fields = [
-      "diametro",
-      "altura",
-      "peso",
-      "pulido",
-      "limado",
-      "angulo_borde",
-      "velocidad",
-      "dureza",
-    ];
-
-    const attrs = {};
-    const missingFields = [];
-    let realCount = 0;
-    let realPenalty = 0;
 
     const isNumberNine =
       !isGK &&
       (pos === "DL" || (String(rawPlayer.numero_actual || "").trim() === "9" && pos !== "DFC" && pos !== "LT"));
 
-    for (const f of fields) {
-      const rawFieldVal = f === "angulo_borde"
-        ? (rawPlayer.angulo_borde !== undefined && rawPlayer.angulo_borde !== null ? rawPlayer.angulo_borde : rawPlayer.elevacion_tiro)
-        : rawPlayer[f];
-      const realVal = validNum(rawFieldVal);
+    const explicitMold = rawPlayer.molde && BUTTON_MOLDS[rawPlayer.molde] ? rawPlayer.molde : null;
+    const explicitCut = rawPlayer.corte && EDGE_CUTS[rawPlayer.corte] ? rawPlayer.corte : null;
+    const hasRealShape = validNum(rawPlayer.diametro) !== null || validNum(rawPlayer.altura) !== null || validNum(rawPlayer.peso) !== null;
+    const moldId = explicitMold || (hasRealShape ? inferMoldFromAttrs(rawPlayer, pos) : (DEFAULT_MOLD_BY_POS[pos] || "estandar"));
+    const moldDef = BUTTON_MOLDS[moldId] || BUTTON_MOLDS.estandar;
+
+    const rawAng = rawPlayer.angulo_borde !== undefined && rawPlayer.angulo_borde !== null
+      ? validNum(rawPlayer.angulo_borde)
+      : validNum(rawPlayer.elevacion_tiro);
+    const cutId = isGK
+      ? "pared"
+      : (explicitCut || (rawAng !== null ? inferCutFromAngle(rawAng, false) : (isNumberNine ? "raso" : (DEFAULT_CUT_BY_POS[pos] || "medio"))));
+    const cutDef = EDGE_CUTS[cutId] || EDGE_CUTS.medio;
+
+    const skillKeys = ["limado", "pulido", "velocidad", "dureza"];
+    const synthSkills = synthesizeSkillsForRating(targetRating, pos, name);
+    const attrs = {};
+    let realCount = 0;
+
+    // 4 Habilidades entrenables (SIEMPRE más alto = mejor)
+    for (const k of skillKeys) {
+      const realVal = validNum(rawPlayer[k]);
       if (realVal !== null) {
-        attrs[f] = Math.round(clamp(realVal, 1, 20));
+        attrs[k] = Math.round(clamp(realVal, 1, 20));
         realCount++;
-        const [ideal, w] = cfg[f];
-        realPenalty += Math.abs(attrs[f] - ideal) * w;
       } else {
-        missingFields.push(f);
+        attrs[k] = synthSkills[k];
       }
     }
 
-    if (missingFields.length > 0) {
-      const budget = clamp(100 - targetRating - realPenalty, 0.5, 88.0);
-      const dirs = {};
-      const shares = {};
-      const boundsMap = {};
-      const idealsMap = {};
-
-      for (const f of missingFields) {
-        const [ideal] = cfg[f];
-        const bounds = getAttrBounds(pos, f, ideal, isNumberNine);
-        boundsMap[f] = bounds;
-        idealsMap[f] = ideal;
-        attrs[f] = clamp(ideal, bounds[0], bounds[1]);
-
-        if (bounds[0] === bounds[1]) {
-          dirs[f] = 0;
-          shares[f] = 0;
-          continue;
-        }
-        let d;
-        if (ideal >= bounds[1] - 0.2) {
-          d = -1;
-        } else if (ideal <= bounds[0] + 0.2) {
-          d = 1;
-        } else if (
-          f === "pulido" ||
-          f === "limado" ||
-          ((f === "dureza" || f === "velocidad" || f === "peso") && ideal >= 11 && targetRating < 86)
-        ) {
-          d = -1;
-        } else {
-          d = seededRange(name, f + ":dir", 0, 1) < 0.55 ? -1 : 1;
-        }
-        dirs[f] = d;
-        shares[f] = (SYNTH_PRIORITY[f] || 1.0) * seededRange(name, f + ":sh", 0.65, 1.35);
+    // Fisonomía física (Molde & Corte de borde — NO penaliza el OVR)
+    ["diametro", "altura", "peso"].forEach((k) => {
+      const realVal = validNum(rawPlayer[k]);
+      if (realVal !== null) {
+        attrs[k] = Math.round(clamp(realVal, 1, 20));
+        realCount++;
+      } else if (explicitMold) {
+        attrs[k] = moldDef[k];
+      } else {
+        const delta = Math.round(seededRange(name, "sh:" + k, -1, 1));
+        attrs[k] = Math.round(clamp(moldDef[k] + delta, 3, 20));
       }
+    });
 
-      // Descontar eventual penalidad inicial por recorte de bounds (ej. #9 sin pos DL)
-      let baseClampPen = 0;
-      for (const f of missingFields) {
-        const [, w] = cfg[f];
-        baseClampPen += Math.abs(attrs[f] - idealsMap[f]) * w;
-      }
-
-      let rem = Math.max(0, budget - baseClampPen);
-      for (let pass = 0; pass < 4 && rem > 0.05; pass++) {
-        const active = [];
-        let totShare = 0;
-        for (const f of missingFields) {
-          if (dirs[f] === 0 || shares[f] <= 0) continue;
-          const [lo, hi] = boundsMap[f];
-          const cur = attrs[f];
-          const room = dirs[f] < 0 ? cur - lo : hi - cur;
-          if (room > 0.05) {
-            const [, w] = cfg[f];
-            active.push({ f, w, room });
-            totShare += shares[f];
-          }
-        }
-        if (active.length === 0 || totShare <= 0) break;
-        let used = 0;
-        for (const item of active) {
-          const penAlloc = rem * (shares[item.f] / totShare);
-          const step = Math.min(item.room, penAlloc / item.w);
-          attrs[item.f] += dirs[item.f] * step;
-          used += step * item.w;
-        }
-        rem -= used;
-        if (used < 0.01) break;
-      }
-
-      for (const f of missingFields) {
-        const [lo, hi] = boundsMap[f];
-        attrs[f] = Math.round(clamp(attrs[f], lo, hi));
-      }
+    if (isGK) {
+      attrs.angulo_borde = 1;
+    } else if (rawAng !== null) {
+      attrs.angulo_borde = Math.round(clamp(rawAng, 1, 20));
+      realCount++;
+    } else if (explicitCut) {
+      attrs.angulo_borde = cutDef.angulo_borde;
+    } else {
+      const lo = isNumberNine ? 2 : (pos === "LT" ? 9 : 10);
+      const hi = isNumberNine ? 8 : (pos === "LT" ? 11 : 17);
+      attrs.angulo_borde = Math.round(clamp(cutDef.angulo_borde + seededRange(name, "sh:ang", -1.5, 1.5), lo, hi));
     }
 
     const computedRating = calculateOfficialPlayerValue(attrs, pos) || Math.round(targetRating * 10) / 10;
@@ -390,8 +462,12 @@ window.BotonGame = window.BotonGame || {};
       material: visualStyle.material,
       puntaje: computedRating,
       attrs,
+      moldId,
+      moldDef,
+      cutId,
+      cutDef,
       inclinacion: Math.round(phys.maxLoftFactor * 100),
-      statsSource: realCount === fields.length ? "real" : realCount > 0 ? "partial" : "sim",
+      statsSource: realCount === 8 ? "real" : realCount > 0 ? "partial" : "sim",
       realCount,
       phys,
     };
@@ -1097,6 +1173,16 @@ window.BotonGame = window.BotonGame || {};
 
   BG.Attributes = {
     POSITION_WEIGHTS,
+    SKILL_DEFS,
+    SKILL_WEIGHTS_BY_POS,
+    BUTTON_MOLDS,
+    EDGE_CUTS,
+    DEFAULT_MOLD_BY_POS,
+    DEFAULT_CUT_BY_POS,
+    inferMoldFromAttrs,
+    inferCutFromAngle,
+    applyMoldAndCutToPlayer,
+    synthesizeSkillsForRating,
     calculateOfficialPlayerValue,
     attrsToPhysics,
     resolvePlayerAttributes,
