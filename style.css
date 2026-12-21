@@ -4236,43 +4236,46 @@ body.match-active .game-controls-strip {
   flex-wrap: wrap;
 }
 
-/* Partido Rápido limpio */
+/* Partido Rápido compacto sin scroll vertical */
 .quick-matchup-card {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  gap: 0.85rem;
+  gap: 0.65rem;
   align-items: start;
-  padding: 0.9rem 1rem;
+  padding: 0.58rem 0.82rem;
   border-radius: 13px;
   background: rgba(15, 23, 42, 0.55);
   border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.quick-matchup-card .vs-divider-box {
+  padding-top: 1.05rem;
 }
 @media (max-width: 680px) {
   .quick-matchup-card {
     grid-template-columns: 1fr;
   }
   .quick-matchup-card .vs-divider-box {
-    padding-top: 0 !important;
+    padding-top: 0;
   }
 }
 .quick-team-col {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.22rem;
 }
 .quick-team-col label {
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: #cbd5e1;
 }
 .quick-team-row {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
 }
 .quick-crest-box {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 9px;
   background: rgba(30, 41, 59, 0.85);
   border: 1px solid rgba(148, 163, 184, 0.24);
@@ -4280,47 +4283,133 @@ body.match-active .game-controls-strip {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: 1.2rem;
+  font-size: 1.1rem;
 }
 .quick-crest-box img {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
+}
+#gameSubView_quick .form-group {
+  margin-bottom: 0;
+}
+#gameSubView_quick label {
+  font-size: 0.76rem;
+  margin-bottom: 0.22rem;
+}
+#gameSubView_quick .form-control {
+  padding: 0.42rem 0.65rem;
+  font-size: 0.85rem;
+  min-height: 36px;
 }
 .quick-essentials-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+}
+.quick-tactics-panel {
+  margin-top: 0.55rem;
+  padding: 0.62rem 0.82rem;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(12, 24, 46, 0.80), rgba(7, 15, 31, 0.88));
+  border: 1px solid rgba(125, 211, 252, 0.26);
+  backdrop-filter: blur(8px);
+}
+.quick-tactics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
-  margin-top: 0.85rem;
+  align-items: end;
 }
-.quick-adv-details {
-  margin-top: 0.35rem;
-  border-radius: 11px;
-  background: rgba(15, 23, 42, 0.45);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  padding: 0.55rem 0.85rem;
+.quick-form-col {
+  min-width: 0;
 }
-.quick-adv-details summary {
-  cursor: pointer;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #94a3b8;
-  list-style: none;
+.quick-form-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.4rem;
+  margin-bottom: 0.25rem;
 }
-.quick-adv-details summary:hover {
+.quick-form-head label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 0 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quick-form-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.quick-form-row select {
+  flex: 1;
+  min-width: 0;
+}
+.quick-lineup-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 36px;
+  padding: 0 0.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+.quick-tactics-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.52rem;
+  padding-top: 0.48rem;
+  border-top: 1px solid rgba(125, 211, 252, 0.14);
+}
+.quick-arrow-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-size: 0.78rem;
   color: #e2e8f0;
+  margin: 0 !important;
 }
-.quick-adv-details[open] summary {
-  color: #7dd3fc;
-  margin-bottom: 0.65rem;
+.quick-ai-mem-bar {
+  padding: 0.28rem 0.58rem;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  font-size: 0.73rem;
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
 }
-.quick-adv-cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.75rem;
+.quick-action-row {
+  margin: 0.68rem 0 0.05rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.quick-action-row #btnStartGameMatch {
+  padding: 0.64rem 2.2rem;
+  font-size: 0.98rem;
+  font-weight: 900;
+}
+@media (max-width: 720px) {
+  .quick-essentials-grid,
+  .quick-tactics-grid {
+    grid-template-columns: 1fr;
+  }
+  .quick-form-row {
+    flex-wrap: wrap;
+  }
 }
 
 /* Modal Selector de Mesas / Estadios */
@@ -5466,13 +5555,15 @@ button.rewards-kpi-pill:hover {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.62rem 0.85rem;
+  padding: 0.45rem 0.68rem;
+  min-height: 36px;
   border-radius: 10px;
   background: rgba(56, 189, 248, 0.08);
   border: 1px dashed rgba(125, 211, 252, 0.36);
   color: #cbd5e1;
-  font-size: 0.82rem;
-  line-height: 1.35;
+  font-size: 0.77rem;
+  line-height: 1.3;
+  margin: 0;
 }
 
 /* Reglas oficiales fijas en Online */
@@ -5687,8 +5778,13 @@ button.rewards-kpi-pill:hover {
   border-radius: 18px;
 }
 #gameSetupCard[data-subview="quick"] {
+  padding: 0.72rem 0.95rem;
   border-color: rgba(56, 189, 248, 0.44);
   box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.18), 0 14px 36px rgba(2, 132, 199, 0.22);
+}
+#gameSetupCard[data-subview="quick"] .subnav-bar {
+  padding-bottom: 0.45rem;
+  margin-bottom: 0.55rem;
 }
 #gameSetupCard[data-subview="champ"] {
   border-color: rgba(250, 204, 21, 0.48);
@@ -5884,11 +5980,6 @@ button.rewards-kpi-pill:hover {
   border: 1.5px solid rgba(125, 211, 252, 0.72);
   color: #e0f2fe;
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.34);
-}
-.quick-adv-details {
-  background: linear-gradient(180deg, rgba(12, 24, 46, 0.76), rgba(7, 15, 31, 0.84));
-  border: 1px solid rgba(125, 211, 252, 0.24);
-  backdrop-filter: blur(8px);
 }
 
 /* 5. Desafíos */

@@ -2414,7 +2414,7 @@ window.BotonGame = window.BotonGame || {};
       const fe = typeof BG.Progression.getFlashEvent === "function" ? BG.Progression.getFlashEvent() : null;
       const flashPillHtml = fe
         ? `<button type="button" class="home-flash-pill ${fe.completed ? "is-done" : ""}" onclick="BotonGame.UI.openPrestigeShop('missions')" title="${escapeHtml(fe.desc)}">
-             ${fe.icon} ${escapeHtml(fe.title)} ${fe.completed ? "✓" : `${fe.progress}/${fe.target} • ${fe.hoursLeft}h`}
+             ${fe.icon} <span>${escapeHtml(fe.title)}</span> ${fe.completed ? "✓" : `${fe.progress}/${fe.target} • ${fe.hoursLeft}h`}
            </button>`
         : "";
       wkBox.innerHTML = `
