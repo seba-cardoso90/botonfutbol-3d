@@ -3209,7 +3209,7 @@ window.BotonGame = window.BotonGame || {};
         fullPitch: true,
         slots: customMap[k],
       }));
-    return [...customs, ...builtIn];
+    return [...builtIn, ...customs];
   }
 
   function saveFormationBySlots(name, slots11, fullPitch) {

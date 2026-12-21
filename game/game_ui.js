@@ -185,6 +185,29 @@ window.BotonGame = window.BotonGame || {};
       }
     });
     updateLineupBadges();
+    syncAllFormSelectsToTeams();
+  }
+
+  function syncFormSelectToTeam(slotKey) {
+    const selId = SLOT_SELECT_MAP[slotKey];
+    const formSelId = SLOT_FORM_MAP[slotKey];
+    const teamSel = selId ? el(selId) : null;
+    const formSel = formSelId ? el(formSelId) : null;
+    if (!teamSel || !formSel) return;
+    const teamName = teamSel.value;
+    const savedDef = teamName && BG.Attributes && BG.Attributes.loadDefaultLineup
+      ? BG.Attributes.loadDefaultLineup(teamName)
+      : null;
+    const desired = (savedDef && savedDef.formation) || "4.3.3 Saque inicial";
+    if (Array.from(formSel.options).some((o) => o.value === desired)) {
+      formSel.value = desired;
+    } else if (Array.from(formSel.options).some((o) => o.value === "4.3.3 Saque inicial")) {
+      formSel.value = "4.3.3 Saque inicial";
+    }
+  }
+
+  function syncAllFormSelectsToTeams() {
+    Object.keys(SLOT_SELECT_MAP).forEach((slotKey) => syncFormSelectToTeam(slotKey));
   }
 
   function getCustomLineupForSlot(slotKey, teamName) {
@@ -2621,7 +2644,8 @@ window.BotonGame = window.BotonGame || {};
 
   function init() {
     populateTeamSelectors();
-    populateSavedFormationsDropdown();
+    refreshAllFormationSelects();
+    syncAllFormSelectsToTeams();
     syncAiDiffVisibility();
     applyEditionUiRules();
     renderTableThemeBar();
@@ -2639,9 +2663,12 @@ window.BotonGame = window.BotonGame || {};
       if (modeSel) {
         modeSel.addEventListener("change", syncAiDiffVisibility);
       }
-      Object.values(SLOT_SELECT_MAP).forEach((selId) => {
+      Object.entries(SLOT_SELECT_MAP).forEach(([slotKey, selId]) => {
         const s = el(selId);
-        if (s) s.addEventListener("change", updateLineupBadges);
+        if (s) s.addEventListener("change", () => {
+          syncFormSelectToTeam(slotKey);
+          updateLineupBadges();
+        });
       });
       const champFmtSel = el("gameChampFormat");
       if (champFmtSel) {
@@ -5408,8 +5435,8 @@ window.BotonGame = window.BotonGame || {};
     return descs.slice(0, 11).map((d, idx) => ({
       role: d.role || (idx === 0 ? "GK" : "MC"),
       shortRole: d.shortRole || (idx === 0 ? "GK" : "MC"),
-      fx: Math.max(0.02, Math.min(0.96, (Number(d.px) || 50) / 100)),
-      fy: Math.max(0.07, Math.min(0.93, (Number(d.py) || 50) / 100)),
+      fx: Math.max(0.03, Math.min(0.96, Number.isFinite(Number(d.fx)) ? Number(d.fx) : ((Number(d.px) || 50) / 100))),
+      fy: Math.max(0.07, Math.min(0.93, Number.isFinite(Number(d.fy)) ? Number(d.fy) : ((Number(d.py) || 50) / 100))),
     }));
   }
 
@@ -5678,12 +5705,9 @@ window.BotonGame = window.BotonGame || {};
       </div>`;
     }).join("");
 
-    // Opciones de formación para vista previa en la mini-cancha
-    const builtinForms = Object.keys(BG.Attributes.FORMATIONS || {});
-    const savedForms = (BG.Rules && BG.Rules.listSavedFormations ? BG.Rules.listSavedFormations() : [])
-      .filter((f) => f.custom)
-      .map((f) => f.name);
-    const allFormNames = Array.from(new Set([ed.formationName, ...builtinForms, ...savedForms]));
+    // Opciones de formación para vista previa en la mini-cancha (integradas primero, luego personalizadas)
+    const listedForms = (BG.Rules && BG.Rules.listSavedFormations ? BG.Rules.listSavedFormations() : []).map((f) => f.name);
+    const allFormNames = Array.from(new Set([...listedForms, ed.formationName]));
 
     // Hint interactivo según si hay un puesto o suplente seleccionado
     const selDesc = ed.selectedSlot !== null ? slotDescs[ed.selectedSlot] : null;
@@ -5710,8 +5734,8 @@ window.BotonGame = window.BotonGame || {};
       visPos = ed.draftCoords.map((c) => ({ px: c.fx * 100, py: c.fy * 100 }));
     } else {
       visPos = slotDescs.map((d) => ({ px: d.px, py: d.py, origPx: d.px, origPy: d.py }));
-      const minDx = 12.2;
-      const minDy = 21.0;
+      const minDx = 9.5;
+      const minDy = 17.0;
       for (let it = 0; it < 18; it++) {
         for (let i = 0; i < visPos.length; i++) {
           for (let j = i + 1; j < visPos.length; j++) {
@@ -5737,12 +5761,13 @@ window.BotonGame = window.BotonGame || {};
         }
         for (let i = 0; i < visPos.length; i++) {
           if (i === 0) {
-            visPos[i].px = Math.max(7.2, Math.min(10.5, visPos[i].px));
+            visPos[i].px = Math.max(5, Math.min(10, visPos[i].origPx));
+            visPos[i].py = Math.max(12, Math.min(88, visPos[i].origPy));
           } else {
             visPos[i].px += (visPos[i].origPx - visPos[i].px) * 0.14;
-            visPos[i].px = Math.max(15, Math.min(91, visPos[i].px));
+            visPos[i].px = Math.max(9, Math.min(95, visPos[i].px));
+            visPos[i].py = Math.max(9, Math.min(90, visPos[i].py));
           }
-          visPos[i].py = Math.max(12, Math.min(84, visPos[i].py));
         }
       }
     }
@@ -6212,7 +6237,24 @@ window.BotonGame = window.BotonGame || {};
 
     if (saveAsDefault) {
       BG.Attributes.saveDefaultLineup(lineupEditor.teamName, payload);
-      delete slotCustomLineups[lineupEditor.slotKey];
+      Object.keys(slotCustomLineups).forEach((sk) => {
+        if (slotCustomLineups[sk] && slotCustomLineups[sk].team === lineupEditor.teamName) {
+          delete slotCustomLineups[sk];
+        }
+      });
+      Object.entries(SLOT_SELECT_MAP).forEach(([sk, tSelId]) => {
+        const tSel = el(tSelId);
+        const fSel = SLOT_FORM_MAP[sk] ? el(SLOT_FORM_MAP[sk]) : null;
+        if (tSel && fSel && tSel.value === lineupEditor.teamName) {
+          if (Array.from(fSel.options).some((o) => o.value === payload.formation)) {
+            fSel.value = payload.formation;
+          }
+        }
+      });
+      if (activeChamp && activeChamp.userTeam === lineupEditor.teamName) {
+        activeChamp.userFormation = payload.formation;
+        if (BG.Championship) BG.Championship.save(activeChamp);
+      }
       if (typeof window.showToast === "function") {
         window.showToast(`⭐ 11 inicial, suplentes y formación de ${lineupEditor.teamName} guardados como predeterminados`, "success");
       }
@@ -6224,14 +6266,14 @@ window.BotonGame = window.BotonGame || {};
         bench: payload.bench,
         formation: payload.formation,
       };
+      const formSelId = SLOT_FORM_MAP[lineupEditor.slotKey];
+      const formSel = formSelId ? el(formSelId) : null;
+      if (formSel && Array.from(formSel.options).some((o) => o.value === payload.formation)) {
+        formSel.value = payload.formation;
+      }
       if (typeof window.showToast === "function") {
         window.showToast(`✅ 11 inicial y posiciones de ${lineupEditor.teamName} aplicados para este partido`, "success");
       }
-    }
-    const formSelId = SLOT_FORM_MAP[lineupEditor.slotKey];
-    const formSel = formSelId ? el(formSelId) : null;
-    if (formSel && Array.from(formSel.options).some((o) => o.value === payload.formation)) {
-      formSel.value = payload.formation;
     }
     updateLineupBadges();
     closeLineupModal();
@@ -6484,6 +6526,7 @@ window.BotonGame = window.BotonGame || {};
   function onBootstrapLoaded() {
     populateTeamSelectors();
     refreshAllFormationSelects();
+    syncAllFormSelectsToTeams();
     applyEditionUiRules();
     syncQuickMatchCrests();
     if (BG.Championship) {

@@ -580,15 +580,19 @@ window.BotonGame = window.BotonGame || {};
         else zoneTag = "Cen";
       }
 
-      // Coordenadas limpias para la mini-cancha (0..100%) evitando superposiciones
+      // Coordenadas reales 1:1 de la cancha (sin estiramiento artificial):
+      // una formación de Saque inicial se ve en mitad propia, igual que en la mesa 3D.
       let px;
-      if (idx === 0) {
-        px = 7;
+      if (isFullPitch) {
+        px = idx === 0
+          ? Math.round(clamp(Math.max(0.05, fx) * 100, 5, 95))
+          : Math.round(clamp(fx * 100, 5, 95));
       } else {
-        const normX = fx / maxFx; // 0..1
-        px = Math.round(clamp(19 + normX * 72, 18, 92));
+        px = idx === 0
+          ? 5
+          : Math.round(clamp(fx * 48, 8, 48));
       }
-      const py = Math.round(clamp(8 + fy * 84, 9, 91));
+      const py = Math.round(clamp(fy * 100, 8, 92));
 
       return {
         slotIndex: idx,

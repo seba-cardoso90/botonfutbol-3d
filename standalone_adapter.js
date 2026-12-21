@@ -942,82 +942,52 @@
 
   function resolveClubStartersSplit(club, rows) {
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    const saved = club && club.nombre && attrMod && typeof attrMod.loadDefaultLineup === "function"
-      ? attrMod.loadDefaultLineup(club.nombre)
+    const clubName = club && club.nombre ? club.nombre : "";
+    const saved = clubName && attrMod && typeof attrMod.loadDefaultLineup === "function"
+      ? attrMod.loadDefaultLineup(clubName)
       : null;
-
-    const used = new Set();
-    const starterEntries = [];
-
-    const findByName = (nm) => {
-      const nk = normKey(nm);
-      return rows.findIndex((r, idx) => !used.has(idx) && normKey(r.nombre_completo) === nk);
-    };
-
-    if (saved && saved.gk && Array.isArray(saved.outfield)) {
-      const gkIdx = findByName(saved.gk);
-      if (gkIdx >= 0) {
-        used.add(gkIdx);
-        starterEntries.push({ player: rows[gkIdx], origIdx: gkIdx, slotIdx: 0 });
-      }
-      saved.outfield.slice(0, 10).forEach((nm, i) => {
-        const oIdx = findByName(nm);
-        if (oIdx >= 0) {
-          used.add(oIdx);
-          starterEntries.push({ player: rows[oIdx], origIdx: oIdx, slotIdx: i + 1 });
-        }
-      });
-    }
-
-    // Completar hasta 11 titulares con el primer arquero disponible + jugadores de campo en orden
-    if (!starterEntries.some((e) => e.slotIdx === 0)) {
-      const firstGk = rows.findIndex((r, idx) => !used.has(idx) && isGkPos(r.posicion_actual));
-      if (firstGk >= 0) {
-        used.add(firstGk);
-        starterEntries.unshift({ player: rows[firstGk], origIdx: firstGk, slotIdx: 0 });
-      }
-    }
-    const usedSlots = new Set(starterEntries.map((e) => e.slotIdx));
-    let nextSlot = 0;
-    for (let i = 0; i < rows.length && starterEntries.length < 11; i++) {
-      if (used.has(i)) continue;
-      while (usedSlots.has(nextSlot) && nextSlot < 11) nextSlot++;
-      used.add(i);
-      usedSlots.add(nextSlot);
-      starterEntries.push({ player: rows[i], origIdx: i, slotIdx: nextSlot });
-    }
-    starterEntries.sort((a, b) => a.slotIdx - b.slotIdx);
-
-    // 7 Suplentes habituales (priorizando saved.bench; luego GK suplente + primeros disponibles)
-    const benchEntries = [];
-    if (saved && Array.isArray(saved.bench)) {
-      for (let i = 0; i < saved.bench.length && benchEntries.length < 7; i++) {
-        const bIdx = findByName(saved.bench[i]);
-        if (bIdx >= 0) {
-          used.add(bIdx);
-          benchEntries.push({ player: rows[bIdx], origIdx: bIdx, slotIdx: -1 });
-        }
-      }
-    }
-    if (benchEntries.length < 7 && !benchEntries.some((e) => isGkPos(e.player.posicion_actual))) {
-      const gkB = rows.findIndex((r, idx) => !used.has(idx) && isGkPos(r.posicion_actual));
-      if (gkB >= 0) {
-        used.add(gkB);
-        benchEntries.unshift({ player: rows[gkB], origIdx: gkB, slotIdx: -1 });
-      }
-    }
-    for (let i = 0; i < rows.length && benchEntries.length < 7; i++) {
-      if (used.has(i)) continue;
-      used.add(i);
-      benchEntries.push({ player: rows[i], origIdx: i, slotIdx: -1 });
-    }
-
-    // Resto = No Convocados (3 en plantel de 21)
-    const reserveEntries = [];
-    for (let i = 0; i < rows.length; i++) {
-      if (!used.has(i)) reserveEntries.push({ player: rows[i], origIdx: i, slotIdx: -1 });
-    }
     const formationName = (saved && saved.formation) || "4.3.3 Saque inicial";
+
+    // Única fuente de verdad: delegar directamente en BG.Attributes.buildMatchRoster
+    // para garantizar exactamente los mismos 11 titulares, puestos, 7 suplentes y 3 no convocados
+    // que se ven en el modal "11 Inicial" y en el partido.
+    if (attrMod && typeof attrMod.buildMatchRoster === "function") {
+      const roster = attrMod.buildMatchRoster(clubName, rows, null, [], formationName);
+      const used = new Set();
+      const mapEntry = (p, slotIdx) => {
+        if (!p) return null;
+        const pk = normKey(p.name || p.nombre_completo || "");
+        const idx = rows.findIndex((r, i) => !used.has(i) && normKey(r.nombre_completo) === pk);
+        if (idx >= 0) {
+          used.add(idx);
+          return { player: rows[idx], origIdx: idx, slotIdx };
+        }
+        return null;
+      };
+      const starterEntries = (roster.starters || [])
+        .map((p, sIdx) => mapEntry(p, sIdx))
+        .filter(Boolean);
+      const benchEntries = (roster.bench || [])
+        .map((p) => mapEntry(p, -1))
+        .filter(Boolean);
+      const reserveEntries = (roster.reserves || [])
+        .map((p) => mapEntry(p, -1))
+        .filter(Boolean);
+      for (let i = 0; i < rows.length; i++) {
+        if (!used.has(i)) reserveEntries.push({ player: rows[i], origIdx: i, slotIdx: -1 });
+      }
+      return {
+        starterEntries,
+        benchEntries,
+        reserveEntries,
+        formationName: roster.formationName || formationName,
+      };
+    }
+
+    // Fallback mínimo si Attributes aún no cargó
+    const starterEntries = rows.slice(0, 11).map((r, i) => ({ player: r, origIdx: i, slotIdx: i }));
+    const benchEntries = rows.slice(11, 18).map((r, i) => ({ player: r, origIdx: i + 11, slotIdx: -1 }));
+    const reserveEntries = rows.slice(18).map((r, i) => ({ player: r, origIdx: i + 18, slotIdx: -1 }));
     return { starterEntries, benchEntries, reserveEntries, formationName };
   }
 
@@ -1104,9 +1074,9 @@
           { px: 80, py: 50, origPx: 80, origPy: 50 },
           { px: 76, py: 82, origPx: 76, origPy: 82 },
         ];
-    const minDx = 12.2;
-    const minDy = 20.0;
-    for (let it = 0; it < 16; it++) {
+    const minDx = 9.5;
+    const minDy = 17.0;
+    for (let it = 0; it < 18; it++) {
       for (let i = 0; i < visPos.length; i++) {
         for (let j = i + 1; j < visPos.length; j++) {
           const a = visPos[i], b = visPos[j];
@@ -1127,12 +1097,14 @@
         }
       }
       for (let i = 0; i < visPos.length; i++) {
-        if (i === 0) visPos[i].px = Math.max(7.2, Math.min(10.5, visPos[i].px));
-        else {
+        if (i === 0) {
+          visPos[i].px = Math.max(5, Math.min(10, visPos[i].origPx));
+          visPos[i].py = Math.max(12, Math.min(88, visPos[i].origPy));
+        } else {
           visPos[i].px += (visPos[i].origPx - visPos[i].px) * 0.14;
-          visPos[i].px = Math.max(15, Math.min(91, visPos[i].px));
+          visPos[i].px = Math.max(9, Math.min(95, visPos[i].px));
+          visPos[i].py = Math.max(9, Math.min(90, visPos[i].py));
         }
-        visPos[i].py = Math.max(12, Math.min(84, visPos[i].py));
       }
     }
 
@@ -1840,7 +1812,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.10.7`,
+      `Versión: 1.10.8`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1886,7 +1858,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.10.7",
+          version: "1.10.8",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
