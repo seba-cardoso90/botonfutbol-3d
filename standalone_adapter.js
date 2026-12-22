@@ -376,13 +376,37 @@
     return /arquero|golero|portero|gk/i.test(String(pos || ""));
   }
 
-  // v1.11.0: 4 Habilidades Entrenables (FIFA + referencia real entre paréntesis). SIEMPRE subir = mejorar.
+  // v1.12.0: 4 Habilidades Entrenables (1–20, subir = mejorar) + 4 Físicos Innatos (1–20, fijos)
   const PCF_ATTR_DEFS = [
     { key: "limado",    abbr: "PRE", name: "Precisión (Limado)",     tip: "Precisión (Limado): menor desvío angular al apuntar y tiro más estable." },
     { key: "pulido",    abbr: "DES", name: "Deslizamiento (Pulido)", tip: "Deslizamiento (Pulido): menos rozamiento, desliza más lejos y suave." },
     { key: "velocidad", abbr: "POT", name: "Potencia (Impulso)",     tip: "Potencia (Impulso): mayor velocidad de disparo y alcance." },
     { key: "dureza",    abbr: "IMP", name: "Impacto (Dureza)",       tip: "Impacto (Dureza): calidad del material, rebote limpio y pegada." },
   ];
+  const PCF_PHYS_DEFS = [
+    { key: "diametro",     abbr: "DIÁ", name: "Diámetro",     tip: "Diámetro físico (3,4 a 5,6 cm) — innato (1–20), no modificable." },
+    { key: "altura",       abbr: "ALT", name: "Altura",       tip: "Altura vertical (0,55 a 1,55 cm) — innato (1–20), no modificable." },
+    { key: "peso",         abbr: "PES", name: "Peso",         tip: "Peso e inercia de golpe — innato (1–20), no modificable." },
+    { key: "angulo_borde", abbr: "ÁNG", name: "Ángulo borde", tip: "Inclinación del borde (1 = pared 0°; mayor = más elevación) — innato (1–20), no modificable." },
+  ];
+
+  const RENAME_PASSES_KEY = "boton_rename_passes_v1";
+  function getRenamePasses() {
+    try { return Math.max(0, Math.floor(Number(localStorage.getItem(RENAME_PASSES_KEY) || "0"))); }
+    catch (_) { return 0; }
+  }
+  function setRenamePasses(n) {
+    try { localStorage.setItem(RENAME_PASSES_KEY, String(Math.max(0, Math.floor(Number(n) || 0)))); }
+    catch (_) {}
+  }
+  let _defaultTemplateNamesSet = null;
+  function isDefaultTemplateName(name) {
+    if (!_defaultTemplateNamesSet) {
+      _defaultTemplateNamesSet = new Set(DEFAULT_ROSTER_TEMPLATE.map((r) => normKey(r.name)));
+    }
+    const nk = normKey(name);
+    return !nk || _defaultTemplateNamesSet.has(nk);
+  }
 
   let lastUpgradedInfo = null;
   let trainingOpenIdx = -1;
@@ -396,23 +420,37 @@
       Number.isFinite(skillVals[idx]) && skillVals[idx] >= 1 && skillVals[idx] <= 20 &&
       Math.abs(skillVals[idx] - Math.round(skillVals[idx])) <= 0.001
     );
-    const hasSchemaV2 = p.attrSchemaVer === 2;
-    const isGk = isGkPos(p.posicion_actual);
-    const molds = (attrMod && attrMod.BUTTON_MOLDS) || {};
-    const cuts = (attrMod && attrMod.EDGE_CUTS) || {};
-    const shapeOk = !!(p.molde && molds[p.molde] && p.corte && cuts[p.corte] && (!isGk || p.corte === "pared"));
-    if (hasSchemaV2 && skillsOk && shapeOk) return false;
+    const physVals = PCF_PHYS_DEFS.map((d) => Number(p[d.key]));
+    const physOk = PCF_PHYS_DEFS.every((d, idx) =>
+      p[d.key] !== undefined && p[d.key] !== null && p[d.key] !== "" &&
+      Number.isFinite(physVals[idx]) && physVals[idx] >= 1 && physVals[idx] <= 20 &&
+      Math.abs(physVals[idx] - Math.round(physVals[idx])) <= 0.001
+    );
+    const hasSchemaV3 = p.attrSchemaVer === 3;
+    if (hasSchemaV3 && skillsOk && physOk) return false;
 
     const preservedOvr = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING)));
     const posKey = attrMod && attrMod.normalizePos ? attrMod.normalizePos(p.posicion_actual) : "MC";
+    const isNumberNine = posKey !== "GK" && (posKey === "DL" || (String(p.numero_actual || "").trim() === "9" && posKey !== "DFC" && posKey !== "LT"));
 
-    if (attrMod && typeof attrMod.applyMoldAndCutToPlayer === "function") {
-      const mId = (p.molde && molds[p.molde]) ? p.molde : attrMod.inferMoldFromAttrs(p, posKey);
-      const cId = isGk ? "pared" : ((p.corte && cuts[p.corte]) ? p.corte : attrMod.inferCutFromAngle(p.angulo_borde, false));
-      attrMod.applyMoldAndCutToPlayer(p, mId, cId);
+    // Preservar siempre los físicos innatos existentes válidos; solo sintetizar si faltan o son inválidos
+    if (!physOk) {
+      const synPhys = (attrMod && typeof attrMod.synthesizeInnatePhysicalForPos === "function")
+        ? attrMod.synthesizeInnatePhysicalForPos(posKey, p.nombre_completo || p.numero_actual || posKey, isNumberNine)
+        : { diametro: 14, altura: 13, peso: 13, angulo_borde: posKey === "GK" ? 1 : 11 };
+      PCF_PHYS_DEFS.forEach((d, idx) => {
+        if (Number.isFinite(physVals[idx]) && physVals[idx] >= 1 && physVals[idx] <= 20) {
+          p[d.key] = Math.round(physVals[idx]);
+        } else {
+          p[d.key] = Math.max(1, Math.min(20, Math.round(synPhys[d.key])));
+        }
+      });
+    }
+    if (isGkPos(p.posicion_actual) && !hasSchemaV3 && !physOk) {
+      p.angulo_borde = 1;
     }
 
-    if (!hasSchemaV2 || !skillsOk) {
+    if (!skillsOk || (p.attrSchemaVer !== 2 && p.attrSchemaVer !== 3)) {
       if (attrMod && typeof attrMod.synthesizeSkillsForRating === "function") {
         const syn = attrMod.synthesizeSkillsForRating(preservedOvr, posKey, p.nombre_completo || p.numero_actual || posKey);
         PCF_ATTR_DEFS.forEach((d) => {
@@ -424,7 +462,7 @@
         });
       }
     }
-    p.attrSchemaVer = 2;
+    p.attrSchemaVer = 3;
 
     if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
       const calcVal = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
@@ -593,6 +631,10 @@
       if (!Number.isFinite(Number(p.goalsBank))) p.goalsBank = 0;
       if (!Number.isFinite(Number(p.careerCleanSheets))) p.careerCleanSheets = 0;
       if (!Number.isFinite(Number(p.csBank))) p.csBank = 0;
+      if (p.nameLocked === undefined) {
+        p.nameLocked = !isDefaultTemplateName(p.nombre_completo);
+        mutated = true;
+      }
       if (ensurePlayerPhysicalAttrs(p)) mutated = true;
     });
     const prevN = Number(club.nivel);
@@ -1025,53 +1067,11 @@
       ? attrMod.getFormationSlotDescriptors(formName)
       : [];
     const visPos = slotDescs.length >= 11
-      ? slotDescs.slice(0, 11).map((d) => ({ px: d.px, py: d.py, origPx: d.px, origPy: d.py }))
+      ? slotDescs.slice(0, 11).map((d) => ({ px: Math.max(4, Math.min(96, d.px)), py: Math.max(7, Math.min(93, d.py)) }))
       : [
-          { px: 8, py: 50, origPx: 8, origPy: 50 },
-          { px: 25, py: 36, origPx: 25, origPy: 36 },
-          { px: 25, py: 64, origPx: 25, origPy: 64 },
-          { px: 28, py: 15, origPx: 28, origPy: 15 },
-          { px: 28, py: 85, origPx: 28, origPy: 85 },
-          { px: 50, py: 50, origPx: 50, origPy: 50 },
-          { px: 52, py: 25, origPx: 52, origPy: 25 },
-          { px: 52, py: 75, origPx: 52, origPy: 75 },
-          { px: 76, py: 18, origPx: 76, origPy: 18 },
-          { px: 80, py: 50, origPx: 80, origPy: 50 },
-          { px: 76, py: 82, origPx: 76, origPy: 82 },
+          { px: 8, py: 50 }, { px: 25, py: 36 }, { px: 25, py: 64 }, { px: 28, py: 15 }, { px: 28, py: 85 },
+          { px: 50, py: 50 }, { px: 52, py: 25 }, { px: 52, py: 75 }, { px: 76, py: 18 }, { px: 80, py: 50 }, { px: 76, py: 82 },
         ];
-    const minDx = 9.5;
-    const minDy = 17.0;
-    for (let it = 0; it < 18; it++) {
-      for (let i = 0; i < visPos.length; i++) {
-        for (let j = i + 1; j < visPos.length; j++) {
-          const a = visPos[i], b = visPos[j];
-          const dx = b.px - a.px, dy = b.py - a.py;
-          if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
-            if (Math.abs(b.origPx - a.origPx) < 7 || (Math.abs(dy) / minDy) >= (Math.abs(dx) / minDx)) {
-              const push = (minDy - Math.abs(dy)) * 0.52;
-              const sgn = dy >= 0 ? 1 : -1;
-              if (i !== 0) a.py -= sgn * push;
-              b.py += sgn * push;
-            } else {
-              const push = (minDx - Math.abs(dx)) * 0.5;
-              const sgn = dx >= 0 ? 1 : -1;
-              if (i !== 0) a.px -= sgn * push;
-              b.px += sgn * push;
-            }
-          }
-        }
-      }
-      for (let i = 0; i < visPos.length; i++) {
-        if (i === 0) {
-          visPos[i].px = Math.max(5, Math.min(10, visPos[i].origPx));
-          visPos[i].py = Math.max(12, Math.min(88, visPos[i].origPy));
-        } else {
-          visPos[i].px += (visPos[i].origPx - visPos[i].px) * 0.14;
-          visPos[i].px = Math.max(9, Math.min(95, visPos[i].px));
-          visPos[i].py = Math.max(9, Math.min(90, visPos[i].py));
-        }
-      }
-    }
 
     const tokensHtml = starters.slice(0, 11).map((e, i) => {
       const sIdx = e.slotIdx >= 0 && e.slotIdx < 11 ? e.slotIdx : i;
@@ -1141,18 +1141,18 @@
     const split = resolveClubStartersSplit(club, rows);
 
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    const moldsMap = (attrMod && attrMod.BUTTON_MOLDS) || {};
-    const cutsMap = (attrMod && attrMod.EDGE_CUTS) || {};
-    const headCols = PCF_ATTR_DEFS.map(
+    const headSkillCols = PCF_ATTR_DEFS.map(
       (d) => `<span class="pcf-th-attr" title="${escapeHtml(tr(d.tip || d.name))}">${escapeHtml(tr(d.abbr))}</span>`
+    ).join("");
+    const headPhysCols = PCF_PHYS_DEFS.map(
+      (d, idx) => `<span class="pcf-th-attr pcf-th-innate${idx === 0 ? " is-innate-start" : ""}" title="${escapeHtml(tr(d.tip || d.name))}">${escapeHtml(tr(d.abbr))}</span>`
     ).join("");
     const headerHtml = `<div class="pcf-table-head">
       <span class="pcf-th-num">#</span>
       <span class="pcf-th-name">${escapeHtml(tr("Jugador"))}</span>
       <span class="pcf-th-pos">${escapeHtml(tr("Pos."))}</span>
-      ${headCols}
-      <span class="pcf-th-attr" title="${escapeHtml(tr("Molde físico: afecta física 3D y OVR según posición (★ = ideal)"))}">${escapeHtml(tr("Molde"))}</span>
-      <span class="pcf-th-attr" title="${escapeHtml(tr("Corte de borde: afecta elevación 3D y OVR según posición (★ = ideal)"))}">${escapeHtml(tr("Borde"))}</span>
+      ${headSkillCols}
+      ${headPhysCols}
       <span class="pcf-th-ovr">OVR</span>
       <span class="pcf-th-act">${escapeHtml(tr("Entrenar"))}</span>
     </div>`;
@@ -1222,25 +1222,32 @@
         </div>`;
       }).join("");
 
-      const isGkRow = isGkPos(curPos);
-      const posKeyRow = attrMod && attrMod.normalizePos ? attrMod.normalizePos(curPos) : "MC";
-      const moldDeltaMap = (attrMod && attrMod.MOLD_FIT_DELTA_BY_POS && attrMod.MOLD_FIT_DELTA_BY_POS[posKeyRow]) || {};
-      const cutDeltaMap = (attrMod && attrMod.CUT_FIT_DELTA_BY_POS && attrMod.CUT_FIT_DELTA_BY_POS[posKeyRow]) || {};
-      const fmtPhysOpt = (icon, labelTxt, delta) => {
-        const d = Number.isFinite(delta) ? delta : 0;
-        return d === 0 ? `${icon} ${labelTxt} ★` : `${icon} ${labelTxt} (${d})`;
-      };
-      const moldOptsHtml = Object.values(moldsMap).map((m) => {
-        const d = Object.prototype.hasOwnProperty.call(moldDeltaMap, m.id) ? moldDeltaMap[m.id] : 0;
-        return `<option value="${m.id}"${p.molde === m.id ? " selected" : ""} title="${escapeHtml(tr(m.desc))}">${escapeHtml(fmtPhysOpt(m.icon, tr(m.label), d))}</option>`;
+      const physHtml = PCF_PHYS_DEFS.map((d, pIdx) => {
+        const rawV = Number(p[d.key]);
+        const val = Number.isFinite(rawV) ? Math.max(1, Math.min(20, Math.round(rawV))) : 10;
+        const pct = Math.max(5, Math.min(100, Math.round((val / 20) * 100)));
+        const isWallGk = d.key === "angulo_borde" && val <= 1;
+        const extraDetail = d.key === "diametro"
+          ? ` (${(3.4 + ((val - 1) / 19) * 2.2).toFixed(1)} cm)`
+          : d.key === "altura"
+            ? ` (${(0.55 + ((val - 1) / 19) * 0.95).toFixed(2)} cm)`
+            : d.key === "angulo_borde"
+              ? (val <= 1 ? ` (${tr("Pared 0°")})` : ` (~${Math.round(((val - 1) / 19) * 85)}% ${tr("elev.")})`)
+              : "";
+        const tip = `${tr(d.name)}: ${val}/20${extraDetail} • ${tr("Físico innato (no editable)")}`;
+        return `<div class="pcf-cell is-innate${pIdx === 0 ? " is-innate-start" : ""}${isWallGk ? " is-wall-gk" : ""}" title="${escapeHtml(tip)}">
+          <strong>${val}</strong>
+          <span class="pcf-mini-bar"><i style="width:${pct}%;"></i></span>
+        </div>`;
       }).join("");
-      const cutList = isGkRow ? [cutsMap.pared].filter(Boolean) : Object.values(cutsMap).filter((c) => c.id !== "pared");
-      const cutOptsHtml = cutList.map((c) => {
-        const d = Object.prototype.hasOwnProperty.call(cutDeltaMap, c.id) ? cutDeltaMap[c.id] : 0;
-        return `<option value="${c.id}"${p.corte === c.id ? " selected" : ""} title="${escapeHtml(tr(c.desc))}">${escapeHtml(fmtPhysOpt(c.icon, tr(c.label), d))}</option>`;
-      }).join("");
-      const physHtml = `<select class="pcf-in-phys" data-field="molde" data-idx="${i}" onchange="StandaloneApp.onRosterMoldChange(${i}, this.value)" title="${escapeHtml(tr("Molde físico (tamaño/altura/peso) — afecta física 3D y OVR según posición"))}">${moldOptsHtml}</select>`
-        + `<select class="pcf-in-phys" data-field="corte" data-idx="${i}" onchange="StandaloneApp.onRosterCutChange(${i}, this.value)"${isGkRow ? " disabled" : ""} title="${escapeHtml(tr(isGkRow ? "El arquero usa pared vertical 0°" : "Corte de borde (elevación de tiro) — afecta física 3D y OVR según posición"))}">${cutOptsHtml}</select>`;
+
+      const isNameLocked = !!(club && p.nameLocked);
+      const nameFieldHtml = isNameLocked
+        ? `<div class="pcf-name-locked-wrap">
+            <input type="text" class="pcf-in-name is-locked" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" readonly tabindex="-1">
+            <button type="button" class="pcf-name-lock-btn" onclick="StandaloneApp.requestPlayerRename(${i})" title="${escapeHtml(tr("Nombre fijado • Usá un Pase de Cambio de Nombre en la Tienda para volver a editarlo"))}">🔒</button>
+          </div>`
+        : `<input type="text" class="pcf-in-name" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="${escapeHtml(tr("Nombre del jugador"))}" title="${escapeHtml(tr("Editable gratis 1 vez (al guardar queda fijado)"))}">`;
 
       const hintHtml = isTrainingOpen
         ? `<div class="pcf-train-hint pcf-row-hint">${escapeHtml(tr(`🎯 Elegí qué atributo mejorar (${cost} PE) • ★ = Más conveniente para ${curPos}`))}</div>`
@@ -1248,7 +1255,7 @@
 
       return `<div class="pcf-row ${lineCls}${isTrainingOpen ? " is-training-open" : ""}" data-pcard-idx="${i}">
         <input type="text" class="pcf-in-num" data-field="num" data-idx="${i}" value="${escapeHtml(p.numero_actual || String(i + 1))}" maxlength="3" aria-label="#">
-        <input type="text" class="pcf-in-name" data-field="name" data-idx="${i}" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="${escapeHtml(tr("Nombre del jugador"))}">
+        ${nameFieldHtml}
         <select class="pcf-in-pos" data-field="pos" data-idx="${i}" onchange="StandaloneApp.onRosterPosChange(${i}, this.value)">${opts}</select>
         ${cellsHtml}
         ${physHtml}
@@ -1272,10 +1279,40 @@
     renderClubSummarySidebar(club, rows, split);
   }
 
-  function syncPlayerOvrAfterPhysChange(club, p) {
+  function requestPlayerRename(playerIdx) {
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
+    if (!p) return;
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const passes = getRenamePasses();
+    if (passes > 0) {
+      if (!window.confirm(tr(`¿Usar 1 Pase de Cambio de Nombre para desbloquear a "${p.nombre_completo}"? (Te quedarán ${passes - 1})`))) return;
+      setRenamePasses(passes - 1);
+      p.nameLocked = false;
+      saveCustomClubsToStorage();
+      renderRosterRows(club.jugadores || []);
+      const inp = document.querySelector(`.pcf-row[data-pcard-idx="${playerIdx}"] [data-field="name"]`);
+      if (inp) { inp.focus(); inp.select(); }
+      return;
+    }
+    if (window.confirm(tr("El nombre de cada jugador es editable gratis 1 vez. Para volver a editarlo necesitás un Pase de Cambio de Nombre en la Tienda. ¿Querés abrir la Tienda?"))) {
+      closeClubEditor();
+      if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.openPrestigeShop === "function") {
+        window.BotonGame.UI.openPrestigeShop("shop");
+      }
+    }
+  }
+
+  function onRosterPosChange(playerIdx, newPos) {
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
-      const calcV = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
+    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
+    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
+    if (!p || !attrMod) return;
+    p.posicion_actual = newPos;
+    // Los atributos físicos (DIÁ, ALT, PES, ÁNG) son innatos y NUNCA cambian al mover de posición.
+    ensurePlayerPhysicalAttrs(p);
+    if (typeof attrMod.calculateOfficialPlayerValue === "function") {
+      const calcV = attrMod.calculateOfficialPlayerValue(p, newPos);
       if (Number.isFinite(calcV)) {
         p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
       }
@@ -1285,95 +1322,6 @@
       renderClubEditorEvoBar();
       renderRosterRows(club.jugadores || []);
     }
-  }
-
-  function onRosterMoldChange(playerIdx, moldId) {
-    const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
-    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
-    if (!p || !attrMod || typeof attrMod.applyMoldAndCutToPlayer !== "function") return;
-    attrMod.applyMoldAndCutToPlayer(p, moldId, p.corte);
-    syncPlayerOvrAfterPhysChange(club, p);
-  }
-
-  function onRosterCutChange(playerIdx, cutId) {
-    const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
-    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
-    if (!p || !attrMod || typeof attrMod.applyMoldAndCutToPlayer !== "function") return;
-    attrMod.applyMoldAndCutToPlayer(p, p.molde, cutId);
-    syncPlayerOvrAfterPhysChange(club, p);
-  }
-
-  function onRosterPosChange(playerIdx, newPos) {
-    const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    const row = document.querySelector(`.pcf-row[data-pcard-idx="${playerIdx}"]`);
-    if (!row || !attrMod) return;
-    const club = editingCustomIdx >= 0 ? customClubs[editingCustomIdx] : null;
-    const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
-    if (!p) return;
-    p.posicion_actual = newPos;
-    const newPosKey = attrMod.normalizePos(newPos);
-    const isGkNew = newPosKey === "GK";
-    if (typeof attrMod.applyMoldAndCutToPlayer === "function") {
-      const nextCut = isGkNew
-        ? "pared"
-        : (p.corte && p.corte !== "pared" ? p.corte : (attrMod.DEFAULT_CUT_BY_POS[newPosKey] || "medio"));
-      attrMod.applyMoldAndCutToPlayer(p, p.molde, nextCut);
-    }
-    ensurePlayerPhysicalAttrs(p);
-    row.classList.remove("is-line-gk", "is-line-def", "is-line-mid", "is-line-fwd");
-    row.classList.add(lineClassForPos(newPos));
-
-    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
-    const fmtPhysOptPos = (icon, labelTxt, delta) => {
-      const d = Number.isFinite(delta) ? delta : 0;
-      return d === 0 ? `${icon} ${labelTxt} ★` : `${icon} ${labelTxt} (${d})`;
-    };
-    const moldSel = row.querySelector('[data-field="molde"]');
-    if (moldSel && attrMod.BUTTON_MOLDS) {
-      const mMap = (attrMod.MOLD_FIT_DELTA_BY_POS && attrMod.MOLD_FIT_DELTA_BY_POS[newPosKey]) || {};
-      moldSel.innerHTML = Object.values(attrMod.BUTTON_MOLDS).map((m) => {
-        const d = Object.prototype.hasOwnProperty.call(mMap, m.id) ? mMap[m.id] : 0;
-        return `<option value="${m.id}"${p.molde === m.id ? " selected" : ""} title="${escapeHtml(tr(m.desc))}">${escapeHtml(fmtPhysOptPos(m.icon, tr(m.label), d))}</option>`;
-      }).join("");
-    }
-    const cutSel = row.querySelector('[data-field="corte"]');
-    if (cutSel && attrMod.EDGE_CUTS) {
-      const cMap = (attrMod.CUT_FIT_DELTA_BY_POS && attrMod.CUT_FIT_DELTA_BY_POS[newPosKey]) || {};
-      const cutList = isGkNew ? [attrMod.EDGE_CUTS.pared] : Object.values(attrMod.EDGE_CUTS).filter((c) => c.id !== "pared");
-      cutSel.innerHTML = cutList.map((c) => {
-        const d = Object.prototype.hasOwnProperty.call(cMap, c.id) ? cMap[c.id] : 0;
-        return `<option value="${c.id}"${p.corte === c.id ? " selected" : ""} title="${escapeHtml(tr(c.desc))}">${escapeHtml(fmtPhysOptPos(c.icon, tr(c.label), d))}</option>`;
-      }).join("");
-      cutSel.disabled = isGkNew;
-    }
-
-    const cells = row.querySelectorAll(".pcf-cell");
-    PCF_ATTR_DEFS.forEach((d, idx) => {
-      const cell = cells[idx];
-      if (!cell) return;
-      const numV = Math.max(1, Math.min(20, Math.round(Number(p[d.key]) || 10)));
-      const valFmt = formatStatNum(numV);
-      cell.classList.remove("is-opt", "is-mid", "is-low");
-      cell.classList.add(numV >= 15 ? "is-opt" : numV >= 10 ? "is-mid" : "is-low");
-      const strong = cell.querySelector("strong");
-      if (strong) strong.textContent = valFmt;
-      const barI = cell.querySelector(".pcf-mini-bar > i");
-      if (barI) barI.style.width = `${Math.max(5, Math.min(100, Math.round((numV / 20) * 100)))}%`;
-      cell.title = `${tr(d.tip || d.name)} • ${valFmt}/20`;
-    });
-    const badge = row.querySelector(".club-rating-badge");
-    if (badge && typeof attrMod.calculateOfficialPlayerValue === "function") {
-      const calcV = attrMod.calculateOfficialPlayerValue(p, newPos);
-      if (Number.isFinite(calcV)) {
-        const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
-        p.puntaje = rat;
-        badge.textContent = String(rat);
-        badge.className = `club-rating-badge pcf-ovr-pill ${rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "is-base"}`;
-      }
-    }
-    renderClubSummarySidebar(club, club.jugadores || []);
   }
 
   function refreshClubEditorView() {
@@ -1498,22 +1446,20 @@
         careerCleanSheets: prevP ? (Number(prevP.careerCleanSheets) || 0) : 0,
         csBank: prevP ? (Number(prevP.csBank) || 0) : 0,
       };
-      const moldEl = rowNode.querySelector('[data-field="molde"]');
-      const cutEl = rowNode.querySelector('[data-field="corte"]');
+      const finalName = (prevP && prevP.nameLocked) ? prevP.nombre_completo : pName;
+      const nameLockedNow = (prevP && prevP.nameLocked) ? true : !isDefaultTemplateName(finalName);
+      pRec.nombre_completo = finalName;
+      pRec.nameLocked = nameLockedNow;
       if (prevP) {
         PCF_ATTR_DEFS.forEach((d) => {
           const v = Number(prevP[d.key]);
           if (Number.isFinite(v)) pRec[d.key] = v;
         });
-        if (prevP.attrSchemaVer === 2) pRec.attrSchemaVer = 2;
-        if (prevP.molde) pRec.molde = prevP.molde;
-        if (prevP.corte) pRec.corte = prevP.corte;
-      }
-      const chosenMold = (moldEl && moldEl.value) || pRec.molde;
-      const chosenCut = (cutEl && cutEl.value) || pRec.corte;
-      const attrModSave = window.BotonGame && window.BotonGame.Attributes;
-      if (attrModSave && typeof attrModSave.applyMoldAndCutToPlayer === "function" && (chosenMold || chosenCut)) {
-        attrModSave.applyMoldAndCutToPlayer(pRec, chosenMold, chosenCut);
+        PCF_PHYS_DEFS.forEach((d) => {
+          const v = Number(prevP[d.key]);
+          if (Number.isFinite(v)) pRec[d.key] = v;
+        });
+        if (prevP.attrSchemaVer === 3) pRec.attrSchemaVer = 3;
       }
       ensurePlayerPhysicalAttrs(pRec);
       roster.push(pRec);
@@ -1873,7 +1819,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.11.1`,
+      `Versión: 1.12.0`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -1919,7 +1865,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.11.1",
+          version: "1.12.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -2117,8 +2063,8 @@
     togglePlayerTraining,
     trainCustomPlayerAttr,
     onRosterPosChange,
-    onRosterMoldChange,
-    onRosterCutChange,
+    requestPlayerRename,
+    getRenamePasses,
     refreshClubEditorView,
     recordCustomClubMatch,
     recordCustomClubMilestone,

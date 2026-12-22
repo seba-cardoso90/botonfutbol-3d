@@ -1202,6 +1202,25 @@ window.BotonGame = window.BotonGame || {};
       phaseSubEl.title = trHud(st.bannerSubtext || "");
     }
 
+    // Etiqueta discreta del torneo / modalidad arriba del reloj
+    const ctxBadge = el("gameMatchContextBadge");
+    if (ctxBadge) {
+      let ctxLabel = "";
+      if (st.championshipCtx) {
+        const sTag = st.championshipCtx.seasonNum > 1 ? `T${st.championshipCtx.seasonNum} • ` : "";
+        ctxLabel = `🏆 ${sTag}${st.championshipCtx.stageName || "Campeonato"}`;
+      } else if (st.challenge && st.challenge.def) {
+        ctxLabel = `${st.challenge.def.icon || "🎯"} Desafío • ${st.challenge.def.title || ""}`;
+      } else if (st.mode === "online" && st.onlineRoom) {
+        ctxLabel = `🌐 Online Ranked${st.onlineRoom.bestOf === 3 ? " (Bo3)" : ""}`;
+      } else {
+        ctxLabel = st.mode === "2p" ? "⚽ Partido Rápido • 2 Jugadores" : "⚽ Partido Rápido • 1 vs IA";
+      }
+      ctxBadge.textContent = trHud(ctxLabel);
+      ctxBadge.title = trHud(ctxLabel);
+      ctxBadge.classList.remove("hidden");
+    }
+
     // Botones de cámara (3D Mesa / 2.5D)
     ["3d_table", "2d"].forEach((cm) => {
       const b = el(`btnCam_${cm}`);
@@ -1571,9 +1590,11 @@ window.BotonGame = window.BotonGame || {};
         <div class="game-stat-chip" title="${escapeHtml(trCard("Potencia (Impulso): mayor velocidad de disparo y alcance."))}"><span>${escapeHtml(trCard("Potencia (Imp)"))}</span> <strong>${Math.round(a.velocidad)}</strong></div>
         <div class="game-stat-chip" title="${escapeHtml(trCard("Impacto (Dureza): calidad del material, rebote limpio y pegada."))}"><span>${escapeHtml(trCard("Impacto (Dur)"))}</span> <strong>${Math.round(a.dureza)}</strong></div>
       </div>
-      <div class="game-specs-phys-strip">
-        <span class="game-specs-phys-pill" title="${escapeHtml(trCard("Molde físico: afecta tamaño, bloqueo, potencia de tiro y OVR según posición"))}">${moldDef.icon} ${escapeHtml(trCard(moldDef.label))}</span>
-        <span class="game-specs-phys-pill ${isFlatOnly ? "is-flat" : ""}" title="${escapeHtml(trCard("Corte de borde: afecta elevación de tiro y OVR según posición"))}">${cutDef.icon} ${escapeHtml(trCard(cutDef.label))}</span>
+      <div class="game-specs-phys-grid" title="${escapeHtml(trCard("Físico innato (escala 1–20, no editable)"))}">
+        <div class="game-stat-chip is-innate"><span>${escapeHtml(trCard("DIÁ"))}</span> <strong>${Math.round(a.diametro)}</strong></div>
+        <div class="game-stat-chip is-innate"><span>${escapeHtml(trCard("ALT"))}</span> <strong>${Math.round(a.altura)}</strong></div>
+        <div class="game-stat-chip is-innate"><span>${escapeHtml(trCard("PES"))}</span> <strong>${Math.round(a.peso)}</strong></div>
+        <div class="game-stat-chip is-innate${isFlatOnly ? " is-flat" : ""}"><span>${escapeHtml(trCard("ÁNG"))}</span> <strong>${Math.round(a.angulo_borde)}</strong></div>
       </div>
     `;
   }
@@ -3696,7 +3717,17 @@ window.BotonGame = window.BotonGame || {};
         <div class="store-cat-bar">
           ${catMeta.map((c) => `<button type="button" class="store-cat-pill ${activeShopCategory === c.id ? "is-active" : ""}" onclick="BotonGame.UI.setShopCategory('${c.id}')">${c.icon} ${escapeHtml(c.label)}</button>`).join("")}
         </div>
-        ${visibleCats.map((c) => renderGroup(c.id, c.title, itemsForCat(c.id))).join("")}`;
+        ${visibleCats.map((c) => renderGroup(c.id, c.title, itemsForCat(c.id))).join("")}
+        <div class="store-steam-services">
+          <div style="font-weight:800;font-size:0.84rem;color:#bae6fd;margin-bottom:0.35rem;">🏷️ Servicios de Club (Tienda Steam)</div>
+          <div class="store-service-row">
+            <div>
+              <div style="font-weight:800;font-size:0.82rem;color:#f8fafc;">🏷️ Pase de Cambio de Nombre${(window.StandaloneApp && window.StandaloneApp.getRenamePasses && window.StandaloneApp.getRenamePasses() > 0) ? ` • (${window.StandaloneApp.getRenamePasses()})` : ""}</div>
+              <div style="font-size:0.74rem;color:#94a3b8;">Permite volver a editar el nombre de un jugador personalizado que ya usó su edición gratuita.</div>
+            </div>
+            <button type="button" class="btn btn-outline btn-xs" onclick="if(window.showToast) window.showToast('💳 La compra con dinero real se habilitará al publicar en Steam.', 'info');">💳 Tienda Steam (Próximamente)</button>
+          </div>
+        </div>`;
     }
 
     if (histBox) {
@@ -5404,6 +5435,8 @@ window.BotonGame = window.BotonGame || {};
         championshipCtx: {
           matchId: m.id,
           stageName: m.stage,
+          seasonNum: activeChamp.seasonNum || 1,
+          division: activeChamp.division || "",
           knockout: m.knockout,
         },
       });
@@ -5768,49 +5801,10 @@ window.BotonGame = window.BotonGame || {};
       pitchHintHtml = escapeHtml(tr("💡 Tocá o arrastrá un jugador sobre otro (titular o suplente) para cambiar posiciones en 1 clic."));
     }
 
-    // Coordenadas exactas: en modo Edición de Formación usa draftCoords sin empujar; en modo Jugadores evita superposición
-    let visPos;
-    if (ed.editFormationMode && Array.isArray(ed.draftCoords) && ed.draftCoords.length >= 11) {
-      visPos = ed.draftCoords.map((c) => ({ px: c.fx * 100, py: c.fy * 100 }));
-    } else {
-      visPos = slotDescs.map((d) => ({ px: d.px, py: d.py, origPx: d.px, origPy: d.py }));
-      const minDx = 9.5;
-      const minDy = 17.0;
-      for (let it = 0; it < 18; it++) {
-        for (let i = 0; i < visPos.length; i++) {
-          for (let j = i + 1; j < visPos.length; j++) {
-            const a = visPos[i];
-            const b = visPos[j];
-            const dx = b.px - a.px;
-            const dy = b.py - a.py;
-            if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
-              const sameLine = Math.abs(b.origPx - a.origPx) < 7;
-              if (sameLine || (Math.abs(dy) / minDy) >= (Math.abs(dx) / minDx)) {
-                const push = (minDy - Math.abs(dy)) * 0.52;
-                const sgn = dy >= 0 ? 1 : -1;
-                if (i !== 0) a.py -= sgn * push;
-                b.py += sgn * push;
-              } else {
-                const push = (minDx - Math.abs(dx)) * 0.5;
-                const sgn = dx >= 0 ? 1 : -1;
-                if (i !== 0) a.px -= sgn * push;
-                b.px += sgn * push;
-              }
-            }
-          }
-        }
-        for (let i = 0; i < visPos.length; i++) {
-          if (i === 0) {
-            visPos[i].px = Math.max(5, Math.min(10, visPos[i].origPx));
-            visPos[i].py = Math.max(12, Math.min(88, visPos[i].origPy));
-          } else {
-            visPos[i].px += (visPos[i].origPx - visPos[i].px) * 0.14;
-            visPos[i].px = Math.max(9, Math.min(95, visPos[i].px));
-            visPos[i].py = Math.max(9, Math.min(90, visPos[i].py));
-          }
-        }
-      }
-    }
+    // Coordenadas exactas 1:1 en ambos modos (idéntico entre Jugadores, Editar Formación y Mini-cancha del Club)
+    const visPos = (ed.editFormationMode && Array.isArray(ed.draftCoords) && ed.draftCoords.length >= 11)
+      ? ed.draftCoords.map((c) => ({ px: c.fx * 100, py: c.fy * 100 }))
+      : slotDescs.map((d) => ({ px: Math.max(4, Math.min(96, d.px)), py: Math.max(7, Math.min(93, d.py)) }));
 
     // Nodos de los 11 puestos en la mini-cancha interactiva
     const pal = ed.palette;

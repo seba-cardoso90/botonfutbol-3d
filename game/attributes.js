@@ -236,46 +236,71 @@ window.BotonGame = window.BotonGame || {};
     return p;
   }
 
-  // Impacto de ajuste físico en el OVR según posición (★ = ideal = 0; otros perfiles siguen siendo usables según tu estilo)
-  const MOLD_FIT_DELTA_BY_POS = {
-    GK:  { muralla: 0, pesado: -3, estandar: -5, agil: -8 },
-    DFC: { muralla: 0, pesado: 0,  estandar: -2, agil: -4 },
-    LT:  { estandar: 0, agil: -1,  pesado: -1,   muralla: -3 },
-    MC:  { estandar: 0, pesado: -1, agil: -1,    muralla: -3 },
-    ARM: { agil: 0,    estandar: 0, pesado: -2,  muralla: -4 },
-    EXT: { agil: 0,    estandar: -1, pesado: -2, muralla: -4 },
-    DL:  { pesado: 0,  estandar: -1, muralla: -1, agil: -2 },
+  // v1.12.0: 4 Atributos Físicos Innatos (1–20, vienen dados con cada botón, NO editables)
+  const PHYSICAL_ATTR_DEFS = [
+    { key: "diametro",     abbr: "DIÁ", name: "Diámetro",     tip: "Diámetro físico (3,4 a 5,6 cm) — innato (1–20), no editable." },
+    { key: "altura",       abbr: "ALT", name: "Altura",       tip: "Altura vertical (0,55 a 1,55 cm) — innato (1–20), no editable." },
+    { key: "peso",         abbr: "PES", name: "Peso",         tip: "Peso e inercia de golpe — innato (1–20), no editable." },
+    { key: "angulo_borde", abbr: "ÁNG", name: "Ángulo borde", tip: "Inclinación del borde (1 = pared 0° GK; mayor = más elevación) — innato (1–20), no editable." },
+  ];
+
+  // Ventana física natural por posición: [min, max, pesoPenalización]
+  const INNATE_PHYS_WINDOWS = {
+    GK:  { diametro: [17, 20, 0.70], altura: [17, 20, 0.65], peso: [13, 17, 0.30], angulo_borde: [1, 1, 1.00] },
+    DFC: { diametro: [14, 18, 0.50], altura: [14, 18, 0.50], peso: [14, 18, 0.45], angulo_borde: [10, 14, 0.35] },
+    LT:  { diametro: [12, 16, 0.35], altura: [10, 14, 0.30], peso: [10, 14, 0.30], angulo_borde: [9, 11, 0.35] },
+    MC:  { diametro: [12, 16, 0.35], altura: [11, 15, 0.30], peso: [12, 16, 0.30], angulo_borde: [12, 16, 0.35] },
+    ARM: { diametro: [10, 14, 0.35], altura: [10, 14, 0.30], peso: [9, 13, 0.35],  angulo_borde: [10, 15, 0.35] },
+    EXT: { diametro: [10, 14, 0.35], altura: [9, 13, 0.30],  peso: [8, 12, 0.35],  angulo_borde: [12, 16, 0.35] },
+    DL:  { diametro: [11, 15, 0.30], altura: [13, 17, 0.40], peso: [16, 20, 0.55], angulo_borde: [4, 8, 0.50] },
   };
-  const CUT_FIT_DELTA_BY_POS = {
-    GK:  { pared: 0, raso: -6, medio: -8, globo: -10 },
-    DFC: { medio: 0, globo: -1, raso: -1, pared: -4 },
-    LT:  { medio: 0, raso: -1,  globo: -1, pared: -4 },
-    MC:  { globo: 0, medio: 0,  raso: -2,  pared: -5 },
-    ARM: { medio: 0, globo: 0,  raso: -2,  pared: -5 },
-    EXT: { globo: 0, medio: 0,  raso: -2,  pared: -5 },
-    DL:  { raso: 0,  medio: -2, globo: -4, pared: -3 },
-  };
+
+  function synthesizeInnatePhysicalForPos(pos, seedName, isNumberNine) {
+    const posKey = normalizePos(pos);
+    const useKey = (isNumberNine && posKey !== "GK" && posKey !== "DFC" && posKey !== "LT") ? "DL" : posKey;
+    const win = INNATE_PHYS_WINDOWS[useKey] || INNATE_PHYS_WINDOWS.MC;
+    const out = {};
+    for (const k of ["diametro", "altura", "peso", "angulo_borde"]) {
+      const [lo, hi] = win[k];
+      if (lo === hi) {
+        out[k] = lo;
+      } else {
+        out[k] = Math.round(clamp(seededRange(seedName || posKey, "phys:" + k, lo - 0.3, hi + 0.3), lo, hi));
+      }
+    }
+    return out;
+  }
 
   function getPhysicalFitDelta(attrs, pos) {
     const posKey = normalizePos(pos);
-    const hasShape = attrs && (
-      Number.isFinite(Number(attrs.diametro)) ||
-      Number.isFinite(Number(attrs.altura)) ||
-      Number.isFinite(Number(attrs.peso))
-    );
-    const moldId = (attrs && attrs.molde && BUTTON_MOLDS[attrs.molde])
-      ? attrs.molde
-      : (hasShape ? inferMoldFromAttrs(attrs, posKey) : (DEFAULT_MOLD_BY_POS[posKey] || "estandar"));
-    const cutId = (attrs && attrs.corte && EDGE_CUTS[attrs.corte])
-      ? attrs.corte
-      : (attrs && Number.isFinite(Number(attrs.angulo_borde))
-          ? inferCutFromAngle(attrs.angulo_borde, posKey === "GK")
-          : (DEFAULT_CUT_BY_POS[posKey] || "medio"));
-    const moldMap = MOLD_FIT_DELTA_BY_POS[posKey] || MOLD_FIT_DELTA_BY_POS.MC;
-    const cutMap = CUT_FIT_DELTA_BY_POS[posKey] || CUT_FIT_DELTA_BY_POS.MC;
-    const moldDelta = Object.prototype.hasOwnProperty.call(moldMap, moldId) ? moldMap[moldId] : 0;
-    const cutDelta = Object.prototype.hasOwnProperty.call(cutMap, cutId) ? cutMap[cutId] : 0;
-    return { moldId, cutId, moldDelta, cutDelta, totalDelta: moldDelta + cutDelta };
+    const win = INNATE_PHYS_WINDOWS[posKey] || INNATE_PHYS_WINDOWS.MC;
+    const hasAnyPhys = attrs && ["diametro", "altura", "peso", "angulo_borde"].some((k) => Number.isFinite(Number(attrs[k])));
+    if (!hasAnyPhys) {
+      return { moldId: DEFAULT_MOLD_BY_POS[posKey] || "estandar", cutId: DEFAULT_CUT_BY_POS[posKey] || "medio", moldDelta: 0, cutDelta: 0, totalDelta: 0 };
+    }
+    let pen = 0;
+    let bodyPen = 0;
+    let cutPen = 0;
+    for (const [k, [lo, hi, w]] of Object.entries(win)) {
+      const v = Number(attrs[k]);
+      if (!Number.isFinite(v)) continue;
+      const clampedV = clamp(v, 1, 20);
+      const dist = clampedV < lo ? (lo - clampedV) : (clampedV > hi ? (clampedV - hi) : 0);
+      const p = dist * w;
+      pen += p;
+      if (k === "angulo_borde") cutPen += p;
+      else bodyPen += p;
+    }
+    const totalDelta = -Math.min(8, Math.round(pen));
+    const moldDelta = -Math.min(8, Math.round(bodyPen));
+    const cutDelta = -Math.min(8, Math.round(cutPen));
+    return {
+      moldId: inferMoldFromAttrs(attrs, posKey),
+      cutId: inferCutFromAngle(attrs.angulo_borde, posKey === "GK"),
+      moldDelta,
+      cutDelta,
+      totalDelta,
+    };
   }
 
   function calculateOfficialPlayerValue(attrs, pos) {
@@ -461,31 +486,23 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // Fisonomía física (Molde & Corte de borde — NO penaliza el OVR)
+    // Fisonomía física innata (1–20, NO editable; impacta física 3D y OVR según posición)
+    const innatePhys = synthesizeInnatePhysicalForPos(pos, name, isNumberNine);
     ["diametro", "altura", "peso"].forEach((k) => {
       const realVal = validNum(rawPlayer[k]);
       if (realVal !== null) {
         attrs[k] = Math.round(clamp(realVal, 1, 20));
         realCount++;
-      } else if (explicitMold) {
-        attrs[k] = moldDef[k];
       } else {
-        const delta = Math.round(seededRange(name, "sh:" + k, -1, 1));
-        attrs[k] = Math.round(clamp(moldDef[k] + delta, 3, 20));
+        attrs[k] = innatePhys[k];
       }
     });
 
-    if (isGK) {
-      attrs.angulo_borde = 1;
-    } else if (rawAng !== null) {
+    if (rawAng !== null) {
       attrs.angulo_borde = Math.round(clamp(rawAng, 1, 20));
       realCount++;
-    } else if (explicitCut) {
-      attrs.angulo_borde = cutDef.angulo_borde;
     } else {
-      const lo = isNumberNine ? 2 : (pos === "LT" ? 9 : 10);
-      const hi = isNumberNine ? 8 : (pos === "LT" ? 11 : 17);
-      attrs.angulo_borde = Math.round(clamp(cutDef.angulo_borde + seededRange(name, "sh:ang", -1.5, 1.5), lo, hi));
+      attrs.angulo_borde = isGK ? 1 : innatePhys.angulo_borde;
     }
 
     const computedRating = calculateOfficialPlayerValue(attrs, pos) || Math.round(targetRating * 10) / 10;
@@ -1222,8 +1239,9 @@ window.BotonGame = window.BotonGame || {};
     EDGE_CUTS,
     DEFAULT_MOLD_BY_POS,
     DEFAULT_CUT_BY_POS,
-    MOLD_FIT_DELTA_BY_POS,
-    CUT_FIT_DELTA_BY_POS,
+    PHYSICAL_ATTR_DEFS,
+    INNATE_PHYS_WINDOWS,
+    synthesizeInnatePhysicalForPos,
     getPhysicalFitDelta,
     inferMoldFromAttrs,
     inferCutFromAngle,
