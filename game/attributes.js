@@ -658,7 +658,7 @@ window.BotonGame = window.BotonGame || {};
       }
     }
     if (!rawSlots) {
-      const entry = FORMATIONS[formationName] || FORMATIONS["4.3.3 Saque inicial"] || FORMATIONS["4-3-3"];
+      const entry = FORMATIONS[formationName] || FORMATIONS["4.3.3 Saque inicial"];
       if (Array.isArray(entry)) {
         rawSlots = entry;
         isFullPitch = false;
@@ -668,8 +668,9 @@ window.BotonGame = window.BotonGame || {};
       }
     }
     if (!rawSlots || rawSlots.length < 11) {
-      rawSlots = FORMATIONS["4-3-3"];
-      isFullPitch = false;
+      const fb = FORMATIONS["4.3.3 Saque inicial"];
+      rawSlots = fb && Array.isArray(fb.slots) ? fb.slots : [];
+      isFullPitch = true;
     }
 
     const slots11 = rawSlots.slice(0, 11);
@@ -706,7 +707,7 @@ window.BotonGame = window.BotonGame || {};
 
     return slots11.map((s, idx) => {
       const role = inferRole(s, idx);
-      const fy = clamp(Number(s.fy) || 0.5, 0.05, 0.95);
+      const fy = clamp(Number(s.fy) || 0.5, 0.03, 0.97);
       const fx = clamp(Number(s.fx) || 0, 0, 1);
 
       let zoneTag = "";
@@ -716,19 +717,15 @@ window.BotonGame = window.BotonGame || {};
         else zoneTag = "Cen";
       }
 
-      // Coordenadas reales 1:1 de la cancha (sin estiramiento artificial):
-      // una formación de Saque inicial se ve en mitad propia, igual que en la mesa 3D.
+      // Coordenadas reales 1:1 sin clamp artificial en fx para que el golero (0.00)
+      // quede sobre la línea del arco y los centrales (0.028) bien pegados detrás/al costado.
       let px;
       if (isFullPitch) {
-        px = idx === 0
-          ? Math.round(clamp(Math.max(0.05, fx) * 100, 5, 95))
-          : Math.round(clamp(fx * 100, 5, 95));
+        px = Math.round(fx * 1000) / 10;
       } else {
-        px = idx === 0
-          ? 5
-          : Math.round(clamp(fx * 48, 8, 48));
+        px = Math.round(clamp(fx * 48, 0, 48) * 10) / 10;
       }
-      const py = Math.round(clamp(fy * 100, 8, 92));
+      const py = Math.round(fy * 1000) / 10;
 
       return {
         slotIndex: idx,
@@ -1040,113 +1037,49 @@ window.BotonGame = window.BotonGame || {};
     "4.3.3 Saque inicial": {
       fullPitch: true,
       slots: [
-        { role: "GK",  fx: 0.00, fy: 0.50 },
-        { role: "DFC", fx: 0.04, fy: 0.42 },
-        { role: "DFC", fx: 0.04, fy: 0.58 },
-        { role: "LT",  fx: 0.07, fy: 0.08 },
-        { role: "LT",  fx: 0.06, fy: 0.92 },
-        { role: "MC",  fx: 0.19, fy: 0.27 },
-        { role: "MC",  fx: 0.20, fy: 0.49 },
-        { role: "MC",  fx: 0.18, fy: 0.72 },
-        { role: "EXT", fx: 0.47, fy: 0.09 },
-        { role: "EXT", fx: 0.42, fy: 0.50 },
-        { role: "EXT", fx: 0.46, fy: 0.91 },
+        { role: "GK",  fx: 0.00,  fy: 0.50 },
+        { role: "DFC", fx: 0.028, fy: 0.425 },
+        { role: "DFC", fx: 0.028, fy: 0.575 },
+        { role: "LT",  fx: 0.065, fy: 0.09 },
+        { role: "LT",  fx: 0.065, fy: 0.91 },
+        { role: "MC",  fx: 0.19,  fy: 0.27 },
+        { role: "MC",  fx: 0.20,  fy: 0.50 },
+        { role: "MC",  fx: 0.19,  fy: 0.73 },
+        { role: "EXT", fx: 0.46,  fy: 0.10 },
+        { role: "DL",  fx: 0.41,  fy: 0.50 },
+        { role: "EXT", fx: 0.46,  fy: 0.90 },
       ],
     },
     "4.3.3 Saque arco ofensivo": {
       fullPitch: true,
       slots: [
         { role: "GK",  fx: 0.00,  fy: 0.50 },
-        { role: "DFC", fx: 0.035, fy: 0.43 },
-        { role: "DFC", fx: 0.035, fy: 0.57 },
+        { role: "DFC", fx: 0.028, fy: 0.43 },
+        { role: "DFC", fx: 0.028, fy: 0.57 },
         { role: "LT",  fx: 0.055, fy: 0.11 },
-        { role: "LT",  fx: 0.035, fy: 0.85 },
+        { role: "LT",  fx: 0.045, fy: 0.88 },
         { role: "MC",  fx: 0.165, fy: 0.28 },
-        { role: "MC",  fx: 0.115, fy: 0.48 },
-        { role: "MC",  fx: 0.155, fy: 0.67 },
-        { role: "EXT", fx: 0.54,  fy: 0.08 },
-        { role: "EXT", fx: 0.78,  fy: 0.48 },
-        { role: "EXT", fx: 0.57,  fy: 0.84 },
+        { role: "MC",  fx: 0.125, fy: 0.50 },
+        { role: "MC",  fx: 0.160, fy: 0.70 },
+        { role: "EXT", fx: 0.54,  fy: 0.09 },
+        { role: "DL",  fx: 0.78,  fy: 0.50 },
+        { role: "EXT", fx: 0.56,  fy: 0.89 },
       ],
     },
     "4.3.3 Saque arco defensivo": {
       fullPitch: true,
       slots: [
         { role: "GK",  fx: 0.00,  fy: 0.50 },
-        { role: "DFC", fx: 0.035, fy: 0.43 },
-        { role: "DFC", fx: 0.035, fy: 0.57 },
+        { role: "DFC", fx: 0.028, fy: 0.43 },
+        { role: "DFC", fx: 0.028, fy: 0.57 },
         { role: "LT",  fx: 0.055, fy: 0.11 },
-        { role: "LT",  fx: 0.035, fy: 0.92 },
+        { role: "LT",  fx: 0.045, fy: 0.91 },
         { role: "MC",  fx: 0.165, fy: 0.28 },
-        { role: "MC",  fx: 0.155, fy: 0.49 },
-        { role: "MC",  fx: 0.140, fy: 0.69 },
-        { role: "EXT", fx: 0.54,  fy: 0.08 },
-        { role: "EXT", fx: 0.63,  fy: 0.50, alignBallY: true },
+        { role: "MC",  fx: 0.155, fy: 0.50 },
+        { role: "MC",  fx: 0.145, fy: 0.70 },
+        { role: "EXT", fx: 0.54,  fy: 0.09 },
+        { role: "DL",  fx: 0.63,  fy: 0.50, alignBallY: true },
         { role: "EXT", fx: 0.56,  fy: 0.91 },
-      ],
-    },
-    "4-4-2": {
-      fullPitch: true,
-      slots: [
-        { role: "GK",  fx: 0.00, fy: 0.50 },
-        { role: "DFC", fx: 0.04, fy: 0.42 },
-        { role: "DFC", fx: 0.04, fy: 0.58 },
-        { role: "LT",  fx: 0.07, fy: 0.10 },
-        { role: "LT",  fx: 0.07, fy: 0.90 },
-        { role: "MC",  fx: 0.19, fy: 0.22 },
-        { role: "MC",  fx: 0.19, fy: 0.42 },
-        { role: "MC",  fx: 0.19, fy: 0.58 },
-        { role: "MC",  fx: 0.19, fy: 0.78 },
-        { role: "EXT", fx: 0.45, fy: 0.24 },
-        { role: "EXT", fx: 0.45, fy: 0.76 },
-      ],
-    },
-    "4-3-3": {
-      fullPitch: true,
-      slots: [
-        { role: "GK",  fx: 0.00, fy: 0.50 },
-        { role: "DFC", fx: 0.04, fy: 0.42 },
-        { role: "DFC", fx: 0.04, fy: 0.58 },
-        { role: "LT",  fx: 0.07, fy: 0.08 },
-        { role: "LT",  fx: 0.06, fy: 0.92 },
-        { role: "MC",  fx: 0.19, fy: 0.27 },
-        { role: "MC",  fx: 0.20, fy: 0.49 },
-        { role: "MC",  fx: 0.18, fy: 0.72 },
-        { role: "EXT", fx: 0.47, fy: 0.09 },
-        { role: "EXT", fx: 0.42, fy: 0.50 },
-        { role: "EXT", fx: 0.46, fy: 0.91 },
-      ],
-    },
-    "3-5-2": {
-      fullPitch: true,
-      slots: [
-        { role: "GK",  fx: 0.00, fy: 0.50 },
-        { role: "DFC", fx: 0.04, fy: 0.42 },
-        { role: "DFC", fx: 0.04, fy: 0.58 },
-        { role: "DFC", fx: 0.11, fy: 0.50 },
-        { role: "LT",  fx: 0.12, fy: 0.10 },
-        { role: "MC",  fx: 0.22, fy: 0.30 },
-        { role: "ARM", fx: 0.25, fy: 0.50 },
-        { role: "MC",  fx: 0.22, fy: 0.70 },
-        { role: "LT",  fx: 0.12, fy: 0.90 },
-        { role: "EXT", fx: 0.46, fy: 0.22 },
-        { role: "EXT", fx: 0.46, fy: 0.78 },
-      ],
-    },
-    "5-3-2": {
-      fullPitch: true,
-      slots: [
-        { role: "GK",  fx: 0.00, fy: 0.50 },
-        { role: "DFC", fx: 0.04, fy: 0.42 },
-        { role: "DFC", fx: 0.04, fy: 0.58 },
-        { role: "DFC", fx: 0.12, fy: 0.50 },
-        { role: "LT",  fx: 0.06, fy: 0.10 },
-        { role: "LT",  fx: 0.06, fy: 0.90 },
-        { role: "MC",  fx: 0.20, fy: 0.25 },
-        { role: "MC",  fx: 0.20, fy: 0.50 },
-        { role: "MC",  fx: 0.20, fy: 0.75 },
-        { role: "EXT", fx: 0.45, fy: 0.26 },
-        { role: "EXT", fx: 0.45, fy: 0.74 },
       ],
     },
   };

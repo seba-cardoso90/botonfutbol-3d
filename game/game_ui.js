@@ -5723,14 +5723,16 @@ window.BotonGame = window.BotonGame || {};
 
     const rect = pitch.getBoundingClientRect();
     const moveTo = (clientX, clientY) => {
-      const fx = Math.max(0.04, Math.min(0.96, (clientX - rect.left) / rect.width));
-      const fy = Math.max(0.07, Math.min(0.93, (clientY - rect.top) / rect.height));
+      const rx = (clientX - rect.left) / rect.width;
+      const ry = (clientY - rect.top) / rect.height;
+      const fx = Math.max(0, Math.min(1, (rx - 0.045) / 0.91));
+      const fy = Math.max(0.02, Math.min(0.98, (ry - 0.03) / 0.94));
       if (lineupEditor.draftCoords[slotIdx]) {
         lineupEditor.draftCoords[slotIdx].fx = Math.round(fx * 1000) / 1000;
         lineupEditor.draftCoords[slotIdx].fy = Math.round(fy * 1000) / 1000;
       }
-      node.style.left = `${(fx * 100).toFixed(1)}%`;
-      node.style.top = `${(fy * 100).toFixed(1)}%`;
+      node.style.left = `${(4.5 + fx * 91).toFixed(2)}%`;
+      node.style.top = `${(3 + fy * 94).toFixed(2)}%`;
     };
 
     try { node.setPointerCapture(ev.pointerId); } catch (_) {}
@@ -5906,10 +5908,10 @@ window.BotonGame = window.BotonGame || {};
       pitchHintHtml = escapeHtml(tr("💡 Tocá o arrastrá un jugador sobre otro (titular o suplente) para cambiar posiciones en 1 clic."));
     }
 
-    // Coordenadas exactas 1:1 en ambos modos (idéntico entre Jugadores, Editar Formación y Mini-cancha del Club)
+    // Mapeo 1:1 con borde de línea de gol al 4.5% (fx=0.00 coloca al golero mitad dentro del arco real!)
     const visPos = (ed.editFormationMode && Array.isArray(ed.draftCoords) && ed.draftCoords.length >= 11)
-      ? ed.draftCoords.map((c) => ({ px: c.fx * 100, py: c.fy * 100 }))
-      : slotDescs.map((d) => ({ px: Math.max(4, Math.min(96, d.px)), py: Math.max(7, Math.min(93, d.py)) }));
+      ? ed.draftCoords.map((c) => ({ px: 4.5 + Math.max(0, Math.min(1, Number(c.fx) || 0)) * 91, py: 3 + Math.max(0.02, Math.min(0.98, Number(c.fy) || 0.5)) * 94 }))
+      : slotDescs.map((d) => ({ px: 4.5 + Math.max(0, Math.min(1, Number(d.fx) || (Number(d.px) || 0) / 100)) * 91, py: 3 + Math.max(0.02, Math.min(0.98, Number(d.fy) || (Number(d.py) || 50) / 100)) * 94 }));
 
     // Nodos de los 11 puestos en la mini-cancha interactiva
     const pal = ed.palette;
@@ -5982,6 +5984,9 @@ window.BotonGame = window.BotonGame || {};
             ${formToolsHtml}
           </div>
           <div class="game-lineup-pitch lp-tall-pitch ${isFreeEdit ? "is-free-edit" : ""}">
+            <div class="pitch-field-border"></div>
+            <div class="pitch-goal-cage is-left"></div>
+            <div class="pitch-goal-cage is-right"></div>
             <div class="lp-line-mid"></div>
             <div class="lp-circle-mid"></div>
             <div class="lp-box-left"></div>

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.14.0">
+  <link rel="stylesheet" href="style.css?v=1.15.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.14.0</span></h1>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.15.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
@@ -192,10 +192,8 @@
                   <div class="quick-form-row">
                     <select id="gameForm1" class="form-control">
                       <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
-                      <option value="4-4-2">4-4-2</option>
-                      <option value="4-3-3">4-3-3</option>
-                      <option value="3-5-2">3-5-2</option>
-                      <option value="5-3-2">5-3-2</option>
+                      <option value="4.3.3 Saque arco ofensivo">4.3.3 Saque arco ofensivo</option>
+                      <option value="4.3.3 Saque arco defensivo">4.3.3 Saque arco defensivo</option>
                     </select>
                     <button type="button" class="btn btn-outline btn-xs quick-lineup-btn" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('quick1')">👥 Elegir 11 inicial</button>
                   </div>
@@ -208,10 +206,8 @@
                   <div class="quick-form-row">
                     <select id="gameForm2" class="form-control">
                       <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
-                      <option value="4-4-2">4-4-2</option>
-                      <option value="4-3-3">4-3-3</option>
-                      <option value="3-5-2">3-5-2</option>
-                      <option value="5-3-2">5-3-2</option>
+                      <option value="4.3.3 Saque arco ofensivo">4.3.3 Saque arco ofensivo</option>
+                      <option value="4.3.3 Saque arco defensivo">4.3.3 Saque arco defensivo</option>
                     </select>
                     <button type="button" class="btn btn-outline btn-xs quick-lineup-btn" data-i18n="btn_lineup" onclick="BotonGame.UI.openLineupModal('quick2')">👥 Elegir 11 inicial</button>
                   </div>
@@ -279,10 +275,8 @@
                     <label for="gameOnlineHostForm" data-i18n="lbl_form">Formación inicial</label>
                     <select id="gameOnlineHostForm" class="form-control">
                       <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
-                      <option value="4-4-2">4-4-2</option>
-                      <option value="4-3-3">4-3-3</option>
-                      <option value="3-5-2">3-5-2</option>
-                      <option value="5-3-2">5-3-2</option>
+                      <option value="4.3.3 Saque arco ofensivo">4.3.3 Saque arco ofensivo</option>
+                      <option value="4.3.3 Saque arco defensivo">4.3.3 Saque arco defensivo</option>
                     </select>
                   </div>
                   <div class="form-group">
@@ -479,10 +473,8 @@
                   <label for="gameChampForm" data-i18n="lbl_your_form">Tu Formación Base</label>
                   <select id="gameChampForm" class="form-control">
                     <option value="4.3.3 Saque inicial" selected>4.3.3 Saque inicial (Por defecto)</option>
-                    <option value="4-4-2">4-4-2</option>
-                    <option value="4-3-3">4-3-3</option>
-                    <option value="3-5-2">3-5-2</option>
-                    <option value="5-3-2">5-3-2</option>
+                    <option value="4.3.3 Saque arco ofensivo">4.3.3 Saque arco ofensivo</option>
+                    <option value="4.3.3 Saque arco defensivo">4.3.3 Saque arco defensivo</option>
                   </select>
                 </div>
                 <div class="form-group">
@@ -794,6 +786,9 @@
         <!-- 1. Selector de club -->
         <div class="club-switcher-strip">
           <button type="button" class="btn btn-primary btn-xs" data-i18n="editor_new" onclick="StandaloneApp.startNewCustomClub()">➕ Nuevo Club</button>
+          <select id="presetClubManageSelect" class="club-sq-sort" style="height:26px;max-width:210px;" aria-label="Gestionar Club Existente" onchange="if(this.value){StandaloneApp.selectPresetClub(this.value);this.value='';}">
+            <option value="">🏟️ Gestionar Club Existente...</option>
+          </select>
           <div id="customClubsList" class="club-list-strip"></div>
         </div>
 
@@ -1123,21 +1118,21 @@
   <script src="game/edition.js?v=1.9.33"></script>
   <script src="game/progression.js?v=1.10.3"></script>
   <script src="game/achievements.js?v=1.9.22"></script>
-  <script src="game/themes.js?v=1.14.0"></script>
-  <script src="game/attributes.js?v=1.12.0"></script>
+  <script src="game/themes.js?v=1.15.0"></script>
+  <script src="game/attributes.js?v=1.15.0"></script>
   <script src="game/physics.js?v=1.10.3"></script>
-  <script src="game/rules.js?v=1.10.9"></script>
+  <script src="game/rules.js?v=1.15.0"></script>
   <script src="game/ai.js?v=1.10.3"></script>
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.10.3"></script>
   <script src="game/championship.js?v=1.9.36"></script>
   <script src="game/challenges.js?v=1.9.34"></script>
-  <script src="game/renderer.js?v=1.14.0"></script>
-  <script src="game/renderer3d.js?v=1.14.0"></script>
+  <script src="game/renderer.js?v=1.15.0"></script>
+  <script src="game/renderer3d.js?v=1.15.0"></script>
   <script src="game/tutorial.js?v=1.14.0"></script>
-  <script src="game/game_ui.js?v=1.14.0"></script>
-  <script src="i18n.js?v=1.14.0"></script>
+  <script src="game/game_ui.js?v=1.15.0"></script>
+  <script src="i18n.js?v=1.15.0"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.14.0"></script>
+  <script src="standalone_adapter.js?v=1.15.0"></script>
 </body>
 </html>

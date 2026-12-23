@@ -116,7 +116,7 @@ window.BotonGame = window.BotonGame || {};
       badge: t.badge || "",
       palette: t.palette,
       gkPalette: (idx === 0 ? gkPal0 : gkPal1) || (t.palette && t.palette.gkPalette) || null,
-      formation: t.formation || "4-4-2",
+      formation: t.formation || "4.3.3 Saque inicial",
       score: 0,
       yellows: 0,
       reds: 0,
@@ -231,16 +231,15 @@ window.BotonGame = window.BotonGame || {};
     return phase === "GOAL_KICK_DEF_PLACE" || phase === "GOAL_KICK_OPP_PLACE";
   }
 
+  function isHumanSetupPhaseTimed(st) {
+    if (!st || st.challenge || !isSetupPhase(st.phase)) return false;
+    if (st.mode === "2p" || st.mode === "online") return true;
+    return st.mode === "ai" && st.phaseTeam !== st.aiTeam;
+  }
+
   function resetSetupTimer(st) {
-    if (isGoalKickSetupPhase(st.phase)) {
-      const hasHumanTimer =
-        st.mode === "2p" ||
-        st.mode === "online" ||
-        (st.mode === "ai" && !st.challenge && st.phaseTeam !== st.aiTeam);
-      st.setupTimerSec = hasHumanTimer ? GOAL_KICK_SETUP_TIMER_SEC : 0;
-      st.shotTimerSec = 0;
-    } else if ((st.mode === "2p" || st.mode === "online") && isSetupPhase(st.phase)) {
-      st.setupTimerSec = SETUP_TIMER_SEC;
+    if (isHumanSetupPhaseTimed(st)) {
+      st.setupTimerSec = (isGoalKickSetupPhase(st.phase) || st.mode === "ai") ? GOAL_KICK_SETUP_TIMER_SEC : SETUP_TIMER_SEC;
       st.shotTimerSec = 0;
     } else {
       st.setupTimerSec = 0;
@@ -307,10 +306,11 @@ window.BotonGame = window.BotonGame || {};
   function resolveFormationDef(formationName) {
     const custom = findCustomFormationSlots(formationName);
     if (custom) return custom;
-    const raw = BG.Attributes.FORMATIONS[formationName] || BG.Attributes.FORMATIONS["4.3.3 Saque inicial"] || BG.Attributes.FORMATIONS["4-3-3"];
+    const raw = BG.Attributes.FORMATIONS[formationName] || BG.Attributes.FORMATIONS["4.3.3 Saque inicial"];
     if (Array.isArray(raw)) return { name: formationName, fullPitch: false, slots: raw };
-    if (raw && Array.isArray(raw.slots)) return { name: formationName, fullPitch: !!raw.fullPitch, slots: raw.slots };
-    return { name: "4-3-3", fullPitch: false, slots: BG.Attributes.FORMATIONS["4-3-3"] };
+    if (raw && Array.isArray(raw.slots)) return { name: BG.Attributes.FORMATIONS[formationName] ? formationName : "4.3.3 Saque inicial", fullPitch: !!raw.fullPitch, slots: raw.slots };
+    const fallback = BG.Attributes.FORMATIONS["4.3.3 Saque inicial"];
+    return { name: "4.3.3 Saque inicial", fullPitch: true, slots: fallback && fallback.slots ? fallback.slots : [] };
   }
 
   function applyFormation(st, teamIdx, formationName) {
@@ -2704,13 +2704,13 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // Cronómetro para acomodar equipos (20s en Saque de Arco; 15s en otras pelotas paradas multijugador)
-    const isHumanGkSetup =
-      st.mode === "ai" && !st.challenge && st.phaseTeam !== st.aiTeam && isGoalKickSetupPhase(st.phase);
+    // Cronómetro para acomodar equipos (20s en Saque de Arco y en toda instancia del usuario vs IA; 15s en otras pelotas paradas multijugador)
+    const isHumanAiSetup =
+      st.mode === "ai" && !st.challenge && st.phaseTeam !== st.aiTeam;
     const timerApplies =
       st.mode === "2p" ||
       (st.mode === "online" && st.onlineRoom && st.onlineRoom.seat === st.phaseTeam) ||
-      isHumanGkSetup;
+      isHumanAiSetup;
     if (timerApplies && isSetupPhase(st.phase) && st.setupTimerSec > 0) {
       st.setupTimerSec -= dt;
       if (st.setupTimerSec <= 0) {
@@ -2720,7 +2720,7 @@ window.BotonGame = window.BotonGame || {};
           const defName = st.teams[st.setupContext.defTeam].name;
           addLog(st, "⏱️", `Tiempo cumplido (20s): ${oppName} queda con sus jugadores en esa posición. ¡20s para el saque de arco de ${defName}!`);
         } else {
-          const secLbl = isGoalKickSetupPhase(st.phase) ? 20 : 15;
+          const secLbl = (isGoalKickSetupPhase(st.phase) || st.mode === "ai") ? 20 : 15;
           addLog(st, "⏱️", `Tiempo de acomodamiento (${secLbl}s) cumplido para ${st.teams[st.phaseTeam].name}.`);
         }
         if (st.mode === "online" && BG.Online && BG.Online.sendConfirmPhase) {

@@ -1109,11 +1109,32 @@ button.pcf-cell.is-pickable.is-recommended:hover {
   position: absolute;
   top: 23%;
   bottom: 23%;
-  width: 16%;
+  width: 15%;
   border: 1.5px solid rgba(255, 255, 255, 0.5);
+  pointer-events: none;
 }
-.pcf-pitch-box.is-left { left: -1px; border-left: 0; }
-.pcf-pitch-box.is-right { right: -1px; border-right: 0; }
+.pcf-pitch-box.is-left { left: 4.5%; }
+.pcf-pitch-box.is-right { right: 4.5%; }
+.pitch-field-border {
+  position: absolute;
+  left: 4.5%;
+  right: 4.5%;
+  top: 3%;
+  bottom: 3%;
+  border: 2px solid rgba(248, 250, 252, 0.62);
+  pointer-events: none;
+}
+.pitch-goal-cage {
+  position: absolute;
+  top: 39%;
+  height: 22%;
+  width: 3.3%;
+  background: rgba(15, 23, 42, 0.42);
+  border: 2px solid rgba(248, 250, 252, 0.85);
+  pointer-events: none;
+}
+.pitch-goal-cage.is-left { left: 1.2%; border-right: 0; border-radius: 3px 0 0 3px; }
+.pitch-goal-cage.is-right { right: 1.2%; border-left: 0; border-radius: 0 3px 3px 0; }
 .pcf-pitch-token {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -2393,8 +2414,8 @@ body.arena-fs-lock {
   border: 2px solid rgba(248, 250, 252, 0.52);
   pointer-events: none;
 }
-.lp-box-left { left: -2px; border-left: none; }
-.lp-box-right { right: -2px; border-right: none; }
+.lp-box-left { left: 4.5%; border-left: 2px solid rgba(248, 250, 252, 0.52); }
+.lp-box-right { right: 4.5%; border-right: 2px solid rgba(248, 250, 252, 0.52); }
 .lp-dir-hint {
   position: absolute;
   bottom: 4px;
@@ -3442,7 +3463,57 @@ body.match-active .game-controls-strip {
 #gameArenaWrap.game-fullscreen .game-side-specs {
   grid-column: 1;
   grid-row: 2;
-  padding: 0.38rem 0.6rem;
+  padding: 0.3rem 0.55rem;
+  overflow: hidden;
+}
+#gameArenaWrap.game-fullscreen .game-side-specs .game-side-header {
+  padding-bottom: 2px;
+  margin-bottom: 2px;
+}
+#gameArenaWrap.game-fullscreen .game-side-specs #gameSelectedBtnInfo {
+  display: grid;
+  grid-template-columns: minmax(145px, auto) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0.55rem;
+  row-gap: 0.18rem;
+  align-items: center;
+  min-height: 0;
+  overflow: hidden;
+  padding-right: 0;
+}
+#gameArenaWrap.game-fullscreen .game-side-specs .game-specs-head {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.12rem;
+  margin-bottom: 0;
+  min-width: 0;
+}
+#gameArenaWrap.game-fullscreen .game-side-specs .game-specs-grid {
+  grid-column: 2;
+  grid-row: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.2rem;
+  font-size: 0.67rem;
+}
+#gameArenaWrap.game-fullscreen .game-side-specs .game-specs-phys-grid {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.2rem;
+  margin-top: 0;
+}
+#gameArenaWrap.game-fullscreen .game-side-specs .game-stat-chip {
+  padding: 0.14rem 0.32rem !important;
+  font-size: 0.66rem !important;
+  line-height: 1.15;
+}
+#gameArenaWrap.game-fullscreen .game-side-specs .game-specs-subrow,
+#gameArenaWrap.game-fullscreen .game-side-specs .game-specs-elev-note {
+  display: none;
 }
 #gameArenaWrap.game-fullscreen .game-side-log {
   grid-column: 2;

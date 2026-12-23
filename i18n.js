@@ -665,6 +665,12 @@
 
   // ==================== TRADUCTOR DINÁMICO EXACTO (ES -> PT / EN) ====================
   const EXACT_MAP = {
+    // v1.15.0 — Clubes existentes evolucionables
+    "Gestionar Club Existente...": { pt: "Gerenciar Clube Existente...", en: "Manage Existing Club..." },
+    "Restaurar Original": { pt: "Restaurar Original", en: "Restore Original" },
+    "Plantel original restaurado": { pt: "Elenco original restaurado", en: "Original squad restored" },
+    "Club Oficial (Evolucionable)": { pt: "Clube Oficial (Evoluível)", en: "Official Club (Evolvable)" },
+    "Gestionado": { pt: "Gerenciado", en: "Managed" },
     // v1.14.0 — HUD Mesa de Competición
     "⭐ Relevantes": { pt: "⭐ Relevantes", en: "⭐ Key" },
     "📋 Todos": { pt: "📋 Todos", en: "📋 All" },

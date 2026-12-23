@@ -746,15 +746,15 @@ window.BotonGame = window.BotonGame || {};
         const tSkin = (BG.TableThemes && typeof BG.TableThemes.getActiveTrailSkin === "function")
           ? BG.TableThemes.getActiveTrailSkin(st)
           : { c2dColor: "rgba(224,242,254,0.68)", width: 0.85 };
-        const baseW = Math.max(2.5, (tSkin.width || 0.85) * 1.45 * s);
+        const baseW = Math.max(2, (tSkin.width || 0.6) * 1.25 * s);
         for (let i = 1; i < trail2D.length; i++) {
           const p0 = trail2D[i - 1];
           const p1 = trail2D[i];
           const frac = i / (trail2D.length - 1);
           ctx.strokeStyle = tSkin.rainbow
-            ? `hsla(${Math.round((frac * 290 + Date.now() * 0.09) % 360)}, 95%, 60%, ${(frac * 0.85).toFixed(2)})`
-            : (tSkin.c2dColor || "rgba(224,242,254,0.68)");
-          ctx.globalAlpha = tSkin.rainbow ? 1 : frac * 0.78;
+            ? `hsla(${Math.round((frac * 290 + Date.now() * 0.09) % 360)}, 92%, 56%, ${(frac * 0.58).toFixed(2)})`
+            : (tSkin.c2dColor || "rgba(224,242,254,0.52)");
+          ctx.globalAlpha = tSkin.rainbow ? 1 : frac * 0.58;
           ctx.lineWidth = Math.max(1, baseW * frac);
           ctx.lineCap = "round";
           ctx.beginPath();
@@ -779,10 +779,10 @@ window.BotonGame = window.BotonGame || {};
     if ((bSkin.auraOpacity || 0) > 0.15) {
       const aHex = "#" + ((bSkin.auraHex || 0xfacc15).toString(16).padStart(6, "0"));
       ctx.save();
-      ctx.globalAlpha = Math.min(0.45, bSkin.auraOpacity * 0.65);
+      ctx.globalAlpha = Math.min(0.25, bSkin.auraOpacity * 0.85);
       ctx.fillStyle = aHex;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 1.32, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

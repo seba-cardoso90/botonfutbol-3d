@@ -956,12 +956,12 @@ window.BotonGame = window.BotonGame || {};
     fillLightRef.position.set(-60, 70, -60);
     scene.add(fillLightRef);
 
-    // Reflectores ambientales sutiles de estadio
-    const stFr = (activeTheme && activeTheme.frame) || { ambientLightHex: 0xfff3d6, ambientLightInt: 0.42 };
-    stadiumLightL = new THREE.PointLight(stFr.ambientLightHex, stFr.ambientLightInt, 260, 1.4);
-    stadiumLightL.position.set(-65, 68, -28);
-    stadiumLightR = new THREE.PointLight(stFr.ambientLightHex, stFr.ambientLightInt, 260, 1.4);
-    stadiumLightR.position.set(65, 68, 28);
+    // Reflectores ambientales suaves y amplios (iluminan bordes sin encandilar el paño)
+    const stFr = (activeTheme && activeTheme.frame) || { ambientLightHex: 0xffe8c2, ambientLightInt: 0.18 };
+    stadiumLightL = new THREE.PointLight(stFr.ambientLightHex, stFr.ambientLightInt, 290, 1.4);
+    stadiumLightL.position.set(-78, 76, -42);
+    stadiumLightR = new THREE.PointLight(stFr.ambientLightHex, stFr.ambientLightInt, 290, 1.4);
+    stadiumLightR.position.set(78, 76, 42);
     goalFlashLight = new THREE.PointLight(0xfacc15, 0, 95, 1.5);
     goalFlashLight.position.set(0, 12, 0);
     scene.add(stadiumLightL, stadiumLightR, goalFlashLight);
@@ -1020,18 +1020,21 @@ window.BotonGame = window.BotonGame || {};
     const discMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x334155, emissiveIntensity: 0.22, roughness: 0.24, metalness: 0.04 });
     ballDisc = new THREE.Mesh(discGeo, discMat);
     ballDisc.castShadow = true;
+    ballDisc.renderOrder = 5;
     ballTopCap = new THREE.Mesh(
       new THREE.CircleGeometry(visBallR * 0.93, 28),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.20, metalness: 0.12 })
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.24, metalness: 0.10 })
     );
     ballTopCap.rotation.x = -Math.PI / 2;
     ballTopCap.position.y = 0.27;
+    ballTopCap.renderOrder = 6;
     ballDisc.add(ballTopCap);
     ballRimMesh = new THREE.Mesh(
       new THREE.TorusGeometry(visBallR * 0.98, 0.16, 10, 28),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.28, metalness: 0.45 })
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.30, metalness: 0.42 })
     );
     ballRimMesh.rotation.x = Math.PI / 2;
+    ballRimMesh.renderOrder = 6;
     ballDisc.add(ballRimMesh);
     ballCoreMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(visBallR * 0.30, visBallR * 0.30, 0.56, 16),
@@ -1040,11 +1043,12 @@ window.BotonGame = window.BotonGame || {};
     ballCoreMesh.visible = false;
     ballDisc.add(ballCoreMesh);
     ballAuraMesh = new THREE.Mesh(
-      new THREE.RingGeometry(visBallR * 1.05, visBallR * 1.95, 28),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.RingGeometry(visBallR * 1.06, visBallR * 1.42, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0, blending: THREE.NormalBlending, depthWrite: false })
     );
     ballAuraMesh.rotation.x = -Math.PI / 2;
-    ballAuraMesh.position.y = 0.05;
+    ballAuraMesh.position.y = 0.04;
+    ballAuraMesh.renderOrder = 2;
     ballAuraMesh.visible = false;
     ballGroup.add(ballDisc, ballAuraMesh);
     scene.add(ballGroup);
@@ -1095,30 +1099,32 @@ window.BotonGame = window.BotonGame || {};
       new THREE.MeshBasicMaterial({
         vertexColors: true,
         transparent: true,
-        opacity: 0.90,
+        opacity: 0.64,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
         depthWrite: false,
       })
     );
+    ballTrailRibbon.renderOrder = 1;
     ballTrailRibbon.frustumCulled = false;
     scene.add(ballTrailRibbon);
 
-    // Pool reutilizable de chispas de estela (cero asignaciones por frame)
+    // Pool reutilizable de chispas sutiles de estela (sin tapar la pelota)
     trailSparkPool.length = 0;
-    const spGeo = new THREE.SphereGeometry(0.32, 6, 6);
+    const spGeo = new THREE.SphereGeometry(0.20, 6, 6);
     for (let i = 0; i < MAX_TRAIL_SPARKS; i++) {
       const spMat = new THREE.MeshBasicMaterial({
         color: 0xfde047,
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
         depthWrite: false,
       });
       const spMesh = new THREE.Mesh(spGeo, spMat);
+      spMesh.renderOrder = 1;
       spMesh.visible = false;
       scene.add(spMesh);
-      trailSparkPool.push({ mesh: spMesh, active: false, bornMs: 0, lifeMs: 440, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0 });
+      trailSparkPool.push({ mesh: spMesh, active: false, bornMs: 0, lifeMs: 380, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0 });
     }
 
     // Proyección de la estela sobre el césped para dar profundidad 3D real en tiros elevados
@@ -1941,9 +1947,9 @@ window.BotonGame = window.BotonGame || {};
         }
       }
       if (ballAuraMesh && ballAuraMesh.visible) {
-        const pulse = 1.0 + Math.sin(nowTs * 0.006) * 0.14;
+        const pulse = 1.0 + Math.sin(nowTs * 0.005) * 0.08;
         ballAuraMesh.scale.set(pulse, pulse, 1);
-        ballAuraMesh.material.opacity = (activeBallSkin.auraOpacity || 0.4) * (0.78 + 0.22 * Math.sin(nowTs * 0.008));
+        ballAuraMesh.material.opacity = Math.min(0.32, (activeBallSkin.auraOpacity || 0.24) * (0.82 + 0.18 * Math.sin(nowTs * 0.006)));
       }
     }
     const safeBx = Number.isFinite(st.ball.x) ? st.ball.x : C.CENTER_X;
@@ -1981,13 +1987,13 @@ window.BotonGame = window.BotonGame || {};
       ballHalo.scale.set(haloScale, haloScale, 1);
       if (isOverBarNow) {
         ballHalo.material.color.setHex(0xfb923c); // Naranja: por encima del travesaño
-        ballHalo.material.opacity = 0.85;
+        ballHalo.material.opacity = 0.54;
       } else if (isAirborne) {
         ballHalo.material.color.setHex(0xfde047); // Dorado: pelota en el aire
-        ballHalo.material.opacity = 0.72;
+        ballHalo.material.opacity = 0.42;
       } else {
         ballHalo.material.color.setHex(0xe0f2fe);
-        ballHalo.material.opacity = 0.34;
+        ballHalo.material.opacity = 0.22;
       }
     }
 
@@ -2036,27 +2042,29 @@ window.BotonGame = window.BotonGame || {};
           ballTrailPts.push({ x: bp.x, y: ballY, z: bp.z });
           if (ballTrailPts.length > MAX_BALL_TRAIL) ballTrailPts.shift();
         }
-        const wantSparks = (tSkin.sparkCount || 0) + (activeBallSkin && (activeBallSkin.auraOpacity || 0) >= 0.55 ? 1 : 0);
-        if (wantSparks > 0 && nowTs - lastSparkSpawnMs > 34) {
+        const wantSparks = tSkin.sparkCount || 0;
+        if (wantSparks > 0 && ballSpeed > 6 && nowTs - lastSparkSpawnMs > 56) {
           lastSparkSpawnMs = nowTs;
           const spCol = tSkin.rainbow ? null : (tSkin.sparkHex || activeBallSkin?.auraHex || 0xfde047);
+          const dirX = (st.ball.vx || 0) / (ballSpeed || 1);
+          const dirZ = (st.ball.vy || 0) / (ballSpeed || 1);
           let spawned = 0;
           for (let i = 0; i < trailSparkPool.length && spawned < wantSparks; i++) {
             const sp = trailSparkPool[i];
             if (!sp.active) {
               sp.active = true;
               sp.bornMs = nowTs;
-              sp.lifeMs = 360 + Math.random() * 180;
-              sp.sx = bp.x + (Math.random() - 0.5) * 1.4;
-              sp.sy = ballY + (Math.random() - 0.5) * 0.7;
-              sp.sz = bp.z + (Math.random() - 0.5) * 1.4;
-              sp.vx = (Math.random() - 0.5) * 6;
-              sp.vy = 2.5 + Math.random() * 5;
-              sp.vz = (Math.random() - 0.5) * 6;
+              sp.lifeMs = 280 + Math.random() * 140;
+              sp.sx = bp.x - dirX * 1.4 + (Math.random() - 0.5) * 0.8;
+              sp.sy = ballY + (Math.random() - 0.5) * 0.4;
+              sp.sz = bp.z - dirZ * 1.4 + (Math.random() - 0.5) * 0.8;
+              sp.vx = (Math.random() - 0.5) * 4;
+              sp.vy = 1.8 + Math.random() * 3.5;
+              sp.vz = (Math.random() - 0.5) * 4;
               sp.mesh.position.set(sp.sx, sp.sy, sp.sz);
-              sp.mesh.scale.set(1, 1, 1);
+              sp.mesh.scale.set(0.85, 0.85, 0.85);
               sp.mesh.material.color.setHex(spCol !== null ? spCol : [0x38bdf8, 0xe879f9, 0x34d399, 0xfacc15][(i + (nowTs | 0)) % 4]);
-              sp.mesh.material.opacity = 0.95;
+              sp.mesh.material.opacity = 0.62;
               sp.mesh.visible = true;
               spawned++;
             }
@@ -2079,9 +2087,9 @@ window.BotonGame = window.BotonGame || {};
         const t = age / sp.lifeMs;
         const ts = age / 1000;
         sp.mesh.position.set(sp.sx + sp.vx * ts, Math.max(0.15, sp.sy + sp.vy * ts - 4.0 * ts * ts), sp.sz + sp.vz * ts);
-        const sc = Math.max(0.12, 1.15 * (1 - t));
+        const sc = Math.max(0.12, 0.85 * (1 - t));
         sp.mesh.scale.set(sc, sc, sc);
-        sp.mesh.material.opacity = (1 - t) * 0.92;
+        sp.mesh.material.opacity = (1 - t) * 0.58;
       }
 
       const nPts = ballTrailPts.length;
@@ -2097,7 +2105,7 @@ window.BotonGame = window.BotonGame || {};
           : maxTrailY > 2.2
             ? tSkin.airHex
             : tSkin.lowHex;
-        const halfBaseW = (tSkin.width || 0.85) * (maxTrailY > 1.8 ? 1.18 : 1.0);
+        const halfBaseW = (tSkin.width || 0.55) * (maxTrailY > 1.8 ? 1.1 : 1.0);
 
         for (let i = 0; i < nPts; i++) {
           const pt = ballTrailPts[i];
@@ -2110,17 +2118,19 @@ window.BotonGame = window.BotonGame || {};
           const nx = -tz;
           const nz = tx;
           const frac = i / (nPts - 1); // 0 = cola, 1 = pelota
-          const w = halfBaseW * Math.pow(frac, 0.72);
+          // Afinar la punta junto a la pelota para que la cinta salga detrás sin taparla
+          let w = halfBaseW * Math.pow(frac, 0.72);
+          if (i === nPts - 1) w *= 0.35;
           const vIdx = i * 2;
-          pAttr.setXYZ(vIdx, pt.x + nx * w, pt.y + w * 0.12, pt.z + nz * w);
-          pAttr.setXYZ(vIdx + 1, pt.x - nx * w, pt.y - w * 0.12, pt.z - nz * w);
+          pAttr.setXYZ(vIdx, pt.x + nx * w, pt.y - 0.10 + w * 0.08, pt.z + nz * w);
+          pAttr.setXYZ(vIdx + 1, pt.x - nx * w, pt.y - 0.10 - w * 0.08, pt.z - nz * w);
 
           if (tSkin.rainbow) {
-            _tmpTrailColor.setHSL((frac * 0.85 + nowTs * 0.001) % 1, 0.96, 0.58);
+            _tmpTrailColor.setHSL((frac * 0.85 + nowTs * 0.001) % 1, 0.92, 0.54);
           } else {
             _tmpTrailColor.setHex(baseHex);
           }
-          const fade = Math.pow(frac, 0.85);
+          const fade = Math.pow(frac, 0.95) * (i === nPts - 1 ? 0.55 : 0.82);
           cAttr.setXYZ(vIdx, _tmpTrailColor.r * fade, _tmpTrailColor.g * fade, _tmpTrailColor.b * fade);
           cAttr.setXYZ(vIdx + 1, _tmpTrailColor.r * fade, _tmpTrailColor.g * fade, _tmpTrailColor.b * fade);
 
@@ -2129,7 +2139,7 @@ window.BotonGame = window.BotonGame || {};
         pAttr.needsUpdate = true;
         cAttr.needsUpdate = true;
         gAttr.needsUpdate = true;
-        ballTrailRibbon.material.opacity = tSkin.opacity || 0.88;
+        ballTrailRibbon.material.opacity = tSkin.opacity || 0.64;
         ballTrailRibbon.geometry.setDrawRange(0, (nPts - 1) * 6);
         ballGroundTrailLine.geometry.setDrawRange(0, maxTrailY > 0.8 ? nPts : 0);
       } else {
