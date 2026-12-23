@@ -36,6 +36,7 @@ window.BotonGame = window.BotonGame || {};
       dirIntensity: 0.94,
       fillColor: 0x93c5fd,
       fillIntensity: 0.24,
+      frame: { railHex: 0x6b3c1b, railDarkHex: 0x3b1f0c, inlayHex: 0xd9a96c, cornerHex: 0xd4a459, isWood: true, cushionHex: 0x241307, ambientLightHex: 0xfff3d6, ambientLightInt: 0.42 },
       canvas: {
         outerTop: "#4a2811",
         outerMid: "#6b3c1b",
@@ -74,6 +75,7 @@ window.BotonGame = window.BotonGame || {};
       dirIntensity: 1.12,
       fillColor: 0x38bdf8,
       fillIntensity: 0.36,
+      frame: { railHex: 0x0f2547, railDarkHex: 0x061124, inlayHex: 0x38bdf8, cornerHex: 0x7dd3fc, isWood: false, cushionHex: 0x071225, ambientLightHex: 0xbae6fd, ambientLightInt: 0.56 },
       canvas: {
         outerTop: "#061124",
         outerMid: "#0c1f3d",
@@ -112,6 +114,7 @@ window.BotonGame = window.BotonGame || {};
       dirIntensity: 0.90,
       fillColor: 0x86efac,
       fillIntensity: 0.22,
+      frame: { railHex: 0x293548, railDarkHex: 0x111827, inlayHex: 0x4ade80, cornerHex: 0x94a3b8, isWood: false, cushionHex: 0x0f172a, ambientLightHex: 0xdcfce7, ambientLightInt: 0.40 },
       canvas: {
         outerTop: "#1e293b",
         outerMid: "#293548",
@@ -150,6 +153,7 @@ window.BotonGame = window.BotonGame || {};
       dirIntensity: 0.86,
       fillColor: 0xf59e0b,
       fillIntensity: 0.18,
+      frame: { railHex: 0x5c381c, railDarkHex: 0x331d0d, inlayHex: 0xfde68a, cornerHex: 0xc29353, isWood: true, cushionHex: 0x26160a, ambientLightHex: 0xfef3c7, ambientLightInt: 0.38 },
       canvas: {
         outerTop: "#4d2f18",
         outerMid: "#5e3b1f",
@@ -188,6 +192,7 @@ window.BotonGame = window.BotonGame || {};
       dirIntensity: 1.00,
       fillColor: 0xfde047,
       fillIntensity: 0.20,
+      frame: { railHex: 0x15326e, railDarkHex: 0x081433, inlayHex: 0xfacc15, cornerHex: 0xfacc15, isWood: false, cushionHex: 0x0a1a42, ambientLightHex: 0xfef08a, ambientLightInt: 0.44 },
       canvas: {
         outerTop: "#0c1d45",
         outerMid: "#15326e",
@@ -227,6 +232,7 @@ window.BotonGame = window.BotonGame || {};
       dirIntensity: 1.06,
       fillColor: 0xfacc15,
       fillIntensity: 0.28,
+      frame: { railHex: 0x171a24, railDarkHex: 0x07080d, inlayHex: 0xfacc15, cornerHex: 0xfde047, isWood: false, cushionHex: 0x050609, ambientLightHex: 0xfde68a, ambientLightInt: 0.48 },
       canvas: {
         outerTop: "#0a0c12",
         outerMid: "#171a24",
@@ -266,6 +272,7 @@ window.BotonGame = window.BotonGame || {};
       dirIntensity: 1.0,
       fillColor: 0x38bdf8,
       fillIntensity: 0.34,
+      frame: { railHex: 0x1f2937, railDarkHex: 0x0f172a, inlayHex: 0x38bdf8, cornerHex: 0x38bdf8, isWood: false, cushionHex: 0x0b1120, ambientLightHex: 0x7dd3fc, ambientLightInt: 0.50 },
       canvas: {
         outerTop: "#111827",
         outerMid: "#1f2937",
@@ -305,6 +312,7 @@ window.BotonGame = window.BotonGame || {};
       dirIntensity: 1.08,
       fillColor: 0xfbbf24,
       fillIntensity: 0.30,
+      frame: { railHex: 0x6b1414, railDarkHex: 0x330707, inlayHex: 0xfde047, cornerHex: 0xfacc15, isWood: true, cushionHex: 0x260505, ambientLightHex: 0xfde68a, ambientLightInt: 0.50 },
       canvas: {
         outerTop: "#450a0a",
         outerMid: "#7f1d1d",
@@ -326,118 +334,55 @@ window.BotonGame = window.BotonGame || {};
 
   const BALL_SKINS = {
     ball_classic: {
-      id: "ball_classic",
-      topHex: 0xffffff,
-      emissiveHex: 0x334155,
-      emissiveIntensity: 0.22,
-      roughness: 0.24,
-      metalness: 0.04,
-      rimHex: 0x0f172a,
-      coreHex: 0x0f172a,
-      c2dLight: "#ffffff",
-      c2dMid: "#e2e8f0",
-      c2dEdge: "#475569",
-      c2dRim: "#0f172a",
-      c2dCore: "#1e293b",
+      id: "ball_classic", pattern: "classic",
+      topHex: 0xffffff, emissiveHex: 0x334155, emissiveIntensity: 0.22, roughness: 0.24, metalness: 0.04,
+      rimHex: 0x0f172a, coreHex: 0x0f172a, auraHex: 0xe0f2fe, auraOpacity: 0.0,
+      c2dLight: "#ffffff", c2dMid: "#e2e8f0", c2dEdge: "#475569", c2dRim: "#0f172a", c2dCore: "#1e293b",
     },
     ball_neon: {
-      id: "ball_neon",
-      topHex: 0xd9f99d,
-      emissiveHex: 0x65a30d,
-      emissiveIntensity: 0.32,
-      roughness: 0.22,
-      metalness: 0.06,
-      rimHex: 0x14532d,
-      coreHex: 0x365314,
-      c2dLight: "#ecfccb",
-      c2dMid: "#bef264",
-      c2dEdge: "#4d7c0f",
-      c2dRim: "#14532d",
-      c2dCore: "#365314",
+      id: "ball_neon", pattern: "neon",
+      topHex: 0xd9f99d, emissiveHex: 0x84cc16, emissiveIntensity: 0.52, roughness: 0.18, metalness: 0.10,
+      rimHex: 0x365314, coreHex: 0x1a2e05, auraHex: 0xa3e635, auraOpacity: 0.55,
+      c2dLight: "#ecfccb", c2dMid: "#bef264", c2dEdge: "#4d7c0f", c2dRim: "#14532d", c2dCore: "#365314",
     },
     ball_ice: {
-      id: "ball_ice",
-      topHex: 0x7dd3fc,
-      emissiveHex: 0x0284c7,
-      emissiveIntensity: 0.30,
-      roughness: 0.14,
-      metalness: 0.28,
-      rimHex: 0x0c4a6e,
-      coreHex: 0xe0f2fe,
-      c2dLight: "#e0f2fe",
-      c2dMid: "#38bdf8",
-      c2dEdge: "#0369a1",
-      c2dRim: "#0c4a6e",
-      c2dCore: "#f0f9ff",
+      id: "ball_ice", pattern: "ice",
+      topHex: 0x7dd3fc, emissiveHex: 0x0ea5e9, emissiveIntensity: 0.50, roughness: 0.10, metalness: 0.36,
+      rimHex: 0x0c4a6e, coreHex: 0xe0f2fe, auraHex: 0x38bdf8, auraOpacity: 0.62,
+      c2dLight: "#e0f2fe", c2dMid: "#38bdf8", c2dEdge: "#0369a1", c2dRim: "#0c4a6e", c2dCore: "#f0f9ff",
     },
     ball_retro: {
-      id: "ball_retro",
-      topHex: 0xd98a3c,
-      emissiveHex: 0x451a03,
-      emissiveIntensity: 0.14,
-      roughness: 0.56,
-      metalness: 0.04,
-      rimHex: 0x3b1806,
-      coreHex: 0x78350f,
-      c2dLight: "#f5be7e",
-      c2dMid: "#c27834",
-      c2dEdge: "#6b3710",
-      c2dRim: "#3b1806",
-      c2dCore: "#78350f",
+      id: "ball_retro", pattern: "retro",
+      topHex: 0xd98a3c, emissiveHex: 0x451a03, emissiveIntensity: 0.16, roughness: 0.52, metalness: 0.06,
+      rimHex: 0x3b1806, coreHex: 0x78350f, auraHex: 0xf59e0b, auraOpacity: 0.18,
+      c2dLight: "#f5be7e", c2dMid: "#c27834", c2dEdge: "#6b3710", c2dRim: "#3b1806", c2dCore: "#78350f",
     },
     ball_gold: {
-      id: "ball_gold",
-      topHex: 0xfde047,
-      emissiveHex: 0x854d0e,
-      emissiveIntensity: 0.30,
-      roughness: 0.18,
-      metalness: 0.62,
-      rimHex: 0x422006,
-      coreHex: 0xca8a04,
-      c2dLight: "#fef9c3",
-      c2dMid: "#facc15",
-      c2dEdge: "#a16207",
-      c2dRim: "#422006",
-      c2dCore: "#ca8a04",
+      id: "ball_gold", pattern: "gold",
+      topHex: 0xfde047, emissiveHex: 0xca8a04, emissiveIntensity: 0.48, roughness: 0.14, metalness: 0.76,
+      rimHex: 0x713f12, coreHex: 0xfef08a, auraHex: 0xfacc15, auraOpacity: 0.65,
+      c2dLight: "#fef9c3", c2dMid: "#facc15", c2dEdge: "#a16207", c2dRim: "#422006", c2dCore: "#ca8a04",
     },
     ball_obsidian: {
-      id: "ball_obsidian",
-      topHex: 0x1e293b,
-      emissiveHex: 0x0f172a,
-      emissiveIntensity: 0.20,
-      roughness: 0.14,
-      metalness: 0.52,
-      rimHex: 0xfacc15,
-      coreHex: 0xfde047,
-      c2dLight: "#475569",
-      c2dMid: "#1e293b",
-      c2dEdge: "#020617",
-      c2dRim: "#facc15",
-      c2dCore: "#fde047",
+      id: "ball_obsidian", pattern: "obsidian",
+      topHex: 0x1e293b, emissiveHex: 0x1e293b, emissiveIntensity: 0.25, roughness: 0.12, metalness: 0.64,
+      rimHex: 0xfacc15, coreHex: 0xfde047, auraHex: 0xfacc15, auraOpacity: 0.48,
+      c2dLight: "#475569", c2dMid: "#1e293b", c2dEdge: "#020617", c2dRim: "#facc15", c2dCore: "#fde047",
     },
     ball_galaxy: {
-      id: "ball_galaxy",
-      topHex: 0x312e81,
-      emissiveHex: 0x6366f1,
-      emissiveIntensity: 0.42,
-      roughness: 0.12,
-      metalness: 0.58,
-      rimHex: 0xc084fc,
-      coreHex: 0x38bdf8,
-      c2dLight: "#a78bfa",
-      c2dMid: "#4338ca",
-      c2dEdge: "#1e1b4b",
-      c2dRim: "#38bdf8",
-      c2dCore: "#e879f9",
+      id: "ball_galaxy", pattern: "galaxy",
+      topHex: 0x312e81, emissiveHex: 0x8b5cf6, emissiveIntensity: 0.62, roughness: 0.10, metalness: 0.62,
+      rimHex: 0xc084fc, coreHex: 0x38bdf8, auraHex: 0xa855f7, auraOpacity: 0.72,
+      c2dLight: "#a78bfa", c2dMid: "#4338ca", c2dEdge: "#1e1b4b", c2dRim: "#38bdf8", c2dCore: "#e879f9",
     },
   };
 
   const TRAIL_SKINS = {
-    trail_classic: { id: "trail_classic", lowHex: 0xe0f2fe, airHex: 0xfde047, overHex: 0xfb923c, opacity: 0.85 },
-    trail_cyan:    { id: "trail_cyan",    lowHex: 0x38bdf8, airHex: 0x22d3ee, overHex: 0xfb923c, opacity: 0.95 },
-    trail_gold:    { id: "trail_gold",    lowHex: 0xfde047, airHex: 0xfacc15, overHex: 0xf97316, opacity: 0.96 },
-    trail_fire:    { id: "trail_fire",    lowHex: 0xfb923c, airHex: 0xf97316, overHex: 0xef4444, opacity: 0.98 },
-    trail_rainbow: { id: "trail_rainbow", lowHex: 0x38bdf8, airHex: 0xe879f9, overHex: 0x34d399, opacity: 0.98 },
+    trail_classic: { id: "trail_classic", lowHex: 0xe0f2fe, airHex: 0xfde047, overHex: 0xfb923c, opacity: 0.72, width: 0.85, sparkHex: 0xe0f2fe, sparkCount: 0, c2dColor: "rgba(224,242,254,0.68)" },
+    trail_cyan:    { id: "trail_cyan",    lowHex: 0x38bdf8, airHex: 0x22d3ee, overHex: 0x06b6d4, opacity: 0.94, width: 1.45, sparkHex: 0x67e8f9, sparkCount: 1, c2dColor: "rgba(56,189,248,0.88)" },
+    trail_gold:    { id: "trail_gold",    lowHex: 0xfde047, airHex: 0xfacc15, overHex: 0xf59e0b, opacity: 0.96, width: 1.55, sparkHex: 0xfef08a, sparkCount: 2, c2dColor: "rgba(250,204,21,0.92)" },
+    trail_fire:    { id: "trail_fire",    lowHex: 0xfb923c, airHex: 0xf97316, overHex: 0xef4444, opacity: 0.98, width: 1.70, sparkHex: 0xfde047, sparkCount: 2, c2dColor: "rgba(249,115,22,0.95)" },
+    trail_rainbow: { id: "trail_rainbow", lowHex: 0x38bdf8, airHex: 0xe879f9, overHex: 0x34d399, opacity: 0.98, width: 1.68, sparkHex: 0xf0abfc, sparkCount: 2, rainbow: true, c2dColor: "rainbow" },
   };
 
   const GOAL_FX_SKINS = {
@@ -456,48 +401,54 @@ window.BotonGame = window.BotonGame || {};
       capRoughness: 0.24, capMetalness: 0.05,
       emissiveHex: 0x000000, emissiveIntensity: 0,
       rimVisible: false, rimHex: 0xffffff, rimMetalness: 0.5, rimRoughness: 0.2,
-      c2dRim: null,
+      crownVisible: false, crownHex: 0xffffff, crownMetalness: 0.5, crownRoughness: 0.2,
+      c2dRim: null, c2dCrown: null,
     },
     finish_gold_rim: {
       id: "finish_gold_rim",
-      sideRoughness: 0.14, sideMetalness: 0.26,
-      capRoughness: 0.20, capMetalness: 0.12,
-      emissiveHex: 0x713f12, emissiveIntensity: 0.08,
-      rimVisible: true, rimHex: 0xfacc15, rimMetalness: 0.88, rimRoughness: 0.16,
-      c2dRim: "#facc15",
+      sideRoughness: 0.12, sideMetalness: 0.34,
+      capRoughness: 0.18, capMetalness: 0.16,
+      emissiveHex: 0x854d0e, emissiveIntensity: 0.16,
+      rimVisible: true, rimHex: 0xfacc15, rimMetalness: 0.94, rimRoughness: 0.12,
+      crownVisible: true, crownHex: 0xfde047, crownMetalness: 0.95, crownRoughness: 0.10,
+      c2dRim: "#facc15", c2dCrown: "#fef08a",
     },
     finish_pearl: {
       id: "finish_pearl",
-      sideRoughness: 0.06, sideMetalness: 0.34,
-      capRoughness: 0.10, capMetalness: 0.24,
-      emissiveHex: 0x38bdf8, emissiveIntensity: 0.14,
-      rimVisible: true, rimHex: 0xe0f2fe, rimMetalness: 0.65, rimRoughness: 0.08,
-      c2dRim: "#bae6fd",
+      sideRoughness: 0.05, sideMetalness: 0.42,
+      capRoughness: 0.08, capMetalness: 0.28,
+      emissiveHex: 0x38bdf8, emissiveIntensity: 0.24,
+      rimVisible: true, rimHex: 0xe0f2fe, rimMetalness: 0.78, rimRoughness: 0.06,
+      crownVisible: true, crownHex: 0xbae6fd, crownMetalness: 0.82, crownRoughness: 0.06,
+      c2dRim: "#bae6fd", c2dCrown: "#f0f9ff",
     },
     finish_carbon: {
       id: "finish_carbon",
-      sideRoughness: 0.52, sideMetalness: 0.36,
-      capRoughness: 0.30, capMetalness: 0.20,
-      emissiveHex: 0x0f172a, emissiveIntensity: 0.10,
-      rimVisible: true, rimHex: 0x94a3b8, rimMetalness: 0.80, rimRoughness: 0.22,
-      c2dRim: "#cbd5e1",
-      darkBevelMix: 0.42,
+      sideRoughness: 0.44, sideMetalness: 0.48,
+      capRoughness: 0.26, capMetalness: 0.26,
+      emissiveHex: 0x1e293b, emissiveIntensity: 0.16,
+      rimVisible: true, rimHex: 0xe2e8f0, rimMetalness: 0.88, rimRoughness: 0.18,
+      crownVisible: true, crownHex: 0x94a3b8, crownMetalness: 0.90, crownRoughness: 0.16,
+      c2dRim: "#cbd5e1", c2dCrown: "#f8fafc",
+      darkBevelMix: 0.46,
     },
     finish_chrome: {
       id: "finish_chrome",
-      sideRoughness: 0.08, sideMetalness: 0.62,
-      capRoughness: 0.14, capMetalness: 0.30,
-      emissiveHex: 0x334155, emissiveIntensity: 0.12,
-      rimVisible: true, rimHex: 0xf8fafc, rimMetalness: 0.96, rimRoughness: 0.06,
-      c2dRim: "#f8fafc",
+      sideRoughness: 0.06, sideMetalness: 0.74,
+      capRoughness: 0.12, capMetalness: 0.36,
+      emissiveHex: 0x475569, emissiveIntensity: 0.18,
+      rimVisible: true, rimHex: 0xffffff, rimMetalness: 0.98, rimRoughness: 0.05,
+      crownVisible: true, crownHex: 0xf8fafc, crownMetalness: 0.98, crownRoughness: 0.05,
+      c2dRim: "#f8fafc", c2dCrown: "#ffffff",
     },
     finish_emerald: {
       id: "finish_emerald",
-      sideRoughness: 0.12, sideMetalness: 0.42,
-      capRoughness: 0.16, capMetalness: 0.18,
-      emissiveHex: 0x059669, emissiveIntensity: 0.16,
-      rimVisible: true, rimHex: 0x34d399, rimMetalness: 0.86, rimRoughness: 0.14,
-      c2dRim: "#34d399",
+      sideRoughness: 0.10, sideMetalness: 0.50,
+      capRoughness: 0.14, capMetalness: 0.22,
+      emissiveHex: 0x059669, emissiveIntensity: 0.28,
+      rimVisible: true, rimHex: 0x34d399, rimMetalness: 0.90, rimRoughness: 0.12,
+      crownVisible: true, crownHex: 0x6ee7b7, crownMetalness: 0.92, crownRoughness: 0.10,
+      c2dRim: "#34d399", c2dCrown: "#a7f3d0",
     },
   };
 
@@ -682,17 +633,26 @@ window.BotonGame = window.BotonGame || {};
     ctx.fillStyle = borderGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Vetas de madera sutiles en temas Madera Clásica y Retro '80
+    // Vetas de madera orgánicas multicapa en temas Madera Clásica, Retro '80 y Final Copa
     if (cv.woodGrain) {
       ctx.save();
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.14)";
-      ctx.lineWidth = Math.max(1.2, H * 0.0022);
-      const step = Math.max(8, H / 48);
+      const step = Math.max(7, H / 58);
       for (let y = step * 0.5; y < H; y += step) {
+        const wave = Math.sin(y * 0.09) * 3.8 + Math.cos(y * 0.21) * 1.6;
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.17)";
+        ctx.lineWidth = Math.max(1.1, H * 0.0020);
         ctx.beginPath();
         ctx.moveTo(0, y);
-        ctx.bezierCurveTo(W * 0.33, y + Math.sin(y) * 3, W * 0.66, y - Math.cos(y) * 3, W, y);
+        ctx.bezierCurveTo(W * 0.31, y + wave, W * 0.69, y - wave * 0.8, W, y + Math.sin(y * 0.05) * 2);
         ctx.stroke();
+        if (((y / step) | 0) % 3 === 0) {
+          ctx.strokeStyle = "rgba(255, 224, 178, 0.075)";
+          ctx.lineWidth = Math.max(0.8, H * 0.0014);
+          ctx.beginPath();
+          ctx.moveTo(0, y + 1.8);
+          ctx.bezierCurveTo(W * 0.35, y + 1.8 + wave * 0.7, W * 0.65, y + 1.8 - wave * 0.7, W, y + 1.8);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -717,11 +677,15 @@ window.BotonGame = window.BotonGame || {};
     ctx.fillStyle = pitchGrad;
     ctx.fillRect(bx, by, bw, bh);
 
-    // Franjas de corte de césped
+    // Franjas de corte de césped (mayor contraste táctil y elegancia de estadio)
     ctx.fillStyle = cv.stripeColor;
     const stripes = 10;
     const sw = pw / stripes;
     for (let i = 0; i < stripes; i += 2) {
+      ctx.fillRect(ox + i * sw, oy, sw, ph);
+    }
+    ctx.fillStyle = "rgba(0, 0, 0, 0.048)";
+    for (let i = 1; i < stripes; i += 2) {
       ctx.fillRect(ox + i * sw, oy, sw, ph);
     }
 
@@ -764,11 +728,47 @@ window.BotonGame = window.BotonGame || {};
 
     // Brillo barnizado / biselado sutil
     const sheen = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
-    sheen.addColorStop(0, "rgba(255,255,255,0.06)");
+    sheen.addColorStop(0, "rgba(255,255,255,0.08)");
     sheen.addColorStop(0.45, "rgba(255,255,255,0.00)");
-    sheen.addColorStop(1, "rgba(0,0,0,0.14)");
+    sheen.addColorStop(1, "rgba(0,0,0,0.16)");
     ctx.fillStyle = sheen;
     ctx.fillRect(bx, by, bw, bh);
+
+    // Viñeta ambiental de estadio para profundidad visual
+    const vig = ctx.createRadialGradient(
+      ox + pw * 0.5, oy + ph * 0.5, pw * 0.34,
+      ox + pw * 0.5, oy + ph * 0.5, pw * 0.68
+    );
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(0,0,0,0.22)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(bx, by, bw, bh);
+
+    // Sombra interior de oclusión (AO) proyectada por el marco elevado de madera
+    const aoD = Math.max(10, Math.min(pw, ph) * 0.042);
+    let aoG = ctx.createLinearGradient(0, by, 0, by + aoD);
+    aoG.addColorStop(0, "rgba(0,0,0,0.44)");
+    aoG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aoG;
+    ctx.fillRect(bx, by, bw, aoD);
+
+    aoG = ctx.createLinearGradient(0, by + bh, 0, by + bh - aoD);
+    aoG.addColorStop(0, "rgba(0,0,0,0.36)");
+    aoG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aoG;
+    ctx.fillRect(bx, by + bh - aoD, bw, aoD);
+
+    aoG = ctx.createLinearGradient(bx, 0, bx + aoD, 0);
+    aoG.addColorStop(0, "rgba(0,0,0,0.40)");
+    aoG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aoG;
+    ctx.fillRect(bx, by, aoD, bh);
+
+    aoG = ctx.createLinearGradient(bx + bw, 0, bx + bw - aoD, 0);
+    aoG.addColorStop(0, "rgba(0,0,0,0.40)");
+    aoG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aoG;
+    ctx.fillRect(bx + bw - aoD, by, aoD, bh);
 
     // Ribete interior del marco del tablero
     if (cv.trimColor) {

@@ -61,14 +61,14 @@ window.BotonGame = window.BotonGame || {};
         text: "Cada botón tiene su propio diámetro, altura, peso y ángulo del borde. El golero tiene ángulo 1 (siempre raso).",
       },
       {
-        selector: ".game-phase-bar",
+        selector: ".game-phase-banner",
         title: "📣 Turnos y pelotas paradas",
         text: "Este panel te indica de quién es el turno, qué pelota parada se cobra y cuándo pulsar Confirmar.",
       },
       {
-        selector: "#gameControlsStrip",
-        title: "🎛️ Barra de opciones agrupadas",
-        text: "Cambiá entre 3D Mesa y 2.5D, personalizá mesa y pelota, o usá cambios, replays y pausa desde cada grupo.",
+        selector: "#btnArenaSystemMenu",
+        title: "⚙️ Opciones y paneles",
+        text: "Usá la barra superior para cambiar vista, estilo o pausar, abrí ⚙️ para sistema y flecha, y minimizá los paneles laterales para agrandar la mesa.",
       },
     ],
   };

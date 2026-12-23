@@ -98,6 +98,9 @@ window.BotonGame = window.BotonGame || {};
   let lastToastKey = "";
   let lastAimHudKey = "";
   let lastHudTeamsKey = "";
+  let eventsLogOnlyRelevant = true;
+  let lastAnimatedLogKey = "";
+  let scoreGoalFlashTimer = null;
   let matchTutorialScheduled = false;
   let lastTexRev3D = -1;
   let lastTexRev2D = -1;
@@ -324,9 +327,16 @@ window.BotonGame = window.BotonGame || {};
       BG.Replays.reset();
     }
     recordedShotNum = -1;
+    lastAnimatedLogKey = "";
     clearTossFlipTimers();
     subsEditor.open = false;
     el("gameSubsOverlay")?.classList.add("hidden");
+    if (window.StandaloneApp && typeof window.StandaloneApp.applySavedArenaPanelState === "function") {
+      window.StandaloneApp.applySavedArenaPanelState();
+    }
+    if (window.StandaloneApp && typeof window.StandaloneApp.closeArenaSystemMenu === "function") {
+      window.StandaloneApp.closeArenaSystemMenu();
+    }
 
     matchState = BG.Rules.createMatchState({
       mode,
@@ -854,6 +864,55 @@ window.BotonGame = window.BotonGame || {};
     updateFloatingEventBanner(matchState);
   }
 
+  function classifyToastKind(title) {
+    const u = String(title || "").toUpperCase();
+    if (/GOOO+L|\bGOL\b|PENAL CONVERTIDO|GOAL/.test(u) && !/INV[ÁA]LIDO|ANULADO|INVALID|NO VALE/.test(u)) return "toast-goal";
+    if (/ROJA|EXPULSAD|RED CARD/.test(u)) return "toast-red";
+    if (/AMARILLA|YELLOW/.test(u)) return "toast-yellow";
+    if (/PENAL/.test(u)) return "toast-penalty";
+    if (/ATAJAD|SAVED/.test(u)) return "toast-save";
+    if (/INV[ÁA]LIDO|ANULADO|INVALID|NO VALE|FALTA|MANO|FOUL|HANDBALL/.test(u)) return "toast-invalid";
+    return "toast-info";
+  }
+
+  function classifyMatchEvent(ev) {
+    const icon = String((ev && ev.icon) || "");
+    const txt = String((ev && ev.text) || "").toUpperCase();
+    if ((icon === "⚽" && /GOOO+L|\bGOL\b|PENAL CONVERTIDO|EN CONTRA/.test(txt)) || /GOOO+L/.test(txt)) {
+      return { kind: "goal", relevant: true };
+    }
+    if (icon.includes("🟥") || /ROJA|EXPULSAD|DOBLE AMARILLA|INFERIORIDAD/.test(txt)) {
+      return { kind: "card_red", relevant: true };
+    }
+    if (icon.includes("🟨") || /AMARILLA/.test(txt)) {
+      return { kind: "card_yellow", relevant: true };
+    }
+    if (icon === "🎯" || /¡PENAL|PENAL ERRADO|PENAL PERDIDO|TANDA DE PENALES/.test(txt)) {
+      return { kind: "penalty", relevant: true };
+    }
+    if (icon === "🧤" || /ATAJADA/.test(txt)) {
+      return { kind: "save", relevant: true };
+    }
+    if (icon === "🚩" || icon === "✋" || icon === "🚫" || icon === "❌") {
+      return { kind: "foul", relevant: true };
+    }
+    if (icon === "🏆" || icon === "🏁" || icon === "⏰" || icon === "📡" || /PITAZO|ALARGUE|FIN DEL PARTIDO|DESCONEXIÓN/.test(txt)) {
+      return { kind: "milestone", relevant: true };
+    }
+    return { kind: "routine", relevant: false };
+  }
+
+  function toggleEventsLogMode() {
+    eventsLogOnlyRelevant = !eventsLogOnlyRelevant;
+    const btn = el("btnToggleLogMode");
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    if (btn) {
+      btn.textContent = tr(eventsLogOnlyRelevant ? "⭐ Relevantes" : "📋 Todos");
+      btn.classList.toggle("is-active", eventsLogOnlyRelevant);
+    }
+    syncHud();
+  }
+
   function updateFloatingEventBanner(st) {
     const use3D = isUsing3D();
     const box = el("gameHudToast3D");
@@ -867,11 +926,25 @@ window.BotonGame = window.BotonGame || {};
       if (toastKey !== lastToastKey) {
         lastToastKey = toastKey;
         if (showToast) {
-          box.classList.remove("hidden");
+          const kindCls = classifyToastKind(st.goalBanner.title || "");
+          box.classList.remove("hidden", "toast-goal", "toast-red", "toast-yellow", "toast-penalty", "toast-save", "toast-invalid", "toast-info", "is-pop");
+          box.classList.add(kindCls);
+          void box.offsetWidth;
+          box.classList.add("is-pop");
           const titleEl = el("gameHudToastTitle");
           const subEl = el("gameHudToastSub");
           if (titleEl) titleEl.textContent = tTitle;
           if (subEl) subEl.textContent = tSub;
+          if (kindCls === "toast-goal") {
+            const centerBar = document.querySelector(".arena-bar-center");
+            if (centerBar) {
+              centerBar.classList.remove("score-goal-flash");
+              void centerBar.offsetWidth;
+              centerBar.classList.add("score-goal-flash");
+              if (scoreGoalFlashTimer) clearTimeout(scoreGoalFlashTimer);
+              scoreGoalFlashTimer = setTimeout(() => centerBar.classList.remove("score-goal-flash"), 1400);
+            }
+          }
         } else {
           box.classList.add("hidden");
         }
@@ -1111,17 +1184,21 @@ window.BotonGame = window.BotonGame || {};
     if (pauseBtn) {
       if (isOnlineMatch) {
         if (iPausedOnline) {
-          pauseBtn.textContent = trHud("▶ Reanudar");
+          pauseBtn.textContent = "▶";
+          pauseBtn.title = trHud("▶ Reanudar");
           pauseBtn.disabled = false;
         } else if (oppPausedOnline) {
-          pauseBtn.textContent = trHud("⏸ Pausa rival");
+          pauseBtn.textContent = "⏸";
+          pauseBtn.title = trHud("⏸ Pausa rival");
           pauseBtn.disabled = true;
         } else {
-          pauseBtn.textContent = trHud(`⏸ Pausar (${myPausesLeft}/${ONLINE_MAX_PAUSES})`);
+          pauseBtn.textContent = `⏸ ${myPausesLeft}`;
+          pauseBtn.title = trHud(`⏸ Pausar (${myPausesLeft}/${ONLINE_MAX_PAUSES})`);
           pauseBtn.disabled = myPausesLeft <= 0 || st.phase === "FULL_TIME";
         }
       } else {
-        pauseBtn.textContent = trHud(st.isPaused ? "▶ Reanudar" : "⏸ Pausar");
+        pauseBtn.textContent = st.isPaused ? "▶" : "⏸";
+        pauseBtn.title = trHud(st.isPaused ? "▶ Reanudar" : "⏸ Pausar");
         pauseBtn.disabled = st.phase === "FULL_TIME";
       }
       pauseBtn.classList.toggle("btn-success", !!st.isPaused && !oppPausedOnline);
@@ -1160,28 +1237,31 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // Contador del botón Replays
+    // Contador del botón Replays (compacto)
     const repBtn = el("btnGameReplay");
     if (repBtn) {
       const cnt = Array.isArray(st.replays) ? st.replays.length : 0;
       const playingRep = !!(BG.Replays && BG.Replays.isPlaying());
-      repBtn.textContent = trHud(playingRep ? "🎬 Viendo Replay" : `🎬 Replays (${cnt})`);
+      repBtn.textContent = playingRep ? "🎬 ▶" : `🎬 ${cnt}`;
+      repBtn.title = trHud(playingRep ? "🎬 Viendo Replay" : `🎬 Replays (${cnt})`);
       repBtn.classList.toggle("btn-primary", playingRep);
       repBtn.classList.toggle("btn-outline", !playingRep);
     }
 
-    // Contador del botón Cambios (máx. 3 por partido por equipo)
+    // Contador del botón Cambios (compacto, máx. 3 por partido por equipo)
     const subsBtn = el("btnGameSubs");
     if (subsBtn) {
       const maxS = BG.Rules.MAX_SUBS_PER_MATCH || 3;
       const u0 = st.teams[0].subsUsed || 0;
       const u1 = st.teams[1].subsUsed || 0;
       if (st.mode === "2p") {
-        subsBtn.textContent = trHud(`🔄 Cambios (${u0}/${maxS} • ${u1}/${maxS})`);
+        subsBtn.textContent = `🔄 ${u0}/${maxS}·${u1}/${maxS}`;
+        subsBtn.title = trHud(`🔄 Cambios (${u0}/${maxS} • ${u1}/${maxS})`);
       } else {
         const myTeam = st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : (1 - st.aiTeam);
         const myUsed = st.teams[myTeam] ? (st.teams[myTeam].subsUsed || 0) : 0;
-        subsBtn.textContent = trHud(`🔄 Cambios (${myUsed}/${maxS})`);
+        subsBtn.textContent = `🔄 ${myUsed}/${maxS}`;
+        subsBtn.title = trHud(`🔄 Cambios (${myUsed}/${maxS})`);
       }
       subsBtn.disabled = st.phase === "FULL_TIME" || st.phase === "RESOLVING" || !!(st.shootout && st.shootout.active);
     }
@@ -1528,18 +1608,42 @@ window.BotonGame = window.BotonGame || {};
 
     const logEl = el("gameEventsLog");
     if (logEl) {
+      const modeBtn = el("btnToggleLogMode");
+      if (modeBtn) {
+        modeBtn.textContent = trHud(eventsLogOnlyRelevant ? "⭐ Relevantes" : "📋 Todos");
+        modeBtn.classList.toggle("is-active", eventsLogOnlyRelevant);
+      }
       if (st.eventsLog.length === 0) {
-        logEl.innerHTML = '<div class="text-muted" style="font-size:0.82rem;">El partido está por comenzar...</div>';
+        logEl.innerHTML = `<div class="match-ev-empty">${escapeHtml(trHud("El partido está por comenzar..."))}</div>`;
       } else {
-        logEl.innerHTML = st.eventsLog
-          .slice(0, 18)
-          .map(
-            (ev) => `<div style="display:flex;gap:0.45rem;font-size:0.8rem;padding:0.25rem 0;border-bottom:1px solid rgba(148,163,184,0.12);">
-              <span style="color:#94a3b8;font-family:monospace;white-space:nowrap;">${ev.stamp}</span>
-              <span>${ev.icon}</span>
-              <span style="color:#e2e8f0;">${escapeHtml(ev.text)}</span>
-            </div>`
-          )
+        const annotated = st.eventsLog.map((ev) => ({ ev, cls: classifyMatchEvent(ev) }));
+        let list;
+        if (eventsLogOnlyRelevant) {
+          const rel = annotated.filter((x) => x.cls.relevant);
+          list = (rel.length > 0 ? rel : annotated).slice(0, 6);
+        } else {
+          list = annotated.slice(0, 18);
+        }
+        const topItem = list[0];
+        const topKey = topItem ? `${topItem.ev.stamp}|${topItem.ev.icon}|${topItem.ev.text}` : "";
+        const isBrandNewTop = !!(topKey && topKey !== lastAnimatedLogKey);
+        if (isBrandNewTop && lastAnimatedLogKey !== "" && topItem && topItem.cls.relevant) {
+          const wrapEl = el("gameArenaWrap");
+          if (wrapEl && wrapEl.classList.contains("log-collapsed")) {
+            el("arenaLogUnreadDot")?.classList.remove("hidden");
+          }
+        }
+        lastAnimatedLogKey = topKey;
+
+        logEl.innerHTML = list
+          .map(({ ev, cls }, idx) => {
+            const animCls = isBrandNewTop && idx === 0 ? " is-new" : "";
+            return `<div class="match-ev-item ev-${cls.kind}${animCls}">
+              <span class="match-ev-stamp">${ev.stamp}</span>
+              <span class="match-ev-icon">${ev.icon}</span>
+              <span class="match-ev-text">${escapeHtml(ev.text)}</span>
+            </div>`;
+          })
           .join("");
       }
     }
@@ -2870,7 +2974,8 @@ window.BotonGame = window.BotonGame || {};
 
     const gameBtn = el("btnGameBallCycle");
     if (gameBtn) {
-      gameBtn.textContent = `${ball.icon} ${ball.shortName || ball.name}`;
+      const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      gameBtn.textContent = `${ball.icon} ${tr("Estilo")}`;
       gameBtn.title = `${ball.name} — Personalizar pelota, gol 3D, botones, arcos y estelas`;
     }
     const quickBtn = el("btnQuickBallPick");
@@ -6680,6 +6785,7 @@ window.BotonGame = window.BotonGame || {};
     openBallPickerModal,
     closeBallPickerModal,
     dismissEventBanner,
+    toggleEventsLogMode,
     setBallPickerTab,
     cycleBallSkin,
     setChallengeCategory,

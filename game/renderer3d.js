@@ -22,29 +22,45 @@ window.BotonGame = window.BotonGame || {};
   let hemiLightRef = null;
   let dirLightRef = null;
   let fillLightRef = null;
+  let stadiumLightL = null;
+  let stadiumLightR = null;
+  let goalFlashLight = null;
   let tableSideMatRef = null;
   let tableTopMatRef = null;
+  let tableFrameGroup = null;
+  let woodRailTex = null;
+  let contactShadowTex = null;
+  let contactShadowMat = null;
   let currentThemeId = "";
 
-  const buttonMeshes = new Map(); // id -> { group, capMesh, sideMesh, ringMesh, cardMesh, skinKey, heightVisual }
+  const buttonMeshes = new Map(); // id -> { group, capMesh, sideMesh, ringMesh, cardMesh, finishRimMesh, finishCrownMesh, ... }
   let ballGroup = null;
   let ballDisc = null;
+  let ballTopCap = null;
+  let ballTopTex = null;
   let ballRimMesh = null;
   let ballCoreMesh = null;
+  let ballAuraMesh = null;
   let lastAppliedBallSkinId = null;
   let ballShadow = null;
   let ballHalo = null;
   let ballHeightStem = null;
-  let ballTrailLine = null;
+  let ballTrailRibbon = null;
   let ballGroundTrailLine = null;
   const ballTrailPts = [];
   const MAX_BALL_TRAIL = 26;
   let lastTrailShotCount = -1;
+  const trailSparkPool = [];
+  let activeTrailSparksCount = 0;
+  let lastSparkSpawnMs = 0;
+  const MAX_TRAIL_SPARKS = 28;
   let aimGroup = null;
   let aimLine = null;
   let aimCone = null;
   let aimRing = null;
   let pitchFxGroup = null;
+  const pitchFlagMeshes = [];
+  let trophyHaloMesh = null;
   let lastPitchFxId = "";
   let zoneOverlayMesh = null;
   let zoneOverlayCanvas = null;
@@ -63,6 +79,7 @@ window.BotonGame = window.BotonGame || {};
   const _tmpDesiredPos = new THREE.Vector3();
   const _tmpDesiredTarget = new THREE.Vector3();
   const _tmpAimColor = new THREE.Color();
+  const _tmpTrailColor = new THREE.Color();
   const _tmpHitVec = new THREE.Vector3();
   const _tmpNdc = { x: 0, y: 0 };
   const _aliveIdsSet = new Set();
@@ -78,9 +95,11 @@ window.BotonGame = window.BotonGame || {};
   let lastBallShadowKey = "";
   let cachedViewport = null;
   const goalMatsRefs = [];
+  const goalNetRefs = {}; // side (-1 / 1) -> { mesh, basePos }
+  const netRipple = { active: false, side: 1, startMs: 0, durationMs: 1150 };
   let lastAppliedGoalStyleKey = "";
   let activeNetTex = null;
-  const goalFx = { lastId: 0, active: false, kind: "", startMs: 0, durationMs: 2400, group: null, items: [] };
+  const goalFx = { lastId: 0, active: false, kind: "", side: 1, flashHex: 0xfacc15, startMs: 0, durationMs: 2600, group: null, items: [], glowMesh: null };
 
   const ZONE_OVERLAY_PHASES = new Set([
     "PENALTY_SHOOTER_PLACE",
@@ -215,44 +234,384 @@ window.BotonGame = window.BotonGame || {};
     return tex;
   }
 
+  function buildWoodRailTexture(themeOpt) {
+    const theme = themeOpt || (BG.TableThemes ? BG.TableThemes.getActive() : null);
+    const fr = (theme && theme.frame) || { railHex: 0x6b3c1b, railDarkHex: 0x3b1f0c, inlayHex: 0xd9a96c, isWood: true };
+    const cv = document.createElement("canvas");
+    cv.width = 512;
+    cv.height = 128;
+    const ctx = cv.getContext("2d");
+
+    const baseCol = "#" + fr.railHex.toString(16).padStart(6, "0");
+    const darkCol = "#" + fr.railDarkHex.toString(16).padStart(6, "0");
+    const inlayCol = "#" + fr.inlayHex.toString(16).padStart(6, "0");
+
+    const grad = ctx.createLinearGradient(0, 0, 0, cv.height);
+    grad.addColorStop(0, darkCol);
+    grad.addColorStop(0.28, baseCol);
+    grad.addColorStop(0.68, baseCol);
+    grad.addColorStop(1, darkCol);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    if (fr.isWood) {
+      for (let i = 0; i < 36; i++) {
+        const y = (i / 36) * cv.height;
+        const amp = 2 + (i % 4) * 1.4;
+        ctx.strokeStyle = i % 3 === 0 ? "rgba(0,0,0,0.22)" : "rgba(255,214,158,0.085)";
+        ctx.lineWidth = i % 5 === 0 ? 2.4 : 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(170, y + amp, 340, y - amp, 512, y + Math.sin(i) * 2);
+        ctx.stroke();
+      }
+      // Subtle satin lacquer sheen along the rail length
+      const shine = ctx.createLinearGradient(0, 0, 0, cv.height);
+      shine.addColorStop(0.18, "rgba(255,245,220,0.0)");
+      shine.addColorStop(0.38, "rgba(255,245,220,0.14)");
+      shine.addColorStop(0.58, "rgba(255,245,220,0.0)");
+      ctx.fillStyle = shine;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    } else {
+      // Brushed anodized competition rail finish
+      for (let i = 0; i < 48; i++) {
+        const y = (i / 48) * cv.height;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.08)";
+        ctx.fillRect(0, y, cv.width, 1.5);
+      }
+      ctx.fillStyle = inlayCol;
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(0, cv.height * 0.44, cv.width, 4);
+      ctx.globalAlpha = 1;
+    }
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function buildTableFrame3D(themeOpt) {
+    const theme = themeOpt || (BG.TableThemes ? BG.TableThemes.getActive() : null);
+    const fr = (theme && theme.frame) || {
+      railHex: 0x6b3c1b, railDarkHex: 0x3b1f0c, inlayHex: 0xd9a96c, cornerHex: 0xd4a459, isWood: true, cushionHex: 0x241307,
+    };
+    const totalW = C.PITCH_W + C.MARGIN_X * 2;
+    const totalH = C.PITCH_H + C.MARGIN_Y * 2;
+    const railW = 4.4;
+    const railH = 2.75;
+    const railY = 0.375; // spans y = -1.0 to y = +1.75
+    const grp = new THREE.Group();
+
+    if (woodRailTex) woodRailTex.dispose();
+    woodRailTex = buildWoodRailTexture(theme);
+    const railMat = new THREE.MeshStandardMaterial({
+      map: woodRailTex,
+      roughness: fr.isWood ? 0.26 : 0.30,
+      metalness: fr.isWood ? 0.08 : 0.42,
+    });
+    const cushionMat = new THREE.MeshStandardMaterial({
+      color: fr.cushionHex,
+      roughness: 0.65,
+      metalness: 0.08,
+    });
+    const inlayMat = new THREE.MeshStandardMaterial({
+      color: fr.inlayHex,
+      roughness: 0.22,
+      metalness: 0.85,
+      emissive: fr.isWood ? 0x000000 : fr.inlayHex,
+      emissiveIntensity: fr.isWood ? 0 : 0.22,
+    });
+    const cornerMat = new THREE.MeshStandardMaterial({
+      color: fr.cornerHex,
+      roughness: 0.18,
+      metalness: 0.88,
+    });
+
+    const halfW = totalW * 0.5;
+    const halfH = totalH * 0.5;
+
+    // 4 raised perimeter rails
+    const topGeo = new THREE.BoxGeometry(totalW + railW * 2, railH, railW);
+    const topRail = new THREE.Mesh(topGeo, railMat);
+    topRail.position.set(0, railY, -halfH - railW * 0.5);
+    topRail.castShadow = true;
+    topRail.receiveShadow = true;
+    const botRail = new THREE.Mesh(topGeo, railMat);
+    botRail.position.set(0, railY, halfH + railW * 0.5);
+    botRail.castShadow = true;
+    botRail.receiveShadow = true;
+
+    const sideGeo = new THREE.BoxGeometry(railW, railH, totalH);
+    const leftRail = new THREE.Mesh(sideGeo, railMat);
+    leftRail.position.set(-halfW - railW * 0.5, railY, 0);
+    leftRail.castShadow = true;
+    leftRail.receiveShadow = true;
+    const rightRail = new THREE.Mesh(sideGeo, railMat);
+    rightRail.position.set(halfW + railW * 0.5, railY, 0);
+    rightRail.castShadow = true;
+    rightRail.receiveShadow = true;
+    grp.add(topRail, botRail, leftRail, rightRail);
+
+    // Inner dark cushion lips for tactile tabletop bevel
+    const cH = 0.92;
+    const cW = 0.65;
+    const cTop = new THREE.Mesh(new THREE.BoxGeometry(totalW, cH, cW), cushionMat);
+    cTop.position.set(0, cH * 0.5 - 0.02, -halfH + cW * 0.5);
+    const cBot = new THREE.Mesh(new THREE.BoxGeometry(totalW, cH, cW), cushionMat);
+    cBot.position.set(0, cH * 0.5 - 0.02, halfH - cW * 0.5);
+    const cLeft = new THREE.Mesh(new THREE.BoxGeometry(cW, cH, totalH), cushionMat);
+    cLeft.position.set(-halfW + cW * 0.5, cH * 0.5 - 0.02, 0);
+    const cRight = new THREE.Mesh(new THREE.BoxGeometry(cW, cH, totalH), cushionMat);
+    cRight.position.set(halfW - cW * 0.5, cH * 0.5 - 0.02, 0);
+    grp.add(cTop, cBot, cLeft, cRight);
+
+    // Metallic top inlay strips along all 4 rails
+    const inW = 0.42;
+    const inY = railY + railH * 0.5 + 0.03;
+    const inTop = new THREE.Mesh(new THREE.BoxGeometry(totalW, 0.08, inW), inlayMat);
+    inTop.position.set(0, inY, -halfH - railW * 0.5);
+    const inBot = new THREE.Mesh(new THREE.BoxGeometry(totalW, 0.08, inW), inlayMat);
+    inBot.position.set(0, inY, halfH + railW * 0.5);
+    const inLeft = new THREE.Mesh(new THREE.BoxGeometry(inW, 0.08, totalH), inlayMat);
+    inLeft.position.set(-halfW - railW * 0.5, inY, 0);
+    const inRight = new THREE.Mesh(new THREE.BoxGeometry(inW, 0.08, totalH), inlayMat);
+    inRight.position.set(halfW + railW * 0.5, inY, 0);
+    grp.add(inTop, inBot, inLeft, inRight);
+
+    // 4 metallic corner caps
+    const capGeo = new THREE.BoxGeometry(railW + 0.85, railH + 0.28, railW + 0.85);
+    const capPlateGeo = new THREE.BoxGeometry(railW * 0.52, 0.16, railW * 0.52);
+    [
+      [-halfW - railW * 0.5, -halfH - railW * 0.5],
+      [halfW + railW * 0.5, -halfH - railW * 0.5],
+      [-halfW - railW * 0.5, halfH + railW * 0.5],
+      [halfW + railW * 0.5, halfH + railW * 0.5],
+    ].forEach(([cx, cz]) => {
+      const cMesh = new THREE.Mesh(capGeo, cornerMat);
+      cMesh.position.set(cx, railY + 0.04, cz);
+      cMesh.castShadow = true;
+      cMesh.receiveShadow = true;
+      const plate = new THREE.Mesh(capPlateGeo, inlayMat);
+      plate.position.set(cx, railY + railH * 0.5 + 0.20, cz);
+      grp.add(cMesh, plate);
+    });
+
+    return grp;
+  }
+
+  function buildContactShadowTexture() {
+    const cv = document.createElement("canvas");
+    cv.width = 128;
+    cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const g = ctx.createRadialGradient(64, 64, 18, 64, 64, 62);
+    g.addColorStop(0.0, "rgba(0,0,0,0.58)");
+    g.addColorStop(0.55, "rgba(0,0,0,0.34)");
+    g.addColorStop(0.82, "rgba(0,0,0,0.12)");
+    g.addColorStop(1.0, "rgba(0,0,0,0.0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(cv);
+    return tex;
+  }
+
+  function buildBallTopTexture(bSkin) {
+    const cv = document.createElement("canvas");
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext("2d");
+    const pat = (bSkin && bSkin.pattern) || "classic";
+    const cx = 128;
+    const cy = 128;
+    const r = 122;
+
+    const grad = ctx.createRadialGradient(cx - 32, cy - 34, 10, cx, cy, r);
+    grad.addColorStop(0, (bSkin && bSkin.c2dLight) || "#ffffff");
+    grad.addColorStop(0.65, (bSkin && bSkin.c2dMid) || "#e2e8f0");
+    grad.addColorStop(1, (bSkin && bSkin.c2dEdge) || "#475569");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+    if (pat === "classic") {
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(cx, cy, 86, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 38, cy + Math.sin(a) * 38);
+        ctx.lineTo(cx + Math.cos(a) * 86, cy + Math.sin(a) * 86);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2); ctx.fill();
+    } else if (pat === "neon") {
+      ctx.strokeStyle = "#365314";
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(cx, cy, 92, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "#ecfccb";
+      ctx.lineWidth = 7;
+      ctx.setLineDash([28, 16]);
+      ctx.beginPath(); ctx.arc(cx, cy, 66, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#1a2e05";
+      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
+    } else if (pat === "ice") {
+      ctx.strokeStyle = "rgba(255,255,255,0.88)";
+      ctx.lineWidth = 6;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(a) * 106, cy + Math.sin(a) * 106);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const px = cx + Math.cos(a) * 62;
+        const py = cy + Math.sin(a) * 62;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(224,242,254,0.7)";
+      ctx.fill();
+      ctx.stroke();
+    } else if (pat === "retro") {
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 88, cy - 30); ctx.lineTo(cx + 88, cy - 30);
+      ctx.moveTo(cx - 88, cy + 30); ctx.lineTo(cx + 88, cy + 30);
+      ctx.stroke();
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(cx - 42, cy - 75); ctx.lineTo(cx + 42, cy + 75); ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (pat === "gold") {
+      ctx.fillStyle = "rgba(255,251,235,0.45)";
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r - 6, a, a + 0.22);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = "#713f12";
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(cx, cy, 86, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#fef9c3";
+      ctx.strokeStyle = "#854d0e";
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(cx, cy, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (pat === "obsidian") {
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(cx, cy, 98, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+        const rr = i % 2 === 0 ? 44 : 18;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (pat === "galaxy") {
+      const ng = ctx.createRadialGradient(cx + 26, cy - 22, 8, cx, cy, 118);
+      ng.addColorStop(0, "rgba(232,121,249,0.95)");
+      ng.addColorStop(0.42, "rgba(56,189,248,0.68)");
+      ng.addColorStop(1, "rgba(30,27,75,0.0)");
+      ctx.fillStyle = ng;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 18; i++) {
+        const a = i * 2.39996;
+        const rr = 22 + (i % 7) * 14;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, i % 4 === 0 ? 5.5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = "#e879f9";
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(cx, cy, 94, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
   function buildGoal3D(side) {
     const g = new THREE.Group();
-    const postMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.1 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.14 });
     const netMat = new THREE.MeshStandardMaterial({
       color: 0xe2e8f0,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.52,
       side: THREE.DoubleSide,
-      roughness: 0.72,
+      roughness: 0.68,
     });
     goalMatsRefs.push({ side, postMat, netMat });
 
     const H = C.GOAL_CROSSBAR_Z;
     const W = C.GOAL_W;
     const D = C.GOAL_DEPTH;
+    const topD = D * 0.44;
     const R = C.POST_R;
     const lineX = side === -1 ? -C.CENTER_X : C.CENTER_X;
+    const topBackX = side === -1 ? lineX - topD : lineX + topD;
     const backX = side === -1 ? lineX - D : lineX + D;
     const z1 = C.GOAL_Y1 - C.CENTER_Y;
     const z2 = C.GOAL_Y2 - C.CENTER_Y;
 
-    // 2 postes verticales
+    // 2 postes verticales con sombra
     const postGeo = new THREE.CylinderGeometry(R, R, H, 16);
     const p1 = new THREE.Mesh(postGeo, postMat);
     p1.position.set(lineX, H / 2, z1);
-    p1.castShadow = true;
+    p1.castShadow = true; p1.receiveShadow = true;
     const p2 = new THREE.Mesh(postGeo, postMat);
     p2.position.set(lineX, H / 2, z2);
-    p2.castShadow = true;
+    p2.castShadow = true; p2.receiveShadow = true;
+
+    // Codos redondeados en las esquinas superiores
+    const elbowGeo = new THREE.SphereGeometry(R * 1.05, 12, 12);
+    const e1 = new THREE.Mesh(elbowGeo, postMat);
+    e1.position.set(lineX, H, z1);
+    const e2 = new THREE.Mesh(elbowGeo, postMat);
+    e2.position.set(lineX, H, z2);
 
     // Travesaño horizontal
-    const barGeo = new THREE.CylinderGeometry(R, R, W + R * 2, 16);
+    const barGeo = new THREE.CylinderGeometry(R, R, W, 16);
     const bar = new THREE.Mesh(barGeo, postMat);
     bar.rotation.x = Math.PI / 2;
     bar.position.set(lineX, H, 0);
-    bar.castShadow = true;
+    bar.castShadow = true; bar.receiveShadow = true;
 
-    // Barras traseras (suelo y soporte inclinado como los arcos de las fotos)
+    // Barra trasera superior (da profundidad real de caja 3D!)
+    const topBackBar = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.68, R * 0.68, W, 12), postMat);
+    topBackBar.rotation.x = Math.PI / 2;
+    topBackBar.position.set(topBackX, H - 0.15, 0);
+    topBackBar.castShadow = true;
+
+    const topSideGeo = new THREE.CylinderGeometry(R * 0.66, R * 0.66, topD, 10);
+    const ts1 = new THREE.Mesh(topSideGeo, postMat);
+    ts1.rotation.z = Math.PI / 2;
+    ts1.position.set((lineX + topBackX) / 2, H - 0.08, z1);
+    const ts2 = new THREE.Mesh(topSideGeo, postMat);
+    ts2.rotation.z = Math.PI / 2;
+    ts2.position.set((lineX + topBackX) / 2, H - 0.08, z2);
+
+    // Barras de base (suelo) y barra inferior trasera
     const sideBarGeo = new THREE.CylinderGeometry(R * 0.72, R * 0.72, D, 12);
     const sb1 = new THREE.Mesh(sideBarGeo, postMat);
     sb1.rotation.z = Math.PI / 2;
@@ -265,26 +624,46 @@ window.BotonGame = window.BotonGame || {};
     backBar.rotation.x = Math.PI / 2;
     backBar.position.set(backX, R, 0);
 
-    // Soportes diagonales desde travesaño al fondo
-    const diagLen = Math.sqrt(D * D + (H - R) * (H - R));
-    const diagAng = Math.atan2(D, H - R) * (side === -1 ? 1 : -1);
-    const dGeo = new THREE.CylinderGeometry(R * 0.65, R * 0.65, diagLen, 12);
+    // Soportes diagonales traseros (desde la barra superior trasera hasta el suelo trasero)
+    const runX = D - topD;
+    const dropY = (H - 0.15) - R;
+    const rearLen = Math.sqrt(runX * runX + dropY * dropY);
+    const rearAng = Math.atan2(runX, dropY) * (side === -1 ? 1 : -1);
+    const dGeo = new THREE.CylinderGeometry(R * 0.65, R * 0.65, rearLen, 10);
     const d1 = new THREE.Mesh(dGeo, postMat);
-    d1.position.set((lineX + backX) / 2, (H + R) / 2, z1);
-    d1.rotation.z = diagAng;
+    d1.position.set((topBackX + backX) / 2, (H - 0.15 + R) / 2, z1);
+    d1.rotation.z = rearAng;
     const d2 = new THREE.Mesh(dGeo, postMat);
-    d2.position.set((lineX + backX) / 2, (H + R) / 2, z2);
-    d2.rotation.z = diagAng;
+    d2.position.set((topBackX + backX) / 2, (H - 0.15 + R) / 2, z2);
+    d2.rotation.z = rearAng;
 
-    // Redes laterales y trasera inclinada
-    const backNet = new THREE.Mesh(new THREE.PlaneGeometry(W, diagLen), netMat);
-    backNet.position.set((lineX + backX) / 2, (H + R) / 2, 0);
-    backNet.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-    backNet.rotation.x = (side === -1 ? -1 : 1) * (Math.PI / 2 - Math.atan2(H - R, D));
+    // 1. Red de techo superior
+    const roofNet = new THREE.Mesh(new THREE.PlaneGeometry(topD, W, 2, 8), netMat);
+    roofNet.rotation.x = -Math.PI / 2;
+    roofNet.position.set((lineX + topBackX) / 2, H - 0.12, 0);
 
+    // 2. Red trasera inclinada subdividida (permite ondulación física al entrar el gol!)
+    const rearNetGeo = new THREE.PlaneGeometry(W, rearLen, 12, 6);
+    const posAttr = rearNetGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i);
+      const vy = posAttr.getY(i);
+      const belly = Math.cos((vx / (W * 0.5)) * Math.PI * 0.45) * Math.cos((vy / (rearLen * 0.5)) * Math.PI * 0.45);
+      posAttr.setZ(i, belly * 0.45);
+    }
+    rearNetGeo.computeVertexNormals();
+    const basePos = new Float32Array(posAttr.array);
+    const backNet = new THREE.Mesh(rearNetGeo, netMat);
+    backNet.position.set((topBackX + backX) / 2, (H - 0.15 + R) / 2, 0);
+    backNet.rotation.y = side === -1 ? -Math.PI / 2 : Math.PI / 2;
+    backNet.rotation.x = (side === -1 ? 1 : -1) * (Math.PI / 2 - Math.atan2(dropY, runX));
+    goalNetRefs[side] = { mesh: backNet, basePos };
+
+    // 3. Redes laterales trapezoidales 3D
     const sideNetShape = new THREE.Shape();
     sideNetShape.moveTo(0, 0);
     sideNetShape.lineTo(D, 0);
+    sideNetShape.lineTo(topD, H - 0.15);
     sideNetShape.lineTo(0, H);
     sideNetShape.closePath();
     const sideNetGeo = new THREE.ShapeGeometry(sideNetShape);
@@ -295,7 +674,23 @@ window.BotonGame = window.BotonGame || {};
     sn2.position.set(lineX, 0, z2);
     if (side === -1) sn2.rotation.y = Math.PI;
 
-    g.add(p1, p2, bar, sb1, sb2, backBar, d1, d2, backNet, sn1, sn2);
+    // 4. Sombra interior suave en el piso del arco para profundidad inmediata
+    const shCv = document.createElement("canvas");
+    shCv.width = 64; shCv.height = 64;
+    const shCtx = shCv.getContext("2d");
+    const shGrad = shCtx.createLinearGradient(side === -1 ? 64 : 0, 0, side === -1 ? 0 : 64, 0);
+    shGrad.addColorStop(0, "rgba(0,0,0,0.06)");
+    shGrad.addColorStop(1, "rgba(0,0,0,0.42)");
+    shCtx.fillStyle = shGrad;
+    shCtx.fillRect(0, 0, 64, 64);
+    const goalFloorShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(D, W),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shCv), transparent: true, depthWrite: false })
+    );
+    goalFloorShadow.rotation.x = -Math.PI / 2;
+    goalFloorShadow.position.set((lineX + backX) / 2, 0.032, 0);
+
+    g.add(p1, p2, e1, e2, bar, topBackBar, ts1, ts2, sb1, sb2, backBar, d1, d2, roofNet, backNet, sn1, sn2, goalFloorShadow);
     return g;
   }
 
@@ -451,7 +846,7 @@ window.BotonGame = window.BotonGame || {};
     hostCanvas = canvas;
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "default" });
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -491,6 +886,9 @@ window.BotonGame = window.BotonGame || {};
         });
       }
       if (tableTopMatRef && tableTopMatRef.map) tableTopMatRef.map.needsUpdate = true;
+      if (woodRailTex) woodRailTex.needsUpdate = true;
+      if (contactShadowTex) contactShadowTex.needsUpdate = true;
+      if (ballTopTex) ballTopTex.needsUpdate = true;
       if (zoneOverlayTex) zoneOverlayTex.needsUpdate = true;
       if (activeNetTex) activeNetTex.needsUpdate = true;
       if (renderer) {
@@ -540,12 +938,12 @@ window.BotonGame = window.BotonGame || {};
     );
     dirLightRef.position.set(35, 130, 55);
     dirLightRef.castShadow = true;
-    dirLightRef.shadow.mapSize.width = 1024;
-    dirLightRef.shadow.mapSize.height = 1024;
-    dirLightRef.shadow.camera.left = -110;
-    dirLightRef.shadow.camera.right = 110;
-    dirLightRef.shadow.camera.top = 75;
-    dirLightRef.shadow.camera.bottom = -75;
+    dirLightRef.shadow.mapSize.width = 2048;
+    dirLightRef.shadow.mapSize.height = 2048;
+    dirLightRef.shadow.camera.left = -120;
+    dirLightRef.shadow.camera.right = 120;
+    dirLightRef.shadow.camera.top = 82;
+    dirLightRef.shadow.camera.bottom = -82;
     dirLightRef.shadow.camera.near = 20;
     dirLightRef.shadow.camera.far = 260;
     dirLightRef.shadow.bias = -0.0005;
@@ -557,6 +955,20 @@ window.BotonGame = window.BotonGame || {};
     );
     fillLightRef.position.set(-60, 70, -60);
     scene.add(fillLightRef);
+
+    // Reflectores ambientales sutiles de estadio
+    const stFr = (activeTheme && activeTheme.frame) || { ambientLightHex: 0xfff3d6, ambientLightInt: 0.42 };
+    stadiumLightL = new THREE.PointLight(stFr.ambientLightHex, stFr.ambientLightInt, 260, 1.4);
+    stadiumLightL.position.set(-65, 68, -28);
+    stadiumLightR = new THREE.PointLight(stFr.ambientLightHex, stFr.ambientLightInt, 260, 1.4);
+    stadiumLightR.position.set(65, 68, 28);
+    goalFlashLight = new THREE.PointLight(0xfacc15, 0, 95, 1.5);
+    goalFlashLight.position.set(0, 12, 0);
+    scene.add(stadiumLightL, stadiumLightR, goalFlashLight);
+
+    // Textura compartida de sombra suave de contacto bajo cada botón
+    contactShadowTex = buildContactShadowTexture();
+    contactShadowMat = new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false });
 
     // Mesa + superficie de juego
     const totalW = C.PITCH_W + C.MARGIN_X * 2;
@@ -578,6 +990,10 @@ window.BotonGame = window.BotonGame || {};
     tableMesh.receiveShadow = true;
     scene.add(tableMesh);
 
+    // Marco perimetral elevado 3D (madera barnizada / competición con esquineras metálicas)
+    tableFrameGroup = buildTableFrame3D(activeTheme);
+    scene.add(tableFrameGroup);
+
     // Overlay dinámico para zonas (4 dedos, área córner, pasillo penal)
     zoneOverlayCanvas = document.createElement("canvas");
     zoneOverlayCanvas.width = 1024;
@@ -597,30 +1013,45 @@ window.BotonGame = window.BotonGame || {};
     scene.add(buildGoal3D(-1));
     scene.add(buildGoal3D(1));
 
-    // Pelota-botón 3D lenticular de alto contraste (borde oscuro + tapa blanca nítida para máxima lectura en vuelo)
+    // Pelota-botón 3D coleccionable con textura procedural y aura luminosa
     ballGroup = new THREE.Group();
     const visBallR = C.BALL_R * 1.12;
-    const discGeo = new THREE.CylinderGeometry(visBallR * 0.94, visBallR, 0.48, 28);
+    const discGeo = new THREE.CylinderGeometry(visBallR * 0.94, visBallR, 0.52, 28);
     const discMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x334155, emissiveIntensity: 0.22, roughness: 0.24, metalness: 0.04 });
     ballDisc = new THREE.Mesh(discGeo, discMat);
     ballDisc.castShadow = true;
+    ballTopCap = new THREE.Mesh(
+      new THREE.CircleGeometry(visBallR * 0.93, 28),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.20, metalness: 0.12 })
+    );
+    ballTopCap.rotation.x = -Math.PI / 2;
+    ballTopCap.position.y = 0.27;
+    ballDisc.add(ballTopCap);
     ballRimMesh = new THREE.Mesh(
-      new THREE.TorusGeometry(visBallR * 0.97, 0.11, 10, 28),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
+      new THREE.TorusGeometry(visBallR * 0.98, 0.16, 10, 28),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.28, metalness: 0.45 })
     );
     ballRimMesh.rotation.x = Math.PI / 2;
     ballDisc.add(ballRimMesh);
     ballCoreMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(visBallR * 0.38, visBallR * 0.38, 0.52, 16),
+      new THREE.CylinderGeometry(visBallR * 0.30, visBallR * 0.30, 0.56, 16),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
     );
+    ballCoreMesh.visible = false;
     ballDisc.add(ballCoreMesh);
-    ballGroup.add(ballDisc);
+    ballAuraMesh = new THREE.Mesh(
+      new THREE.RingGeometry(visBallR * 1.05, visBallR * 1.95, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    ballAuraMesh.rotation.x = -Math.PI / 2;
+    ballAuraMesh.position.y = 0.05;
+    ballAuraMesh.visible = false;
+    ballGroup.add(ballDisc, ballAuraMesh);
     scene.add(ballGroup);
 
     ballShadow = new THREE.Mesh(
-      new THREE.CircleGeometry(visBallR * 1.15, 22),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.44, depthWrite: false })
+      new THREE.CircleGeometry(visBallR * 1.25, 22),
+      new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, opacity: 0.55, depthWrite: false })
     );
     ballShadow.rotation.x = -Math.PI / 2;
     ballShadow.position.y = 0.05;
@@ -645,17 +1076,50 @@ window.BotonGame = window.BotonGame || {};
     ballHeightStem.visible = false;
     scene.add(ballHeightStem);
 
-    // Estela 3D de trayectoria de la pelota (blanca/celeste raso, dorada media, naranja por encima del travesaño!)
-    const trailPosArr = new Float32Array(MAX_BALL_TRAIL * 3);
-    const trailGeo = new THREE.BufferGeometry();
-    trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPosArr, 3));
-    trailGeo.setDrawRange(0, 0);
-    ballTrailLine = new THREE.Line(
-      trailGeo,
-      new THREE.LineBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85, depthWrite: false })
+    // Estela 3D volumétrica tipo cinta luminosa con colores por vértice (reemplaza la línea de 1px!)
+    const maxRibbonVerts = MAX_BALL_TRAIL * 2;
+    const ribPos = new Float32Array(maxRibbonVerts * 3);
+    const ribCol = new Float32Array(maxRibbonVerts * 3);
+    const ribIdx = [];
+    for (let i = 0; i < MAX_BALL_TRAIL - 1; i++) {
+      const a = i * 2;
+      ribIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const ribGeo = new THREE.BufferGeometry();
+    ribGeo.setAttribute("position", new THREE.BufferAttribute(ribPos, 3));
+    ribGeo.setAttribute("color", new THREE.BufferAttribute(ribCol, 3));
+    ribGeo.setIndex(ribIdx);
+    ribGeo.setDrawRange(0, 0);
+    ballTrailRibbon = new THREE.Mesh(
+      ribGeo,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.90,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
     );
-    ballTrailLine.frustumCulled = false;
-    scene.add(ballTrailLine);
+    ballTrailRibbon.frustumCulled = false;
+    scene.add(ballTrailRibbon);
+
+    // Pool reutilizable de chispas de estela (cero asignaciones por frame)
+    trailSparkPool.length = 0;
+    const spGeo = new THREE.SphereGeometry(0.32, 6, 6);
+    for (let i = 0; i < MAX_TRAIL_SPARKS; i++) {
+      const spMat = new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const spMesh = new THREE.Mesh(spGeo, spMat);
+      spMesh.visible = false;
+      scene.add(spMesh);
+      trailSparkPool.push({ mesh: spMesh, active: false, bornMs: 0, lifeMs: 440, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0 });
+    }
 
     // Proyección de la estela sobre el césped para dar profundidad 3D real en tiros elevados
     const gTrailPosArr = new Float32Array(MAX_BALL_TRAIL * 3);
@@ -804,17 +1268,37 @@ window.BotonGame = window.BotonGame || {};
         cardMesh.position.set(r * 0.72, hVis + 1.1, -r * 0.55);
         cardMesh.visible = false;
 
+        // Sombra suave de contacto (AO) bajo cada botón para despegarlo visualmente del paño
+        if (contactShadowMat) {
+          const contactShadowMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(r * 2.68, r * 2.68),
+            contactShadowMat
+          );
+          contactShadowMesh.rotation.x = -Math.PI / 2;
+          contactShadowMesh.position.y = 0.024;
+          group.add(contactShadowMesh);
+        }
+
         const finishRimMesh = new THREE.Mesh(
-          new THREE.TorusGeometry(r * 0.99, 0.16, 10, 36),
-          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.16 })
+          new THREE.TorusGeometry(r * 1.0, 0.24, 12, 36),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.92, roughness: 0.14 })
         );
         finishRimMesh.rotation.x = Math.PI / 2;
-        finishRimMesh.position.y = hVis * 0.14;
+        finishRimMesh.position.y = hVis * 0.15;
         finishRimMesh.visible = false;
 
-        group.add(sideMesh, teamRingMesh, capMesh, ringMesh, cardMesh, finishRimMesh);
+        // Aro superior de gala ("crown collar") para acabados coleccionables bien visibles desde arriba
+        const finishCrownMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(topR * 1.01, 0.22, 12, 36),
+          new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.94, roughness: 0.12 })
+        );
+        finishCrownMesh.rotation.x = Math.PI / 2;
+        finishCrownMesh.position.y = hVis + 0.015;
+        finishCrownMesh.visible = false;
+
+        group.add(sideMesh, teamRingMesh, capMesh, ringMesh, cardMesh, finishRimMesh, finishCrownMesh);
         scene.add(group);
-        rec = { group, capMesh, sideMesh, teamRingMesh, ringMesh, cardMesh, finishRimMesh, baseColorHex: rawBaseHex, skinKey, appliedFinishId: null, heightVisual: hVis };
+        rec = { group, capMesh, sideMesh, teamRingMesh, ringMesh, cardMesh, finishRimMesh, finishCrownMesh, baseColorHex: rawBaseHex, skinKey, appliedFinishId: null, heightVisual: hVis };
         buttonMeshes.set(btn.id, rec);
       } else if (rec.skinKey !== skinKey) {
         const newTex = buildButtonTopCanvasTexture(btn, team, st.buttonSkin, 256);
@@ -850,6 +1334,14 @@ window.BotonGame = window.BotonGame || {};
               rec.finishRimMesh.material.color.setHex(wantFin.rimHex || 0xfacc15);
               rec.finishRimMesh.material.metalness = wantFin.rimMetalness;
               rec.finishRimMesh.material.roughness = wantFin.rimRoughness;
+            }
+          }
+          if (rec.finishCrownMesh) {
+            rec.finishCrownMesh.visible = !!wantFin.crownVisible;
+            if (wantFin.crownVisible) {
+              rec.finishCrownMesh.material.color.setHex(wantFin.crownHex || wantFin.rimHex || 0xfde047);
+              rec.finishCrownMesh.material.metalness = wantFin.crownMetalness || 0.92;
+              rec.finishCrownMesh.material.roughness = wantFin.crownRoughness || 0.12;
             }
           }
         }
@@ -988,7 +1480,7 @@ window.BotonGame = window.BotonGame || {};
     const halfH = C.PITCH_H * 0.5 + C.MARGIN_Y;
     const benchW = 74;
     const benchD = 10.0;
-    const benchZ = -halfH - 1.8 - benchD * 0.5; // Justo arriba del borde superior de la mesa
+    const benchZ = -halfH - 5.6 - benchD * 0.5; // Detrás del nuevo marco perimetral elevado de madera
 
     st.teams.forEach((team, tIdx) => {
       const side = st.teamSides[tIdx]; // -1 izquierda, +1 derecha
@@ -1230,9 +1722,9 @@ window.BotonGame = window.BotonGame || {};
     if (cachedFitCamera && cachedFitAspectKey === aspKey) {
       return cachedFitCamera;
     }
-    const halfW = C.PITCH_W * 0.5 + C.MARGIN_X;
-    const halfH = C.PITCH_H * 0.5 + C.MARGIN_Y;
-    const benchTopZ = -halfH - 12.0; // Incluye visualmente los bancos de suplentes detrás de la banda superior
+    const halfW = C.PITCH_W * 0.5 + C.MARGIN_X + 4.8;
+    const halfH = C.PITCH_H * 0.5 + C.MARGIN_Y + 4.8;
+    const benchTopZ = -halfH - 12.2; // Incluye visualmente los bancos de suplentes detrás de la banda superior
     const targetZ = 5.5; // Equilibra la perspectiva superior e inferior para maximizar el tamaño de la cancha en el canvas
     const tiltRad = (58 * Math.PI) / 180;
     const sinT = Math.sin(tiltRad);
@@ -1416,18 +1908,42 @@ window.BotonGame = window.BotonGame || {};
     syncBench3D(st);
     updateZoneOverlay3D(st);
 
-    // Actualizar pelota-botón 3D (y skin cosmética equipada)
-    if (BG.TableThemes && typeof BG.TableThemes.getActiveBallSkin === "function" && ballDisc) {
-      const bSkin = BG.TableThemes.getActiveBallSkin(st);
-      if (bSkin && bSkin.id !== lastAppliedBallSkinId) {
-        lastAppliedBallSkinId = bSkin.id;
-        ballDisc.material.color.setHex(bSkin.topHex);
-        ballDisc.material.emissive.setHex(bSkin.emissiveHex);
-        ballDisc.material.emissiveIntensity = bSkin.emissiveIntensity;
-        ballDisc.material.roughness = bSkin.roughness;
-        ballDisc.material.metalness = bSkin.metalness;
-        if (ballRimMesh) ballRimMesh.material.color.setHex(bSkin.rimHex);
-        if (ballCoreMesh) ballCoreMesh.material.color.setHex(bSkin.coreHex);
+    // Actualizar pelota-botón 3D coleccionable (textura procedural + aura luminosa)
+    const activeBallSkin = (BG.TableThemes && typeof BG.TableThemes.getActiveBallSkin === "function")
+      ? BG.TableThemes.getActiveBallSkin(st)
+      : null;
+    if (activeBallSkin && ballDisc) {
+      if (activeBallSkin.id !== lastAppliedBallSkinId) {
+        lastAppliedBallSkinId = activeBallSkin.id;
+        ballDisc.material.color.setHex(activeBallSkin.topHex);
+        ballDisc.material.emissive.setHex(activeBallSkin.emissiveHex);
+        ballDisc.material.emissiveIntensity = activeBallSkin.emissiveIntensity;
+        ballDisc.material.roughness = activeBallSkin.roughness;
+        ballDisc.material.metalness = activeBallSkin.metalness;
+        if (ballRimMesh) ballRimMesh.material.color.setHex(activeBallSkin.rimHex);
+        if (ballCoreMesh) ballCoreMesh.material.color.setHex(activeBallSkin.coreHex);
+        if (ballTopCap) {
+          if (ballTopTex) ballTopTex.dispose();
+          ballTopTex = buildBallTopTexture(activeBallSkin);
+          ballTopCap.material.map = ballTopTex;
+          ballTopCap.material.color.setHex(0xffffff);
+          ballTopCap.material.roughness = activeBallSkin.roughness;
+          ballTopCap.material.metalness = Math.min(0.6, activeBallSkin.metalness * 0.7);
+          ballTopCap.material.needsUpdate = true;
+        }
+        if (ballAuraMesh) {
+          const showAura = (activeBallSkin.auraOpacity || 0) > 0.05;
+          ballAuraMesh.visible = showAura;
+          if (showAura) {
+            ballAuraMesh.material.color.setHex(activeBallSkin.auraHex || 0xfacc15);
+            ballAuraMesh.material.opacity = activeBallSkin.auraOpacity;
+          }
+        }
+      }
+      if (ballAuraMesh && ballAuraMesh.visible) {
+        const pulse = 1.0 + Math.sin(nowTs * 0.006) * 0.14;
+        ballAuraMesh.scale.set(pulse, pulse, 1);
+        ballAuraMesh.material.opacity = (activeBallSkin.auraOpacity || 0.4) * (0.78 + 0.22 * Math.sin(nowTs * 0.008));
       }
     }
     const safeBx = Number.isFinite(st.ball.x) ? st.ball.x : C.CENTER_X;
@@ -1486,8 +2002,21 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // Actualizar estela 3D de trayectoria y su sombra sobre el césped
-    if (ballTrailLine && ballGroundTrailLine) {
+    // Animar banderines de córner y halo del trofeo suavemente
+    if (pitchFlagMeshes.length > 0) {
+      const wTime = nowTs * 0.0042;
+      for (let i = 0; i < pitchFlagMeshes.length; i++) {
+        pitchFlagMeshes[i].rotation.y = Math.sin(wTime + i * 1.1) * 0.22;
+      }
+    }
+    if (trophyHaloMesh) {
+      trophyHaloMesh.rotation.z = nowTs * 0.0012;
+      const thScale = 1 + Math.sin(nowTs * 0.004) * 0.08;
+      trophyHaloMesh.scale.set(thScale, thScale, 1);
+    }
+
+    // Actualizar estela 3D volumétrica (ribbon) + chispas + sombra en el césped
+    if (ballTrailRibbon && ballGroundTrailLine) {
       const shotNum = st.shotCount || 0;
       if (shotNum !== lastTrailShotCount || (st.phase !== "RESOLVING" && ballSpeed < 2 && st.ball.z < 0.1)) {
         if (shotNum !== lastTrailShotCount) {
@@ -1497,40 +2026,114 @@ window.BotonGame = window.BotonGame || {};
           ballTrailPts.length = 0;
         }
       }
+      const tSkin = (BG.TableThemes && typeof BG.TableThemes.getActiveTrailSkin === "function")
+        ? BG.TableThemes.getActiveTrailSkin(st)
+        : { lowHex: 0xe0f2fe, airHex: 0xfde047, overHex: 0xfb923c, opacity: 0.72, width: 0.85, sparkHex: 0xe0f2fe, sparkCount: 0 };
+
       if (st.phase === "RESOLVING" && (ballSpeed > 4 || st.ball.z > 0.25)) {
         const prevPt = ballTrailPts[ballTrailPts.length - 1];
-        if (!prevPt || Math.hypot(bp.x - prevPt.x, ballY - prevPt.y, bp.z - prevPt.z) > 1.1) {
+        if (!prevPt || Math.hypot(bp.x - prevPt.x, ballY - prevPt.y, bp.z - prevPt.z) > 0.9) {
           ballTrailPts.push({ x: bp.x, y: ballY, z: bp.z });
           if (ballTrailPts.length > MAX_BALL_TRAIL) ballTrailPts.shift();
         }
+        const wantSparks = (tSkin.sparkCount || 0) + (activeBallSkin && (activeBallSkin.auraOpacity || 0) >= 0.55 ? 1 : 0);
+        if (wantSparks > 0 && nowTs - lastSparkSpawnMs > 34) {
+          lastSparkSpawnMs = nowTs;
+          const spCol = tSkin.rainbow ? null : (tSkin.sparkHex || activeBallSkin?.auraHex || 0xfde047);
+          let spawned = 0;
+          for (let i = 0; i < trailSparkPool.length && spawned < wantSparks; i++) {
+            const sp = trailSparkPool[i];
+            if (!sp.active) {
+              sp.active = true;
+              sp.bornMs = nowTs;
+              sp.lifeMs = 360 + Math.random() * 180;
+              sp.sx = bp.x + (Math.random() - 0.5) * 1.4;
+              sp.sy = ballY + (Math.random() - 0.5) * 0.7;
+              sp.sz = bp.z + (Math.random() - 0.5) * 1.4;
+              sp.vx = (Math.random() - 0.5) * 6;
+              sp.vy = 2.5 + Math.random() * 5;
+              sp.vz = (Math.random() - 0.5) * 6;
+              sp.mesh.position.set(sp.sx, sp.sy, sp.sz);
+              sp.mesh.scale.set(1, 1, 1);
+              sp.mesh.material.color.setHex(spCol !== null ? spCol : [0x38bdf8, 0xe879f9, 0x34d399, 0xfacc15][(i + (nowTs | 0)) % 4]);
+              sp.mesh.material.opacity = 0.95;
+              sp.mesh.visible = true;
+              spawned++;
+            }
+          }
+        }
       }
+
+      // Actualizar pool de chispas activas
+      activeTrailSparksCount = 0;
+      for (let i = 0; i < trailSparkPool.length; i++) {
+        const sp = trailSparkPool[i];
+        if (!sp.active) continue;
+        const age = nowTs - sp.bornMs;
+        if (age >= sp.lifeMs) {
+          sp.active = false;
+          sp.mesh.visible = false;
+          continue;
+        }
+        activeTrailSparksCount++;
+        const t = age / sp.lifeMs;
+        const ts = age / 1000;
+        sp.mesh.position.set(sp.sx + sp.vx * ts, Math.max(0.15, sp.sy + sp.vy * ts - 4.0 * ts * ts), sp.sz + sp.vz * ts);
+        const sc = Math.max(0.12, 1.15 * (1 - t));
+        sp.mesh.scale.set(sc, sc, sc);
+        sp.mesh.material.opacity = (1 - t) * 0.92;
+      }
+
       const nPts = ballTrailPts.length;
       if (nPts >= 2) {
-        const pAttr = ballTrailLine.geometry.attributes.position;
+        const pAttr = ballTrailRibbon.geometry.attributes.position;
+        const cAttr = ballTrailRibbon.geometry.attributes.color;
         const gAttr = ballGroundTrailLine.geometry.attributes.position;
         let maxTrailY = 0;
-        for (let i = 0; i < nPts; i++) {
-          const pt = ballTrailPts[i];
-          pAttr.setXYZ(i, pt.x, pt.y, pt.z);
-          gAttr.setXYZ(i, pt.x, 0.08, pt.z);
-          if (pt.y > maxTrailY) maxTrailY = pt.y;
-        }
-        pAttr.needsUpdate = true;
-        gAttr.needsUpdate = true;
-        ballTrailLine.geometry.setDrawRange(0, nPts);
-        ballGroundTrailLine.geometry.setDrawRange(0, maxTrailY > 0.8 ? nPts : 0);
-        const tSkin = (BG.TableThemes && typeof BG.TableThemes.getActiveTrailSkin === "function")
-          ? BG.TableThemes.getActiveTrailSkin(st)
-          : { lowHex: 0xe0f2fe, airHex: 0xfde047, overHex: 0xfb923c, opacity: 0.85 };
-        const trailHex = (isOverBarNow || maxTrailY > C.GOAL_CROSSBAR_Z)
+        for (let i = 0; i < nPts; i++) if (ballTrailPts[i].y > maxTrailY) maxTrailY = ballTrailPts[i].y;
+
+        const baseHex = (isOverBarNow || maxTrailY > C.GOAL_CROSSBAR_Z)
           ? tSkin.overHex
           : maxTrailY > 2.2
             ? tSkin.airHex
             : tSkin.lowHex;
-        ballTrailLine.material.color.setHex(trailHex);
-        ballTrailLine.material.opacity = tSkin.opacity || 0.85;
+        const halfBaseW = (tSkin.width || 0.85) * (maxTrailY > 1.8 ? 1.18 : 1.0);
+
+        for (let i = 0; i < nPts; i++) {
+          const pt = ballTrailPts[i];
+          const prev = ballTrailPts[Math.max(0, i - 1)];
+          const next = ballTrailPts[Math.min(nPts - 1, i + 1)];
+          let tx = next.x - prev.x;
+          let tz = next.z - prev.z;
+          const tl = Math.hypot(tx, tz) || 1;
+          tx /= tl; tz /= tl;
+          const nx = -tz;
+          const nz = tx;
+          const frac = i / (nPts - 1); // 0 = cola, 1 = pelota
+          const w = halfBaseW * Math.pow(frac, 0.72);
+          const vIdx = i * 2;
+          pAttr.setXYZ(vIdx, pt.x + nx * w, pt.y + w * 0.12, pt.z + nz * w);
+          pAttr.setXYZ(vIdx + 1, pt.x - nx * w, pt.y - w * 0.12, pt.z - nz * w);
+
+          if (tSkin.rainbow) {
+            _tmpTrailColor.setHSL((frac * 0.85 + nowTs * 0.001) % 1, 0.96, 0.58);
+          } else {
+            _tmpTrailColor.setHex(baseHex);
+          }
+          const fade = Math.pow(frac, 0.85);
+          cAttr.setXYZ(vIdx, _tmpTrailColor.r * fade, _tmpTrailColor.g * fade, _tmpTrailColor.b * fade);
+          cAttr.setXYZ(vIdx + 1, _tmpTrailColor.r * fade, _tmpTrailColor.g * fade, _tmpTrailColor.b * fade);
+
+          gAttr.setXYZ(i, pt.x, 0.08, pt.z);
+        }
+        pAttr.needsUpdate = true;
+        cAttr.needsUpdate = true;
+        gAttr.needsUpdate = true;
+        ballTrailRibbon.material.opacity = tSkin.opacity || 0.88;
+        ballTrailRibbon.geometry.setDrawRange(0, (nPts - 1) * 6);
+        ballGroundTrailLine.geometry.setDrawRange(0, maxTrailY > 0.8 ? nPts : 0);
       } else {
-        ballTrailLine.geometry.setDrawRange(0, 0);
+        ballTrailRibbon.geometry.setDrawRange(0, 0);
         ballGroundTrailLine.geometry.setDrawRange(0, 0);
       }
     }
@@ -1575,7 +2178,13 @@ window.BotonGame = window.BotonGame || {};
     lastTrailShotCount = -1;
     clearGoalFx3D();
     goalFx.lastId = 0;
-    if (ballTrailLine) ballTrailLine.geometry.setDrawRange(0, 0);
+    netRipple.active = false;
+    activeTrailSparksCount = 0;
+    for (let i = 0; i < trailSparkPool.length; i++) {
+      trailSparkPool[i].active = false;
+      trailSparkPool[i].mesh.visible = false;
+    }
+    if (ballTrailRibbon) ballTrailRibbon.geometry.setDrawRange(0, 0);
     if (ballGroundTrailLine) ballGroundTrailLine.geometry.setDrawRange(0, 0);
     if (ballHeightStem) ballHeightStem.visible = false;
     if (renderer) renderer.shadowMap.needsUpdate = true;
@@ -1611,6 +2220,15 @@ window.BotonGame = window.BotonGame || {};
       fillLightRef.color.setHex(theme.fillColor);
       fillLightRef.intensity = theme.fillIntensity;
     }
+    const stFr = theme.frame || { ambientLightHex: 0xfff3d6, ambientLightInt: 0.42 };
+    if (stadiumLightL) {
+      stadiumLightL.color.setHex(stFr.ambientLightHex);
+      stadiumLightL.intensity = stFr.ambientLightInt;
+    }
+    if (stadiumLightR) {
+      stadiumLightR.color.setHex(stFr.ambientLightHex);
+      stadiumLightR.intensity = stFr.ambientLightInt;
+    }
     tableSideMatRef.color.setHex(theme.tableSideHex);
     tableTopMatRef.roughness = theme.topRoughness;
     tableTopMatRef.metalness = theme.topMetalness;
@@ -1618,29 +2236,83 @@ window.BotonGame = window.BotonGame || {};
     tableTopMatRef.map = buildPitchTexture(theme);
     tableTopMatRef.needsUpdate = true;
     if (oldMap) oldMap.dispose();
+    if (tableFrameGroup) {
+      scene.remove(tableFrameGroup);
+      disposeGroup3D(tableFrameGroup);
+    }
+    tableFrameGroup = buildTableFrame3D(theme);
+    scene.add(tableFrameGroup);
     if (renderer) renderer.shadowMap.needsUpdate = true;
   }
 
   function buildNetCanvasTexture(color1, color2, lineW) {
     const cv = document.createElement("canvas");
-    cv.width = 128;
-    cv.height = 128;
+    cv.width = 256;
+    cv.height = 256;
     const ctx = cv.getContext("2d");
-    ctx.clearRect(0, 0, 128, 128);
+    ctx.clearRect(0, 0, 256, 256);
+    const step = 32;
+    const lw = Math.max(2.2, (lineW || 2.2) * 1.45);
+    // Soft shadow pass for 3D cord depth
+    ctx.strokeStyle = "rgba(0,0,0,0.42)";
+    ctx.lineWidth = lw + 1.4;
+    for (let i = -256; i <= 512; i += step) {
+      ctx.beginPath(); ctx.moveTo(i + 2, 2); ctx.lineTo(i + 258, 258); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i + 258, 2); ctx.lineTo(i + 2, 258); ctx.stroke();
+    }
+    // Primary bright cords
     ctx.strokeStyle = color1 || "#e2e8f0";
-    ctx.lineWidth = lineW || 2.2;
-    for (let i = -128; i <= 256; i += 24) {
-      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128); ctx.stroke();
+    ctx.lineWidth = lw;
+    for (let i = -256; i <= 512; i += step) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.stroke();
     }
     ctx.strokeStyle = color2 || color1 || "#cbd5e1";
-    for (let i = -128; i <= 256; i += 24) {
-      ctx.beginPath(); ctx.moveTo(i + 128, 0); ctx.lineTo(i, 128); ctx.stroke();
+    for (let i = -256; i <= 512; i += step) {
+      ctx.beginPath(); ctx.moveTo(i + 256, 0); ctx.lineTo(i, 256); ctx.stroke();
+    }
+    // Knots at intersections
+    ctx.fillStyle = color1 || "#f8fafc";
+    for (let x = 0; x <= 256; x += step / 2) {
+      for (let y = (x % step === 0 ? 0 : step / 2); y <= 256; y += step) {
+        ctx.beginPath(); ctx.arc(x, y, lw * 0.62, 0, Math.PI * 2); ctx.fill();
+      }
     }
     const tex = new THREE.CanvasTexture(cv);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(6, 4);
+    tex.repeat.set(5, 3);
+    tex.anisotropy = 4;
     return tex;
+  }
+
+  function triggerNetRipple(side) {
+    netRipple.active = true;
+    netRipple.side = side === -1 ? -1 : 1;
+    netRipple.startMs = Date.now();
+  }
+
+  function updateNetRipple() {
+    if (!netRipple.active) return;
+    const ref = goalNetRefs[netRipple.side];
+    if (!ref || !ref.mesh) { netRipple.active = false; return; }
+    const elapsed = (Date.now() - netRipple.startMs) / 1000;
+    const dur = netRipple.durationMs / 1000;
+    const pos = ref.mesh.geometry.attributes.position;
+    if (elapsed >= dur) {
+      pos.array.set(ref.basePos);
+      pos.needsUpdate = true;
+      netRipple.active = false;
+      return;
+    }
+    const damp = Math.exp(-elapsed * 3.1);
+    for (let i = 0; i < pos.count; i++) {
+      const bx = ref.basePos[i * 3];
+      const by = ref.basePos[i * 3 + 1];
+      const bz = ref.basePos[i * 3 + 2];
+      const wave = Math.sin(elapsed * 20 - Math.hypot(bx, by) * 0.45) * damp * 1.45;
+      pos.setZ(i, bz + wave);
+    }
+    pos.needsUpdate = true;
   }
 
   function syncPitchFx3D() {
@@ -1648,6 +2320,8 @@ window.BotonGame = window.BotonGame || {};
     const fx = BG.TableThemes.getActivePitchFx();
     if (!fx || fx.id === lastPitchFxId) return;
     lastPitchFxId = fx.id;
+    pitchFlagMeshes.length = 0;
+    trophyHaloMesh = null;
 
     if (pitchFxGroup) {
       scene.remove(pitchFxGroup);
@@ -1658,18 +2332,18 @@ window.BotonGame = window.BotonGame || {};
     const grp = new THREE.Group();
     const poleMat = new THREE.MeshStandardMaterial({
       color: fx.poleHex,
-      roughness: 0.25,
-      metalness: fx.id === "pfx_classic" ? 0.15 : 0.72,
+      roughness: 0.22,
+      metalness: fx.id === "pfx_classic" ? 0.20 : 0.80,
       emissive: fx.emissiveHex || 0x000000,
       emissiveIntensity: fx.emissiveInt || 0,
     });
     const flagMat = new THREE.MeshStandardMaterial({
       color: fx.flagHex,
-      roughness: 0.35,
-      metalness: fx.id === "pfx_classic" ? 0.05 : 0.55,
+      roughness: 0.30,
+      metalness: fx.id === "pfx_classic" ? 0.08 : 0.58,
       side: THREE.DoubleSide,
       emissive: fx.emissiveHex || 0x000000,
-      emissiveIntensity: (fx.emissiveInt || 0) * 0.85,
+      emissiveIntensity: (fx.emissiveInt || 0) * 0.9,
     });
 
     const corners = [
@@ -1678,37 +2352,65 @@ window.BotonGame = window.BotonGame || {};
       [-C.CENTER_X, C.CENTER_Y, 1, -1],
       [C.CENTER_X, C.CENTER_Y, -1, -1],
     ];
-    const poleGeo = new THREE.CylinderGeometry(0.24, 0.28, 4.6, 8);
-    const flagGeo = new THREE.PlaneGeometry(2.4, 1.5);
+    const poleGeo = new THREE.CylinderGeometry(0.24, 0.30, 5.2, 8);
+    const flagGeo = new THREE.PlaneGeometry(2.8, 1.75);
+    flagGeo.translate(1.4, 0, 0); // pivote en el mástil para ondear con naturalidad!
     corners.forEach(([cx, cz, sx, sz]) => {
       const p = new THREE.Mesh(poleGeo, poleMat);
-      p.position.set(cx - sx * 0.7, 2.3, cz - sz * 0.7);
+      p.position.set(cx - sx * 0.7, 2.6, cz - sz * 0.7);
+      p.castShadow = true;
       const f = new THREE.Mesh(flagGeo, flagMat);
-      f.position.set(cx - sx * 0.7 + sx * 1.15, 3.85, cz - sz * 0.7);
+      f.position.set(cx - sx * 0.7, 4.3, cz - sz * 0.7);
       grp.add(p, f);
+      pitchFlagMeshes.push(f);
     });
+
+    // Tira LED perimetral luminosa cuando se equipa Córners Neón LED
+    if (fx.id === "pfx_neon_lines") {
+      const ledMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending });
+      const hw = C.PITCH_W * 0.5 + C.MARGIN_X - 0.6;
+      const hh = C.PITCH_H * 0.5 + C.MARGIN_Y - 0.6;
+      const topLed = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, 0.32, 0.38), ledMat);
+      topLed.position.set(0, 0.95, -hh);
+      const botLed = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, 0.32, 0.38), ledMat);
+      botLed.position.set(0, 0.95, hh);
+      const leftLed = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, hh * 2), ledMat);
+      leftLed.position.set(-hw, 0.95, 0);
+      const rightLed = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, hh * 2), ledMat);
+      rightLed.position.set(hw, 0.95, 0);
+      grp.add(topLed, botLed, leftLed, rightLed);
+    }
 
     if (fx.cup) {
       const goldMat = new THREE.MeshStandardMaterial({
         color: 0xfacc15,
-        roughness: 0.14,
-        metalness: 0.92,
-        emissive: 0x854d0e,
-        emissiveIntensity: 0.28,
+        roughness: 0.12,
+        metalness: 0.95,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.35,
       });
-      const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.45 });
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.65 });
       const cupGrp = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, 1.5, 16), baseMat);
-      base.position.y = 0.75;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.25, 3.6, 12), goldMat);
-      stem.position.y = 3.2;
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 1.1, 4.2, 18), goldMat);
-      bowl.position.y = 6.8;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.34, 8, 20), goldMat);
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.9, 2.2, 20), baseMat);
+      ped.position.y = 1.1;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.3, 1.4, 16), goldMat);
+      base.position.y = 2.9;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.35, 4.2, 12), goldMat);
+      stem.position.y = 5.4;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 1.25, 4.8, 20), goldMat);
+      bowl.position.y = 9.4;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.4, 10, 22), goldMat);
       rim.rotation.x = Math.PI / 2;
-      rim.position.y = 8.9;
-      cupGrp.add(base, stem, bowl, rim);
-      cupGrp.position.set(0, 0, -(C.CENTER_Y + 7.2));
+      rim.position.y = 11.8;
+      // Halo dorado giratorio sobre el pedestal
+      trophyHaloMesh = new THREE.Mesh(
+        new THREE.RingGeometry(4.8, 5.9, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      trophyHaloMesh.rotation.x = -Math.PI / 2;
+      trophyHaloMesh.position.y = 0.12;
+      cupGrp.add(ped, base, stem, bowl, rim, trophyHaloMesh);
+      cupGrp.position.set(0, 0, -(C.CENTER_Y + 12.2));
       grp.add(cupGrp);
     }
 
@@ -1756,7 +2458,9 @@ window.BotonGame = window.BotonGame || {};
     }
     goalFx.group = null;
     goalFx.items = [];
+    goalFx.glowMesh = null;
     goalFx.active = false;
+    if (goalFlashLight) goalFlashLight.intensity = 0;
   }
 
   function spawnGoalFx3D(st, ev, kind) {
@@ -1770,47 +2474,55 @@ window.BotonGame = window.BotonGame || {};
     const team = st.teams && st.teams[ev.teamIdx] ? st.teams[ev.teamIdx] : null;
     const pal = team && team.palette ? team.palette : {};
     const items = [];
+    let flashHex = 0xfacc15;
+
+    if (goalFlashLight) {
+      goalFlashLight.position.set(goalX - ev.side * 6, 13, 0);
+    }
 
     if (kind === "goal_confetti") {
-      const cols = [pal.primary || "#38bdf8", pal.secondary || "#ffffff", pal.accent || "#facc15", "#facc15", "#34d399"];
-      const geo = new THREE.PlaneGeometry(1.1, 0.62);
-      for (let i = 0; i < 44; i++) {
-        const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i % cols.length]), side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
+      flashHex = new THREE.Color(pal.accent || pal.primary || "#facc15").getHex();
+      const cols = [pal.primary || "#38bdf8", pal.secondary || "#ffffff", pal.accent || "#facc15", "#facc15", "#34d399", "#fb7185"];
+      const geo = new THREE.PlaneGeometry(1.45, 0.8);
+      for (let i = 0; i < 96; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i % cols.length]), side: THREE.DoubleSide, transparent: true, opacity: 0.98 });
         const m = new THREE.Mesh(geo, mat);
-        const sx = goalX + (Math.random() - 0.5) * 8;
-        const sy = 5 + Math.random() * 6;
-        const sz = z1 + Math.random() * (z2 - z1);
+        const fromLeftPost = i % 2 === 0;
+        const sx = goalX + (Math.random() - 0.5) * 6;
+        const sy = 3 + Math.random() * 6;
+        const sz = (fromLeftPost ? z1 : z2) + (Math.random() - 0.5) * 5;
         m.position.set(sx, sy, sz);
         grp.add(m);
         items.push({
           type: "confetti",
           mesh: m,
           sx, sy, sz,
-          vx: (Math.random() - 0.5) * 16,
-          vy: 10 + Math.random() * 14,
-          vz: (Math.random() - 0.5) * 20,
-          spinX: 4 + Math.random() * 7,
-          spinY: 4 + Math.random() * 7,
+          vx: -ev.side * (5 + Math.random() * 24) + (Math.random() - 0.5) * 8,
+          vy: 14 + Math.random() * 19,
+          vz: (fromLeftPost ? 1 : -1) * (4 + Math.random() * 22),
+          spinX: 5 + Math.random() * 9,
+          spinY: 5 + Math.random() * 9,
         });
       }
-      goalFx.durationMs = 2400;
+      goalFx.durationMs = 2800;
     } else if (kind === "goal_fireworks") {
-      const cols = [0xfacc15, 0x38bdf8, 0xf97316, 0xffffff, 0x34d399];
-      const geo = new THREE.SphereGeometry(0.36, 6, 6);
-      for (let b = 0; b < 2; b++) {
-        const cx = goalX + ev.side * (4 + b * 2.5);
-        const cy = 14 + b * 3.5;
-        const cz = b === 0 ? z1 * 0.45 : z2 * 0.45;
-        const delay = b * 0.34;
-        for (let i = 0; i < 24; i++) {
-          const mat = new THREE.MeshBasicMaterial({ color: cols[(i + b) % cols.length], transparent: true, opacity: 1 });
+      flashHex = 0xfef08a;
+      const cols = [0xfacc15, 0x38bdf8, 0xf97316, 0xffffff, 0x34d399, 0xe879f9];
+      const geo = new THREE.SphereGeometry(0.48, 6, 6);
+      for (let b = 0; b < 3; b++) {
+        const cx = goalX + ev.side * (3 + b * 2.4);
+        const cy = 14 + (b === 1 ? 6 : 2);
+        const cz = b === 0 ? z1 * 0.65 : b === 1 ? 0 : z2 * 0.65;
+        const delay = b * 0.28;
+        for (let i = 0; i < 32; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: cols[(i + b * 2) % cols.length], transparent: true, opacity: 1, blending: THREE.AdditiveBlending });
           const m = new THREE.Mesh(geo, mat);
           m.position.set(cx, cy, cz);
           m.visible = false;
           grp.add(m);
-          const phi = Math.acos(1 - 2 * ((i + 0.5) / 24));
+          const phi = Math.acos(1 - 2 * ((i + 0.5) / 32));
           const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-          const spd = 11 + (i % 5) * 2.6;
+          const spd = 14 + (i % 5) * 3.4;
           items.push({
             type: "spark",
             mesh: m,
@@ -1822,40 +2534,33 @@ window.BotonGame = window.BotonGame || {};
           });
         }
       }
-      goalFx.durationMs = 2450;
+      goalFx.durationMs = 2800;
     } else if (kind === "goal_shockwave") {
-      for (let r = 0; r < 3; r++) {
-        const mat = new THREE.MeshBasicMaterial({ color: r === 1 ? 0xa3e635 : 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false });
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.35, 32), mat);
+      flashHex = 0x22d3ee;
+      for (let r = 0; r < 4; r++) {
+        const mat = new THREE.MeshBasicMaterial({ color: r % 2 === 0 ? 0x38bdf8 : 0xa3e635, side: THREE.DoubleSide, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.85, 40), mat);
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(goalX, 0.35 + r * 0.9, 0);
+        ring.position.set(goalX, 0.35 + r * 0.85, 0);
         grp.add(ring);
-        items.push({ type: "ring", mesh: ring, delay: r * 0.22, maxScale: 13 + r * 2.5 });
+        items.push({ type: "ring", mesh: ring, delay: r * 0.17, maxScale: 18 + r * 3.2 });
       }
-      const rayGeo = new THREE.SphereGeometry(0.32, 6, 6);
-      for (let i = 0; i < 20; i++) {
-        const ang = (i / 20) * Math.PI * 2;
-        const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xe0f2fe, transparent: true, opacity: 0.95 });
-        const m = new THREE.Mesh(rayGeo, mat);
-        m.position.set(goalX, 2.5, 0);
+      const boltGeo = new THREE.BoxGeometry(0.55, 16, 0.55);
+      for (let b = 0; b < 8; b++) {
+        const mat = new THREE.MeshBasicMaterial({ color: b % 2 === 0 ? 0x67e8f9 : 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
+        const m = new THREE.Mesh(boltGeo, mat);
+        m.position.set(goalX + (b % 2 === 0 ? -0.8 : 0.8), 8, z1 + (b / 7) * (z2 - z1));
         grp.add(m);
-        items.push({
-          type: "spark",
-          mesh: m,
-          sx: goalX, sy: 2.5, sz: 0,
-          vx: Math.cos(ang) * 18,
-          vy: 4 + (i % 3) * 2.5,
-          vz: Math.sin(ang) * 18,
-          delay: 0,
-        });
+        items.push({ type: "bolt", mesh: m, delay: b * 0.04, phase: b * 1.4 });
       }
-      goalFx.durationMs = 2000;
+      goalFx.durationMs = 2300;
     } else if (kind === "goal_flames") {
+      flashHex = 0xf97316;
       const cols = [0xfef08a, 0xfb923c, 0xf97316, 0xef4444];
-      const geo = new THREE.SphereGeometry(0.48, 6, 6);
+      const geo = new THREE.SphereGeometry(0.72, 6, 6);
       [z1, z2].forEach((pz) => {
-        for (let i = 0; i < 20; i++) {
-          const mat = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], transparent: true, opacity: 0.95 });
+        for (let i = 0; i < 42; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
           const m = new THREE.Mesh(geo, mat);
           m.position.set(goalX, 0.4, pz);
           m.visible = false;
@@ -1865,43 +2570,70 @@ window.BotonGame = window.BotonGame || {};
             mesh: m,
             sx: goalX,
             sz: pz,
-            delay: (i % 10) * 0.08,
-            speedY: 11 + (i % 4) * 2.5,
-            radius: 0.9 + (i % 3) * 0.6,
-            phase: i * 0.9,
+            delay: (i % 14) * 0.06,
+            speedY: 14 + (i % 5) * 3.2,
+            radius: 1.2 + (i % 4) * 0.75,
+            phase: i * 0.75,
           });
         }
       });
-      goalFx.durationMs = 2300;
+      goalFx.durationMs = 2600;
     } else if (kind === "goal_aurora") {
+      flashHex = 0x34d399;
       const cols = [0x34d399, 0x22d3ee, 0x818cf8, 0xe879f9];
-      const geo = new THREE.PlaneGeometry(1.6, 6.2);
-      for (let i = 0; i < 28; i++) {
-        const mat = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false });
+      const geo = new THREE.PlaneGeometry(2.1, 8.8);
+      for (let i = 0; i < 42; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], side: THREE.DoubleSide, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
         const m = new THREE.Mesh(geo, mat);
-        const sz = z1 + (i / 27) * (z2 - z1);
-        const sx = goalX + ev.side * (1.8 + (i % 3) * 1.4);
-        m.position.set(sx, 2.5, sz);
+        const sz = z1 * 1.35 + (i / 41) * (z2 - z1) * 1.35;
+        const sx = goalX + ev.side * (1.5 + (i % 4) * 1.5);
+        m.position.set(sx, 3.0, sz);
         grp.add(m);
         items.push({
           type: "flame",
           mesh: m,
           sx, sz,
-          delay: (i % 7) * 0.06,
-          speedY: 7 + (i % 5) * 1.6,
-          radius: 0.65,
-          phase: i * 0.6,
+          delay: (i % 9) * 0.05,
+          speedY: 8 + (i % 5) * 2.1,
+          radius: 0.9,
+          phase: i * 0.55,
         });
       }
-      goalFx.durationMs = 2400;
+      const dustGeo = new THREE.SphereGeometry(0.4, 6, 6);
+      for (let i = 0; i < 28; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
+        const m = new THREE.Mesh(dustGeo, mat);
+        const sx = goalX - ev.side * (2 + Math.random() * 14);
+        const sz = (Math.random() - 0.5) * (z2 - z1) * 1.5;
+        m.position.set(sx, 1, sz);
+        grp.add(m);
+        items.push({ type: "flame", mesh: m, sx, sz, delay: Math.random() * 0.5, speedY: 11 + Math.random() * 8, radius: 1.4, phase: i });
+      }
+      goalFx.durationMs = 2800;
     }
+
+    // Resplandor luminoso sobre el césped frente al arco
+    const glowMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(18, 32),
+      new THREE.MeshBasicMaterial({ color: flashHex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    glowMesh.rotation.x = -Math.PI / 2;
+    glowMesh.position.set(goalX - ev.side * 4, 0.14, 0);
+    grp.add(glowMesh);
 
     scene.add(grp);
     goalFx.group = grp;
     goalFx.items = items;
+    goalFx.glowMesh = glowMesh;
     goalFx.kind = kind;
+    goalFx.side = ev.side;
+    goalFx.flashHex = flashHex;
     goalFx.startMs = Date.now();
     goalFx.active = true;
+    if (goalFlashLight) {
+      goalFlashLight.color.setHex(flashHex);
+      goalFlashLight.intensity = 3.2;
+    }
   }
 
   function updateGoalFx3D(st) {
@@ -1911,10 +2643,15 @@ window.BotonGame = window.BotonGame || {};
 
     if (st && st.goalFxEvent && st.goalFxEvent.id !== goalFx.lastId) {
       goalFx.lastId = st.goalFxEvent.id;
-      if (Date.now() - st.goalFxEvent.startedAt < 2200 && fxSkin.id !== "goal_classic") {
-        spawnGoalFx3D(st, st.goalFxEvent, fxSkin.id);
+      if (Date.now() - st.goalFxEvent.startedAt < 2200) {
+        triggerNetRipple(st.goalFxEvent.side);
+        if (fxSkin.id !== "goal_classic") {
+          spawnGoalFx3D(st, st.goalFxEvent, fxSkin.id);
+        }
       }
     }
+
+    updateNetRipple();
 
     if (!goalFx.active) return;
     const elapsedSec = (Date.now() - goalFx.startMs) / 1000;
@@ -1924,12 +2661,23 @@ window.BotonGame = window.BotonGame || {};
       return;
     }
 
+    if (goalFlashLight) {
+      const flicker = goalFx.kind === "goal_flames" ? (0.8 + 0.2 * Math.sin(elapsedSec * 36)) : 1.0;
+      goalFlashLight.intensity = Math.max(0, 3.2 * Math.exp(-elapsedSec * 1.65) * flicker);
+    }
+    if (goalFx.glowMesh) {
+      const gLife = Math.min(1, elapsedSec / (durSec * 0.8));
+      goalFx.glowMesh.material.opacity = Math.max(0, (1 - gLife) * 0.45);
+      const gs = 0.85 + gLife * 0.8;
+      goalFx.glowMesh.scale.set(gs, gs, 1);
+    }
+
     for (let i = 0; i < goalFx.items.length; i++) {
       const it = goalFx.items[i];
       if (it.type === "confetti") {
-        const py = Math.max(0.25, it.sy + it.vy * elapsedSec - 11.5 * elapsedSec * elapsedSec);
+        const py = Math.max(0.25, it.sy + it.vy * elapsedSec - 12.2 * elapsedSec * elapsedSec);
         it.mesh.position.set(it.sx + it.vx * elapsedSec, py, it.sz + it.vz * elapsedSec);
-        it.mesh.rotation.set(elapsedSec * it.spinX, elapsedSec * it.spinY, 0);
+        it.mesh.rotation.set(elapsedSec * it.spinX, elapsedSec * it.spinY, elapsedSec * 2.5);
         it.mesh.material.opacity = Math.max(0, 1 - Math.max(0, (elapsedSec - durSec * 0.55) / (durSec * 0.45)));
       } else if (it.type === "spark") {
         const lt = elapsedSec - it.delay;
@@ -1939,20 +2687,25 @@ window.BotonGame = window.BotonGame || {};
         const drag = 1 - life * 0.35;
         it.mesh.position.set(
           it.sx + it.vx * lt * drag,
-          Math.max(0.3, it.sy + it.vy * lt * drag - 4.2 * lt * lt),
+          Math.max(0.3, it.sy + it.vy * lt * drag - 4.4 * lt * lt),
           it.sz + it.vz * lt * drag
         );
-        const sc = Math.max(0.2, 1.15 - life * 0.85);
+        const sc = Math.max(0.2, 1.35 - life * 1.0);
         it.mesh.scale.set(sc, sc, sc);
         it.mesh.material.opacity = Math.max(0, 1 - life);
       } else if (it.type === "ring") {
         const lt = elapsedSec - it.delay;
         if (lt < 0) { it.mesh.visible = false; continue; }
         it.mesh.visible = true;
-        const life = Math.min(1, lt / 1.15);
+        const life = Math.min(1, lt / 1.25);
         const sc = 1 + life * it.maxScale;
         it.mesh.scale.set(sc, sc, 1);
-        it.mesh.material.opacity = Math.max(0, (1 - life) * 0.9);
+        it.mesh.material.opacity = Math.max(0, (1 - life) * 0.92);
+      } else if (it.type === "bolt") {
+        const lt = elapsedSec - it.delay;
+        if (lt < 0 || lt > 0.72) { it.mesh.visible = false; continue; }
+        it.mesh.visible = Math.sin(lt * 55 + it.phase) > -0.1;
+        it.mesh.material.opacity = Math.max(0, 1 - lt / 0.72);
       } else if (it.type === "flame") {
         const lt = elapsedSec - it.delay;
         if (lt < 0) { it.mesh.visible = false; continue; }
@@ -1964,8 +2717,8 @@ window.BotonGame = window.BotonGame || {};
           0.4 + lt * it.speedY,
           it.sz + Math.sin(ang) * it.radius * (0.4 + life)
         );
-        const sc = Math.max(0.15, (1.15 - life * 0.95));
-        it.mesh.scale.set(sc, sc * 1.4, sc);
+        const sc = Math.max(0.15, (1.28 - life * 1.05));
+        it.mesh.scale.set(sc, sc * 1.5, sc);
         it.mesh.material.opacity = Math.max(0, 1 - life);
       }
     }
@@ -1983,7 +2736,7 @@ window.BotonGame = window.BotonGame || {};
     raycastToWorld,
     resetSceneButtons,
     isCameraMoving,
-    isGoalFxActive: () => !!goalFx.active,
+    isGoalFxActive: () => !!(goalFx.active || netRipple.active || activeTrailSparksCount > 0),
     getTexRevision,
     markLayoutDirty,
     applyTableTheme,

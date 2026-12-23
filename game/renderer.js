@@ -18,6 +18,8 @@ window.BotonGame = window.BotonGame || {};
   let pitchBgCache = null;
   let pitchLinesCache = null;
   let pitchCacheKey = "";
+  const trail2D = [];
+  let lastTrail2DShot = -1;
 
   function getCachedImage(url) {
     if (!url) return null;
@@ -517,11 +519,20 @@ window.BotonGame = window.BotonGame || {};
       const userTeamIdx = st.mode === "2p" ? -1 : (st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : (st.mode === "ai" ? (1 - st.aiTeam) : 0));
       const fin = (userTeamIdx === -1 || btn.team === userTeamIdx) ? BG.TableThemes.getActiveButtonFinish(st) : null;
       if (fin && fin.c2dRim) {
+        ctx.save();
         ctx.strokeStyle = fin.c2dRim;
-        ctx.lineWidth = Math.max(1.8, 0.34 * s);
+        ctx.lineWidth = Math.max(2.2, 0.44 * s);
         ctx.beginPath();
-        ctx.arc(baseX, baseY, r + 0.04 * s, 0, Math.PI * 2);
+        ctx.arc(baseX, baseY, r + 0.08 * s, 0, Math.PI * 2);
         ctx.stroke();
+        if (fin.c2dCrown) {
+          ctx.strokeStyle = fin.c2dCrown;
+          ctx.lineWidth = Math.max(1.5, 0.28 * s);
+          ctx.beginPath();
+          ctx.arc(cx, cy, capR + 0.16 * s, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
 
@@ -712,9 +723,48 @@ window.BotonGame = window.BotonGame || {};
     const r = ball.r * s * scaleZ;
     const bSkin = (BG.TableThemes && typeof BG.TableThemes.getActiveBallSkin === "function")
       ? BG.TableThemes.getActiveBallSkin(st)
-      : { c2dLight: "#ffffff", c2dMid: "#e2e8f0", c2dEdge: "#475569", c2dRim: "#0f172a", c2dCore: "#1e293b" };
+      : { id: "ball_classic", c2dLight: "#ffffff", c2dMid: "#e2e8f0", c2dEdge: "#475569", c2dRim: "#0f172a", c2dCore: "#1e293b", auraOpacity: 0 };
 
     ctx.save();
+
+    // Estela luminosa 2.5D para tiros en movimiento
+    if (st) {
+      const shotNum = st.shotCount || 0;
+      const spd = Math.hypot(ball.vx || 0, ball.vy || 0);
+      if (shotNum !== lastTrail2DShot || (st.phase !== "RESOLVING" && spd < 2 && ball.z < 0.1)) {
+        lastTrail2DShot = shotNum;
+        trail2D.length = 0;
+      }
+      if (st.phase === "RESOLVING" && (spd > 4 || ball.z > 0.25)) {
+        const lastP = trail2D[trail2D.length - 1];
+        if (!lastP || Math.hypot(ball.x - lastP.x, ball.y - lastP.y) > 0.9) {
+          trail2D.push({ x: ball.x, y: ball.y, z: ball.z });
+          if (trail2D.length > 18) trail2D.shift();
+        }
+      }
+      if (trail2D.length >= 2) {
+        const tSkin = (BG.TableThemes && typeof BG.TableThemes.getActiveTrailSkin === "function")
+          ? BG.TableThemes.getActiveTrailSkin(st)
+          : { c2dColor: "rgba(224,242,254,0.68)", width: 0.85 };
+        const baseW = Math.max(2.5, (tSkin.width || 0.85) * 1.45 * s);
+        for (let i = 1; i < trail2D.length; i++) {
+          const p0 = trail2D[i - 1];
+          const p1 = trail2D[i];
+          const frac = i / (trail2D.length - 1);
+          ctx.strokeStyle = tSkin.rainbow
+            ? `hsla(${Math.round((frac * 290 + Date.now() * 0.09) % 360)}, 95%, 60%, ${(frac * 0.85).toFixed(2)})`
+            : (tSkin.c2dColor || "rgba(224,242,254,0.68)");
+          ctx.globalAlpha = tSkin.rainbow ? 1 : frac * 0.78;
+          ctx.lineWidth = Math.max(1, baseW * frac);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(vp.toScreenX(p0.x), vp.toScreenY(p0.y) - p0.z * s * 0.86);
+          ctx.lineTo(vp.toScreenX(p1.x), vp.toScreenY(p1.y) - p1.z * s * 0.86);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
 
     const shadowAlpha = Math.max(0.14, 0.44 - ball.z * 0.04);
     const shadowR = ball.r * s * Math.max(0.65, 1.02 - ball.z * 0.025);
@@ -725,6 +775,17 @@ window.BotonGame = window.BotonGame || {};
 
     const drawY = cy - zLiftPx * 0.75;
     ctx.translate(cx, drawY);
+
+    if ((bSkin.auraOpacity || 0) > 0.15) {
+      const aHex = "#" + ((bSkin.auraHex || 0xfacc15).toString(16).padStart(6, "0"));
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.45, bSkin.auraOpacity * 0.65);
+      ctx.fillStyle = aHex;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     if (ball.edgeRollTimer > 0) {
       ctx.rotate(ball.edgeRollAngle || 0);
@@ -931,30 +992,42 @@ window.BotonGame = window.BotonGame || {};
     ctx.save();
     const alpha = Math.max(0, 1 - elapsedSec / 2.3);
     ctx.globalAlpha = alpha;
+    // Flash suave frente al arco en cualquier celebración especial
+    const flashCol = fx.id === "goal_flames" ? "rgba(249,115,22,0.34)"
+      : fx.id === "goal_shockwave" ? "rgba(34,211,238,0.34)"
+        : fx.id === "goal_aurora" ? "rgba(52,211,153,0.32)"
+          : "rgba(250,204,21,0.32)";
+    ctx.fillStyle = flashCol;
+    ctx.beginPath();
+    ctx.arc(gx, gy, (14 + elapsedSec * 16) * s, 0, Math.PI * 2);
+    ctx.fill();
+
     if (fx.id === "goal_shockwave") {
-      for (let r = 0; r < 3; r++) {
-        const lt = elapsedSec - r * 0.18;
+      for (let r = 0; r < 4; r++) {
+        const lt = elapsedSec - r * 0.14;
         if (lt <= 0) continue;
-        ctx.strokeStyle = r === 1 ? "#a3e635" : "#38bdf8";
-        ctx.lineWidth = Math.max(2, 0.5 * s);
+        ctx.strokeStyle = r % 2 === 1 ? "#a3e635" : "#38bdf8";
+        ctx.lineWidth = Math.max(2.5, 0.65 * s);
         ctx.beginPath();
-        ctx.arc(gx, gy, (4 + lt * 26) * s, 0, Math.PI * 2);
+        ctx.arc(gx, gy, (4 + lt * 32) * s, 0, Math.PI * 2);
         ctx.stroke();
       }
     } else {
       const cols = fx.id === "goal_flames"
-        ? ["#fef08a", "#fb923c", "#ef4444"]
+        ? ["#fef08a", "#fb923c", "#ef4444", "#f97316"]
         : fx.id === "goal_fireworks"
-          ? ["#facc15", "#38bdf8", "#ffffff", "#34d399"]
-          : [pal.primary || "#38bdf8", pal.secondary || "#ffffff", pal.accent || "#facc15", "#34d399"];
-      for (let i = 0; i < 24; i++) {
-        const ang = (i / 24) * Math.PI * 2 + i * 0.37;
-        const dist = (3 + elapsedSec * (14 + (i % 5) * 4)) * s;
+          ? ["#facc15", "#38bdf8", "#ffffff", "#34d399", "#e879f9"]
+          : fx.id === "goal_aurora"
+            ? ["#34d399", "#22d3ee", "#818cf8", "#e879f9"]
+            : [pal.primary || "#38bdf8", pal.secondary || "#ffffff", pal.accent || "#facc15", "#34d399"];
+      for (let i = 0; i < 45; i++) {
+        const ang = (i / 45) * Math.PI * 2 + i * 0.43;
+        const dist = (3 + elapsedSec * (14 + (i % 6) * 4.5)) * s;
         const px = gx + Math.cos(ang) * dist;
         const py = gy + Math.sin(ang) * dist;
         ctx.fillStyle = cols[i % cols.length];
         ctx.beginPath();
-        ctx.arc(px, py, Math.max(2.2, 0.55 * s * (1 - elapsedSec / 2.5)), 0, Math.PI * 2);
+        ctx.arc(px, py, Math.max(2.4, 0.68 * s * (1 - elapsedSec / 2.6)), 0, Math.PI * 2);
         ctx.fill();
       }
     }

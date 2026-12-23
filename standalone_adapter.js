@@ -2482,7 +2482,7 @@
       "=== ButtonPitch 3D: Button Football — Feedback ===",
       `Tipo: ${(typeEl && typeEl.value) || "General"}`,
       `Contacto: ${(contactEl && contactEl.value) || "-"}`,
-      `Versión: 1.13.0`,
+      `Versión: 1.14.0`,
       `Idioma: ${window.BotonI18n ? window.BotonI18n.getLang() : "es"}`,
       `Pantalla: ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
       `Dispositivo: ${navigator.userAgent}`,
@@ -2528,7 +2528,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.13.0",
+          version: "1.14.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -2609,13 +2609,92 @@
     document.getElementById("modalInstallPwa")?.close();
   }
 
-  function toggleArenaControls() {
+  const ARENA_PANELS_KEY = "botonfutbol_arena_panels_v1";
+  let sysMenuListenersBound = false;
+
+  function loadArenaPanelPrefs() {
+    try {
+      const raw = localStorage.getItem(ARENA_PANELS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return { specsCollapsed: !!parsed.specsCollapsed, logCollapsed: !!parsed.logCollapsed };
+        }
+      }
+    } catch (_) {}
+    return { specsCollapsed: false, logCollapsed: false };
+  }
+
+  function saveArenaPanelPrefs(prefs) {
+    try {
+      localStorage.setItem(ARENA_PANELS_KEY, JSON.stringify(prefs));
+    } catch (_) {}
+  }
+
+  function syncArenaPanelDom(prefs) {
     const wrap = document.getElementById("gameArenaWrap");
     if (!wrap) return;
-    wrap.classList.toggle("controls-open");
+    wrap.classList.toggle("specs-collapsed", !!prefs.specsCollapsed);
+    wrap.classList.toggle("log-collapsed", !!prefs.logCollapsed);
+    document.getElementById("btnToggleSpecsPanel")?.classList.toggle("is-active", !prefs.specsCollapsed);
+    document.getElementById("btnToggleLogPanel")?.classList.toggle("is-active", !prefs.logCollapsed);
+    document.getElementById("btnExpandSpecsEdge")?.classList.toggle("hidden", !prefs.specsCollapsed);
+    document.getElementById("btnExpandLogEdge")?.classList.toggle("hidden", !prefs.logCollapsed);
+    if (!prefs.logCollapsed) {
+      document.getElementById("arenaLogUnreadDot")?.classList.add("hidden");
+    }
     if (window.BotonGame && window.BotonGame.Renderer3D && window.BotonGame.Renderer3D.markLayoutDirty) {
       window.BotonGame.Renderer3D.markLayoutDirty();
+      requestAnimationFrame(() => window.BotonGame?.Renderer3D?.markLayoutDirty?.());
     }
+  }
+
+  function applySavedArenaPanelState() {
+    syncArenaPanelDom(loadArenaPanelPrefs());
+  }
+
+  function toggleArenaPanel(which) {
+    const prefs = loadArenaPanelPrefs();
+    if (which === "specs") prefs.specsCollapsed = !prefs.specsCollapsed;
+    else if (which === "log") prefs.logCollapsed = !prefs.logCollapsed;
+    saveArenaPanelPrefs(prefs);
+    syncArenaPanelDom(prefs);
+  }
+
+  function closeArenaSystemMenu() {
+    const pop = document.getElementById("gameSystemMenuPopover");
+    const trig = document.getElementById("btnArenaSystemMenu");
+    if (pop) pop.classList.add("hidden");
+    if (trig) trig.setAttribute("aria-expanded", "false");
+  }
+
+  function bindSysMenuListenersOnce() {
+    if (sysMenuListenersBound) return;
+    sysMenuListenersBound = true;
+    document.addEventListener("click", (ev) => {
+      const pop = document.getElementById("gameSystemMenuPopover");
+      if (!pop || pop.classList.contains("hidden")) return;
+      if (ev.target && ev.target.closest && ev.target.closest(".arena-sys-menu-wrap")) return;
+      closeArenaSystemMenu();
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closeArenaSystemMenu();
+    });
+  }
+
+  function toggleArenaSystemMenu(ev) {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    bindSysMenuListenersOnce();
+    const pop = document.getElementById("gameSystemMenuPopover");
+    const trig = document.getElementById("btnArenaSystemMenu");
+    if (!pop) return;
+    const willOpen = pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !willOpen);
+    if (trig) trig.setAttribute("aria-expanded", willOpen ? "true" : "false");
+  }
+
+  function toggleArenaControls(ev) {
+    toggleArenaSystemMenu(ev);
   }
 
   function showUpdateBanner(worker) {
@@ -2760,6 +2839,10 @@
     promptInstallPwa,
     closeInstallModal,
     toggleArenaControls,
+    toggleArenaSystemMenu,
+    closeArenaSystemMenu,
+    toggleArenaPanel,
+    applySavedArenaPanelState,
     applyPendingUpdate,
   };
 
