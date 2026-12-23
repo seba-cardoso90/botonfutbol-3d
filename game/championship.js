@@ -1686,6 +1686,100 @@ window.BotonGame = window.BotonGame || {};
     return changed;
   }
 
+  function getTeamStandingSummary(champ, teamName) {
+    if (!champ || !teamName) return null;
+    if (champ.kind === "career_leagues" && champ.divisions) {
+      const divKey = getTeamDivision(champ, teamName);
+      if (!divKey) return null;
+      const rows = getDivisionTable(champ, divKey);
+      const idx = rows.findIndex((r) => r.team === teamName);
+      if (idx < 0) return null;
+      return Object.assign({ pos: idx + 1, total: rows.length, divKey, groupName: null }, rows[idx]);
+    }
+    if (champ.kind === "league" && Array.isArray(champ.leagueRounds)) {
+      const allM = champ.leagueRounds.flatMap((r) => r.matches || []);
+      const rows = computeGroupTable(champ.teams || [], allM);
+      const idx = rows.findIndex((r) => r.team === teamName);
+      if (idx < 0) return null;
+      return Object.assign({ pos: idx + 1, total: rows.length, divKey: null, groupName: null }, rows[idx]);
+    }
+    if (champ.kind === "worldcup" && Array.isArray(champ.groups)) {
+      for (const g of champ.groups) {
+        if (!Array.isArray(g.teams) || !g.teams.includes(teamName)) continue;
+        const rows = computeGroupTable(g.teams, g.matches || []);
+        const idx = rows.findIndex((r) => r.team === teamName);
+        if (idx >= 0) {
+          return Object.assign({ pos: idx + 1, total: rows.length, divKey: null, groupName: g.name }, rows[idx]);
+        }
+      }
+    }
+    return null;
+  }
+
+  function getTeamRecentForm(champ, teamName, limit) {
+    if (!champ || !teamName) return [];
+    const maxN = Math.max(1, Number(limit) || 5);
+    const items = [];
+    const pushMatch = (m, order, isCupFlag) => {
+      if (!m || !m.played || (m.home !== teamName && m.away !== teamName)) return;
+      const isHome = m.home === teamName;
+      const uG = Number(isHome ? m.homeScore : m.awayScore) || 0;
+      const rG = Number(isHome ? m.awayScore : m.homeScore) || 0;
+      const hasPen = m.penHome !== null && m.penHome !== undefined;
+      let res = "D";
+      if (uG > rG) res = "W";
+      else if (uG < rG) res = "L";
+      else if (hasPen && m.winner) res = m.winner === teamName ? "W" : "L";
+      items.push({
+        order,
+        res,
+        isHome,
+        opponent: isHome ? m.away : m.home,
+        score: `${uG}-${rG}`,
+        pen: hasPen ? `${isHome ? m.penHome : m.penAway}-${isHome ? m.penAway : m.penHome}` : null,
+        isCup: !!isCupFlag,
+        stage: m.stage || "",
+      });
+    };
+
+    if (champ.kind === "career_leagues" && champ.divisions) {
+      const divKey = getTeamDivision(champ, teamName);
+      const div = divKey ? champ.divisions[divKey] : null;
+      if (div && Array.isArray(div.rounds)) {
+        div.rounds.forEach((rd, rIdx) => {
+          (rd.matches || []).forEach((m) => pushMatch(m, rIdx * 10, false));
+        });
+      }
+      if (champ.nationalCup && Array.isArray(champ.nationalCup.rounds)) {
+        const sched = getCupScheduleForChamp(champ);
+        champ.nationalCup.rounds.forEach((rd, cIdx) => {
+          const afterR = (sched[cIdx] && sched[cIdx].afterLeagueRound) || (cIdx * 4 + 3);
+          if (rd && Array.isArray(rd.matches)) {
+            rd.matches.forEach((m) => pushMatch(m, (afterR - 1) * 10 + 5, true));
+          }
+        });
+      }
+    } else if (champ.kind === "league" && Array.isArray(champ.leagueRounds)) {
+      champ.leagueRounds.forEach((rd, rIdx) => {
+        (rd.matches || []).forEach((m) => pushMatch(m, rIdx * 10, false));
+      });
+    } else if (champ.kind === "worldcup") {
+      (champ.groups || []).forEach((g) => {
+        (g.matches || []).forEach((m) => pushMatch(m, (Number(m.roundIdx) || 0) * 10, false));
+      });
+      (champ.knockoutRounds || []).forEach((rd, kIdx) => {
+        (rd.matches || []).forEach((m) => pushMatch(m, 100 + kIdx * 10, true));
+      });
+    } else if (Array.isArray(champ.knockoutRounds)) {
+      champ.knockoutRounds.forEach((rd, kIdx) => {
+        (rd.matches || []).forEach((m) => pushMatch(m, kIdx * 10, true));
+      });
+    }
+
+    items.sort((a, b) => a.order - b.order);
+    return items.slice(-maxN);
+  }
+
   BG.Championship = {
     FORMATS,
     DIVISION_META,
@@ -1699,6 +1793,8 @@ window.BotonGame = window.BotonGame || {};
     getTeamDivision,
     getUserDivision,
     getDivisionTable,
+    getTeamStandingSummary,
+    getTeamRecentForm,
     ensureNationalCup,
     isNationalCupActive,
     startNextCareerSeason,
