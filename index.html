@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.12.0">
+  <link rel="stylesheet" href="style.css?v=1.13.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.12.0</span></h1>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.13.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
@@ -770,25 +770,30 @@
         <button type="button" class="btn-close-dialog" onclick="StandaloneApp.closeClubEditor()">✕</button>
       </div>
       <div class="club-editor-stack">
-        <!-- 1. Barra superior compacta: Selector de club + Identidad y Escudo -->
-        <div class="club-mgr-topbar">
-          <div class="club-selector-bar">
-            <button type="button" class="btn btn-primary btn-xs" data-i18n="editor_new" onclick="StandaloneApp.startNewCustomClub()">➕ Nuevo Club</button>
-            <div id="customClubsList" class="club-list-strip"></div>
-          </div>
-          <div class="club-identity-bar">
-            <div id="clubEditorCrestPreview" class="club-crest-preview">🛡️</div>
-            <div class="club-name-inline">
-              <label for="clubEditorName" data-i18n="editor_name">Nombre del Club</label>
-              <input type="text" id="clubEditorName" class="form-control" maxlength="28" placeholder="Ej: Atlético Botón FC">
+        <!-- 1. Selector de club -->
+        <div class="club-switcher-strip">
+          <button type="button" class="btn btn-primary btn-xs" data-i18n="editor_new" onclick="StandaloneApp.startNewCustomClub()">➕ Nuevo Club</button>
+          <div id="customClubsList" class="club-list-strip"></div>
+        </div>
+
+        <!-- 2. Hero de Identidad del Club (inspirado en centro de operaciones) -->
+        <div class="club-hero-card">
+          <div class="club-hero-top">
+            <div class="club-hero-identity">
+              <div id="clubEditorCrestPreview" class="club-hero-crest">🛡️</div>
+              <div class="club-hero-text">
+                <input type="text" id="clubEditorName" class="club-hero-name-input" maxlength="28" placeholder="Ej: Atlético Botón FC" aria-label="Nombre del Club">
+                <div id="clubHeroMeta" class="club-hero-pills"></div>
+                <div class="club-hero-actions">
+                  <input type="file" id="clubEditorCrestInput" accept="image/*" style="display:none;" onchange="StandaloneApp.onCustomCrestFile(event)">
+                  <button type="button" class="btn btn-outline btn-xs" onclick="StandaloneApp.toggleCrestBuilder()">🎨 Diseñar Escudo</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-i18n="editor_crest" onclick="document.getElementById('clubEditorCrestInput').click()">📷 Subir</button>
+                </div>
+              </div>
             </div>
-            <div class="club-identity-actions">
-              <input type="file" id="clubEditorCrestInput" accept="image/*" style="display:none;" onchange="StandaloneApp.onCustomCrestFile(event)">
-              <button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.toggleCrestBuilder()">🎨 Diseñar Escudo</button>
-              <button type="button" id="btnClubEditorLineup" class="btn btn-outline btn-xs btn-club-lineup" onclick="StandaloneApp.openClubLineup()">👥 11 Titular</button>
-              <button type="button" class="btn btn-outline btn-xs" data-i18n="editor_crest" onclick="document.getElementById('clubEditorCrestInput').click()">📷 Subir</button>
-            </div>
+            <div id="clubHeroOvrBox" class="club-hero-ovr"></div>
           </div>
+          <div id="clubEditorEvoBar" class="club-hero-progress"></div>
         </div>
 
         <div id="clubCrestBuilderPanel" class="crest-builder-panel hidden">
@@ -836,25 +841,35 @@
           <div id="crestFramesGrid" class="crest-frames-grid"></div>
         </div>
 
-        <!-- 2. Barra de progreso y Puntos de Entrenamiento -->
-        <div id="clubEditorEvoBar" class="club-evo-bar"></div>
-
-        <!-- 3. Área principal 2 columnas: Tabla estilo PC Fútbol + Resumen / Mini-Cancha -->
-        <div class="pcf-workspace">
-          <div class="pcf-roster-pane">
-            <div class="pcf-pane-head">
-              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-                <span class="pcf-pane-title">👥 Plantel del Club</span>
-                <span class="pcf-scale-pill">📊 Escala 1–20 (máx. 20)</span>
-              </div>
-              <span class="pcf-pane-tip">Entrená las 4 habilidades (PRE–IMP). Los atributos físicos (DIÁ–ÁNG) son innatos.</span>
-            </div>
-            <div id="clubEditorRosterRows" class="club-roster-editor pcf-table-wrap"></div>
-          </div>
-          <aside id="clubEditorSidePanel" class="pcf-side-pane"></aside>
+        <!-- 3. Navegación por tareas de gestión -->
+        <div class="club-nav-tabs" role="tablist">
+          <button type="button" id="clubTabBtn_squad" class="club-nav-tab is-active" onclick="StandaloneApp.setClubEditorTab('squad')">👥 Plantel y Entrenamiento</button>
+          <button type="button" id="clubTabBtn_tactics" class="club-nav-tab" onclick="StandaloneApp.setClubEditorTab('tactics')">📋 Formación y Táctica</button>
+          <button type="button" id="clubTabBtn_analysis" class="club-nav-tab" onclick="StandaloneApp.setClubEditorTab('analysis')">📊 Valoración y Análisis</button>
         </div>
 
-        <!-- 4. Pie: Leyenda de habilidades y taller + Acciones -->
+        <!-- 4A. Pestaña PLANTEL Y ENTRENAMIENTO -->
+        <div id="clubPane_squad" class="club-tab-pane">
+          <div class="club-squad-layout">
+            <div class="club-squad-list-pane">
+              <div id="clubSquadToolbar" class="club-squad-toolbar"></div>
+              <div id="clubEditorRosterRows" class="club-sq-list"></div>
+            </div>
+            <aside id="clubPlayerDetailPane" class="club-detail-pane"></aside>
+          </div>
+        </div>
+
+        <!-- 4B. Pestaña FORMACIÓN Y TÁCTICA (cancha grande interactiva) -->
+        <div id="clubPane_tactics" class="club-tab-pane hidden">
+          <div id="clubTacticsWorkspace" class="club-tactics-workspace"></div>
+        </div>
+
+        <!-- 4C. Pestaña VALORACIÓN Y ANÁLISIS -->
+        <div id="clubPane_analysis" class="club-tab-pane hidden">
+          <div id="clubAnalysisWorkspace" class="club-analysis-workspace"></div>
+        </div>
+
+        <!-- 5. Pie limpio -->
         <div class="club-mgr-footer">
           <div class="club-attr-legend">
             <span class="club-legend-chip is-scale"><b>1–20</b> Máx. 20</span>
@@ -863,7 +878,7 @@
             <span class="club-legend-chip"><b>POT</b> Potencia (Impulso)</span>
             <span class="club-legend-chip"><b>IMP</b> Impacto (Dureza)</span>
             <span class="club-legend-chip is-innate-tag"><b>DIÁ/ALT/PES/ÁNG</b> Físico innato</span>
-            <span class="club-legend-chip is-star"><b>★</b> Recomendado</span>
+            <span class="club-legend-chip is-star"><b>★</b> Mejor / Sugerido</span>
           </div>
           <div class="club-mgr-actions">
             <button type="button" id="btnDeleteCustomClub" class="btn btn-danger btn-sm hidden" data-i18n="editor_del" onclick="StandaloneApp.deleteCustomClub()">🗑️ Eliminar Club</button>
@@ -1100,8 +1115,8 @@
   <script src="game/renderer3d.js?v=1.10.10"></script>
   <script src="game/tutorial.js?v=1.10.4"></script>
   <script src="game/game_ui.js?v=1.12.0"></script>
-  <script src="i18n.js?v=1.12.0"></script>
+  <script src="i18n.js?v=1.13.0"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.12.0"></script>
+  <script src="standalone_adapter.js?v=1.13.0"></script>
 </body>
 </html>
