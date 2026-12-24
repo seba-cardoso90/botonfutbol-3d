@@ -4134,10 +4134,10 @@ body.match-active .game-controls-strip {
 }
 .home-top-deck {
   display: grid;
-  grid-template-columns: 1fr 1.25fr 1.15fr;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.32fr) minmax(0, 1.05fr);
   gap: 0.52rem;
 }
-@media (max-width: 960px) {
+@media (max-width: 1020px) {
   .home-top-deck {
     grid-template-columns: 1fr;
   }
@@ -5734,6 +5734,185 @@ button.rewards-kpi-pill:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* v1.17.0: Tarjeta protagonista Mi Club, Misiones Unificadas y Pie Mínimo */
+.home-prog-card.is-myclub {
+  border: 1.5px solid rgba(56, 189, 248, 0.68);
+  background: radial-gradient(circle at 14% 20%, rgba(56, 189, 248, 0.22), transparent 60%),
+              linear-gradient(135deg, rgba(14, 48, 72, 0.94) 0%, rgba(9, 22, 42, 0.96) 62%, rgba(14, 52, 38, 0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.34), 0 0 20px rgba(14, 165, 233, 0.20);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.home-prog-card.is-myclub:hover {
+  transform: translateY(-1px);
+  border-color: #7dd3fc;
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.42), 0 0 24px rgba(56, 189, 248, 0.30);
+}
+.home-prog-card.is-myclub.has-pe {
+  border-color: rgba(250, 204, 21, 0.84);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.4), 0 0 22px rgba(250, 204, 21, 0.26);
+}
+.home-prog-card.is-myclub.is-locked {
+  border-color: rgba(148, 163, 184, 0.38);
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.86), rgba(15, 23, 42, 0.92));
+}
+.home-club-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+.home-club-kicker {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #bae6fd;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.home-prog-card.is-myclub.has-pe .home-club-kicker { color: #fde047; }
+.home-club-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 0.58rem;
+  min-width: 0;
+}
+.home-club-crest {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(30, 41, 59, 0.92), rgba(9, 16, 32, 0.96));
+  border: 1.5px solid rgba(250, 204, 21, 0.52);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  padding: 4px;
+  flex-shrink: 0;
+}
+.home-club-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.home-club-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.home-club-name {
+  font-family: var(--font-heading, Outfit, sans-serif);
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.1;
+}
+.home-club-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.66rem;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+.home-club-pe { color: #6ee7b7; font-weight: 800; }
+.home-club-pe.is-hot { color: #fde047; }
+.home-club-open-btn {
+  flex-shrink: 0;
+  border-radius: 999px !important;
+  padding: 0.28rem 0.68rem !important;
+  font-weight: 800 !important;
+  background: rgba(56, 189, 248, 0.20);
+  border: 1px solid rgba(125, 211, 252, 0.58);
+  color: #e0f2fe;
+}
+.home-club-open-btn.is-hot {
+  background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+  border-color: #fef08a;
+  color: #1e1b0b;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.34);
+}
+.home-club-empty-desc {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  line-height: 1.28;
+}
+.home-hero-mini-crest {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.home-missions-unified-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+@media (max-width: 1040px) {
+  .home-missions-unified-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .home-missions-unified-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.home-wm-capsule.is-daily {
+  border-color: rgba(56, 189, 248, 0.58);
+  background: linear-gradient(155deg, rgba(14, 116, 144, 0.24), rgba(8, 17, 33, 0.94));
+}
+.home-wm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.28rem;
+}
+.home-m-tag {
+  font-size: 0.6rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.07rem 0.4rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.home-m-tag.is-daily {
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+.home-m-tag.is-weekly {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+}
+.home-wm-prog {
+  font-size: 0.66rem;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+.home-wm-title {
+  font-size: 0.74rem;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-bottom-bar.is-footer-slim {
+  padding: 0.24rem 0.65rem;
+  background: rgba(8, 16, 32, 0.62);
+  border-color: rgba(148, 163, 184, 0.18);
+  box-shadow: none;
 }
 
 /* Footer limpio sin barra 3D redundante */

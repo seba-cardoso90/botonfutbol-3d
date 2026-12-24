@@ -44,7 +44,7 @@
       home_desc_quick_short: "1vIA o 1v1 en esta mesa",
       home_desc_champ_short: "Carrera 3 Ligas y Copas",
       home_desc_challenges_short: "28 retos cortos de mesa",
-      home_desc_online_short: "Lobby, Ranking Mundial y Bo3",
+      home_desc_online_short: "Lobby, Ranking Mundial y Mejor de 3",
       cta_play: "▶ Jugar",
       cta_tournaments: "🏆 Ver Torneos",
       cta_enter: "🎯 Entrar",
@@ -261,7 +261,7 @@
       home_desc_quick_short: "1vIA ou 1v1 nesta mesa",
       home_desc_champ_short: "Carreira 3 Ligas e Copas",
       home_desc_challenges_short: "28 desafios curtos",
-      home_desc_online_short: "Lobby, Ranking Mundial e Md3",
+      home_desc_online_short: "Lobby, Ranking Mundial e Melhor de 3",
       cta_play: "▶ Jogar",
       cta_tournaments: "🏆 Ver Torneios",
       cta_enter: "🎯 Entrar",
@@ -478,7 +478,7 @@
       home_desc_quick_short: "1vAI or local 1v1 match",
       home_desc_champ_short: "3-League Career & Cups",
       home_desc_challenges_short: "28 short skill drills",
-      home_desc_online_short: "Lobby, World Ranking & Bo3",
+      home_desc_online_short: "Lobby, World Ranking & Best of 3",
       cta_play: "▶ Play",
       cta_tournaments: "🏆 Tournaments",
       cta_enter: "🎯 Enter",
@@ -665,6 +665,21 @@
 
   // ==================== TRADUCTOR DINÁMICO EXACTO (ES -> PT / EN) ====================
   const EXACT_MAP = {
+    // v1.17.0 — Inicio sin duplicados, tarjeta Mi Club y Misiones unificadas
+    "Mi Club": { pt: "Meu Clube", en: "My Club" },
+    "Tienda & Premios": { pt: "Loja & Prêmios", en: "Shop & Rewards" },
+    "Diaria": { pt: "Diária", en: "Daily" },
+    "Semanal": { pt: "Semanal", en: "Weekly" },
+    "Gestionar": { pt: "Gerenciar", en: "Manage" },
+    "Misiones": { pt: "Missões", en: "Missions" },
+    "listas": { pt: "concluídas", en: "done" },
+    "Ver todas": { pt: "Ver todas", en: "View all" },
+    "Creá tu club propio (Nv. 60), diseñá el escudo y entrená a tus 21 jugadores": { pt: "Crie seu próprio clube (Nv. 60), desenhe o escudo e treine seus 21 jogadores", en: "Create your own club (Lv. 60), design the crest, and train all 21 players" },
+    "Personalizá escudo, plantel y entrená atributos en la Versión Completa": { pt: "Personalize escudo, elenco e treine atributos na Versão Completa", en: "Customize crest, squad, and train attributes in the Full Version" },
+    "Desbloquear": { pt: "Desbloquear", en: "Unlock" },
+    "Meta": { pt: "Meta", en: "Goal" },
+    "Faltan": { pt: "Faltam", en: "Left" },
+    "¡Listo para canjear!": { pt: "Pronto para resgatar!", en: "Ready to redeem!" },
     // v1.16.2 — Historial por liga/copa y filtro Solo Mi Club
     "Historial Liga A": { pt: "Histórico Liga A", en: "League A History" },
     "Historial Liga B": { pt: "Histórico Liga B", en: "League B History" },
