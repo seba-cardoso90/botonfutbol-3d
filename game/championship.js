@@ -856,8 +856,10 @@ window.BotonGame = window.BotonGame || {};
     const pwrH = teamPowerFromRoster(poolH, match.home);
     const pwrA = teamPowerFromRoster(poolA, match.away);
     const diff = (pwrH - pwrA) * 0.052;
-    const lambdaH = Math.max(0.28, Math.min(3.4, 1.35 + diff));
-    const lambdaA = Math.max(0.28, Math.min(3.4, 1.35 - diff));
+    const durMin = Math.max(5, Number(champ && champ.matchDurationMin) || 15);
+    const durScale = durMin <= 5 ? 0.78 : durMin <= 10 ? 0.90 : 1.0;
+    const lambdaH = Math.max(0.22, Math.min(3.2, (1.35 + diff) * durScale));
+    const lambdaA = Math.max(0.22, Math.min(3.2, (1.35 - diff) * durScale));
 
     const poisson = (lam) => {
       const L = Math.exp(-lam);
@@ -873,21 +875,21 @@ window.BotonGame = window.BotonGame || {};
     const scorerWeight = (p) => {
       const pos = String((p && (p.posicion_actual || p.posicion_ideal)) || "").trim().toUpperCase();
       let base = 1.4;
-      if (pos === "DL" || pos.includes("DEL") || pos.includes("ATA") || pos === "CF" || pos === "ST") base = 3.8;
-      else if (pos === "EXT" || pos.includes("EXTR") || pos.includes("PUNTERO") || pos.includes("WING")) base = 2.9;
-      else if (pos === "ARM" || pos.includes("ENG") || pos === "MP") base = 2.5;
-      else if (pos === "MC" || pos.includes("MED") || pos.includes("VOL")) base = 1.6;
-      else if (pos === "LT" || pos.includes("LAT")) base = 0.75;
-      else if (pos === "DFC" || pos.includes("DEF") || pos === "DC") base = 0.50;
-      else if (pos === "GK" || pos.includes("ARQ") || pos.includes("GOL")) base = 0.06;
-      // Leve afinidad goleadora determinista por jugador (0.65..1.65) para repartir goles de forma natural
+      if (pos === "DL" || pos.includes("DEL") || pos.includes("ATA") || pos === "CF" || pos === "ST") base = 3.0;
+      else if (pos === "EXT" || pos.includes("EXTR") || pos.includes("PUNTERO") || pos.includes("WING")) base = 2.4;
+      else if (pos === "ARM" || pos.includes("ENG") || pos === "MP") base = 2.1;
+      else if (pos === "MC" || pos.includes("MED") || pos.includes("VOL")) base = 1.5;
+      else if (pos === "LT" || pos.includes("LAT")) base = 0.95;
+      else if (pos === "DFC" || pos.includes("DEF") || pos === "DC") base = 0.70;
+      else if (pos === "GK" || pos.includes("ARQ") || pos.includes("GOL")) base = 0.08;
+      // Leve afinidad goleadora determinista por jugador (0.75..1.35) para repartir goles de forma natural
       const nm = String((p && (p.nombre_completo || p.nombre)) || "");
       let h = 2166136261;
       for (let i = 0; i < nm.length; i++) {
         h ^= nm.charCodeAt(i);
         h = Math.imul(h, 16777619);
       }
-      const affinity = 0.65 + (((h >>> 0) % 1000) / 1000) * 1.0;
+      const affinity = 0.75 + (((h >>> 0) % 1000) / 1000) * 0.60;
       return base * affinity;
     };
 
@@ -912,7 +914,6 @@ window.BotonGame = window.BotonGame || {};
       return (last && (last.nombre_completo || last.nombre)) || "Jugador";
     };
 
-    const durMin = Math.max(5, Number(champ && champ.matchDurationMin) || 15);
     for (let i = 0; i < gH; i++) {
       events.push({ type: "goal", teamName: match.home, playerName: pickScorer(poolH), minute: 1 + Math.floor(Math.random() * durMin) });
     }
@@ -1258,14 +1259,37 @@ window.BotonGame = window.BotonGame || {};
     if (userOutcome === "promoted" || userOutcome === "champion_b_promoted" || userOutcome === "champion_c_promoted") cs.promotions++;
     if (userOutcome === "relegated") cs.relegations++;
 
-    // Acumular goleadores históricos de toda la carrera
+    // Acumular goleadores históricos de toda la carrera (claves normalizadas)
     if (!cs.allTimeScorers) cs.allTimeScorers = {};
-    for (const [k, sc] of Object.entries(champ.scorers || {})) {
-      if (!cs.allTimeScorers[k]) cs.allTimeScorers[k] = { team: sc.team, player: sc.player, goals: 0 };
-      cs.allTimeScorers[k].goals += sc.goals;
+    for (const sc of Object.values(champ.scorers || {})) {
+      if (!sc || !sc.team) continue;
+      const normK = `${sc.team}::${sc.player || "Jugador"}`;
+      if (!cs.allTimeScorers[normK]) cs.allTimeScorers[normK] = { team: sc.team, player: sc.player || "Jugador", goals: 0 };
+      cs.allTimeScorers[normK].goals += sc.goals || 0;
+    }
+
+    // Archivar goleadores históricos estrictamente por competición / división
+    if (!cs.allTimeScorersByScope) cs.allTimeScorersByScope = { A: {}, B: {}, C: {}, CUP: {} };
+    for (const scKey of ["A", "B", "C", "CUP"]) {
+      if (!cs.allTimeScorersByScope[scKey]) cs.allTimeScorersByScope[scKey] = {};
+      const bucket = cs.allTimeScorersByScope[scKey];
+      const list = scKey === "CUP"
+        ? getTopScorers(champ, 999, "cup", null)
+        : getTopScorers(champ, 999, "league", scKey);
+      for (const s of list) {
+        const g = scKey === "CUP" ? (s.cupGoals || 0) : (s.leagueGoals || 0);
+        if (g <= 0) continue;
+        const mk = `${s.team}::${s.player}`;
+        if (!bucket[mk]) bucket[mk] = { team: s.team, player: s.player, goals: 0 };
+        bucket[mk].goals += g;
+      }
     }
 
     const topSeason = getTopScorers(champ, 1)[0] || null;
+    const topA = getTopScorers(champ, 1, "league", "A")[0] || null;
+    const topB = getTopScorers(champ, 1, "league", "B")[0] || null;
+    const topC = getTopScorers(champ, 1, "league", "C")[0] || null;
+    const topCup = getTopScorers(champ, 1, "cup", null)[0] || null;
     const summary = {
       season: champ.seasonNumber || 1,
       championA: champA,
@@ -1285,6 +1309,10 @@ window.BotonGame = window.BotonGame || {};
       userRecord,
       userOutcome,
       topScorer: topSeason ? { player: topSeason.player, team: topSeason.team, goals: topSeason.goals } : null,
+      topScorerA: topA ? { player: topA.player, team: topA.team, goals: topA.leagueGoals || topA.goals } : null,
+      topScorerB: topB ? { player: topB.player, team: topB.team, goals: topB.leagueGoals || topB.goals } : null,
+      topScorerC: topC ? { player: topC.player, team: topC.team, goals: topC.leagueGoals || topC.goals } : null,
+      topScorerCup: topCup ? { player: topCup.player, team: topCup.team, goals: topCup.cupGoals || topCup.goals } : null,
     };
 
     if (!Array.isArray(champ.seasonHistory)) champ.seasonHistory = [];
@@ -1355,30 +1383,79 @@ window.BotonGame = window.BotonGame || {};
   /**
    * Devuelve goleadores históricos acumulados (temporadas finalizadas + goles en curso de la temporada actual).
    * Si se pasa teamFilter, devuelve únicamente los jugadores de ese club (ej. goles acumulados de tu equipo).
+   * Si se pasa scope ('A' | 'B' | 'C' | 'CUP'), filtra estrictamente a esa competición/división.
    */
-  function getCareerAllTimeScorers(champ, limit, teamFilter) {
+  function getCareerAllTimeScorers(champ, limit, teamFilter, scope) {
     if (!champ) return [];
+    const scScope = ["A", "B", "C", "CUP"].includes(scope) ? scope : null;
     const map = {};
+
+    if (scScope) {
+      const byScope = (champ.careerStats && champ.careerStats.allTimeScorersByScope) || {};
+      const pastBucket = byScope[scScope] || {};
+      for (const sc of Object.values(pastBucket)) {
+        if (!sc || !sc.team) continue;
+        if (teamFilter && sc.team !== teamFilter) continue;
+        const pl = sc.player || "Jugador";
+        const mk = `${sc.team}::${pl}`;
+        if (!map[mk]) map[mk] = { team: sc.team, player: pl, pastGoals: 0, seasonGoals: 0, goals: 0 };
+        map[mk].pastGoals += sc.goals || 0;
+        map[mk].goals = map[mk].pastGoals + map[mk].seasonGoals;
+      }
+      const curList = scScope === "CUP"
+        ? getTopScorers(champ, 999, "cup", null)
+        : getTopScorers(champ, 999, "league", scScope);
+      const alreadyArchived = champ.phase === "season_end" && Object.keys(pastBucket).length > 0;
+      for (const sc of curList) {
+        if (teamFilter && sc.team !== teamFilter) continue;
+        const g = scScope === "CUP" ? (sc.cupGoals || 0) : (sc.leagueGoals || 0);
+        if (g <= 0) continue;
+        const mk = `${sc.team}::${sc.player}`;
+        if (!map[mk]) map[mk] = { team: sc.team, player: sc.player, pastGoals: 0, seasonGoals: 0, goals: 0 };
+        if (alreadyArchived) {
+          map[mk].seasonGoals = g;
+        } else {
+          map[mk].seasonGoals += g;
+          map[mk].goals = map[mk].pastGoals + map[mk].seasonGoals;
+        }
+      }
+      return Object.values(map)
+        .filter((x) => x.goals > 0)
+        .sort((a, b) => b.goals - a.goals || b.seasonGoals - a.seasonGoals || a.player.localeCompare(b.player))
+        .slice(0, limit || 25);
+    }
+
     const past = (champ.careerStats && champ.careerStats.allTimeScorers) || {};
-    for (const [k, sc] of Object.entries(past)) {
+    for (const sc of Object.values(past)) {
+      if (!sc || !sc.team) continue;
       if (teamFilter && sc.team !== teamFilter) continue;
-      map[k] = { team: sc.team, player: sc.player, pastGoals: sc.goals || 0, seasonGoals: 0, goals: sc.goals || 0 };
+      const pl = sc.player || "Jugador";
+      const mk = `${sc.team}::${pl}`;
+      if (!map[mk]) map[mk] = { team: sc.team, player: pl, pastGoals: 0, seasonGoals: 0, goals: 0 };
+      map[mk].pastGoals += sc.goals || 0;
+      map[mk].goals = map[mk].pastGoals + map[mk].seasonGoals;
     }
     // Sumar la temporada actual SOLO si aún no fue volcada a allTimeScorers (es decir, si phase !== 'season_end')
     if (champ.phase !== "season_end") {
-      for (const [k, sc] of Object.entries(champ.scorers || {})) {
+      for (const sc of Object.values(champ.scorers || {})) {
+        if (!sc || !sc.team) continue;
         if (teamFilter && sc.team !== teamFilter) continue;
-        if (!map[k]) {
-          map[k] = { team: sc.team, player: sc.player, pastGoals: 0, seasonGoals: 0, goals: 0 };
+        const pl = sc.player || "Jugador";
+        const mk = `${sc.team}::${pl}`;
+        if (!map[mk]) {
+          map[mk] = { team: sc.team, player: pl, pastGoals: 0, seasonGoals: 0, goals: 0 };
         }
-        map[k].seasonGoals += sc.goals || 0;
-        map[k].goals = map[k].pastGoals + map[k].seasonGoals;
+        map[mk].seasonGoals += sc.goals || 0;
+        map[mk].goals = map[mk].pastGoals + map[mk].seasonGoals;
       }
     } else {
       // En season_end, la temporada recién cerrada ya está sumada en pastGoals; mostrar sus goles de esta temporada como referencia
-      for (const [k, sc] of Object.entries(champ.scorers || {})) {
+      for (const sc of Object.values(champ.scorers || {})) {
+        if (!sc || !sc.team) continue;
         if (teamFilter && sc.team !== teamFilter) continue;
-        if (map[k]) map[k].seasonGoals = sc.goals || 0;
+        const pl = sc.player || "Jugador";
+        const mk = `${sc.team}::${pl}`;
+        if (map[mk]) map[mk].seasonGoals = (map[mk].seasonGoals || 0) + (sc.goals || 0);
       }
     }
     return Object.values(map)
@@ -1388,14 +1465,15 @@ window.BotonGame = window.BotonGame || {};
   }
 
   /**
-   * Palmarés histórico de ganadores de Liga A, Liga B y Liga C (todos los clubes, más allá de tus títulos).
+   * Palmarés histórico de ganadores de Liga A, Liga B, Liga C y Copa Nacional.
+   * Si se pasa divFilter ('A' | 'B' | 'C' | 'CUP'), devuelve solo clubes campeones de esa competición.
    */
-  function getCareerLeagueWinners(champ) {
+  function getCareerLeagueWinners(champ, divFilter) {
     const hist = Array.isArray(champ && champ.seasonHistory) ? champ.seasonHistory : [];
     const clubMap = {};
     const addTitle = (team, divKey) => {
       if (!team) return;
-      if (!clubMap[team]) clubMap[team] = { team, A: 0, B: 0, C: 0, cup: 0, total: 0 };
+      if (!clubMap[team]) clubMap[team] = { team, A: 0, B: 0, C: 0, cup: 0, total: 0, titles: 0 };
       clubMap[team][divKey]++;
       clubMap[team].total++;
     };
@@ -1405,6 +1483,13 @@ window.BotonGame = window.BotonGame || {};
       addTitle(h.championC, "C");
       addTitle(h.cupChampion, "cup");
     }
+    if (["A", "B", "C", "CUP"].includes(divFilter)) {
+      const key = divFilter === "CUP" ? "cup" : divFilter;
+      return Object.values(clubMap)
+        .filter((c) => (c[key] || 0) > 0)
+        .map((c) => ({ ...c, titles: c[key] || 0 }))
+        .sort((a, b) => (b.titles - a.titles) || a.team.localeCompare(b.team));
+    }
     return Object.values(clubMap).sort(
       (a, b) => (b.A - a.A) || (b.cup - a.cup) || (b.B - a.B) || (b.C - a.C) || (b.total - a.total) || a.team.localeCompare(b.team)
     );
@@ -1412,9 +1497,11 @@ window.BotonGame = window.BotonGame || {};
 
   /**
    * Resumen acumulado y evolución temporada a temporada del club del usuario (incluyendo la temporada en curso).
+   * Si se pasa divFilter ('A' | 'B' | 'C'), filtra únicamente las temporadas en esa división.
    */
-  function getUserCareerEvolution(champ) {
+  function getUserCareerEvolution(champ, divFilter) {
     if (!champ || champ.kind !== "career_leagues") return null;
+    const onlyDiv = ["A", "B", "C"].includes(divFilter) ? divFilter : null;
     const hist = Array.isArray(champ.seasonHistory) ? champ.seasonHistory : [];
     const seasons = [];
     const totals = { pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0 };
@@ -1435,24 +1522,27 @@ window.BotonGame = window.BotonGame || {};
     // Temporada en curso (si no está ya cerrada en seasonHistory)
     if (champ.phase !== "season_end" && champ.divisions) {
       const uDiv = getUserDivision(champ) || "C";
-      const tbl = getDivisionTable(champ, uDiv);
-      const idx = tbl.findIndex((r) => r.team === champ.userTeam);
-      const row = idx >= 0 ? tbl[idx] : { pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: 0 };
-      const pos = idx >= 0 ? idx + 1 : 0;
-      if (row.pj > 0) updateBest(uDiv, pos);
-      totals.pj += row.pj; totals.g += row.g; totals.e += row.e; totals.p += row.p;
-      totals.gf += row.gf; totals.gc += row.gc; totals.pts += row.pts;
-      seasons.push({
-        season: champ.seasonNumber || 1,
-        inProgress: true,
-        division: uDiv,
-        pos,
-        record: row,
-        outcome: "in_progress",
-      });
+      if (!onlyDiv || uDiv === onlyDiv) {
+        const tbl = getDivisionTable(champ, uDiv);
+        const idx = tbl.findIndex((r) => r.team === champ.userTeam);
+        const row = idx >= 0 ? tbl[idx] : { pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: 0 };
+        const pos = idx >= 0 ? idx + 1 : 0;
+        if (row.pj > 0) updateBest(uDiv, pos);
+        totals.pj += row.pj; totals.g += row.g; totals.e += row.e; totals.p += row.p;
+        totals.gf += row.gf; totals.gc += row.gc; totals.pts += row.pts;
+        seasons.push({
+          season: champ.seasonNumber || 1,
+          inProgress: true,
+          division: uDiv,
+          pos,
+          record: row,
+          outcome: "in_progress",
+        });
+      }
     }
 
     for (const h of hist) {
+      if (onlyDiv && h.userDivision !== onlyDiv) continue;
       const rec = h.userRecord || { pj: 22, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: h.userPts || 0 };
       totals.pj += rec.pj || 0;
       totals.g += rec.g || 0;
@@ -1718,6 +1808,63 @@ window.BotonGame = window.BotonGame || {};
     }
 
     walk(champ);
+
+    // Re-key composite "team::player" maps and merge any split counters after club rename
+    const rekeyPlayerMap = (obj, kind) => {
+      if (!obj || typeof obj !== "object") return;
+      const entries = Object.entries(obj);
+      let mapChanged = false;
+      const next = {};
+      for (const [k, v] of entries) {
+        let nk = k;
+        const sep = k.indexOf("::");
+        if (sep > 0 && k.slice(0, sep).trim().toLowerCase() === oldNorm) {
+          nk = `${newName}::${k.slice(sep + 2)}`;
+          mapChanged = true;
+          changed = true;
+        }
+        if (kind === "susp") {
+          next[nk] = Math.max(Number(next[nk]) || 0, Number(v) || 0);
+        } else if (kind === "scorer") {
+          const team = (v && v.team && String(v.team).trim().toLowerCase() === oldNorm) ? newName : ((v && v.team) || newName);
+          const player = (v && v.player) || (sep > 0 ? k.slice(sep + 2) : "Jugador");
+          if (!next[nk]) {
+            next[nk] = { team, player, goals: 0, leagueGoals: 0, cupGoals: 0 };
+          }
+          next[nk].goals += Number(v && v.goals) || 0;
+          if (typeof (v && v.leagueGoals) === "number") next[nk].leagueGoals += v.leagueGoals;
+          if (typeof (v && v.cupGoals) === "number") next[nk].cupGoals += v.cupGoals;
+        } else if (kind === "card") {
+          const team = (v && v.team && String(v.team).trim().toLowerCase() === oldNorm) ? newName : ((v && v.team) || newName);
+          const player = (v && v.player) || (sep > 0 ? k.slice(sep + 2) : "Jugador");
+          if (!next[nk]) {
+            next[nk] = { team, player, yellows: 0, reds: 0, suspAccum: 0 };
+          }
+          next[nk].yellows += Number(v && v.yellows) || 0;
+          next[nk].reds += Number(v && v.reds) || 0;
+          next[nk].suspAccum += Number(v && v.suspAccum) || 0;
+        } else {
+          next[nk] = v;
+        }
+      }
+      if (mapChanged) {
+        for (const k of Object.keys(obj)) delete obj[k];
+        Object.assign(obj, next);
+      }
+    };
+
+    rekeyPlayerMap(champ.scorers, "scorer");
+    rekeyPlayerMap(champ.cards, "card");
+    rekeyPlayerMap(champ.suspensions, "susp");
+    if (champ.careerStats) {
+      rekeyPlayerMap(champ.careerStats.allTimeScorers, "scorer");
+      if (champ.careerStats.allTimeScorersByScope) {
+        for (const bk of Object.keys(champ.careerStats.allTimeScorersByScope)) {
+          rekeyPlayerMap(champ.careerStats.allTimeScorersByScope[bk], "scorer");
+        }
+      }
+    }
+
     if (changed) save(champ);
     return changed;
   }
