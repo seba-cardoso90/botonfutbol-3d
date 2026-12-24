@@ -566,10 +566,8 @@ window.BotonGame = window.BotonGame || {};
     const H = C.GOAL_CROSSBAR_Z;
     const W = C.GOAL_W;
     const D = C.GOAL_DEPTH;
-    const topD = D * 0.44;
     const R = C.POST_R;
     const lineX = side === -1 ? -C.CENTER_X : C.CENTER_X;
-    const topBackX = side === -1 ? lineX - topD : lineX + topD;
     const backX = side === -1 ? lineX - D : lineX + D;
     const z1 = C.GOAL_Y1 - C.CENTER_Y;
     const z2 = C.GOAL_Y2 - C.CENTER_Y;
@@ -597,19 +595,33 @@ window.BotonGame = window.BotonGame || {};
     bar.position.set(lineX, H, 0);
     bar.castShadow = true; bar.receiveShadow = true;
 
-    // Barra trasera superior (da profundidad real de caja 3D!)
-    const topBackBar = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.68, R * 0.68, W, 12), postMat);
+    // Estructura rectangular trasera limpia (profundidad real de caja 3D, sin barras diagonales)
+    const topBackBar = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.66, R * 0.66, W, 12), postMat);
     topBackBar.rotation.x = Math.PI / 2;
-    topBackBar.position.set(topBackX, H - 0.15, 0);
+    topBackBar.position.set(backX, H, 0);
     topBackBar.castShadow = true;
 
-    const topSideGeo = new THREE.CylinderGeometry(R * 0.66, R * 0.66, topD, 10);
+    const topSideGeo = new THREE.CylinderGeometry(R * 0.66, R * 0.66, D, 10);
     const ts1 = new THREE.Mesh(topSideGeo, postMat);
     ts1.rotation.z = Math.PI / 2;
-    ts1.position.set((lineX + topBackX) / 2, H - 0.08, z1);
+    ts1.position.set((lineX + backX) / 2, H, z1);
     const ts2 = new THREE.Mesh(topSideGeo, postMat);
     ts2.rotation.z = Math.PI / 2;
-    ts2.position.set((lineX + topBackX) / 2, H - 0.08, z2);
+    ts2.position.set((lineX + backX) / 2, H, z2);
+
+    const rearCornerGeo = new THREE.SphereGeometry(R * 0.72, 10, 10);
+    const re1 = new THREE.Mesh(rearCornerGeo, postMat);
+    re1.position.set(backX, H, z1);
+    const re2 = new THREE.Mesh(rearCornerGeo, postMat);
+    re2.position.set(backX, H, z2);
+
+    const rearPostGeo = new THREE.CylinderGeometry(R * 0.66, R * 0.66, H, 12);
+    const rp1 = new THREE.Mesh(rearPostGeo, postMat);
+    rp1.position.set(backX, H / 2, z1);
+    rp1.castShadow = true;
+    const rp2 = new THREE.Mesh(rearPostGeo, postMat);
+    rp2.position.set(backX, H / 2, z2);
+    rp2.castShadow = true;
 
     // Barras de base (suelo) y barra inferior trasera
     const sideBarGeo = new THREE.CylinderGeometry(R * 0.72, R * 0.72, D, 12);
@@ -624,55 +636,33 @@ window.BotonGame = window.BotonGame || {};
     backBar.rotation.x = Math.PI / 2;
     backBar.position.set(backX, R, 0);
 
-    // Soportes diagonales traseros (desde la barra superior trasera hasta el suelo trasero)
-    const runX = D - topD;
-    const dropY = (H - 0.15) - R;
-    const rearLen = Math.sqrt(runX * runX + dropY * dropY);
-    const rearAng = Math.atan2(runX, dropY) * (side === -1 ? 1 : -1);
-    const dGeo = new THREE.CylinderGeometry(R * 0.65, R * 0.65, rearLen, 10);
-    const d1 = new THREE.Mesh(dGeo, postMat);
-    d1.position.set((topBackX + backX) / 2, (H - 0.15 + R) / 2, z1);
-    d1.rotation.z = rearAng;
-    const d2 = new THREE.Mesh(dGeo, postMat);
-    d2.position.set((topBackX + backX) / 2, (H - 0.15 + R) / 2, z2);
-    d2.rotation.z = rearAng;
-
     // 1. Red de techo superior
-    const roofNet = new THREE.Mesh(new THREE.PlaneGeometry(topD, W, 2, 8), netMat);
+    const roofNet = new THREE.Mesh(new THREE.PlaneGeometry(D, W, 2, 8), netMat);
     roofNet.rotation.x = -Math.PI / 2;
-    roofNet.position.set((lineX + topBackX) / 2, H - 0.12, 0);
+    roofNet.position.set((lineX + backX) / 2, H - 0.04, 0);
 
-    // 2. Red trasera inclinada subdividida (permite ondulación física al entrar el gol!)
-    const rearNetGeo = new THREE.PlaneGeometry(W, rearLen, 12, 6);
+    // 2. Red trasera vertical subdividida (permite ondulación física al entrar el gol!)
+    const rearNetGeo = new THREE.PlaneGeometry(W, H, 12, 6);
     const posAttr = rearNetGeo.attributes.position;
     for (let i = 0; i < posAttr.count; i++) {
       const vx = posAttr.getX(i);
       const vy = posAttr.getY(i);
-      const belly = Math.cos((vx / (W * 0.5)) * Math.PI * 0.45) * Math.cos((vy / (rearLen * 0.5)) * Math.PI * 0.45);
-      posAttr.setZ(i, belly * 0.45);
+      const belly = Math.cos((vx / (W * 0.5)) * Math.PI * 0.45) * Math.cos((vy / (H * 0.5)) * Math.PI * 0.45);
+      posAttr.setZ(i, belly * 0.35);
     }
     rearNetGeo.computeVertexNormals();
     const basePos = new Float32Array(posAttr.array);
     const backNet = new THREE.Mesh(rearNetGeo, netMat);
-    backNet.position.set((topBackX + backX) / 2, (H - 0.15 + R) / 2, 0);
+    backNet.position.set(backX, H / 2, 0);
     backNet.rotation.y = side === -1 ? -Math.PI / 2 : Math.PI / 2;
-    backNet.rotation.x = (side === -1 ? 1 : -1) * (Math.PI / 2 - Math.atan2(dropY, runX));
     goalNetRefs[side] = { mesh: backNet, basePos };
 
-    // 3. Redes laterales trapezoidales 3D
-    const sideNetShape = new THREE.Shape();
-    sideNetShape.moveTo(0, 0);
-    sideNetShape.lineTo(D, 0);
-    sideNetShape.lineTo(topD, H - 0.15);
-    sideNetShape.lineTo(0, H);
-    sideNetShape.closePath();
-    const sideNetGeo = new THREE.ShapeGeometry(sideNetShape);
+    // 3. Redes laterales rectangulares 3D
+    const sideNetGeo = new THREE.PlaneGeometry(D, H, 4, 4);
     const sn1 = new THREE.Mesh(sideNetGeo, netMat);
-    sn1.position.set(lineX, 0, z1);
-    if (side === -1) sn1.rotation.y = Math.PI;
+    sn1.position.set((lineX + backX) / 2, H / 2, z1);
     const sn2 = new THREE.Mesh(sideNetGeo, netMat);
-    sn2.position.set(lineX, 0, z2);
-    if (side === -1) sn2.rotation.y = Math.PI;
+    sn2.position.set((lineX + backX) / 2, H / 2, z2);
 
     // 4. Sombra interior suave en el piso del arco para profundidad inmediata
     const shCv = document.createElement("canvas");
@@ -690,7 +680,7 @@ window.BotonGame = window.BotonGame || {};
     goalFloorShadow.rotation.x = -Math.PI / 2;
     goalFloorShadow.position.set((lineX + backX) / 2, 0.032, 0);
 
-    g.add(p1, p2, e1, e2, bar, topBackBar, ts1, ts2, sb1, sb2, backBar, d1, d2, roofNet, backNet, sn1, sn2, goalFloorShadow);
+    g.add(p1, p2, e1, e2, bar, topBackBar, ts1, ts2, re1, re2, rp1, rp2, sb1, sb2, backBar, roofNet, backNet, sn1, sn2, goalFloorShadow);
     return g;
   }
 

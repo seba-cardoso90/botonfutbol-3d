@@ -665,6 +665,24 @@
 
   // ==================== TRADUCTOR DINÁMICO EXACTO (ES -> PT / EN) ====================
   const EXACT_MAP = {
+    // v1.16.1 — Stats por competición/división, historial de Copa y etiquetas
+    "Goleadores": { pt: "Artilheiros", en: "Top Scorers" },
+    "Tarjetas y Sanciones": { pt: "Cartões e Suspensões", en: "Cards & Bans" },
+    "Historial de Copa": { pt: "Histórico da Copa", en: "Cup History" },
+    "Palmarés e Historial": { pt: "Títulos e Histórico", en: "Trophies & History" },
+    "Goles Liga A": { pt: "Gols Liga A", en: "League A Goals" },
+    "Goles Liga B": { pt: "Gols Liga B", en: "League B Goals" },
+    "Goles Liga C": { pt: "Gols Liga C", en: "League C Goals" },
+    "Sin tarjetas ni expulsiones en esta competición todavía.": { pt: "Sem cartões nem expulsões nesta competição ainda.", en: "No cards or suspensions in this competition yet." },
+    "Todavía no se convirtieron goles en la Liga A esta temporada.": { pt: "Ainda não foram marcados gols na Liga A nesta temporada.", en: "No goals scored in League A this season yet." },
+    "Todavía no se convirtieron goles en la Liga B esta temporada.": { pt: "Ainda não foram marcados gols na Liga B nesta temporada.", en: "No goals scored in League B this season yet." },
+    "Todavía no se convirtieron goles en la Liga C esta temporada.": { pt: "Ainda não foram marcados gols na Liga C nesta temporada.", en: "No goals scored in League C this season yet." },
+    "Palmarés de Copa Nacional": { pt: "Campeões da Copa Nacional", en: "National Cup Roll of Honour" },
+    "Campeones de Copa Nacional por Temporada": { pt: "Campeões da Copa Nacional por Temporada", en: "National Cup Champions by Season" },
+    "Todavía no finalizó ninguna edición de la Copa Nacional.": { pt: "Nenhuma edição da Copa Nacional terminou ainda.", en: "No National Cup edition has finished yet." },
+    "Subcampeón": { pt: "Vice-campeão", en: "Runner-up" },
+    "Títulos de Copa": { pt: "Títulos da Copa", en: "Cup Titles" },
+    "La Copa Nacional aún no disputó partidos esta temporada.": { pt: "A Copa Nacional ainda não teve partidas nesta temporada.", en: "No National Cup matches have been played this season yet." },
     // v1.16.0 — Hub de Campeonatos / Carrera V2
     "COMPETICIONES": { pt: "COMPETIÇÕES", en: "COMPETITIONS" },
     "Actual": { pt: "Atual", en: "Current" },
@@ -4164,6 +4182,7 @@
     if (!el || el.nodeType !== 1) return false;
     const tag = el.tagName;
     if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || tag === "CODE") return true;
+    if (el.hasAttribute && el.hasAttribute("data-no-i18n")) return true;
     if (skipDataI18n && el.hasAttribute && el.hasAttribute("data-i18n")) return true;
     if (el.id === "langSelect" || el.id === "btnHeaderAchievements" || el.id === "btnHeaderSound" || el.id === "btnSoundToggle" || el.id === "btnArenaSound") return true;
     return false;

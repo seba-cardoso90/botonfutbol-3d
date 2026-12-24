@@ -1477,11 +1477,12 @@ window.BotonGame = window.BotonGame || {};
     return { totals, effPct, bestLabel, seasons };
   }
 
-  function getTopScorers(champ, limit, competitionFilter) {
+  function getTopScorers(champ, limit, competitionFilter, divisionFilter) {
     const mode = competitionFilter === "league" || competitionFilter === "cup" ? competitionFilter : "all";
+    const divKey = ["A", "B", "C"].includes(divisionFilter) ? divisionFilter : null;
     if (!champ) return [];
 
-    // En Carrera 3 Ligas, reconstruir/verificar desglose exacto Liga vs Copa desde los partidos jugados
+    // En Carrera 3 Ligas, reconstruir/verificar desglose exacto Liga (y división) vs Copa desde los partidos jugados
     // (100% retrocompatible con carreras guardadas antes de separar leagueGoals / cupGoals)
     if (champ.kind === "career_leagues" && champ.divisions) {
       const byKey = {};
@@ -1494,18 +1495,21 @@ window.BotonGame = window.BotonGame || {};
         if (isCup) byKey[key].cupGoals++;
         else byKey[key].leagueGoals++;
       };
-      for (const meta of DIVISION_META) {
-        const div = champ.divisions[meta.key];
-        for (const rd of (div && div.rounds) || []) {
-          for (const m of (rd && rd.matches) || []) {
-            if (!m || !m.played || !Array.isArray(m.events)) continue;
-            for (const ev of m.events) {
-              if (ev && ev.type === "goal") addGoal(ev.teamName, ev.playerName, false);
+      if (mode !== "cup") {
+        const divKeys = divKey ? [divKey] : DIVISION_META.map((meta) => meta.key);
+        for (const k of divKeys) {
+          const div = champ.divisions[k];
+          for (const rd of (div && div.rounds) || []) {
+            for (const m of (rd && rd.matches) || []) {
+              if (!m || !m.played || !Array.isArray(m.events)) continue;
+              for (const ev of m.events) {
+                if (ev && ev.type === "goal") addGoal(ev.teamName, ev.playerName, false);
+              }
             }
           }
         }
       }
-      if (champ.nationalCup && Array.isArray(champ.nationalCup.rounds)) {
+      if (!divKey && mode !== "league" && champ.nationalCup && Array.isArray(champ.nationalCup.rounds)) {
         for (const rd of champ.nationalCup.rounds) {
           for (const m of (rd && rd.matches) || []) {
             if (!m || !m.played || !Array.isArray(m.events)) continue;
@@ -1516,7 +1520,7 @@ window.BotonGame = window.BotonGame || {};
         }
       }
       const list = Object.values(byKey);
-      if (list.length > 0) {
+      if (list.length > 0 || divKey || mode === "cup" || mode === "league") {
         return list
           .map((s) => ({
             ...s,
@@ -1540,7 +1544,39 @@ window.BotonGame = window.BotonGame || {};
       .slice(0, limit || 20);
   }
 
-  function getDisciplineTable(champ, limit) {
+  function getDisciplineTable(champ, limit, scope) {
+    if (champ && champ.kind === "career_leagues" && champ.divisions && ["A", "B", "C", "CUP"].includes(scope)) {
+      const rounds = scope === "CUP"
+        ? ((champ.nationalCup && champ.nationalCup.rounds) || [])
+        : ((champ.divisions[scope] && champ.divisions[scope].rounds) || []);
+      const byKey = {};
+      for (const rd of rounds) {
+        for (const m of (rd && rd.matches) || []) {
+          if (!m || !m.played || !Array.isArray(m.events)) continue;
+          for (const ev of m.events) {
+            if (!ev || (ev.type !== "yellow" && ev.type !== "red") || !ev.teamName) continue;
+            const team = ev.teamName;
+            const player = ev.playerName || "Jugador";
+            const key = `${team}::${player}`;
+            if (!byKey[key]) byKey[key] = { team, player, yellows: 0, reds: 0, suspAccum: 0 };
+            if (ev.type === "yellow") {
+              byKey[key].yellows++;
+            } else {
+              byKey[key].reds++;
+              byKey[key].suspAccum += Math.max(1, Number(ev.suspensionMatches) || 1);
+            }
+          }
+        }
+      }
+      return Object.entries(byKey)
+        .map(([key, c]) => ({
+          ...c,
+          pendingSusp: (champ.suspensions && champ.suspensions[key]) || 0,
+        }))
+        .sort((a, b) => (b.reds - a.reds) || (b.pendingSusp - a.pendingSusp) || (b.yellows - a.yellows) || a.player.localeCompare(b.player))
+        .slice(0, limit || 25);
+    }
+
     return Object.values((champ && champ.cards) || {})
       .map((c) => ({
         ...c,

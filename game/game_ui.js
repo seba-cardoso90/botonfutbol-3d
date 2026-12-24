@@ -4742,10 +4742,11 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function selectCareerComp(key) {
-    if (key === "CUP") {
-      activeChampTab = "cup";
+    const valid = ["A", "B", "C", "CUP", "ALL"].includes(key) ? key : "A";
+    activeCareerDivView = valid;
+    if (valid === "CUP") {
+      if (activeChampTab === "standings") activeChampTab = "cup";
     } else {
-      activeCareerDivView = ["A", "B", "C", "ALL"].includes(key) ? key : "A";
       if (activeChampTab === "cup") activeChampTab = "standings";
     }
     syncChampTabButtons();
@@ -4795,7 +4796,10 @@ window.BotonGame = window.BotonGame || {};
 
     reconcileActiveChampTeamName();
     const userDiv = isCareer ? (BG.Championship.getUserDivision(champ) || "C") : null;
-    if (isCareer && (!activeCareerDivView || !["A", "B", "C", "ALL"].includes(activeCareerDivView))) {
+    if (isCareer && activeChampTab === "cup" && activeCareerDivView !== "CUP") {
+      activeCareerDivView = "CUP";
+    }
+    if (isCareer && (!activeCareerDivView || !["A", "B", "C", "CUP", "ALL"].includes(activeCareerDivView))) {
       activeCareerDivView = userDiv || "A";
     }
     const nextMatch = BG.Championship.getNextUserMatch(champ);
@@ -4873,7 +4877,7 @@ window.BotonGame = window.BotonGame || {};
           </div>
           <div class="chv2-lvl-prog">
             <div class="chv2-lvl-head">
-              <span>${curLvl >= 93 ? `🏆 ${escapeHtml(tr("Nivel Máximo"))}` : `${escapeHtml(tr("Siguiente nivel"))}: <strong>${curLvl} → ${nextLvl}</strong>`}</span>
+              <span>${curLvl >= 93 ? `🏆 ${escapeHtml(tr("Nivel Máximo"))}` : `${escapeHtml(tr("Siguiente nivel"))}: <strong>Nv. ${nextLvl}</strong>`}</span>
               <span class="chv2-pe-lbl">🏋️ ${curPe} PE</span>
             </div>
             <div class="chv2-lvl-track"><i style="width:${lvlPct}%;"></i></div>
@@ -4883,16 +4887,19 @@ window.BotonGame = window.BotonGame || {};
         </div>`;
 
       // Bloque 2: Rendimiento + Forma reciente (últimos 5 partidos)
+      const curLang = (window.BotonI18n && typeof window.BotonI18n.getLang === "function") ? window.BotonI18n.getLang() : "es";
       const formDots = [];
       for (let i = 0; i < 5; i++) {
         const f = userForm[i];
         if (!f) {
-          formDots.push(`<span class="chv2-form-dot is-empty" title="${escapeHtml(tr("Sin disputar"))}">·</span>`);
+          formDots.push(`<span class="chv2-form-dot is-empty" data-no-i18n="1" title="${escapeHtml(tr("Sin disputar"))}">·</span>`);
         } else {
-          const sym = f.res === "W" ? "V" : f.res === "D" ? "E" : "D";
+          const sym = curLang === "en"
+            ? (f.res === "W" ? "W" : f.res === "D" ? "D" : "L")
+            : (f.res === "W" ? "V" : f.res === "D" ? "E" : "D");
           const penTxt = f.pen ? ` (${f.pen} pen)` : "";
           const tip = `${f.isHome ? tr("Local") : tr("Visitante")} vs ${f.opponent}: ${f.score}${penTxt}`;
-          formDots.push(`<span class="chv2-form-dot is-${f.res}" title="${escapeHtml(tip)}">${sym}</span>`);
+          formDots.push(`<span class="chv2-form-dot is-${f.res}" data-no-i18n="1" title="${escapeHtml(tip)}">${sym}</span>`);
         }
       }
       const posZoneCls = (() => {
@@ -5011,8 +5018,8 @@ window.BotonGame = window.BotonGame || {};
       headerEl.innerHTML = `
         <div class="chv2-grid">
           ${identityBlockHtml}
-          ${perfBlockHtml}
           ${nextBlockHtml}
+          ${perfBlockHtml}
         </div>
         <div class="chv2-util-bar">
           <div class="chv2-util-left">
@@ -5029,7 +5036,7 @@ window.BotonGame = window.BotonGame || {};
     const navEl = el("gameChampNav");
     if (navEl) {
       if (isCareer) {
-        const curKey = activeChampTab === "cup" ? "CUP" : (activeCareerDivView || userDiv || "A");
+        const curKey = activeCareerDivView || userDiv || "A";
         const compCards = [
           { key: "A", icon: "🏆", label: "Liga A" },
           { key: "B", icon: "🥈", label: "Liga B" },
@@ -5431,9 +5438,11 @@ window.BotonGame = window.BotonGame || {};
     if (activeChampTab === "standings") {
       if (isCareer) {
         const curV = activeCareerDivView || userDiv || "A";
-        const contentHtml = curV === "ALL"
-          ? renderCareerDivisionTable("A") + renderCareerDivisionTable("B") + renderCareerDivisionTable("C")
-          : renderCareerDivisionTable(curV);
+        const contentHtml = curV === "CUP"
+          ? renderNationalCupView()
+          : curV === "ALL"
+            ? renderCareerDivisionTable("A") + renderCareerDivisionTable("B") + renderCareerDivisionTable("C")
+            : renderCareerDivisionTable(curV);
         bodyEl.innerHTML = renderSeasonEndBanner() + contentHtml;
       } else if (champ.kind === "worldcup") {
         let html = "";
@@ -5492,14 +5501,52 @@ window.BotonGame = window.BotonGame || {};
       </div>`;
 
       if (activeChampMatchesSub === "round") {
-        const matches = BG.Championship.getActiveRoundMatches(champ);
-        if (matches.length === 0) {
-          bodyEl.innerHTML = subSwitch + renderSeasonEndBanner() + `<div class="text-muted" style="padding:0.75rem;">${isCareer ? `Temporada ${champ.seasonNumber || 1} finalizada. Pulsá "Comenzar Temporada ${(champ.seasonNumber || 1) + 1}" para seguir.` : "El campeonato finalizó."}</div>`;
+        const curScope = isCareer ? (activeCareerDivView || userDiv || "A") : "ALL";
+        let shownMatches = [];
+        let emptyRoundHtml = "";
+        let roundHeaderHtml = "";
+        if (isCareer && curScope === "CUP") {
+          const cup = champ.nationalCup;
+          const rounds = (cup && Array.isArray(cup.rounds)) ? cup.rounds.filter(Boolean) : [];
+          if (rounds.length === 0) {
+            const sched = BG.Championship.getCupScheduleForChamp
+              ? BG.Championship.getCupScheduleForChamp(champ)
+              : (BG.Championship.CUP_SCHEDULE || []);
+            const firstCupRoundAfter = (sched[0] && sched[0].afterLeagueRound) || 3;
+            emptyRoundHtml = `<div class="card" style="padding:0.85rem;font-size:0.82rem;color:#cbd5e1;">${escapeHtml(tr("La Copa Nacional aún no disputó partidos esta temporada."))} (Fecha ${firstCupRoundAfter})</div>`;
+          } else {
+            const activeRd = (cup.activeRoundIdx >= 0 && cup.rounds[cup.activeRoundIdx])
+              ? cup.rounds[cup.activeRoundIdx]
+              : rounds[rounds.length - 1];
+            shownMatches = (activeRd && Array.isArray(activeRd.matches)) ? activeRd.matches : [];
+            if (activeRd && activeRd.label) {
+              roundHeaderHtml = `<div style="font-weight:800;font-size:0.84rem;color:#fde047;margin-bottom:0.5rem;">🏅 ${escapeHtml(tr(activeRd.label))}</div>`;
+            }
+          }
+        } else if (isCareer && ["A", "B", "C"].includes(curScope)) {
+          const div = champ.divisions && champ.divisions[curScope];
+          const rd = div && div.rounds ? div.rounds[champ.currentRoundIndex] : null;
+          if (rd && Array.isArray(rd.matches)) {
+            shownMatches = rd.matches;
+          } else {
+            shownMatches = BG.Championship.getActiveRoundMatches(champ).filter((m) => m.division === curScope);
+          }
+          if (shownMatches.length === 0) {
+            emptyRoundHtml = renderSeasonEndBanner() + `<div class="text-muted" style="padding:0.75rem;">Temporada ${champ.seasonNumber || 1} finalizada. Pulsá "Comenzar Temporada ${(champ.seasonNumber || 1) + 1}" para seguir.</div>`;
+          }
         } else {
-          const isCupRoundNow = isCareer && isCupActiveNow;
-          const curDiv = isCareer && ["A", "B", "C", "ALL"].includes(activeCareerDivView) ? activeCareerDivView : (userDiv || "ALL");
-          const shownMatches = isCareer && !isCupRoundNow && curDiv !== "ALL" ? matches.filter((m) => m.division === curDiv) : matches;
-          bodyEl.innerHTML = subSwitch + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.55rem;">` +
+          const matches = BG.Championship.getActiveRoundMatches(champ);
+          if (matches.length === 0) {
+            emptyRoundHtml = renderSeasonEndBanner() + `<div class="text-muted" style="padding:0.75rem;">${isCareer ? `Temporada ${champ.seasonNumber || 1} finalizada. Pulsá "Comenzar Temporada ${(champ.seasonNumber || 1) + 1}" para seguir.` : "El campeonato finalizó."}</div>`;
+          } else {
+            shownMatches = matches;
+          }
+        }
+
+        if (shownMatches.length === 0) {
+          bodyEl.innerHTML = subSwitch + emptyRoundHtml;
+        } else {
+          bodyEl.innerHTML = subSwitch + roundHeaderHtml + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.55rem;">` +
             shownMatches.map((m) => {
               const isU = m.home === champ.userTeam || m.away === champ.userTeam;
               const scoreStr = m.played
@@ -5516,8 +5563,24 @@ window.BotonGame = window.BotonGame || {};
             }).join("") + `</div>`;
         }
       } else {
+        const curScope = isCareer ? (activeCareerDivView || userDiv || "A") : "ALL";
         const sections = BG.Championship.getPlayedRoundsHistory ? BG.Championship.getPlayedRoundsHistory(champ) : [];
-        const filteredSections = sections
+        const scopedSections = isCareer
+          ? sections
+              .filter((sec) => {
+                if (curScope === "CUP") return String(sec.key || "").startsWith("cup_");
+                if (["A", "B", "C"].includes(curScope)) return !String(sec.key || "").startsWith("cup_");
+                return true;
+              })
+              .map((sec) => ({
+                ...sec,
+                matches: ["A", "B", "C"].includes(curScope)
+                  ? sec.matches.filter((m) => m.division === curScope)
+                  : sec.matches,
+              }))
+              .filter((sec) => sec.matches.length > 0)
+          : sections;
+        const filteredSections = scopedSections
           .map((sec) => ({
             ...sec,
             matches: champResultsFilter === "mine"
@@ -5600,21 +5663,68 @@ window.BotonGame = window.BotonGame || {};
         }
       }
     } else if (activeChampTab === "stats") {
+      const statsScope = isCareer ? (activeCareerDivView || userDiv || "A") : "ALL";
+      const isCupScope = isCareer && statsScope === "CUP";
+      const isSingleDivScope = isCareer && ["A", "B", "C"].includes(statsScope);
       const histCount = (champ.seasonHistory || []).length;
       const statsSubBar = `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
         <div class="champ-inline-seg">
-          <button type="button" class="btn btn-xs ${activeChampStatsSub === "scorers" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampStatsSub('scorers')">⚽ Goleadores</button>
-          <button type="button" class="btn btn-xs ${activeChampStatsSub === "cards" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampStatsSub('cards')">🟥 Tarjetas y Sanciones</button>
-          ${isCareer ? `<button type="button" class="btn btn-xs ${activeChampStatsSub === "history" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampStatsSub('history')">📜 Palmarés e Historial (${histCount})</button>` : ""}
+          <button type="button" class="btn btn-xs ${activeChampStatsSub === "scorers" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampStatsSub('scorers')">⚽ ${escapeHtml(tr("Goleadores"))}</button>
+          <button type="button" class="btn btn-xs ${activeChampStatsSub === "cards" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampStatsSub('cards')">🟥 ${escapeHtml(tr("Tarjetas y Sanciones"))}</button>
+          ${isCareer ? `<button type="button" class="btn btn-xs ${activeChampStatsSub === "history" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampStatsSub('history')">${isCupScope ? `🏆 ${escapeHtml(tr("Historial de Copa"))}` : `📜 ${escapeHtml(tr("Palmarés e Historial"))}`} (${histCount})</button>` : ""}
         </div>
+        ${isCareer && statsScope !== "ALL" ? `<span class="text-muted" style="font-size:0.74rem;font-weight:700;">${isCupScope ? `🏅 ${escapeHtml(tr("Copa Nacional"))}` : `${divIcon(statsScope)} Liga ${statsScope}`} · T${champ.seasonNumber || 1}</span>` : ""}
       </div>`;
 
+      const renderCupHistoryView = () => {
+        const cs = champ.careerStats || {};
+        const hist = Array.isArray(champ.seasonHistory) ? champ.seasonHistory.filter((h) => h.cupChampion) : [];
+        const winners = (BG.Championship.getCareerLeagueWinners ? BG.Championship.getCareerLeagueWinners(champ) : [])
+          .filter((w) => w.cup > 0)
+          .sort((a, b) => (b.cup - a.cup) || a.team.localeCompare(b.team));
+        const strip = `<div class="career-trophy-strip">
+          <div class="career-trophy-card" style="border-color:rgba(253,224,71,0.5);"><div class="career-trophy-val" style="color:#fde047;">🏅 ${cs.titlesCup || 0}</div><div class="career-trophy-lbl">${escapeHtml(tr("Títulos de Copa"))}</div></div>
+          <div class="career-trophy-card"><div class="career-trophy-val">${hist.length}</div><div class="career-trophy-lbl">${escapeHtml(tr("Temporada Actual"))} (${champ.seasonNumber || 1})</div></div>
+        </div>`;
+        if (hist.length === 0) {
+          return strip + `<div class="card" style="padding:0.85rem;font-size:0.82rem;color:#cbd5e1;">${escapeHtml(tr("Todavía no finalizó ninguna edición de la Copa Nacional."))}</div>`;
+        }
+        const palmaresCard = winners.length > 0
+          ? `<div class="card" style="padding:0.75rem;overflow-x:auto;margin-bottom:0.75rem;">
+              <div style="font-weight:800;font-size:0.86rem;color:#fde047;margin-bottom:0.45rem;">🏅 ${escapeHtml(tr("Palmarés de Copa Nacional"))}</div>
+              <table class="champ-table">
+                <thead><tr><th>#</th><th>Club</th><th>🏅 ${escapeHtml(tr("Títulos de Copa"))}</th></tr></thead>
+                <tbody>${winners.map((w, i) => `<tr class="${w.team === champ.userTeam ? "champ-row-user" : ""}">
+                  <td>${i + 1}</td>
+                  <td style="text-align:left;">${escapeHtml(w.team)}${getClubOvrPillHtml(w.team)}${w.team === champ.userTeam ? " ⭐" : ""}</td>
+                  <td style="color:#fde047;font-weight:800;">${w.cup}</td>
+                </tr>`).join("")}</tbody>
+              </table>
+            </div>`
+          : "";
+        const seasonsCard = `<div class="card" style="padding:0.75rem;overflow-x:auto;">
+          <div style="font-weight:800;font-size:0.86rem;color:#38bdf8;margin-bottom:0.45rem;">📜 ${escapeHtml(tr("Campeones de Copa Nacional por Temporada"))}</div>
+          <table class="champ-table">
+            <thead><tr><th>Temp.</th><th>🏅 ${escapeHtml(tr("Campeón"))}</th><th>${escapeHtml(tr("Subcampeón"))}</th></tr></thead>
+            <tbody>${hist.map((h) => `<tr>
+              <td><strong>T${h.season}</strong></td>
+              <td style="font-weight:700;color:${h.cupChampion === champ.userTeam ? "#fde047" : "#f8fafc"};">${escapeHtml(h.cupChampion)}</td>
+              <td style="color:#cbd5e1;">${escapeHtml(h.cupRunnerUp || "—")}</td>
+            </tr>`).join("")}</tbody>
+          </table>
+        </div>`;
+        return strip + palmaresCard + seasonsCard;
+      };
+
       if (activeChampStatsSub === "history" && isCareer) {
-        bodyEl.innerHTML = statsSubBar + renderCareerHistoryView();
+        bodyEl.innerHTML = statsSubBar + (isCupScope ? renderCupHistoryView() : renderCareerHistoryView());
       } else if (activeChampStatsSub === "cards") {
-        const list = BG.Championship.getDisciplineTable(champ, 30);
+        const list = BG.Championship.getDisciplineTable(champ, 30, statsScope);
+        const emptyCardsMsg = isCareer && statsScope !== "ALL"
+          ? tr("Sin tarjetas ni expulsiones en esta competición todavía.")
+          : tr("Sin tarjetas ni expulsiones registradas todavía.");
         bodyEl.innerHTML = statsSubBar + (list.length === 0
-          ? `<div class="text-muted" style="padding:0.75rem;">Sin tarjetas ni expulsiones registradas todavía.</div>`
+          ? `<div class="text-muted" style="padding:0.75rem;">${escapeHtml(emptyCardsMsg)}</div>`
           : `<div class="card" style="padding:0.75rem;overflow-x:auto;"><table class="champ-table">
               <thead><tr><th>Jugador</th><th>Club</th><th>🟨</th><th>🟥</th><th>Fechas Sanción</th><th>Pendientes</th></tr></thead>
               <tbody>${list.map((c) => `<tr class="${c.team === champ.userTeam ? "champ-row-user" : ""}">
@@ -5623,9 +5733,40 @@ window.BotonGame = window.BotonGame || {};
                 <td>${c.suspAccum}</td><td>${c.pendingSusp > 0 ? `<span class="badge badge-danger">${c.pendingSusp} fecha(s)</span>` : "—"}</td>
               </tr>`).join("")}</tbody>
             </table></div>`);
+      } else if (isCupScope) {
+        const list = BG.Championship.getTopScorers(champ, 25, "cup", null);
+        if (list.length === 0) {
+          bodyEl.innerHTML = statsSubBar + `<div class="text-muted" style="padding:0.75rem;">${escapeHtml(tr("Todavía no se convirtieron goles en la Copa Nacional esta temporada."))}</div>`;
+        } else {
+          bodyEl.innerHTML = statsSubBar + `<div class="card" style="padding:0.75rem;overflow-x:auto;"><table class="champ-table">
+              <thead><tr><th>#</th><th>Jugador</th><th>Club</th><th>${escapeHtml(tr("Goles Copa"))}</th></tr></thead>
+              <tbody>${list.map((s, i) => `<tr class="${s.team === champ.userTeam ? "champ-row-user" : ""}">
+                <td>${i + 1}</td>
+                <td style="text-align:left;">${escapeHtml(s.player)}</td>
+                <td style="text-align:left;">${escapeHtml(s.team)}</td>
+                <td><strong style="color:#facc15;">⚽ ${s.cupGoals || 0}</strong></td>
+              </tr>`).join("")}</tbody>
+            </table></div>`;
+        }
+      } else if (isSingleDivScope) {
+        const list = BG.Championship.getTopScorers(champ, 25, "league", statsScope);
+        if (list.length === 0) {
+          const emptyDivKey = `Todavía no se convirtieron goles en la Liga ${statsScope} esta temporada.`;
+          bodyEl.innerHTML = statsSubBar + `<div class="text-muted" style="padding:0.75rem;">${escapeHtml(tr(emptyDivKey))}</div>`;
+        } else {
+          bodyEl.innerHTML = statsSubBar + `<div class="card" style="padding:0.75rem;overflow-x:auto;"><table class="champ-table">
+              <thead><tr><th>#</th><th>Jugador</th><th>Club</th><th>${escapeHtml(tr(`Goles Liga ${statsScope}`))}</th></tr></thead>
+              <tbody>${list.map((s, i) => `<tr class="${s.team === champ.userTeam ? "champ-row-user" : ""}">
+                <td>${i + 1}</td>
+                <td style="text-align:left;">${escapeHtml(s.player)}</td>
+                <td style="text-align:left;">${escapeHtml(s.team)}</td>
+                <td><strong style="color:#38bdf8;">⚽ ${s.leagueGoals || 0}</strong></td>
+              </tr>`).join("")}</tbody>
+            </table></div>`;
+        }
       } else {
         const compFilter = isCareer ? activeChampScorerFilter : "all";
-        const rawList = BG.Championship.getTopScorers(champ, 25, compFilter);
+        const rawList = BG.Championship.getTopScorers(champ, 25, compFilter, null);
         const list = compFilter === "league"
           ? rawList.filter((s) => (s.leagueGoals || 0) > 0)
           : compFilter === "cup"
