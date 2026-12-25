@@ -5012,7 +5012,7 @@ window.BotonGame = window.BotonGame || {};
           <div class="chv2-block chv2-next is-season-end">
             <div class="chv2-next-head"><span>🏁 ${escapeHtml(tr("Fin de Temporada"))} ${champ.seasonNumber || 1}</span></div>
             <div class="chv2-next-state-msg">🚀 ${escapeHtml(tr("Preparado para la siguiente campaña"))}</div>
-            <button type="button" id="btnChampPlayNext" class="btn btn-glossy-green chv2-play-btn" onclick="BotonGame.UI.startNextCareerSeason()">
+            <button type="button" id="btnChampPlayNext" class="btn btn-glossy-green chv2-play-btn chv2-season-btn" onclick="BotonGame.UI.startNextCareerSeason()">
               ▶ ${escapeHtml(tr("Comenzar Temporada"))} ${nextSeasonNum}
             </button>
           </div>`;
