@@ -257,16 +257,33 @@ window.BotonGame = window.BotonGame || {};
     return cachedMemory;
   }
 
-  function saveMemory(mem) {
+  let memorySaveTimer = null;
+  let activeAiJob = null;
+
+  function saveMemory(mem, immediate) {
     cachedMemory = mem;
-    try {
-      localStorage.setItem(MEMORY_KEY, JSON.stringify(mem));
-    } catch (_) {}
+    if (immediate) {
+      if (memorySaveTimer) {
+        clearTimeout(memorySaveTimer);
+        memorySaveTimer = null;
+      }
+      try {
+        localStorage.setItem(MEMORY_KEY, JSON.stringify(mem));
+      } catch (_) {}
+      return;
+    }
+    if (memorySaveTimer) return;
+    memorySaveTimer = setTimeout(() => {
+      memorySaveTimer = null;
+      try {
+        if (cachedMemory) localStorage.setItem(MEMORY_KEY, JSON.stringify(cachedMemory));
+      } catch (_) {}
+    }, 1800);
   }
 
   function resetMemory() {
     const fresh = createDefaultMemory();
-    saveMemory(fresh);
+    saveMemory(fresh, true);
     return fresh;
   }
 
@@ -386,7 +403,7 @@ window.BotonGame = window.BotonGame || {};
     else mem.draws++;
 
     recalibrateMemoryWeights(mem);
-    saveMemory(mem);
+    saveMemory(mem, true);
   }
 
   function getActiveWeights(cfg) {
@@ -2006,7 +2023,7 @@ window.BotonGame = window.BotonGame || {};
 
   // ==================== MOTOR PREDICTIVO CON SIMULACIÓN FÍSICA (NIVELES 3, 4 Y 5) ====================
 
-  function executeSimulatedAiShot(st, cfg) {
+  function prepareSimulatedAiJob(st, cfg) {
     const aiTeam = st.aiTeam;
     const humanTeam = 1 - aiTeam;
     const side = st.teamSides[aiTeam];
@@ -2021,9 +2038,8 @@ window.BotonGame = window.BotonGame || {};
     const aw = getActiveWeights(cfg);
 
     const eligible = st.buttons.filter((b) => BG.Rules.canSelectButtonToShoot(st, b));
-    if (eligible.length === 0) return false;
+    if (eligible.length === 0) return null;
 
-    const tStart = performance.now();
     const candidates = [];
 
     // 1. Seleccionar los botones más relevantes para evaluar:
@@ -2135,11 +2151,13 @@ window.BotonGame = window.BotonGame || {};
           // el margen de error ya se aplicó dentro de los 3 palos (ty con spread) para que siempre vaya al arco y sea atajable.
           const extraJitter = plan.alwaysOnTarget ? 0 : (Math.random() - 0.5) * 2 * Math.max(0.002, cfg.aimJitter * 0.35);
           const ang = solved.angleRad + extraJitter;
-          return BG.Rules.executeShot(st, b.id, Math.cos(ang), Math.sin(ang), solved.power, 0);
+          const ok = BG.Rules.executeShot(st, b.id, Math.cos(ang), Math.sin(ang), solved.power, 0);
+          return ok ? { immediateExecuted: true } : null;
         }
         // Fallback geométrico directo al centro de la pelota si fallara el solver
         const directAng = Math.atan2(st.ball.y - b.y, st.ball.x - b.x);
-        return BG.Rules.executeShot(st, b.id, Math.cos(directAng), Math.sin(directAng), clamp(plan.power || 0.76, 0.62, 0.88), 0);
+        const ok = BG.Rules.executeShot(st, b.id, Math.cos(directAng), Math.sin(directAng), clamp(plan.power || 0.76, 0.62, 0.88), 0);
+        return ok ? { immediateExecuted: true } : null;
       }
       const goalYs = [
         C.GOAL_Y1 + 2.4,
@@ -2469,101 +2487,211 @@ window.BotonGame = window.BotonGame || {};
       }
     }
 
-    // 3. Ejecutar simulaciones físicas respetando el presupuesto de tiempo (cero lag ni ventilador!)
-    let bestCand = null;
-    let bestScore = -1e9;
-    let foundVerifiedGoal = false;
-    const limit = Math.min(candidates.length, cfg.maxCandidates);
-    const scoredList = [];
+    return {
+      key: `${st.shotCount}|${st.phase}|${st.currentTurn}|${st.currentShotType}`,
+      cfg,
+      aw,
+      eligible,
+      isCorner,
+      candidates,
+      limit: Math.min(candidates.length, cfg.maxCandidates),
+      candIdx: 0,
+      scoredList: [],
+      bestCand: null,
+      bestScore: -1e9,
+      foundVerifiedGoal: false,
+      stage: "cands", // 'cands' -> 'refine_init' -> 'refine' -> 'discipline_init' -> 'discipline' -> 'done'
+      refineQueue: [],
+      refineIdx: 0,
+      discIdx: 0,
+      chosenCand: null,
+      totalWorkMs: 0,
+    };
+  }
 
-    for (let i = 0; i < limit; i++) {
-      if (i > 12 && (i & 3) === 0 && performance.now() - tStart > cfg.budgetMs * 0.68) break;
-      const cand = candidates[i];
-      const sim = simulateCandidateShot(st, cand.btnId, cand.angle, cand.power, cfg.simDt);
-      if (!sim) continue;
-      const sc = scoreSimulatedOutcome(st, sim, cfg, aw, cand.isPos);
-      scoredList.push({ cand, sc });
-      if (sc > bestScore) {
-        bestScore = sc;
-        bestCand = cand;
-        if (sc >= 4800) foundVerifiedGoal = true;
-      }
-      // En Nivel 3-4, si ya encontró un gol limpio sin contacto rival, acelerar respuesta
-      if (cfg.lvl <= 4 && sc >= 5380) break;
-    }
+  function advanceSimulatedAiJob(st, job, sliceBudgetMs) {
+    if (!job || job.stage === "done") return true;
+    const cfg = job.cfg;
+    const sliceStart = performance.now();
+    const maxSlice = Number.isFinite(sliceBudgetMs) && sliceBudgetMs > 0 ? sliceBudgetMs : 6.5;
 
-    // 4. Micro-refinamiento local (Niveles 4 y 5): explorar pequeños ajustes de ángulo (±3°) y potencia (±7%)
-    //    alrededor de las mejores jugadas para meter goles imposibles por el ángulo o sobre el golero!
-    if (cfg.refineSteps > 0 && scoredList.length > 0 && performance.now() - tStart < cfg.budgetMs * 0.88) {
-      scoredList.sort((a, b) => b.sc - a.sc);
-      const seeds = scoredList.filter((x) => x.sc > -100).slice(0, foundVerifiedGoal ? 1 : 2);
-      const refineOffsets = cfg.lvl >= 5
-        ? [
-            { da: -0.048, dp: 0 }, { da: 0.048, dp: 0 },
-            { da: -0.024, dp: 0 }, { da: 0.024, dp: 0 },
-            { da: -0.012, dp: 0 }, { da: 0.012, dp: 0 },
-            { da: 0, dp: -0.08 }, { da: 0, dp: 0.08 },
-            { da: -0.022, dp: -0.06 }, { da: 0.022, dp: -0.06 },
-            { da: -0.022, dp: 0.06 }, { da: 0.022, dp: 0.06 },
-            { da: -0.008, dp: -0.04 }, { da: 0.008, dp: 0.04 },
-          ]
-        : [
-            { da: -0.04, dp: 0 }, { da: 0.04, dp: 0 },
-            { da: -0.018, dp: 0 }, { da: 0.018, dp: 0 },
-            { da: 0, dp: -0.08 }, { da: 0, dp: 0.08 },
-            { da: -0.02, dp: 0.05 }, { da: 0.02, dp: 0.05 },
-          ];
-
-      let refinedCount = 0;
-      const refineDt = cfg.lvl >= 5 ? 1 / 120 : cfg.simDt;
-      for (const s of seeds) {
-        for (const off of refineOffsets) {
-          if (refinedCount >= cfg.refineSteps || performance.now() - tStart > cfg.budgetMs * 0.90) break;
-          refinedCount++;
-          const rCand = {
-            btnId: s.cand.btnId,
-            angle: s.cand.angle + off.da,
-            power: clamp(s.cand.power + off.dp, 0.16, 1.0),
-            isPos: s.cand.isPos,
-          };
-          const sim = simulateCandidateShot(st, rCand.btnId, rCand.angle, rCand.power, refineDt);
-          if (!sim) continue;
-          const sc = scoreSimulatedOutcome(st, sim, cfg, aw, rCand.isPos);
-          scoredList.push({ cand: rCand, sc });
-          if (sc > bestScore) {
-            bestScore = sc;
-            bestCand = rCand;
+    while (job.stage !== "done") {
+      if (job.stage === "cands") {
+        while (job.candIdx < job.limit) {
+          const i = job.candIdx;
+          if (i > 12 && job.totalWorkMs + (performance.now() - sliceStart) > cfg.budgetMs * 0.72) {
+            job.stage = "refine_init";
+            break;
           }
+          const cand = job.candidates[i];
+          job.candIdx++;
+          const sim = simulateCandidateShot(st, cand.btnId, cand.angle, cand.power, cfg.simDt);
+          if (sim) {
+            const sc = scoreSimulatedOutcome(st, sim, cfg, job.aw, cand.isPos);
+            job.scoredList.push({ cand, sc });
+            if (sc > job.bestScore) {
+              job.bestScore = sc;
+              job.bestCand = cand;
+              if (sc >= 4800) job.foundVerifiedGoal = true;
+            }
+            // En Nivel 3-4, si ya encontró un gol limpio sin contacto rival, acelerar respuesta
+            if (cfg.lvl <= 4 && sc >= 5380) {
+              job.stage = "refine_init";
+              break;
+            }
+          }
+          if (performance.now() - sliceStart >= maxSlice) {
+            job.totalWorkMs += performance.now() - sliceStart;
+            return false;
+          }
+        }
+        if (job.stage === "cands" && job.candIdx >= job.limit) {
+          job.stage = "refine_init";
+        }
+      } else if (job.stage === "refine_init") {
+        if (cfg.refineSteps > 0 && job.scoredList.length > 0 && job.totalWorkMs + (performance.now() - sliceStart) < cfg.budgetMs * 0.90) {
+          job.scoredList.sort((a, b) => b.sc - a.sc);
+          const seeds = job.scoredList.filter((x) => x.sc > -100).slice(0, job.foundVerifiedGoal ? 1 : 2);
+          const refineOffsets = cfg.lvl >= 5
+            ? [
+                { da: -0.048, dp: 0 }, { da: 0.048, dp: 0 },
+                { da: -0.024, dp: 0 }, { da: 0.024, dp: 0 },
+                { da: -0.012, dp: 0 }, { da: 0.012, dp: 0 },
+                { da: 0, dp: -0.08 }, { da: 0, dp: 0.08 },
+                { da: -0.022, dp: -0.06 }, { da: 0.022, dp: -0.06 },
+                { da: -0.022, dp: 0.06 }, { da: 0.022, dp: 0.06 },
+                { da: -0.008, dp: -0.04 }, { da: 0.008, dp: 0.04 },
+              ]
+            : [
+                { da: -0.04, dp: 0 }, { da: 0.04, dp: 0 },
+                { da: -0.018, dp: 0 }, { da: 0.018, dp: 0 },
+                { da: 0, dp: -0.08 }, { da: 0, dp: 0.08 },
+                { da: -0.02, dp: 0.05 }, { da: 0.02, dp: 0.05 },
+              ];
+          const queue = [];
+          for (const s of seeds) {
+            for (const off of refineOffsets) {
+              if (queue.length >= cfg.refineSteps) break;
+              queue.push({
+                btnId: s.cand.btnId,
+                angle: s.cand.angle + off.da,
+                power: clamp(s.cand.power + off.dp, 0.16, 1.0),
+                isPos: s.cand.isPos,
+              });
+            }
+          }
+          job.refineQueue = queue;
+          job.refineIdx = 0;
+          job.stage = queue.length > 0 ? "refine" : "discipline_init";
+        } else {
+          job.stage = "discipline_init";
+        }
+      } else if (job.stage === "refine") {
+        const refineDt = cfg.lvl >= 5 ? 1 / 120 : cfg.simDt;
+        while (job.refineIdx < job.refineQueue.length) {
+          if (job.totalWorkMs + (performance.now() - sliceStart) > cfg.budgetMs * 0.94) {
+            job.stage = "discipline_init";
+            break;
+          }
+          const rCand = job.refineQueue[job.refineIdx++];
+          const sim = simulateCandidateShot(st, rCand.btnId, rCand.angle, rCand.power, refineDt);
+          if (sim) {
+            const sc = scoreSimulatedOutcome(st, sim, cfg, job.aw, rCand.isPos);
+            job.scoredList.push({ cand: rCand, sc });
+            if (sc > job.bestScore) {
+              job.bestScore = sc;
+              job.bestCand = rCand;
+            }
+          }
+          if (performance.now() - sliceStart >= maxSlice) {
+            job.totalWorkMs += performance.now() - sliceStart;
+            return false;
+          }
+        }
+        if (job.stage === "refine" && job.refineIdx >= job.refineQueue.length) {
+          job.stage = "discipline_init";
+        }
+      } else if (job.stage === "discipline_init") {
+        job.scoredList.sort((a, b) => b.sc - a.sc);
+        job.discIdx = 0;
+        job.stage = "discipline";
+      } else if (job.stage === "discipline") {
+        const checkLimit = Math.min(job.scoredList.length, 10);
+        let checksThisSlice = 0;
+        while (job.discIdx < checkLimit) {
+          const item = job.scoredList[job.discIdx++];
+          if (item.sc <= -1200) break;
+          checksThisSlice++;
+          if (isCandidateDisciplineSafe(st, item.cand, cfg)) {
+            job.chosenCand = item.cand;
+            job.stage = "done";
+            break;
+          }
+          if (checksThisSlice >= 2 && performance.now() - sliceStart >= maxSlice) {
+            job.totalWorkMs += performance.now() - sliceStart;
+            return false;
+          }
+        }
+        if (job.stage !== "done") {
+          job.chosenCand = findGuaranteedSafeMove(st, job.eligible, cfg) || job.bestCand;
+          job.stage = "done";
         }
       }
     }
 
-    // 5. Filtro estricto de disciplina (verificación de 3 rayos: ángulo central y ±dispersión de limado):
-    //    Garantiza que la IA no regale expulsiones por tiros temerarios cerca de rivales.
-    scoredList.sort((a, b) => b.sc - a.sc);
-    let chosenCand = null;
-    const checkLimit = Math.min(scoredList.length, 10);
-    for (let i = 0; i < checkLimit; i++) {
-      const item = scoredList[i];
-      if (item.sc <= -1200) break;
-      if (isCandidateDisciplineSafe(st, item.cand, cfg)) {
-        chosenCand = item.cand;
-        break;
+    job.totalWorkMs += performance.now() - sliceStart;
+    return true;
+  }
+
+  function finalizeSimulatedAiJob(st, job) {
+    if (!job || !job.chosenCand) {
+      return executeHeuristicAiShot(st, job ? job.cfg : getLevelCfg(st));
+    }
+    const executed = applyHumanShotError(job.chosenCand.angle, job.chosenCand.power, job.cfg, job.isCorner ? 1.12 : 1.0);
+    return BG.Rules.executeShot(st, job.chosenCand.btnId, Math.cos(executed.angle), Math.sin(executed.angle), executed.power, 0);
+  }
+
+  function executeSimulatedAiShot(st, cfg) {
+    const job = prepareSimulatedAiJob(st, cfg);
+    if (!job) return false;
+    if (job.immediateExecuted) return true;
+    advanceSimulatedAiJob(st, job, Infinity);
+    return finalizeSimulatedAiJob(st, job);
+  }
+
+  function cancelAiThinking() {
+    activeAiJob = null;
+  }
+
+  function stepAiThinking(st, readyToFire, sliceBudgetMs) {
+    if (!isAiTurn(st)) {
+      activeAiJob = null;
+      return { acted: false, busy: false };
+    }
+    const cfg = getLevelCfg(st);
+    if (st.phase !== "PLAYING" || !cfg.useSim) {
+      activeAiJob = null;
+      if (!readyToFire) return { acted: false, busy: false };
+      return { acted: !!performAiStep(st), busy: false };
+    }
+    const jobKey = `${st.shotCount}|${st.phase}|${st.currentTurn}|${st.currentShotType}`;
+    if (!activeAiJob || activeAiJob.key !== jobKey) {
+      activeAiJob = prepareSimulatedAiJob(st, cfg);
+      if (!activeAiJob) return { acted: false, busy: false };
+      if (activeAiJob.immediateExecuted) {
+        activeAiJob = null;
+        return { acted: true, busy: false };
       }
     }
-
-    // Si todos los remates directos pasaban demasiado cerca de rivales (riesgo alto de falta/roja),
-    // realizar un movimiento táctico 100% seguro en vez de embestir al rival!
-    if (!chosenCand) {
-      chosenCand = findGuaranteedSafeMove(st, eligible, cfg) || bestCand;
+    if (activeAiJob.stage !== "done") {
+      advanceSimulatedAiJob(st, activeAiJob, sliceBudgetMs || 6.5);
     }
-
-    if (!chosenCand) {
-      return executeHeuristicAiShot(st, cfg);
+    if (activeAiJob.stage === "done" && readyToFire) {
+      const doneJob = activeAiJob;
+      activeAiJob = null;
+      return { acted: !!finalizeSimulatedAiJob(st, doneJob), busy: false };
     }
-
-    const executed = applyHumanShotError(chosenCand.angle, chosenCand.power, cfg, isCorner ? 1.12 : 1.0);
-    return BG.Rules.executeShot(st, chosenCand.btnId, Math.cos(executed.angle), Math.sin(executed.angle), executed.power, 0);
+    return { acted: false, busy: activeAiJob.stage !== "done" };
   }
 
   // ==================== MOTOR HEURÍSTICO CLÁSICO (NIVELES 1 Y 2) ====================
@@ -2790,6 +2918,8 @@ window.BotonGame = window.BotonGame || {};
     LEVEL_CONFIG,
     isAiTurn,
     performAiStep,
+    stepAiThinking,
+    cancelAiThinking,
     recordShotOutcome,
     recordMatchFinished,
     getMemorySummary,

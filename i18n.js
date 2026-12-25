@@ -665,6 +665,13 @@
 
   // ==================== TRADUCTOR DINÁMICO EXACTO (ES -> PT / EN) ====================
   const EXACT_MAP = {
+    // v1.17.2 — Etiquetas cortas pre-traducidas del HUD en vivo (sin MutationObserver por frame)
+    "Fuerza": { pt: "Força", en: "Power" },
+    "Elev. auto": { pt: "Elev. auto", en: "Auto loft" },
+    "Áng. borde": { pt: "Âng. borda", en: "Edge angle" },
+    "ALARGUE": { pt: "PRORROG.", en: "EXTRA TIME" },
+    "ÚLT.": { pt: "ÚLT.", en: "LAST" },
+    "PENALES": { pt: "PÊNALTIS", en: "PENALTIES" },
     // v1.17.1 — Títulos de sección en pantalla de inicio
     "🎮 MODOS DE JUEGO": { pt: "🎮 MODOS DE JOGO", en: "🎮 GAME MODES" },
     "Elegí cómo salir a la cancha": { pt: "Escolha como entrar em campo", en: "Choose how to hit the pitch" },
@@ -4234,7 +4241,7 @@
     if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || tag === "CODE") return true;
     if (el.hasAttribute && el.hasAttribute("data-no-i18n")) return true;
     if (skipDataI18n && el.hasAttribute && el.hasAttribute("data-i18n")) return true;
-    if (el.id === "langSelect" || el.id === "btnHeaderAchievements" || el.id === "btnHeaderSound" || el.id === "btnSoundToggle" || el.id === "btnArenaSound") return true;
+    if (el.id === "langSelect" || el.id === "btnHeaderAchievements" || el.id === "btnHeaderSound" || el.id === "btnSoundToggle" || el.id === "btnArenaSound" || el.id === "gameMatchClock" || el.id === "gameSetupTimerBadge" || el.id === "gameAimHud3D") return true;
     return false;
   }
 

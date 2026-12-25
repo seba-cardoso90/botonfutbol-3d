@@ -24,6 +24,7 @@ window.BotonGame = window.BotonGame || {};
   let forceRenderNextFrame = true;
   let recordedShotNum = -1;
   let aiDelayTimer = 0;
+  let physicsAccum = 0;
   let lastViewport = null;
   let activeChamp = null;
   let activeChampTab = "standings"; // 'standings' | 'cup' | 'matches' | 'stats'
@@ -327,7 +328,9 @@ window.BotonGame = window.BotonGame || {};
     if (BG.Replays && BG.Replays.reset) {
       BG.Replays.reset();
     }
+    if (BG.AI && typeof BG.AI.cancelAiThinking === "function") BG.AI.cancelAiThinking();
     recordedShotNum = -1;
+    physicsAccum = 0;
     lastAnimatedLogKey = "";
     clearTossFlipTimers();
     subsEditor.open = false;
@@ -619,7 +622,7 @@ window.BotonGame = window.BotonGame || {};
     lastTexRev2D = -1;
 
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - lastFrameTs) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - lastFrameTs) / 1000));
       lastFrameTs = now;
 
       // Pausar render completamente si la pestaña está oculta o en otra sección (ahorra 100% GPU y silencia ventilador)
@@ -658,8 +661,8 @@ window.BotonGame = window.BotonGame || {};
             texUpdated ||
             forceRenderNextFrame;
 
-          // 60 FPS durante acción/movimiento; en pausa 0 FPS; quieto esperando jugada ~1.6 FPS (ahorra >80% GPU/CPU)
-          const idleDue = !matchState.isPaused && (now - lastRenderTs >= 600);
+          // 60 FPS durante acción/movimiento; en pausa 0 FPS; quieto en partido activo 30 FPS fluidos sin tirones
+          const idleDue = !matchState.isPaused && (now - lastRenderTs >= 33);
           if (highActivity || idleDue) {
             forceRenderNextFrame = false;
             lastRenderTs = now;
@@ -703,6 +706,8 @@ window.BotonGame = window.BotonGame || {};
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    physicsAccum = 0;
+    if (BG.AI && typeof BG.AI.cancelAiThinking === "function") BG.AI.cancelAiThinking();
   }
 
   function update(dt) {
@@ -804,14 +809,17 @@ window.BotonGame = window.BotonGame || {};
         });
       }
 
-      const steps = Math.max(1, Math.round(dt / C.FIXED_DT));
-      const capped = Math.min(steps, 12);
-      for (let i = 0; i < capped; i++) {
+      physicsAccum = Math.min(physicsAccum + dt, C.FIXED_DT * 14);
+      let subSteps = 0;
+      while (physicsAccum >= C.FIXED_DT && subSteps < 14) {
         BG.Physics.stepSub(st.buttons, st.ball, st.tracker, C.FIXED_DT);
+        physicsAccum -= C.FIXED_DT;
+        subSteps++;
       }
       if (BG.Replays) BG.Replays.captureStep(st, dt);
 
       if (BG.Physics.isEverythingStopped(st.buttons, st.ball) || (st.tracker && st.tracker.elapsed > 7.5)) {
+        physicsAccum = 0;
         const trackerBeforeResolve = st.tracker;
         const preEnd = st.phase === "FULL_TIME";
         BG.Rules.resolveCompletedShot(st);
@@ -846,15 +854,24 @@ window.BotonGame = window.BotonGame || {};
       return;
     }
 
+    physicsAccum = 0;
     if (BG.AI.isAiTurn(st)) {
       aiDelayTimer += dt;
-      if (aiDelayTimer >= 0.72) {
+      const readyToFire = aiDelayTimer >= 0.62;
+      if (typeof BG.AI.stepAiThinking === "function") {
+        const res = BG.AI.stepAiThinking(st, readyToFire, 6.5);
+        if (res && res.acted) {
+          aiDelayTimer = 0;
+          syncHud();
+        }
+      } else if (aiDelayTimer >= 0.72) {
         aiDelayTimer = 0;
         const acted = BG.AI.performAiStep(st);
         if (acted) syncHud();
       }
     } else {
       aiDelayTimer = 0;
+      if (BG.AI && typeof BG.AI.cancelAiThinking === "function") BG.AI.cancelAiThinking();
     }
   }
 
@@ -959,11 +976,12 @@ window.BotonGame = window.BotonGame || {};
       if (use3D && interaction.aiming && st.phase === "PLAYING" && interaction.aimPower01 >= 0.04) {
         const btn = st.buttons.find((b) => b.id === interaction.aimButtonId);
         if (btn) {
+          const trAim = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
           const pctPow = Math.round(interaction.aimPower01 * 100);
           const autoElev = Math.round(BG.Physics.computeAutoElevation(btn.attrs.angulo_borde, interaction.aimPower01) * 100);
           nextAimTxt = autoElev <= 0
-            ? `⚡ Fuerza ${pctPow}% • Raso 0% (Áng. borde ${btn.attrs.angulo_borde}/20)`
-            : `⚡ Fuerza ${pctPow}% • 📐 Elev. auto ${autoElev}% (Áng. borde ${btn.attrs.angulo_borde}/20)`;
+            ? `⚡ ${trAim("Fuerza")} ${pctPow}% • ${trAim("Raso")} 0% (${trAim("Áng. borde")} ${btn.attrs.angulo_borde}/20)`
+            : `⚡ ${trAim("Fuerza")} ${pctPow}% • 📐 ${trAim("Elev. auto")} ${autoElev}% (${trAim("Áng. borde")} ${btn.attrs.angulo_borde}/20)`;
         }
       }
       if (nextAimTxt !== lastAimHudKey) {
@@ -981,10 +999,11 @@ window.BotonGame = window.BotonGame || {};
   function updateClockDisplay(st) {
     const clockEl = el("gameMatchClock");
     if (!clockEl) return;
+    const trClk = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     let nextText;
     let nextColor;
     if (st.shootout && st.shootout.active) {
-      nextText = `🎯 PENALES ${st.shootout.scores[0]}-${st.shootout.scores[1]}`;
+      nextText = `🎯 ${trClk("PENALES")} ${st.shootout.scores[0]}-${st.shootout.scores[1]}`;
       nextColor = "#facc15";
     } else if (st.shootout && st.shootout.winner !== null) {
       nextText = `PEN ${st.shootout.scores[0]}-${st.shootout.scores[1]}`;
@@ -997,8 +1016,8 @@ window.BotonGame = window.BotonGame || {};
         ? (st.extraTimeSec || BG.Rules.getExtraTimeSec(st.matchDurationMin))
         : (st.matchDurationSec || (st.matchDurationMin || 15) * 60);
       const targetTxt = `${String(Math.floor(targetSec / 60)).padStart(2, "0")}:${String(Math.floor(targetSec % 60)).padStart(2, "0")}`;
-      const prefix = st.extraTimeActive ? "ALARGUE " : "";
-      nextText = st.overtimeFinalPlay ? `${prefix}${txt} + ÚLT.` : `${prefix}${txt} / ${targetTxt}`;
+      const prefix = st.extraTimeActive ? `${trClk("ALARGUE")} ` : "";
+      nextText = st.overtimeFinalPlay ? `${prefix}${txt} + ${trClk("ÚLT.")}` : `${prefix}${txt} / ${targetTxt}`;
       nextColor = st.overtimeFinalPlay ? "#f87171" : st.extraTimeActive ? "#fbbf24" : "#34d399";
     }
     const clockKey = `${nextText}|${nextColor}`;

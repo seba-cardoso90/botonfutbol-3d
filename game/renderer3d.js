@@ -92,7 +92,11 @@ window.BotonGame = window.BotonGame || {};
   let lastShellFs = false;
   let lastLayoutCheckTs = 0;
   let shellResizeObs = null;
-  let lastBallShadowKey = "";
+  let lastBallShX = -9999;
+  let lastBallShY = -9999;
+  let lastBallShZ = -9999;
+  let lastShadowUpdateTs = 0;
+  let shadowDirtyPending = false;
   let cachedViewport = null;
   const goalMatsRefs = [];
   const goalNetRefs = {}; // side (-1 / 1) -> { mesh, basePos }
@@ -834,7 +838,7 @@ window.BotonGame = window.BotonGame || {};
     if (renderer && hostCanvas === canvas) return true;
 
     hostCanvas = canvas;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "default" });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -855,7 +859,9 @@ window.BotonGame = window.BotonGame || {};
       lastCanvasH = 0;
       lastZoneKey = "";
       lastBenchKey = "";
-      lastBallShadowKey = "";
+      lastBallShX = -9999; lastBallShY = -9999; lastBallShZ = -9999;
+      lastShadowUpdateTs = 0;
+      shadowDirtyPending = true;
       lastAppliedBallSkinId = null;
       lastAppliedGoalStyleKey = "";
       lastPitchFxId = "";
@@ -928,8 +934,8 @@ window.BotonGame = window.BotonGame || {};
     );
     dirLightRef.position.set(35, 130, 55);
     dirLightRef.castShadow = true;
-    dirLightRef.shadow.mapSize.width = 2048;
-    dirLightRef.shadow.mapSize.height = 2048;
+    dirLightRef.shadow.mapSize.width = 1024;
+    dirLightRef.shadow.mapSize.height = 1024;
     dirLightRef.shadow.camera.left = -120;
     dirLightRef.shadow.camera.right = 120;
     dirLightRef.shadow.camera.top = 82;
@@ -1868,7 +1874,7 @@ window.BotonGame = window.BotonGame || {};
     const isFs = !!(shell && shell.closest && shell.closest(".game-fullscreen"));
     const fitToShell = !!(shell && (isFs || document.body.classList.contains("match-active")) && shell.clientHeight > 140);
     const nowTs = performance.now();
-    if (layoutDirty || fitToShell !== lastShellFs || lastCanvasW === 0 || nowTs - lastLayoutCheckTs > 600) {
+    if (layoutDirty || fitToShell !== lastShellFs || lastCanvasW === 0) {
       layoutDirty = false;
       lastShellFs = fitToShell;
       lastLayoutCheckTs = nowTs;
@@ -1960,9 +1966,10 @@ window.BotonGame = window.BotonGame || {};
     ballShadow.scale.set(shScale, shScale, 1);
     ballShadow.material.opacity = Math.max(0.26, 0.46 - st.ball.z * 0.015);
 
-    const ballShadowKey = `${Math.round(bp.x * 20)}|${Math.round(ballY * 20)}|${Math.round(bp.z * 20)}`;
-    if (ballShadowKey !== lastBallShadowKey) {
-      lastBallShadowKey = ballShadowKey;
+    if (Math.abs(bp.x - lastBallShX) > 0.04 || Math.abs(ballY - lastBallShY) > 0.04 || Math.abs(bp.z - lastBallShZ) > 0.04) {
+      lastBallShX = bp.x;
+      lastBallShY = ballY;
+      lastBallShZ = bp.z;
       shadowDirty = true;
     }
 
@@ -2141,8 +2148,11 @@ window.BotonGame = window.BotonGame || {};
     updateAim3D(st, interaction);
     updateCamera(st, interaction);
 
-    if (shadowDirty) {
+    if (shadowDirty) shadowDirtyPending = true;
+    if (shadowDirtyPending && (st.phase !== "RESOLVING" || nowTs - lastShadowUpdateTs >= 33)) {
       renderer.shadowMap.needsUpdate = true;
+      lastShadowUpdateTs = nowTs;
+      shadowDirtyPending = false;
     }
     renderer.render(scene, camera);
 
@@ -2173,7 +2183,9 @@ window.BotonGame = window.BotonGame || {};
     }
     benchGroup = null;
     lastBenchKey = "";
-    lastBallShadowKey = "";
+    lastBallShX = -9999; lastBallShY = -9999; lastBallShZ = -9999;
+    lastShadowUpdateTs = 0;
+    shadowDirtyPending = true;
     ballTrailPts.length = 0;
     lastTrailShotCount = -1;
     clearGoalFx3D();
