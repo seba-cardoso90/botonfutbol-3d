@@ -32,6 +32,8 @@ window.BotonGame = window.BotonGame || {};
   let activeChampStatsSub = "scorers"; // 'scorers' | 'cards' | 'history'
   let activeChampScorerFilter = "all"; // 'all' | 'league' | 'cup'
   let activeChampStatsTeamFilter = "all"; // 'all' | 'mine'
+  let lastSeasonStartTs = 0;
+  let isSimulatingChampRound = false;
   let activeCareerDivView = "MINE"; // 'MINE' | 'A' | 'B' | 'C' | 'CUP' | 'ALL'
   let activeCareerHistSub = "evolution"; // 'evolution' | 'winners' | 'scorers'
   let champResultsFilter = "all"; // 'all' | 'mine'
@@ -4752,6 +4754,7 @@ window.BotonGame = window.BotonGame || {};
     const uDiv = BG.Championship.getUserDivision(activeChamp) || "A";
     activeCareerDivView = uDiv;
     activeChampTab = "standings";
+    lastSeasonStartTs = Date.now();
     renderChampionshipHub();
     if (typeof window.showToast === "function") {
       window.showToast(`🚀 ¡Temporada ${activeChamp.seasonNumber} iniciada! Tu club juega en Liga ${uDiv}.`, "success");
@@ -5012,7 +5015,7 @@ window.BotonGame = window.BotonGame || {};
           <div class="chv2-block chv2-next is-season-end">
             <div class="chv2-next-head"><span>🏁 ${escapeHtml(tr("Fin de Temporada"))} ${champ.seasonNumber || 1}</span></div>
             <div class="chv2-next-state-msg">🚀 ${escapeHtml(tr("Preparado para la siguiente campaña"))}</div>
-            <button type="button" id="btnChampPlayNext" class="btn btn-glossy-green chv2-play-btn chv2-season-btn" onclick="BotonGame.UI.startNextCareerSeason()">
+            <button type="button" id="btnChampStartSeason" class="btn btn-glossy-green chv2-play-btn chv2-season-btn" onclick="BotonGame.UI.startNextCareerSeason()">
               ▶ ${escapeHtml(tr("Comenzar Temporada"))} ${nextSeasonNum}
             </button>
           </div>`;
@@ -6110,6 +6113,7 @@ window.BotonGame = window.BotonGame || {};
 
   async function playNextChampionshipMatch() {
     if (!activeChamp || !BG.Championship) return;
+    if (Date.now() - lastSeasonStartTs < 900) return;
     const m = BG.Championship.getNextUserMatch(activeChamp);
     if (!m) return;
     const btn = el("btnChampPlayNext");
@@ -6182,9 +6186,23 @@ window.BotonGame = window.BotonGame || {};
   }
 
   async function simulateChampionshipRound() {
-    if (!activeChamp || !BG.Championship) return;
-    await BG.Championship.simulateCurrentRoundAll(activeChamp);
-    renderChampionshipHub();
+    if (!activeChamp || !BG.Championship || isSimulatingChampRound) return;
+    if (Date.now() - lastSeasonStartTs < 900) return;
+    const pendingUserMatch = BG.Championship.getNextUserMatch ? BG.Championship.getNextUserMatch(activeChamp) : null;
+    if (pendingUserMatch) {
+      const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      const ok = window.confirm(
+        tr("⚠️ ¿Simular esta fecha completa sin jugar tu partido? El resultado de tu equipo se calculará automáticamente.")
+      );
+      if (!ok) return;
+    }
+    isSimulatingChampRound = true;
+    try {
+      await BG.Championship.simulateCurrentRoundAll(activeChamp);
+      renderChampionshipHub();
+    } finally {
+      isSimulatingChampRound = false;
+    }
   }
 
   // ==================== SELECTOR DE 11 INICIAL, POSICIONES Y PREDETERMINADO ====================

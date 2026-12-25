@@ -2828,7 +2828,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.17.4",
+          version: "1.17.5",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -3004,6 +3004,13 @@
   }
 
   function applyPendingUpdate() {
+    if (document.body.classList.contains("match-active")) {
+      const trS = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      if (typeof window.showToast === "function") {
+        window.showToast(trS("⚠️ Terminá el partido en curso antes de aplicar la actualización."), "warning");
+      }
+      return;
+    }
     if (waitingServiceWorker) {
       waitingServiceWorker.postMessage({ type: "SKIP_WAITING" });
     } else {
@@ -3018,7 +3025,7 @@
     }
 
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (swReloading) return;
+      if (swReloading || document.body.classList.contains("match-active")) return;
       swReloading = true;
       window.location.reload();
     });

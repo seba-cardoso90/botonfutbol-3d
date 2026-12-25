@@ -1325,6 +1325,14 @@
       pt: "⚠️ Se abandonar esta partida em andamento, ela será registrada como derrota (0-3). Deseja sair?",
       en: "⚠️ Leaving this match in progress will count as a 0-3 forfeit loss. Are you sure you want to leave?",
     },
+    "⚠️ ¿Simular esta fecha completa sin jugar tu partido? El resultado de tu equipo se calculará automáticamente.": {
+      pt: "⚠️ Simular esta rodada completa sem jogar sua partida? O resultado do seu clube será calculado automaticamente.",
+      en: "⚠️ Simulate this entire matchday without playing your match? Your club's result will be calculated automatically.",
+    },
+    "⚠️ Terminá el partido en curso antes de aplicar la actualización.": {
+      pt: "⚠️ Termine a partida em andamento antes de aplicar a atualização.",
+      en: "⚠️ Finish the current match before applying the update.",
+    },
     "🏆 ¡DESAFÍO SUPERADO!": { pt: "🏆 DESAFIO CONCLUÍDO!", en: "🏆 CHALLENGE COMPLETE!" },
     "🧤 ¡MURALLA INVENCIBLE!": { pt: "🧤 MURALHA INVENCÍVEL!", en: "🧤 UNBEATABLE WALL!" },
     "🧱 ¡ARCO EN CERO!": { pt: "🧱 GOL INVICTO!", en: "🧱 CLEAN SHEET!" },
