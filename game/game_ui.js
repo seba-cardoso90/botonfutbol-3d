@@ -2663,13 +2663,15 @@ window.BotonGame = window.BotonGame || {};
       }).join("");
 
       wkBox.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;">
-          <button type="button" class="home-wm-tab is-clickable" onclick="BotonGame.UI.openPrestigeShop('missions')" title="Ver todas las misiones y el Desafío de Fin de Semana">
-            <strong>🎯 ${escapeHtml(tr("Misiones"))}</strong>
+        <div class="home-section-head">
+          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+            <span class="home-section-title">🎯 ${escapeHtml(tr("Misiones"))}</span>
             <span class="home-mode-pill ${totalDone === totalCnt ? "is-green" : ""}">${totalDone}/${totalCnt} ${escapeHtml(tr("listas"))}</span>
-            <span class="home-wm-more">${escapeHtml(tr("Ver todas"))} ▸</span>
-          </button>
-          ${flashPillHtml}
+          </div>
+          <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+            ${flashPillHtml}
+            <button type="button" class="btn btn-outline btn-xs home-section-link-btn" onclick="BotonGame.UI.openPrestigeShop('missions')">${escapeHtml(tr("Ver todas"))} ▸</button>
+          </div>
         </div>
         <div class="home-missions-unified-grid">
           ${dailyCardHtml}

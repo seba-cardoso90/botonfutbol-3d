@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.17.0">
+  <link rel="stylesheet" href="style.css?v=1.17.1">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.17.0</span></h1>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.17.1</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
@@ -36,6 +36,7 @@
           <option value="en">🇬🇧 EN</option>
         </select>
         <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_help" onclick="StandaloneApp.openHelpModal()">📖 Cómo Jugar</button>
+        <button type="button" class="btn btn-outline btn-sm" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
         <button type="button" id="btnPwaInstall" class="btn btn-success btn-sm" data-i18n="btn_install" onclick="StandaloneApp.promptInstallPwa()">📲 Instalar App</button>
       </div>
     </header>
@@ -64,7 +65,7 @@
             </div>
           </div>
 
-          <!-- PANTALLA DE INICIO: DISEÑO LIMPIO SIN DUPLICADOS (Perfil | Mi Club | Tienda arriba + Misiones unificadas) -->
+          <!-- PANTALLA DE INICIO: Perfil | Mi Club | Tienda -> Continuar -> Modos de Juego -> Misiones -->
           <div id="gameSubView_home" class="home-hub">
             <!-- 1. TARJETAS PROTAGONISTAS: PERFIL & CONSTANCIA | MI CLUB | TIENDA & PREMIOS -->
             <div id="gameHomeProgressionStrip" class="home-top-deck"></div>
@@ -72,58 +73,57 @@
             <!-- 2. CINTA CONTINUAR PARTIDA (1 fila limpia) -->
             <div id="gameHomeHero" class="home-hero-card is-compact"></div>
 
-            <!-- 3. PANEL UNIFICADO DE MISIONES (Diaria + 3 Semanales + Evento Relámpago) -->
-            <div id="gameHomeWeeklyMissions" class="home-weekly-missions-box is-compact"></div>
+            <!-- 3. MODOS DE JUEGO (Protagonista principal sobre Misiones) -->
+            <div class="home-section-block">
+              <div class="home-section-head">
+                <span class="home-section-title">🎮 MODOS DE JUEGO</span>
+                <span class="home-section-sub">Elegí cómo salir a la cancha</span>
+              </div>
+              <div class="home-mode-grid is-four-col is-featured">
+                <button type="button" class="home-mode-card is-accent-blue" onclick="BotonGame.UI.switchSetupView('quick')">
+                  <div class="home-mode-top">
+                    <div class="home-mode-icon">⚽</div>
+                    <span class="home-mode-pill" data-i18n="home_pill_instant">1vIA • 1v1</span>
+                  </div>
+                  <div class="home-mode-title" data-i18n="tab_quick">Partido Rápido</div>
+                  <div class="home-mode-desc" data-i18n="home_desc_quick_short">1vIA o 1v1 en esta mesa</div>
+                  <span class="home-mode-cta is-cta-green" data-i18n="cta_play">▶ Jugar</span>
+                </button>
 
-            <!-- 4. LOS 4 MODOS DE JUEGO EN 1 FILA (4 columnas vibrantes) -->
-            <div class="home-mode-grid is-four-col">
-              <button type="button" class="home-mode-card is-accent-blue" onclick="BotonGame.UI.switchSetupView('quick')">
-                <div class="home-mode-top">
-                  <div class="home-mode-icon">⚽</div>
-                  <span class="home-mode-pill" data-i18n="home_pill_instant">1vIA • 1v1</span>
-                </div>
-                <div class="home-mode-title" data-i18n="tab_quick">Partido Rápido</div>
-                <div class="home-mode-desc" data-i18n="home_desc_quick_short">1vIA o 1v1 en esta mesa</div>
-                <span class="home-mode-cta is-cta-green" data-i18n="cta_play">▶ Jugar</span>
-              </button>
+                <button type="button" class="home-mode-card is-accent-gold" onclick="BotonGame.UI.switchSetupView('champ')">
+                  <div class="home-mode-top">
+                    <div class="home-mode-icon">🏆</div>
+                    <span id="homeChampPill" class="home-mode-pill is-gold">3 Ligas + Copa</span>
+                  </div>
+                  <div class="home-mode-title" data-i18n="tab_champ_short">Campeonatos</div>
+                  <div class="home-mode-desc" data-i18n="home_desc_champ_short">Carrera 3 Ligas y Copas</div>
+                  <span class="home-mode-cta is-cta-gold" data-i18n="cta_tournaments">🏆 Ver Torneos</span>
+                </button>
 
-              <button type="button" class="home-mode-card is-accent-gold" onclick="BotonGame.UI.switchSetupView('champ')">
-                <div class="home-mode-top">
-                  <div class="home-mode-icon">🏆</div>
-                  <span id="homeChampPill" class="home-mode-pill is-gold">3 Ligas + Copa</span>
-                </div>
-                <div class="home-mode-title" data-i18n="tab_champ_short">Campeonatos</div>
-                <div class="home-mode-desc" data-i18n="home_desc_champ_short">Carrera 3 Ligas y Copas</div>
-                <span class="home-mode-cta is-cta-gold" data-i18n="cta_tournaments">🏆 Ver Torneos</span>
-              </button>
+                <button type="button" class="home-mode-card is-accent-purple" onclick="BotonGame.UI.switchSetupView('challenges')">
+                  <div class="home-mode-top">
+                    <div class="home-mode-icon">🎯</div>
+                    <span id="homeChallengesPill" class="home-mode-pill is-green">0 / 28</span>
+                  </div>
+                  <div class="home-mode-title" data-i18n="tab_challenges_short">Desafíos</div>
+                  <div class="home-mode-desc" data-i18n="home_desc_challenges_short">28 retos cortos de mesa</div>
+                  <span class="home-mode-cta is-cta-purple" data-i18n="cta_enter">🎯 Entrar</span>
+                </button>
 
-              <button type="button" class="home-mode-card is-accent-purple" onclick="BotonGame.UI.switchSetupView('challenges')">
-                <div class="home-mode-top">
-                  <div class="home-mode-icon">🎯</div>
-                  <span id="homeChallengesPill" class="home-mode-pill is-green">0 / 28</span>
-                </div>
-                <div class="home-mode-title" data-i18n="tab_challenges_short">Desafíos</div>
-                <div class="home-mode-desc" data-i18n="home_desc_challenges_short">28 retos cortos de mesa</div>
-                <span class="home-mode-cta is-cta-purple" data-i18n="cta_enter">🎯 Entrar</span>
-              </button>
-
-              <button type="button" id="homeCardOnline" class="home-mode-card is-accent-cyan" onclick="BotonGame.UI.switchSetupView('online')">
-                <div class="home-mode-top">
-                  <div class="home-mode-icon">🌐</div>
-                  <span id="homeOnlinePill" class="home-mode-pill">Lobby • Ranked</span>
-                </div>
-                <div class="home-mode-title" data-i18n="tab_online_short">Online</div>
-                <div class="home-mode-desc" data-i18n="home_desc_online_short">Lobby, Ranking Mundial y Mejor de 3</div>
-                <span class="home-mode-cta is-cta-cyan" data-i18n="cta_join">👥 Ingresar</span>
-              </button>
-            </div>
-
-            <!-- 5. PIE MÍNIMO (solo Feedback; Tienda, Misiones, Logros y Mi Club ya tienen acceso único arriba) -->
-            <div class="home-bottom-bar is-footer-clean is-footer-slim">
-              <div class="home-footer-actions is-centered">
-                <button type="button" class="btn btn-outline btn-xs" data-i18n="btn_feedback" onclick="StandaloneApp.openFeedbackModal()">💬 Feedback</button>
+                <button type="button" id="homeCardOnline" class="home-mode-card is-accent-cyan" onclick="BotonGame.UI.switchSetupView('online')">
+                  <div class="home-mode-top">
+                    <div class="home-mode-icon">🌐</div>
+                    <span id="homeOnlinePill" class="home-mode-pill">Lobby • Ranked</span>
+                  </div>
+                  <div class="home-mode-title" data-i18n="tab_online_short">Online</div>
+                  <div class="home-mode-desc" data-i18n="home_desc_online_short">Lobby, Ranking Mundial y Mejor de 3</div>
+                  <span class="home-mode-cta is-cta-cyan" data-i18n="cta_join">👥 Ingresar</span>
+                </button>
               </div>
             </div>
+
+            <!-- 4. PANEL UNIFICADO DE MISIONES (Abajo, con título claro) -->
+            <div id="gameHomeWeeklyMissions" class="home-weekly-missions-box is-compact home-section-block"></div>
           </div>
 
           <!-- SUB-VISTA A: PARTIDO RÁPIDO (Compacta sin scroll vertical: clubes + ajustes + formaciones visibles) -->
@@ -1122,9 +1122,9 @@
   <script src="game/renderer.js?v=1.15.0"></script>
   <script src="game/renderer3d.js?v=1.16.1"></script>
   <script src="game/tutorial.js?v=1.14.0"></script>
-  <script src="game/game_ui.js?v=1.17.0"></script>
-  <script src="i18n.js?v=1.17.0"></script>
+  <script src="game/game_ui.js?v=1.17.1"></script>
+  <script src="i18n.js?v=1.17.1"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.17.0"></script>
+  <script src="standalone_adapter.js?v=1.17.1"></script>
 </body>
 </html>

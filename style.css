@@ -5915,6 +5915,75 @@ button.rewards-kpi-pill:hover {
   box-shadow: none;
 }
 
+/* v1.17.1: Títulos de sección y Modos de Juego protagonistas */
+.home-section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+.home-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0 0.15rem;
+}
+.home-section-title {
+  font-family: var(--font-heading, Outfit, sans-serif);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.home-section-sub {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+.home-section-link-btn {
+  border-radius: 999px !important;
+  font-size: 0.7rem !important;
+  padding: 0.16rem 0.62rem !important;
+  color: #fde68a !important;
+  border-color: rgba(250, 204, 21, 0.42) !important;
+}
+.home-section-link-btn:hover {
+  background: rgba(250, 204, 21, 0.14) !important;
+  border-color: rgba(250, 204, 21, 0.72) !important;
+}
+.home-mode-grid.is-featured {
+  gap: 0.72rem;
+}
+.home-mode-grid.is-featured .home-mode-card {
+  padding: 0.95rem 0.92rem 0.92rem;
+  min-height: 186px;
+  gap: 0.42rem;
+  border-radius: 16px;
+}
+.home-mode-grid.is-featured .home-mode-icon {
+  width: 48px;
+  height: 48px;
+  font-size: 1.55rem;
+  border-radius: 13px;
+}
+.home-mode-grid.is-featured .home-mode-title {
+  font-size: 1.22rem;
+}
+.home-mode-grid.is-featured .home-mode-desc {
+  font-size: 0.8rem;
+  margin-bottom: 0.38rem;
+}
+.home-mode-grid.is-featured .home-mode-cta {
+  width: 92%;
+  padding: 0.46rem 0.85rem;
+  font-size: 0.86rem;
+}
+
 /* Footer limpio sin barra 3D redundante */
 .home-bottom-bar.is-footer-clean {
   justify-content: center;

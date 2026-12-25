@@ -665,6 +665,9 @@
 
   // ==================== TRADUCTOR DINÁMICO EXACTO (ES -> PT / EN) ====================
   const EXACT_MAP = {
+    // v1.17.1 — Títulos de sección en pantalla de inicio
+    "🎮 MODOS DE JUEGO": { pt: "🎮 MODOS DE JOGO", en: "🎮 GAME MODES" },
+    "Elegí cómo salir a la cancha": { pt: "Escolha como entrar em campo", en: "Choose how to hit the pitch" },
     // v1.17.0 — Inicio sin duplicados, tarjeta Mi Club y Misiones unificadas
     "Mi Club": { pt: "Meu Clube", en: "My Club" },
     "Tienda & Premios": { pt: "Loja & Prêmios", en: "Shop & Rewards" },
