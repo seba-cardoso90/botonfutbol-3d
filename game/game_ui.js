@@ -7286,13 +7286,26 @@ window.BotonGame = window.BotonGame || {};
     renderHomeHub();
     syncQuickMatchCrests();
     if (activeChamp && el("gameSubView_champ") && !el("gameSubView_champ").classList.contains("hidden")) {
-      renderChampionship();
+      renderChampionshipHub();
+    }
+  }
+
+  function refreshClubViews() {
+    if (!activeChamp && BG.Championship) {
+      activeChamp = BG.Championship.loadSaved();
+    }
+    renderHomeHub();
+    syncQuickMatchCrests();
+    if (activeChamp || (el("gameSubView_champ") && !el("gameSubView_champ").classList.contains("hidden"))) {
+      renderChampionshipHub();
     }
   }
 
   BG.UI = {
     init,
     renderHomeHub,
+    renderChampionshipHub,
+    refreshClubViews,
     syncAfterClubRename,
     onBootstrapLoaded,
     switchSetupView,

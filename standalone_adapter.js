@@ -1000,6 +1000,17 @@
     }
   }
 
+  function syncExternalClubViews() {
+    if (window.BotonGame && window.BotonGame.UI) {
+      if (typeof window.BotonGame.UI.refreshClubViews === "function") {
+        window.BotonGame.UI.refreshClubViews();
+      } else {
+        if (typeof window.BotonGame.UI.renderHomeHub === "function") window.BotonGame.UI.renderHomeHub();
+        if (typeof window.BotonGame.UI.renderChampionshipHub === "function") window.BotonGame.UI.renderChampionshipHub();
+      }
+    }
+  }
+
   // ==================== EDITOR DE CLUBES PROPIOS ====================
   const DEFAULT_ROSTER_TEMPLATE = [
     { num: "1", pos: "Arquero", name: "Arquero Titular" },
@@ -2256,6 +2267,7 @@
     saveClubOverridesToStorage();
     rebuildClubIndex();
     refreshGameSelectors();
+    syncExternalClubViews();
     editingPresetKey = null;
     if (customClubs.length > 0) selectCustomClub(0);
     else startNewCustomClub();
@@ -2293,9 +2305,7 @@
       saveClubOverridesToStorage();
       rebuildClubIndex();
       refreshGameSelectors();
-      if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.renderHomeHub === "function") {
-        window.BotonGame.UI.renderHomeHub();
-      }
+      syncExternalClubViews();
       renderClubEditorEvoBar();
       renderActiveClubEditorTab();
       renderCustomClubList();
@@ -2395,8 +2405,8 @@
     if (window.BotonGame && window.BotonGame.UI) {
       if (prevClubName && prevClubName !== clubName && typeof window.BotonGame.UI.syncAfterClubRename === "function") {
         window.BotonGame.UI.syncAfterClubRename(prevClubName, clubName);
-      } else if (typeof window.BotonGame.UI.renderHomeHub === "function") {
-        window.BotonGame.UI.renderHomeHub();
+      } else {
+        syncExternalClubViews();
       }
     }
     draftNewRoster = null;
@@ -2488,9 +2498,7 @@
     saveActiveClubStorage(club);
     rebuildClubIndex();
     refreshGameSelectors();
-    if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.renderHomeHub === "function") {
-      window.BotonGame.UI.renderHomeHub();
-    }
+    syncExternalClubViews();
 
     const nextCost = getTrainingCost(p.puntaje);
     const nextAnalysis = analyzePlayerUpgrades(p);
@@ -2569,6 +2577,7 @@
     saveActiveClubStorage(club);
     rebuildClubIndex();
     refreshGameSelectors();
+    syncExternalClubViews();
     return {
       clubName: club.nombre,
       peGained,
@@ -2590,6 +2599,7 @@
     else club.promotions = (club.promotions || 0) + 1;
     saveActiveClubStorage(club);
     rebuildClubIndex();
+    syncExternalClubViews();
     return { clubName: club.nombre, peGained, totalPe: club.trainingPoints };
   }
 
@@ -2662,6 +2672,7 @@
     saveCustomClubsToStorage();
     rebuildClubIndex();
     refreshGameSelectors();
+    syncExternalClubViews();
     startNewCustomClub();
     window.showToast(`🗑️ Club "${removed.nombre}" eliminado.`, "info");
   }
@@ -2682,6 +2693,14 @@
     }
     const dlg = document.getElementById("modalClubEditor");
     if (!dlg) return;
+    if (!dlg._syncOnCloseBound) {
+      dlg._syncOnCloseBound = true;
+      dlg.addEventListener("close", () => {
+        lastUpgradedInfo = null;
+        trainingOpenIdx = -1;
+        syncExternalClubViews();
+      });
+    }
     if (editingPresetKey && clubOverrides[editingPresetKey]) {
       selectPresetClub(clubOverrides[editingPresetKey].nombre);
     } else if (editingCustomIdx >= 0 && customClubs[editingCustomIdx]) {
@@ -2699,7 +2718,12 @@
   function closeClubEditor() {
     lastUpgradedInfo = null;
     trainingOpenIdx = -1;
-    document.getElementById("modalClubEditor")?.close();
+    const dlg = document.getElementById("modalClubEditor");
+    if (dlg && dlg.open) {
+      dlg.close();
+    } else {
+      syncExternalClubViews();
+    }
   }
 
   function switchHelpTab(tab) {
@@ -2804,7 +2828,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.17.2",
+          version: "1.17.3",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
