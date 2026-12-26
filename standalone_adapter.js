@@ -2209,14 +2209,20 @@
 
   function syncEditorFooterDeleteBtn() {
     const delBtn = document.getElementById("btnDeleteCustomClub");
-    if (!delBtn) return;
+    const expBtn = document.getElementById("btnExportCustomClub");
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    if (expBtn) {
+      expBtn.classList.toggle("hidden", !(editingCustomIdx >= 0 && customClubs[editingCustomIdx]));
+    }
+    if (!delBtn) return;
     if (editingPresetKey && clubOverrides[editingPresetKey]) {
       delBtn.classList.remove("hidden");
       delBtn.textContent = `↺ ${tr("Restaurar Original")}`;
+      delBtn.title = tr("Restaura este club existente a sus puntajes originales de fábrica.");
     } else if (editingCustomIdx >= 0 && customClubs[editingCustomIdx]) {
       delBtn.classList.remove("hidden");
-      delBtn.textContent = `🗑️ ${tr("Eliminar")}`;
+      delBtn.textContent = `🗑️ ${tr("Eliminar Club")}`;
+      delBtn.title = tr("Elimina permanentemente este club completo (no borra formaciones).");
     } else {
       delBtn.classList.add("hidden");
     }
@@ -2734,6 +2740,13 @@
       return;
     }
     if (editingCustomIdx < 0 || !customClubs[editingCustomIdx]) return;
+    const target = customClubs[editingCustomIdx];
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const confirmMsg = `${tr("⚠️ ¿Eliminar permanentemente el club")} "${target.nombre}" ${tr("y todo su progreso de entrenamiento? Esta acción borra el club entero (no solo la formación).")}`;
+    if (!window.confirm(confirmMsg)) return;
+    try {
+      localStorage.setItem("botonfutbol_last_deleted_club_v1", JSON.stringify(target));
+    } catch (_) {}
     trainingOpenIdx = -1;
     const removed = customClubs.splice(editingCustomIdx, 1)[0];
     saveCustomClubsToStorage();
@@ -2741,7 +2754,66 @@
     refreshGameSelectors();
     syncExternalClubViews();
     startNewCustomClub();
-    window.showToast(`🗑️ Club "${removed.nombre}" eliminado.`, "info");
+    window.showToast(`🗑️ ${tr("Club eliminado:")} "${removed.nombre}".`, "info");
+  }
+
+  function exportCustomClub() {
+    if (editingCustomIdx < 0 || !customClubs[editingCustomIdx]) return;
+    const club = customClubs[editingCustomIdx];
+    const blob = new Blob([JSON.stringify([club], null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const slug = String(club.nombre || "club").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "club";
+    a.href = url;
+    a.download = `${slug}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function importCustomClubFile(ev) {
+    const file = ev && ev.target && ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ""));
+        const arr = Array.isArray(parsed) ? parsed : [parsed];
+        const valid = arr.filter((c) => c && typeof c === "object" && String(c.nombre || "").trim().length >= 2 && Array.isArray(c.jugadores) && c.jugadores.length >= 11);
+        if (valid.length === 0) {
+          window.showToast(tr("El archivo no contiene un club válido (.json)."), "error");
+          return;
+        }
+        let targetIdx = 0;
+        let lastClub = null;
+        valid.forEach((rawC) => {
+          const rec = Object.assign({}, rawC, { isCustom: true });
+          normalizeCustomClub(rec);
+          const dupIdx = customClubs.findIndex((x) => normKey(x.nombre) === normKey(rec.nombre));
+          if (dupIdx >= 0) {
+            customClubs[dupIdx] = rec;
+            targetIdx = dupIdx;
+          } else {
+            customClubs.unshift(rec);
+            targetIdx = 0;
+          }
+          lastClub = rec;
+        });
+        saveCustomClubsToStorage();
+        rebuildClubIndex();
+        refreshGameSelectors();
+        syncExternalClubViews();
+        selectCustomClub(targetIdx);
+        window.showToast(`✅ "${lastClub.nombre}" (Nv. ${lastClub.nivel}) ${tr("importado y restaurado.")}`, "success");
+      } catch (_) {
+        window.showToast(tr("El archivo no contiene un club válido (.json)."), "error");
+      } finally {
+        if (ev && ev.target) ev.target.value = "";
+      }
+    };
+    reader.readAsText(file, "utf-8");
   }
 
   function openClubLineup() {
@@ -2896,7 +2968,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.18.0",
+          version: "1.18.1",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -3185,6 +3257,8 @@
     buildCrestSvgDataUrl,
     saveCustomClub,
     deleteCustomClub,
+    exportCustomClub,
+    importCustomClubFile,
     trainCustomPlayer,
     togglePlayerTraining,
     trainCustomPlayerAttr,
