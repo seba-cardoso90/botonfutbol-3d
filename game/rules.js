@@ -667,7 +667,10 @@ window.BotonGame = window.BotonGame || {};
     st.ball.restingOffsetY = 0;
     st.ball.handballType = null;
 
-    st.tracker = BG.Physics.createShotTracker(btn, st.buttons, st.ball, btn.team);
+    const activeBallId = st.localBallOverride
+      || (st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedBall)
+      || (BG.Progression && typeof BG.Progression.getEquippedBall === "function" ? BG.Progression.getEquippedBall() : "ball_classic");
+    st.tracker = BG.Physics.createShotTracker(btn, st.buttons, st.ball, btn.team, activeBallId);
     st.tracker.enableAudio = true;
     // Para lanzadores ubicados momentáneamente en el borde externo en córner/lateral/tiro libre,
     // su punto seguro de retorno si vuelven a salir es dentro de cancha cerca de donde estaban

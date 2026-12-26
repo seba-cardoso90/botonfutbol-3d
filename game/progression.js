@@ -16,14 +16,14 @@ window.BotonGame = window.BotonGame || {};
   const DEFAULT_UNLOCKED = ["ball_classic", "trail_classic", "goal_classic", "finish_classic", "net_classic", "pfx_classic", "title_none"];
 
   const COSMETICS_CATALOG = [
-    // Pelotas 3D (6)
-    { id: "ball_classic",  kind: "ball",  name: "Pelota Clásica",      shortName: "Clásica",   icon: "⚽", cost: 0,   desc: "Diseño clásico oficial de mesa." },
-    { id: "ball_neon",     kind: "ball",  name: "Flúor Invernal",      shortName: "Flúor",     icon: "🟢", cost: 60,  desc: "Alta visibilidad amarillo-verde flúor." },
-    { id: "ball_ice",      kind: "ball",  name: "Cristal Ártico",      shortName: "Ártico",    icon: "❄️", cost: 85,  desc: "Acabado azul glaciar con brillo helado." },
-    { id: "ball_retro",    kind: "ball",  name: "Cuero Retro '70",     shortName: "Retro '70", icon: "🟤", cost: 100, desc: "Estilo tiento clásico de cuero marrón." },
-    { id: "ball_gold",     kind: "ball",  name: "Dorada de Campeón",   shortName: "Dorada",    icon: "🟡", cost: 180, desc: "Acabado oro metálico (o gratis al alcanzar Oro).", freeAtDiv: "gold" },
-    { id: "ball_obsidian", kind: "ball",  name: "Obsidiana & Oro",     shortName: "Obsidiana", icon: "🖤", cost: 240, desc: "Edición lujo negro brillante con aro dorado." },
-    { id: "ball_galaxy",   kind: "ball",  name: "Galaxia Cósmica",     shortName: "Galaxia",   icon: "🌌", cost: 280, desc: "Esfera astral violeta-índigo con destellos estelares." },
+    // Pelotas 3D (7) — estética + personalidad física sutil en mesa
+    { id: "ball_classic",  kind: "ball",  name: "Pelota Clásica",      shortName: "Clásica",   icon: "⚽", cost: 0,   desc: "Diseño clásico oficial de mesa.", phys: { ballFrictionMult: 1.00, bounceMult: 1.00, loftMult: 1.00, restitutionMult: 1.00 }, physTags: [{ label: "⚖️ Física estándar", tone: "neutral" }] },
+    { id: "ball_neon",     kind: "ball",  name: "Flúor Invernal",      shortName: "Flúor",     icon: "🟢", cost: 60,  desc: "Alta visibilidad amarillo-verde flúor.", phys: { ballFrictionMult: 0.95, bounceMult: 1.08, loftMult: 1.05, restitutionMult: 1.02 }, physTags: [{ label: "⚡ Rodado +5%", tone: "fast" }, { label: "⬆️ Rebote +8%", tone: "fast" }] },
+    { id: "ball_ice",      kind: "ball",  name: "Cristal Ártico",      shortName: "Ártico",    icon: "❄️", cost: 85,  desc: "Acabado azul glaciar con brillo helado.", phys: { ballFrictionMult: 0.90, bounceMult: 0.92, loftMult: 0.95, restitutionMult: 1.01 }, physTags: [{ label: "❄️ Rodado +10%", tone: "fast" }, { label: "🎯 Rebote -8%", tone: "ctrl" }] },
+    { id: "ball_retro",    kind: "ball",  name: "Cuero Retro '70",     shortName: "Retro '70", icon: "🟤", cost: 100, desc: "Estilo tiento clásico de cuero marrón.", phys: { ballFrictionMult: 1.08, bounceMult: 0.86, loftMult: 0.92, restitutionMult: 0.97 }, physTags: [{ label: "🎯 Frenado +8%", tone: "ctrl" }, { label: "⬇️ Rebote -14%", tone: "ctrl" }] },
+    { id: "ball_gold",     kind: "ball",  name: "Dorada de Campeón",   shortName: "Dorada",    icon: "🟡", cost: 180, desc: "Acabado oro metálico (o gratis al alcanzar Oro).", freeAtDiv: "gold", phys: { ballFrictionMult: 0.96, bounceMult: 1.02, loftMult: 1.03, restitutionMult: 1.03 }, physTags: [{ label: "⚡ Salida +3%", tone: "fast" }, { label: "⚽ Rodado +4%", tone: "fast" }] },
+    { id: "ball_obsidian", kind: "ball",  name: "Obsidiana & Oro",     shortName: "Obsidiana", icon: "🖤", cost: 240, desc: "Edición lujo negro brillante con aro dorado.", phys: { ballFrictionMult: 1.05, bounceMult: 0.90, loftMult: 0.94, restitutionMult: 1.04 }, physTags: [{ label: "💥 Salida +4%", tone: "fast" }, { label: "🎯 Control +5%", tone: "ctrl" }] },
+    { id: "ball_galaxy",   kind: "ball",  name: "Galaxia Cósmica",     shortName: "Galaxia",   icon: "🌌", cost: 280, desc: "Esfera astral violeta-índigo con destellos estelares.", phys: { ballFrictionMult: 0.94, bounceMult: 1.12, loftMult: 1.10, restitutionMult: 1.00 }, physTags: [{ label: "🚀 Elevación +10%", tone: "fast" }, { label: "⬆️ Rebote +12%", tone: "fast" }] },
     // Celebraciones de Gol 3D (6)
     { id: "goal_classic",   kind: "goal_fx", name: "Clásica",             icon: "⚽", cost: 0,   desc: "Celebración oficial estándar de mesa." },
     { id: "goal_confetti",  kind: "goal_fx", name: "Lluvia de Papelitos", icon: "🎊", cost: 75,  desc: "Confeti 3D con los colores de tu club cayendo sobre el arco." },
@@ -865,6 +865,19 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
+  function getBallPhysics(ballId) {
+    const item = COSMETICS_BY_ID.get(ballId || "ball_classic");
+    if (item && item.kind === "ball" && item.phys) {
+      return {
+        ballFrictionMult: Number(item.phys.ballFrictionMult) || 1.0,
+        bounceMult: Number(item.phys.bounceMult) || 1.0,
+        loftMult: Number(item.phys.loftMult) || 1.0,
+        restitutionMult: Number(item.phys.restitutionMult) || 1.0,
+      };
+    }
+    return { ballFrictionMult: 1.0, bounceMult: 1.0, loftMult: 1.0, restitutionMult: 1.0 };
+  }
+
   BG.Progression = {
     COSMETICS_CATALOG,
     getState: () => {
@@ -882,6 +895,7 @@ window.BotonGame = window.BotonGame || {};
     getWeeklyConsistency,
     getFlashEvent,
     getCatalog: () => COSMETICS_CATALOG.slice(),
+    getBallPhysics,
     hasCosmetic: (id) => state.unlockedCosmetics.includes(id),
     getEquippedBall: () => state.equippedBall || "ball_classic",
     getEquippedTrail: () => state.equippedTrail || "trail_classic",

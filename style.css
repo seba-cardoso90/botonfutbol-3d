@@ -5023,8 +5023,10 @@ body.match-active .game-controls-strip {
 }
 .online-cosmetics-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 0.65rem;
 }
 .online-cosmetic-card {
   display: flex;
@@ -5486,12 +5488,16 @@ button.rewards-kpi-pill:hover {
 .ball-picker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 0.55rem;
 }
 .ball-picker-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  height: 100%;
+  min-height: 150px;
   gap: 0.45rem;
   padding: 0.68rem 0.76rem;
   border-radius: 10px;
@@ -6203,10 +6209,54 @@ button.rewards-kpi-pill:hover {
 }
 .online-cosmetic-card.is-store-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: 100%;
+  min-height: 192px;
+  gap: 0.5rem;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(24, 38, 66, 0.82), rgba(13, 22, 42, 0.9));
   border: 1px solid rgba(148, 163, 184, 0.28);
   transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.store-card-foot {
+  margin-top: auto;
+  padding-top: 0.25rem;
+}
+.store-phys-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  margin-top: 0.18rem;
+}
+.store-phys-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+}
+.store-phys-chip.is-fast {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #7dd3fc;
+}
+.store-phys-chip.is-ctrl {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.48);
+  color: #fde68a;
+}
+.store-phys-chip.is-neutral {
+  background: rgba(51, 65, 85, 0.45);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
 }
 .online-cosmetic-card.is-store-card:hover {
   transform: translateY(-2px);

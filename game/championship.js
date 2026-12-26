@@ -1774,6 +1774,114 @@ window.BotonGame = window.BotonGame || {};
     return sections.reverse();
   }
 
+  /**
+   * Devuelve todas las fechas/fases futuras pendientes del campeonato en orden cronológico ascendente.
+   */
+  function getUpcomingRoundsSchedule(champ) {
+    if (!champ || champ.phase === "finished" || champ.phase === "season_end") return [];
+    const sections = [];
+
+    if (champ.kind === "career_leagues" && champ.divisions) {
+      const totalRounds = (champ.divisions.A && champ.divisions.A.rounds ? champ.divisions.A.rounds.length : 22);
+      const isCupNow = isNationalCupActive(champ);
+      for (let rIdx = 0; rIdx < totalRounds; rIdx++) {
+        const pending = [];
+        for (const meta of DIVISION_META) {
+          const div = champ.divisions[meta.key];
+          const rd = div && div.rounds ? div.rounds[rIdx] : null;
+          if (rd && Array.isArray(rd.matches)) {
+            for (const m of rd.matches) {
+              if (!m.played) pending.push(m);
+            }
+          }
+        }
+        if (pending.length > 0) {
+          const leg = Number(champ.legs) === 1 ? "" : (rIdx < totalRounds / 2 ? " (Ida)" : " (Vuelta)");
+          sections.push({
+            key: `car_s${champ.seasonNumber || 1}_r${rIdx}`,
+            label: `Temporada ${champ.seasonNumber || 1} • Fecha ${rIdx + 1}/${totalRounds}${leg}`,
+            order: rIdx,
+            isCurrent: !isCupNow && rIdx === champ.currentRoundIndex,
+            matches: pending,
+          });
+        }
+      }
+      if (champ.nationalCup && Array.isArray(champ.nationalCup.rounds)) {
+        const schedList = getCupScheduleForChamp(champ);
+        champ.nationalCup.rounds.forEach((rd, idx) => {
+          const pending = (rd && rd.matches ? rd.matches : []).filter((m) => !m.played);
+          if (pending.length > 0) {
+            const sched = schedList[idx];
+            sections.push({
+              key: `cup_s${champ.seasonNumber || 1}_r${idx}`,
+              label: `🏆 Copa Nacional • ${rd.label || `Ronda ${idx + 1}`}`,
+              order: (sched ? sched.afterLeagueRound : idx) - 0.1,
+              isCurrent: isCupNow && idx === champ.nationalCup.activeRoundIdx,
+              matches: pending,
+            });
+          }
+        });
+      }
+      sections.sort((a, b) => a.order - b.order);
+      return sections;
+    }
+
+    if (champ.kind === "worldcup" && Array.isArray(champ.groups)) {
+      const byRound = new Map();
+      for (const g of champ.groups) {
+        for (const m of g.matches || []) {
+          if (m.played) continue;
+          const rIdx = Number(m.roundIdx) || 0;
+          if (!byRound.has(rIdx)) {
+            byRound.set(rIdx, {
+              key: `grp_${rIdx}`,
+              label: `Fase de Grupos • Fecha ${rIdx + 1}`,
+              order: rIdx,
+              isCurrent: champ.phase === "groups" && rIdx === champ.currentRoundIndex,
+              matches: [],
+            });
+          }
+          byRound.get(rIdx).matches.push(m);
+        }
+      }
+      Array.from(byRound.values())
+        .sort((a, b) => a.order - b.order)
+        .forEach((s) => sections.push(s));
+    }
+
+    if (champ.kind === "league" && Array.isArray(champ.leagueRounds)) {
+      champ.leagueRounds.forEach((rd, idx) => {
+        const pending = (rd.matches || []).filter((m) => !m.played);
+        if (pending.length > 0) {
+          sections.push({
+            key: `lg_${idx}`,
+            label: `Liga • Fecha ${idx + 1}/${champ.leagueRounds.length}`,
+            order: idx,
+            isCurrent: champ.phase === "league" && idx === champ.currentRoundIndex,
+            matches: pending,
+          });
+        }
+      });
+    }
+
+    if (Array.isArray(champ.knockoutRounds)) {
+      champ.knockoutRounds.forEach((rd, idx) => {
+        const pending = (rd.matches || []).filter((m) => !m.played);
+        if (pending.length > 0) {
+          sections.push({
+            key: `ko_${idx}`,
+            label: `Eliminatoria • ${rd.label || `Ronda ${idx + 1}`}`,
+            order: 100 + idx,
+            isCurrent: champ.phase === "knockout" && idx === champ.knockoutRounds.length - 1,
+            matches: pending,
+          });
+        }
+      });
+    }
+
+    return sections;
+  }
+
   function renameTeamInChamp(champ, oldName, newName) {
     if (!champ || !oldName || !newName || oldName === newName) return false;
     const oldNorm = String(oldName).trim().toLowerCase();
@@ -1985,6 +2093,7 @@ window.BotonGame = window.BotonGame || {};
     startNextCareerSeason,
     getActiveRoundMatches,
     getPlayedRoundsHistory,
+    getUpcomingRoundsSchedule,
     getNextUserMatch,
     getSuspendedPlayersForTeam,
     recordUserMatchAndSimulateRest,

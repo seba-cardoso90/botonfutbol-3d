@@ -102,7 +102,7 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
-  function createShotTracker(shooterBtn, buttons, ball, teamTurn) {
+  function createShotTracker(shooterBtn, buttons, ball, teamTurn, ballSkinId) {
     const startPos = {};
     for (const b of buttons) {
       startPos[b.id] = { x: b.x, y: b.y };
@@ -110,12 +110,19 @@ window.BotonGame = window.BotonGame || {};
     const activeTheme = BG.TableThemes && typeof BG.TableThemes.getActive === "function"
       ? BG.TableThemes.getActive()
       : null;
+    const effBallId = ballSkinId || (BG.Progression && typeof BG.Progression.getEquippedBall === "function" ? BG.Progression.getEquippedBall() : "ball_classic");
+    const ballPhys = (BG.Progression && typeof BG.Progression.getBallPhysics === "function")
+      ? BG.Progression.getBallPhysics(effBallId)
+      : { ballFrictionMult: 1.0, bounceMult: 1.0, loftMult: 1.0, restitutionMult: 1.0 };
     return {
       shooterId: shooterBtn.id,
       shooterTeam: teamTurn,
       startPos,
       frictionMult: activeTheme ? (activeTheme.frictionMult || 1.0) : 1.0,
-      ballFrictionMult: activeTheme ? (activeTheme.ballFrictionMult || 1.0) : 1.0,
+      ballFrictionMult: (activeTheme ? (activeTheme.ballFrictionMult || 1.0) : 1.0) * (ballPhys.ballFrictionMult || 1.0),
+      ballBounceMult: (activeTheme ? (activeTheme.bounceMult || 1.0) : 1.0) * (ballPhys.bounceMult || 1.0),
+      ballLoftMult: ballPhys.loftMult || 1.0,
+      ballRestitutionMult: ballPhys.restitutionMult || 1.0,
       enableAudio: false,
       hitPost: false,
       hitCrossbar: false,
@@ -332,7 +339,7 @@ window.BotonGame = window.BotonGame || {};
         ball.z = 0;
         if (impactVz > 12) {
           tracker.bounced++;
-          ball.vz = impactVz * 0.34;
+          ball.vz = impactVz * clamp(0.34 * (tracker && tracker.ballBounceMult ? tracker.ballBounceMult : 1.0), 0.22, 0.52);
           const spBefore = hypot(ball.vx, ball.vy);
           ball.vx *= 0.72;
           ball.vy *= 0.72;
@@ -847,7 +854,7 @@ window.BotonGame = window.BotonGame || {};
 
     const isFirstShooterStrike = isShooter && !(tracker && tracker.shooterBoostUsed);
     const powerBoost = isFirstShooterStrike ? btn.phys.shotPowerFactor : (isShooter ? 0.86 : 0.96);
-    const e = btn.phys && btn.phys.ballRestitution !== undefined ? btn.phys.ballRestitution : 0.72;
+    const e = clamp((btn.phys && btn.phys.ballRestitution !== undefined ? btn.phys.ballRestitution : 0.72) * (tracker && tracker.ballRestitutionMult ? tracker.ballRestitutionMult : 1.0), 0.55, 0.92);
     const j = (-(1 + e) * velAlongNormal) / (invBtn + invBall);
 
     ball.vx += (j * invBall * nx) * powerBoost;
@@ -873,7 +880,7 @@ window.BotonGame = window.BotonGame || {};
           const angRad = elev01 * (Math.PI * 0.5);
           const launchSpeed = hypot(ball.vx, ball.vy);
           const horizScale = Math.max(0.42, Math.cos(angRad));
-          const vz = clamp(launchSpeed * Math.sin(angRad) * 0.62, 0, 120);
+          const vz = clamp(launchSpeed * Math.sin(angRad) * 0.62 * (tracker && tracker.ballLoftMult ? tracker.ballLoftMult : 1.0), 0, 128);
           ball.vx *= horizScale;
           ball.vy *= horizScale;
           if (vz > 2.0) {

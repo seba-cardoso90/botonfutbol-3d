@@ -3055,6 +3055,22 @@ window.BotonGame = window.BotonGame || {};
     if (dlg && dlg.open) dlg.close();
   }
 
+  function renderItemPhysicsPills(item) {
+    if (!item) return "";
+    const trP = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    let tags = Array.isArray(item.physTags) ? item.physTags : null;
+    if (!tags && item.kind === "theme" && BG.TableThemes) {
+      const tId = item.themeId || (item.id === "theme_callejera" ? "callejera" : item.id === "theme_final_copa" ? "final_copa" : "campeones");
+      const th = BG.TableThemes.get(tId);
+      if (th && Array.isArray(th.physTags)) tags = th.physTags;
+    }
+    if (!tags || tags.length === 0) return "";
+    return `<div class="store-phys-row">${tags.map((tg) => {
+      const cls = tg.tone === "fast" ? "is-fast" : tg.tone === "ctrl" ? "is-ctrl" : "is-neutral";
+      return `<span class="store-phys-chip ${cls}">${escapeHtml(trP(tg.label))}</span>`;
+    }).join("")}</div>`;
+  }
+
   function renderTableThemeBar() {
     if (!BG.TableThemes) return;
     const all = BG.TableThemes.getAll();
@@ -3090,6 +3106,7 @@ window.BotonGame = window.BotonGame || {};
           <span class="theme-card-name" style="font-size:0.88rem;">${locked ? "🔒 " : ""}${t.icon} ${escapeHtml(t.name)}</span>
           <span class="theme-card-tag" style="font-size:0.72rem;margin-top:0.08rem;">${tagTxt}${isAct ? " • ✓ Activa" : ""}</span>
           <span class="theme-modal-desc">${escapeHtml(t.desc)}</span>
+          ${renderItemPhysicsPills({ kind: "theme", themeId: t.id, physTags: t.physTags })}
         </span>
       </button>`;
     }).join("");
@@ -3245,7 +3262,8 @@ window.BotonGame = window.BotonGame || {};
                   <div style="font-size:0.72rem;color:#94a3b8;margin-top:0.15rem;">${escapeHtml(item.desc || "")}</div>
                 </div>
               </div>
-              ${btnHtml}
+              ${renderItemPhysicsPills(item)}
+              <div class="store-card-foot">${btnHtml}</div>
             </div>`;
           }).join("")}
         </div>
@@ -3846,7 +3864,7 @@ window.BotonGame = window.BotonGame || {};
         return BG.TableThemes.getAll().map((t) => {
           if (t.unlockCosmeticId) {
             const match = premThemes.find((c) => c.id === t.unlockCosmeticId);
-            if (match) return Object.assign({}, match, { themeId: t.id, swatch: t.swatch });
+            if (match) return Object.assign({}, match, { themeId: t.id, swatch: t.swatch, physTags: t.physTags });
           }
           return {
             id: `base_theme_${t.id}`,
@@ -3858,6 +3876,7 @@ window.BotonGame = window.BotonGame || {};
             cost: 0,
             desc: t.desc,
             swatch: t.swatch,
+            physTags: t.physTags,
           };
         });
       })();
@@ -3940,7 +3959,8 @@ window.BotonGame = window.BotonGame || {};
                     <div style="font-size:0.72rem;color:#94a3b8;margin-top:0.15rem;">${escapeHtml(item.desc || "")}</div>
                   </div>
                 </div>
-                ${btnHtml}
+                ${renderItemPhysicsPills(item)}
+                <div class="store-card-foot">${btnHtml}</div>
               </div>`;
             }).join("")}
           </div>
@@ -4849,7 +4869,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function setChampMatchesSub(sub) {
-    activeChampMatchesSub = sub === "results" ? "results" : "round";
+    activeChampMatchesSub = ["round", "upcoming", "results"].includes(sub) ? sub : "round";
     renderChampionshipHub();
   }
 
@@ -5817,8 +5837,9 @@ window.BotonGame = window.BotonGame || {};
     } else if (activeChampTab === "matches") {
       const subSwitch = `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
         <div class="champ-inline-seg">
-          <button type="button" class="btn btn-xs ${activeChampMatchesSub === "round" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampMatchesSub('round')">📅 Fecha Actual</button>
-          <button type="button" class="btn btn-xs ${activeChampMatchesSub === "results" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampMatchesSub('results')">📜 Resultados</button>
+          <button type="button" class="btn btn-xs ${activeChampMatchesSub === "round" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampMatchesSub('round')">📅 ${escapeHtml(tr("Fecha Actual"))}</button>
+          <button type="button" class="btn btn-xs ${activeChampMatchesSub === "upcoming" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampMatchesSub('upcoming')">🗓️ ${escapeHtml(tr("Próximos Partidos"))}</button>
+          <button type="button" class="btn btn-xs ${activeChampMatchesSub === "results" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampMatchesSub('results')">📜 ${escapeHtml(tr("Resultados"))}</button>
         </div>
       </div>`;
 
@@ -5883,6 +5904,86 @@ window.BotonGame = window.BotonGame || {};
                 </div>
               </div>`;
             }).join("") + `</div>`;
+        }
+      } else if (activeChampMatchesSub === "upcoming") {
+        const curScope = isCareer ? (activeCareerDivView || userDiv || "A") : "ALL";
+        const sections = BG.Championship.getUpcomingRoundsSchedule ? BG.Championship.getUpcomingRoundsSchedule(champ) : [];
+        const scopedSections = isCareer
+          ? sections
+              .filter((sec) => {
+                if (curScope === "CUP") return String(sec.key || "").startsWith("cup_");
+                if (["A", "B", "C"].includes(curScope)) return !String(sec.key || "").startsWith("cup_");
+                return true;
+              })
+              .map((sec) => ({
+                ...sec,
+                matches: ["A", "B", "C"].includes(curScope)
+                  ? sec.matches.filter((m) => m.division === curScope)
+                  : sec.matches,
+              }))
+              .filter((sec) => sec.matches.length > 0)
+          : sections;
+        const filteredSections = scopedSections
+          .map((sec) => ({
+            ...sec,
+            matches: champResultsFilter === "mine"
+              ? sec.matches.filter((m) => m.home === champ.userTeam || m.away === champ.userTeam)
+              : sec.matches,
+          }))
+          .filter((sec) => sec.matches.length > 0);
+        const totalPending = filteredSections.reduce((a, s) => a + s.matches.length, 0);
+
+        const filterBar = `
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+            <div style="display:flex;gap:0.4rem;">
+              <button type="button" class="btn btn-xs ${champResultsFilter === "all" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampResultsFilter('all')">📋 ${escapeHtml(tr("Todos los partidos"))}</button>
+              <button type="button" class="btn btn-xs ${champResultsFilter === "mine" ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.setChampResultsFilter('mine')">⭐ ${escapeHtml(tr("Solo"))} ${escapeHtml(champ.userTeam)}</button>
+            </div>
+            <span style="font-size:0.75rem;color:#94a3b8;">${totalPending} ${escapeHtml(tr("partido(s) pendiente(s)"))}</span>
+          </div>`;
+
+        let cupSchedHtml = "";
+        if (isCareer && curScope === "CUP" && champ.nationalCup) {
+          const sched = BG.Championship.getCupScheduleForChamp
+            ? BG.Championship.getCupScheduleForChamp(champ)
+            : (BG.Championship.CUP_SCHEDULE || []);
+          const nextIdx = Number(champ.nationalCup.nextCupIdx) || 0;
+          const futureCupRounds = sched.filter((s) => s.idx >= nextIdx && !(champ.nationalCup.rounds && champ.nationalCup.rounds[s.idx]));
+          if (futureCupRounds.length > 0) {
+            cupSchedHtml = `<div class="card" style="padding:0.75rem 0.9rem;margin-top:0.75rem;font-size:0.8rem;color:#cbd5e1;">
+              <div style="font-weight:800;color:#fde047;margin-bottom:0.35rem;">🏅 ${escapeHtml(tr("Rondas futuras de Copa Nacional (sorteo al finalizar cada fecha):"))}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+                ${futureCupRounds.map((s) => `<span class="home-mode-pill">${escapeHtml(tr(s.label))} • ${escapeHtml(tr("Tras Fecha"))} ${s.afterLeagueRound}</span>`).join("")}
+              </div>
+            </div>`;
+          }
+        }
+
+        if (filteredSections.length === 0) {
+          bodyEl.innerHTML = subSwitch + filterBar + (cupSchedHtml || `<div class="text-muted" style="padding:0.75rem;">${escapeHtml(tr("No quedan partidos pendientes en este torneo."))}</div>`);
+        } else {
+          bodyEl.innerHTML = subSwitch + filterBar + filteredSections.map((sec) => `
+            <div style="margin-bottom:0.85rem;">
+              <div style="font-weight:800;font-size:0.82rem;color:#facc15;margin-bottom:0.38rem;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:0.2rem;display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <span>${escapeHtml(sec.label)}</span>
+                <span class="text-muted" style="font-weight:600;">(${sec.matches.length})</span>
+                ${sec.isCurrent ? `<span class="home-mode-pill is-green" style="font-size:0.62rem;">⚡ ${escapeHtml(tr("Actual"))}</span>` : ""}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.5rem;">
+                ${sec.matches.map((m) => {
+                  const isU = m.home === champ.userTeam || m.away === champ.userTeam;
+                  return `<div class="champ-match-card ${isU ? "is-user" : ""}">
+                    <div style="font-size:0.69rem;color:#94a3b8;margin-bottom:0.18rem;">${escapeHtml(m.stage)}</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+                      <span style="${m.home === champ.userTeam ? "color:#38bdf8;font-weight:800;" : ""}">${escapeHtml(m.home)}</span>
+                      <span style="color:#64748b;font-weight:700;font-size:0.76rem;">vs</span>
+                      <span style="text-align:right;${m.away === champ.userTeam ? "color:#38bdf8;font-weight:800;" : ""}">${escapeHtml(m.away)}</span>
+                    </div>
+                  </div>`;
+                }).join("")}
+              </div>
+            </div>
+          `).join("") + cupSchedHtml;
         }
       } else {
         const curScope = isCareer ? (activeCareerDivView || userDiv || "A") : "ALL";
