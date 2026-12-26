@@ -1637,6 +1637,20 @@ window.BotonGame = window.BotonGame || {};
         }
       }
     }
+
+    // Overlay de Resumen Final del Partido (Resultado, Goles y Tarjetas)
+    const showSummaryAvail = !!(st.phase === "FULL_TIME" && !st.challenge);
+    const btnSummary = el("btnShowMatchSummary");
+    if (btnSummary) btnSummary.classList.toggle("hidden", !showSummaryAvail);
+    const sumOverlay = el("gameMatchSummaryOverlay");
+    if (sumOverlay) {
+      if (showSummaryAvail && !st._matchSummaryDismissed) {
+        renderMatchSummaryOverlay(st, false);
+        sumOverlay.classList.remove("hidden");
+      } else {
+        sumOverlay.classList.add("hidden");
+      }
+    }
     if (btnAuto) {
       const canAuto = !isChallengeSetPiece && [
         "PENALTY_GK_PLACE",
@@ -7672,6 +7686,237 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
+  function buildMatchSummaryHtml(st) {
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const t0 = st.teams[0] || { name: "Equipo 1", score: 0 };
+    const t1 = st.teams[1] || { name: "Equipo 2", score: 0 };
+    const s0 = Number(t0.score) || 0;
+    const s1 = Number(t1.score) || 0;
+    const hasShootout = !!(st.shootout && st.shootout.winner !== null);
+    const winIdx = hasShootout
+      ? st.shootout.winner
+      : (s0 > s1 ? 0 : (s1 > s0 ? 1 : -1));
+
+    const ctxEl = el("gameMatchContextBadge");
+    let ctxLabel = (ctxEl && !ctxEl.classList.contains("hidden") && ctxEl.textContent)
+      ? ctxEl.textContent.trim()
+      : "";
+    if (!ctxLabel) {
+      if (st.championshipCtx) {
+        const sTag = st.championshipCtx.seasonNum > 1 ? `T${st.championshipCtx.seasonNum} • ` : "";
+        ctxLabel = `🏆 ${sTag}${st.championshipCtx.stageName || tr("Campeonato")}`;
+      } else if (st.mode === "online") {
+        ctxLabel = "🌐 Online Ranked";
+      } else {
+        ctxLabel = `⚽ ${tr("Partido Amistoso")}`;
+      }
+    }
+
+    const crestHtml = (name) => {
+      const url = typeof window.getTeamBadgeUrl === "function" ? window.getTeamBadgeUrl(name) : "";
+      return url
+        ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" class="ms-crest-img">`
+        : `<span class="ms-crest-fallback">🛡️</span>`;
+    };
+
+    const events = Array.isArray(st.matchEvents) ? st.matchEvents : [];
+    const renderGoalsFor = (ti) => {
+      const list = events.filter((ev) => ev && (ev.type === "goal" || ev.type === "own_goal") && ev.teamIdx === ti);
+      if (!list.length) return `<div class="ms-ev-empty">${escapeHtml(tr("Sin goles"))}</div>`;
+      return list.map((ev) => {
+        const min = ev.minute != null ? `${ev.minute}'` : "";
+        const num = ev.number ? `#${escapeHtml(String(ev.number))} ` : "";
+        const name = escapeHtml(ev.playerName || (ti === 0 ? t0.name : t1.name));
+        const ogTag = ev.type === "own_goal" ? ` <span class="ms-ev-tag is-og">(${escapeHtml(tr("e/c"))})</span>` : "";
+        return `<div class="ms-ev-item is-goal"><span class="ms-ev-icon">⚽</span><span class="ms-ev-min">${escapeHtml(min)}</span><span class="ms-ev-txt">${num}${name}${ogTag}</span></div>`;
+      }).join("");
+    };
+    const renderCardsFor = (ti) => {
+      const list = events.filter((ev) => ev && (ev.type === "yellow" || ev.type === "red") && ev.teamIdx === ti);
+      if (!list.length) return `<div class="ms-ev-empty">${escapeHtml(tr("Sin tarjetas"))}</div>`;
+      return list.map((ev) => {
+        const isRed = ev.type === "red";
+        const min = ev.minute != null ? `${ev.minute}'` : "";
+        const num = ev.number ? `#${escapeHtml(String(ev.number))} ` : "";
+        const name = escapeHtml(ev.playerName || "");
+        const susp = (isRed && Number(ev.suspensionMatches) > 1)
+          ? ` <span class="ms-ev-tag is-red">${Number(ev.suspensionMatches)} ${escapeHtml(tr("fechas"))}</span>`
+          : "";
+        return `<div class="ms-ev-item ${isRed ? "is-red" : "is-yellow"}"><span class="ms-ev-icon">${isRed ? "🟥" : "🟨"}</span><span class="ms-ev-min">${escapeHtml(min)}</span><span class="ms-ev-txt">${num}${name}${susp}</span></div>`;
+      }).join("");
+    };
+
+    const shootoutHtml = hasShootout
+      ? `<div class="ms-shootout-pill">🎯 ${escapeHtml(tr("Penales"))}: ${st.shootout.scores[0]} - ${st.shootout.scores[1]}</div>`
+      : "";
+
+    let onlinePillHtml = "";
+    if (st.mode === "online" && st.onlineRoom) {
+      const sumText = el("gameOnlinePostSummary")?.textContent?.trim() || "";
+      if (sumText) onlinePillHtml = `<div class="ms-online-pill">${escapeHtml(sumText)}</div>`;
+    }
+
+    let footerHtml = "";
+    if (st.championshipCtx) {
+      const isKoDraw = st.championshipCtx.knockout && s0 === s1;
+      const saveLbl = hasShootout
+        ? `🏆 Guardar Resultado (${st.shootout.scores[0]}-${st.shootout.scores[1]} pen.) y Avanzar en el Campeonato`
+        : isKoDraw
+          ? "🎯 Definir por Penales y Avanzar en el Campeonato"
+          : "🏆 Guardar Resultado, Simular Fecha y Volver al Campeonato";
+      footerHtml = `
+        <button type="button" class="btn btn-success btn-sm ms-cta-main" onclick="BotonGame.UI.finishChampionshipMatch()">${escapeHtml(tr(saveLbl))}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.dismissMatchSummary()">${escapeHtml(tr("🎬 Ver mesa / Replays"))}</button>
+      `;
+    } else if (st.mode === "online" && st.onlineRoom) {
+      const rep = st.onlineReport;
+      const bo = (rep && rep.seriesBestOf) || st.onlineRoom.seriesBestOf || 1;
+      const seriesDone = rep && rep.seriesWinner !== null && rep.seriesWinner !== undefined;
+      const isNextBo3 = bo === 3 && !seriesDone;
+      let rmLbl = isNextBo3
+        ? `⚔️ Jugar Partido ${(st.onlineRoom.seriesGameNum || 1) + 1}/3`
+        : tr("⚔️ Pedir Revancha");
+      let rmDisabled = false;
+      if (st.onlineRematchRequested) {
+        rmLbl = tr("⏳ Esperando al rival...");
+        rmDisabled = true;
+      } else if (st.onlineOpponentWantsRematch) {
+        rmLbl = isNextBo3 ? tr("🔥 Aceptar Siguiente Partido (Bo3)") : tr("🔥 ¡Aceptar Revancha!");
+      }
+      footerHtml = `
+        <button type="button" class="btn btn-success btn-sm ms-cta-main" ${rmDisabled ? "disabled" : ""} onclick="BotonGame.UI.requestOnlineRematch()">${escapeHtml(rmLbl)}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.backToSetup(true)">${escapeHtml(tr("← Lobby Online"))}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.dismissMatchSummary()">${escapeHtml(tr("🎬 Ver mesa"))}</button>
+      `;
+    } else {
+      footerHtml = `
+        <button type="button" class="btn btn-success btn-sm ms-cta-main" onclick="BotonGame.UI.rematchCurrentQuickMatch()">${escapeHtml(tr("🔄 Jugar de Nuevo"))}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.backToSetup(true)">${escapeHtml(tr("↩ Volver al Menú"))}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="BotonGame.UI.dismissMatchSummary()">${escapeHtml(tr("🎬 Ver mesa / Replays"))}</button>
+      `;
+    }
+
+    return `
+      <div class="match-summary-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(tr("Resumen del Partido"))}">
+        <div class="ms-head">
+          <div class="ms-head-title">${escapeHtml(tr("🏁 FINAL DEL PARTIDO"))}</div>
+          <div class="ms-head-ctx">${escapeHtml(ctxLabel)}</div>
+          <button type="button" class="ms-close-btn" onclick="BotonGame.UI.dismissMatchSummary()" title="${escapeHtml(tr("Cerrar"))}" aria-label="${escapeHtml(tr("Cerrar"))}">✕</button>
+        </div>
+
+        <div class="ms-score-hero">
+          <div class="ms-team-col${winIdx === 0 ? " is-winner" : ""}">
+            ${crestHtml(t0.name)}
+            <div class="ms-team-name">${escapeHtml(t0.name)}</div>
+          </div>
+          <div class="ms-score-center">
+            <div class="ms-score-nums">
+              <span class="${winIdx === 0 ? "is-win" : ""}">${s0}</span>
+              <span class="ms-score-dash">-</span>
+              <span class="${winIdx === 1 ? "is-win" : ""}">${s1}</span>
+            </div>
+            ${shootoutHtml}
+          </div>
+          <div class="ms-team-col${winIdx === 1 ? " is-winner" : ""}">
+            ${crestHtml(t1.name)}
+            <div class="ms-team-name">${escapeHtml(t1.name)}</div>
+          </div>
+        </div>
+
+        ${onlinePillHtml}
+
+        <div class="ms-events-grid">
+          <div class="ms-events-col">
+            <div class="ms-sec-title">${escapeHtml(tr("⚽ Goles"))}</div>
+            ${renderGoalsFor(0)}
+            <div class="ms-sec-title is-cards">${escapeHtml(tr("🟨🟥 Tarjetas"))}</div>
+            ${renderCardsFor(0)}
+          </div>
+          <div class="ms-events-col">
+            <div class="ms-sec-title">${escapeHtml(tr("⚽ Goles"))}</div>
+            ${renderGoalsFor(1)}
+            <div class="ms-sec-title is-cards">${escapeHtml(tr("🟨🟥 Tarjetas"))}</div>
+            ${renderCardsFor(1)}
+          </div>
+        </div>
+
+        <div class="ms-footer">
+          ${footerHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMatchSummaryOverlay(st, force) {
+    const overlay = el("gameMatchSummaryOverlay");
+    if (!overlay || !st) return;
+    const evs = Array.isArray(st.matchEvents) ? st.matchEvents : [];
+    const rep = st.onlineReport;
+    const so = st.shootout;
+    const sig = [
+      st.teams[0]?.score || 0,
+      st.teams[1]?.score || 0,
+      evs.length,
+      so ? `${so.scores?.[0]}-${so.scores?.[1]}-${so.winner}` : "",
+      rep ? `${rep.elo0}-${rep.elo1}-${rep.delta0}-${rep.delta1}-${rep.seriesWinner}` : "",
+      st.onlineRematchRequested ? 1 : 0,
+      st.onlineOpponentWantsRematch ? 1 : 0,
+      window.BotonI18n && window.BotonI18n.getLang ? window.BotonI18n.getLang() : "",
+    ].join("|");
+    if (!force && overlay.dataset.msSig === sig) return;
+    overlay.dataset.msSig = sig;
+    overlay.innerHTML = buildMatchSummaryHtml(st);
+  }
+
+  function openMatchSummary() {
+    if (!matchState || matchState.phase !== "FULL_TIME" || matchState.challenge) return;
+    matchState._matchSummaryDismissed = false;
+    const overlay = el("gameMatchSummaryOverlay");
+    if (!overlay) return;
+    renderMatchSummaryOverlay(matchState, true);
+    overlay.classList.remove("hidden");
+  }
+
+  function dismissMatchSummary() {
+    if (matchState) matchState._matchSummaryDismissed = true;
+    el("gameMatchSummaryOverlay")?.classList.add("hidden");
+  }
+
+  async function rematchCurrentQuickMatch() {
+    const st = matchState;
+    if (!st || st.championshipCtx || st.mode === "online" || st.challenge) {
+      await backToSetup(true);
+      return;
+    }
+    const overlay = el("gameMatchSummaryOverlay");
+    if (overlay) overlay.classList.add("hidden");
+    const team1Name = st.teams[0]?.name;
+    const team2Name = st.teams[1]?.name;
+    const mode = st.mode === "2p" ? "2p" : "ai";
+    const aiDifficulty = clamp(Number(st.aiDifficulty || el("gameAiDifficulty")?.value) || 3, 1, 5);
+    const matchDurationMin = Number(st.matchDurationMin || el("gameMatchDuration")?.value) || 15;
+    const form1 = el("gameForm1")?.value || "4.3.3 Saque inicial";
+    const form2 = mode === "2p" ? (el("gameForm2")?.value || "4.3.3 Saque inicial") : "4.3.3 Saque inicial";
+    const showAimArrow = st.showAimArrow !== false;
+    if (!team1Name || !team2Name) {
+      await backToSetup(true);
+      return;
+    }
+    await launchConfiguredMatch({
+      team1Name,
+      team2Name,
+      form1,
+      form2,
+      lineup1: getCustomLineupForSlot("quick1", team1Name),
+      lineup2: mode === "2p" ? getCustomLineupForSlot("quick2", team2Name) : null,
+      mode,
+      aiTeam: 1,
+      aiDifficulty,
+      matchDurationMin,
+      showAimArrow,
+    });
+  }
+
   BG.UI = {
     init,
     renderHomeHub,
@@ -7775,6 +8020,9 @@ window.BotonGame = window.BotonGame || {};
     openBallPickerModal,
     closeBallPickerModal,
     dismissEventBanner,
+    openMatchSummary,
+    dismissMatchSummary,
+    rematchCurrentQuickMatch,
     toggleEventsLogMode,
     setBallPickerTab,
     cycleBallSkin,

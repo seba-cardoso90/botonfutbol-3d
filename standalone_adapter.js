@@ -496,6 +496,9 @@
         evoLog: [],
       };
       ensurePlayerPhysicalAttrs(dp);
+      dp.baseSkills = { limado: dp.limado, pulido: dp.pulido, velocidad: dp.velocidad, dureza: dp.dureza };
+      dp.spentPe = 0;
+      dp.legacySynced = true;
       return dp;
     });
   }
@@ -1584,26 +1587,179 @@
     }
   }
 
-  function computePlayerRespecInfo(p) {
-    if (!p) return { refundPe: 0, targetSkills: null };
-    const storedSpent = Math.max(0, Math.round(Number(p.spentPe) || 0));
-    let refundPe = storedSpent;
-    let targetSkills = p.baseSkills ? Object.assign({}, p.baseSkills) : null;
-    if (refundPe === 0 && Array.isArray(p.evoLog)) {
-      const peLogs = p.evoLog.filter((ev) => ev && ev.via === "PE" && ev.attrKey);
-      if (peLogs.length > 0) {
-        refundPe = peLogs.length * 3;
-        if (!targetSkills) {
-          targetSkills = { limado: p.limado, pulido: p.pulido, velocidad: p.velocidad, dureza: p.dureza };
-          peLogs.forEach((ev) => {
-            if (targetSkills[ev.attrKey] !== undefined && Number.isFinite(Number(ev.from))) {
-              targetSkills[ev.attrKey] = Math.max(1, Math.min(targetSkills[ev.attrKey], Math.round(Number(ev.from))));
-            }
-          });
-        }
+  function estimateFreeMatchUpgrades(p) {
+    if (!p) return 0;
+    let ups = 0;
+    if (isGkPos(p.posicion_actual)) {
+      let used = Math.max(0, (Number(p.careerCleanSheets) || 0) - (Number(p.csBank) || 0));
+      let simR = 60;
+      while (ups < 12) {
+        const need = getCleanSheetsForAutoUpgrade(simR);
+        if (used < need) break;
+        used -= need;
+        ups++;
+        simR++;
+      }
+    } else {
+      let used = Math.max(0, (Number(p.careerGoals) || 0) - (Number(p.goalsBank) || 0));
+      let simR = 60;
+      while (ups < 12) {
+        const need = getGoalsForAutoUpgrade(simR);
+        if (used < need) break;
+        used -= need;
+        ups++;
+        simR++;
       }
     }
-    return { refundPe, targetSkills };
+    return ups;
+  }
+
+  function computeOriginBaselineSkills(club, p, playerIdx) {
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const clampToCur = (rawObj) => {
+      const out = {};
+      ["limado", "pulido", "velocidad", "dureza"].forEach((k) => {
+        const curV = Math.max(1, Math.min(20, Math.round(Number(p[k]) || 1)));
+        const baseV = Math.max(1, Math.min(20, Math.round(Number(rawObj && rawObj[k]) || curV)));
+        out[k] = Math.min(curV, baseV);
+      });
+      return out;
+    };
+
+    if (club && club.isPresetOverride) {
+      const clubKey = normKey(club.nombre);
+      const origClub = baseClubs.find((c) => c && normKey(c.nombre) === clubKey);
+      if (origClub && Array.isArray(origClub.jugadores)) {
+        const pKey = normKey(p.nombre_completo);
+        const pNum = String(p.numero_actual || "").trim();
+        const origP = origClub.jugadores.find((op) => pKey && normKey(op && op.nombre_completo) === pKey)
+          || origClub.jugadores.find((op) => pNum && String((op && op.numero_actual) || "").trim() === pNum)
+          || origClub.jugadores[playerIdx];
+        if (origP) {
+          const origCopy = Object.assign({}, origP);
+          ensurePlayerPhysicalAttrs(origCopy);
+          return clampToCur(origCopy);
+        }
+      }
+      return clampToCur(p);
+    }
+
+    const posKey = attrMod && attrMod.normalizePos ? attrMod.normalizePos(p.posicion_actual) : "MC";
+    const initOvr = starterInitialRating(playerIdx, p.posicion_actual);
+    const syn = (attrMod && typeof attrMod.synthesizeSkillsForRating === "function")
+      ? attrMod.synthesizeSkillsForRating(initOvr, posKey, p.nombre_completo || p.numero_actual || posKey)
+      : { limado: 6, pulido: 6, velocidad: 6, dureza: 6 };
+    const probe = Object.assign({}, p, {
+      limado: Math.round(syn.limado),
+      pulido: Math.round(syn.pulido),
+      velocidad: Math.round(syn.velocidad),
+      dureza: Math.round(syn.dureza),
+      puntaje: initOvr,
+    });
+    if (club && (Number(club.matchesPlayed) || 0) > 0) {
+      const freeUps = estimateFreeMatchUpgrades(p);
+      for (let i = 0; i < freeUps; i++) {
+        upgradePlayerTowardOptimal(probe, 1);
+      }
+    }
+    return clampToCur(probe);
+  }
+
+  function simulatePeCostBetweenSkills(p, fromSkills, toSkills) {
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const keys = ["limado", "pulido", "velocidad", "dureza"];
+    const probe = Object.assign({}, p);
+    const rem = {};
+    keys.forEach((k) => {
+      const fv = Math.max(1, Math.min(20, Math.round(Number(fromSkills[k]) || 1)));
+      const tv = Math.max(1, Math.min(20, Math.round(Number(toSkills[k]) || 1)));
+      probe[k] = fv;
+      rem[k] = Math.max(0, tv - fv);
+    });
+    const getOvr = () => {
+      if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
+        const cv = attrMod.calculateOfficialPlayerValue(probe, p.posicion_actual);
+        if (Number.isFinite(cv)) return Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(cv)));
+      }
+      return Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60)));
+    };
+    let probeOvr = getOvr();
+    let totalPe = 0;
+    for (let iter = 0; iter < 80; iter++) {
+      let bestK = null;
+      let bestRem = 0;
+      for (const k of keys) {
+        if (rem[k] > bestRem) {
+          bestRem = rem[k];
+          bestK = k;
+        }
+      }
+      if (!bestK) break;
+      const stepCost = getTrainingCost(probeOvr);
+      totalPe += (stepCost || 0);
+      probe[bestK] = Math.min(20, probe[bestK] + 1);
+      rem[bestK] -= 1;
+      probeOvr = getOvr();
+    }
+    return Math.max(0, Math.round(totalPe));
+  }
+
+  function computePlayerRespecInfo(club, p, playerIdx) {
+    if (!p) return { refundPe: 0, targetSkills: null, currentOvr: 60, targetOvr: 60 };
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const currentOvr = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60)));
+    const calcOvrFor = (sk) => {
+      if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
+        const cv = attrMod.calculateOfficialPlayerValue(Object.assign({}, p, sk), p.posicion_actual);
+        if (Number.isFinite(cv)) return Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(cv)));
+      }
+      return currentOvr;
+    };
+    const keys = ["limado", "pulido", "velocidad", "dureza"];
+
+    if (p.legacySynced === true && p.baseSkills) {
+      const targetSkills = {};
+      let deltaSteps = 0;
+      keys.forEach((k) => {
+        const curV = Math.max(1, Math.min(20, Math.round(Number(p[k]) || 1)));
+        const baseV = Math.max(1, Math.min(curV, Math.round(Number(p.baseSkills[k]) || curV)));
+        targetSkills[k] = baseV;
+        deltaSteps += Math.max(0, curV - baseV);
+      });
+      const refundPe = deltaSteps > 0 ? Math.max(0, Math.round(Number(p.spentPe) || 0)) : 0;
+      return {
+        refundPe,
+        targetSkills: refundPe > 0 ? targetSkills : null,
+        currentOvr,
+        targetOvr: refundPe > 0 ? calcOvrFor(targetSkills) : currentOvr,
+      };
+    }
+
+    const originSkills = computeOriginBaselineSkills(club, p, playerIdx);
+    if (p.baseSkills) {
+      keys.forEach((k) => {
+        const curV = Math.max(1, Math.min(20, Math.round(Number(p[k]) || 1)));
+        const savedBase = Math.max(1, Math.round(Number(p.baseSkills[k]) || originSkills[k]));
+        originSkills[k] = Math.min(curV, Math.min(originSkills[k], savedBase));
+      });
+    }
+    const deltaSteps = keys.reduce((acc, k) => acc + Math.max(0, Math.round(Number(p[k]) || 1) - originSkills[k]), 0);
+    if (deltaSteps <= 0) {
+      return { refundPe: 0, targetSkills: null, currentOvr, targetOvr: currentOvr };
+    }
+    const simPe = simulatePeCostBetweenSkills(p, originSkills, {
+      limado: p.limado,
+      pulido: p.pulido,
+      velocidad: p.velocidad,
+      dureza: p.dureza,
+    });
+    const refundPe = Math.max(Math.round(Number(p.spentPe) || 0), simPe);
+    return {
+      refundPe,
+      targetSkills: originSkills,
+      currentOvr,
+      targetOvr: calcOvrFor(originSkills),
+    };
   }
 
   async function respecCustomPlayer(playerIdx) {
@@ -1616,7 +1772,7 @@
     }
     const p = club.jugadores && club.jugadores[playerIdx];
     if (!p) return;
-    const info = computePlayerRespecInfo(p);
+    const info = computePlayerRespecInfo(club, p, playerIdx);
     if (info.refundPe <= 0 || !info.targetSkills) {
       window.showToast("Este jugador no tiene mejoras de PE para reorganizar.", "info");
       return;
@@ -1624,7 +1780,7 @@
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const ok = await showAppConfirm({
       title: tr("↺ Reorganizar PE"),
-      message: `${tr("¿Reiniciar las mejoras entrenadas de")} "${p.nombre_completo}" ${tr("y recuperar")} +${info.refundPe} PE?`,
+      message: `${tr("¿Reiniciar todas las mejoras entrenadas de")} "${p.nombre_completo}" (OVR ${info.currentOvr} → ${info.targetOvr}) ${tr("y recuperar")} +${info.refundPe} PE?`,
       confirmText: `+${info.refundPe} PE`,
       cancelText: tr("Cancelar"),
     });
@@ -1635,7 +1791,8 @@
       }
     });
     p.spentPe = 0;
-    p.baseSkills = null;
+    p.baseSkills = Object.assign({}, info.targetSkills);
+    p.legacySynced = true;
     if (Array.isArray(p.evoLog)) p.evoLog = p.evoLog.filter((ev) => ev && ev.via !== "PE");
     club.trainingPoints = (Number(club.trainingPoints) || 0) + info.refundPe;
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
@@ -1750,7 +1907,7 @@
     const nameLockControl = (club && isPlayerNameEffectivelyLocked(p))
       ? `<button type="button" class="pcf-name-lock-btn" onclick="StandaloneApp.requestPlayerRename(${selectedPlayerIdx})" title="${escapeHtml(tr("Nombre fijado • Usá un Pase de Cambio de Nombre en la Tienda para volver a editarlo"))}">🔒</button>`
       : "";
-    const respecInfo = club ? computePlayerRespecInfo(p) : { refundPe: 0 };
+    const respecInfo = club ? computePlayerRespecInfo(club, p, selectedPlayerIdx) : { refundPe: 0 };
     const canRespecDlc = !!(window.BotonGame && window.BotonGame.Edition && window.BotonGame.Edition.canRespecPlayer && window.BotonGame.Edition.canRespecPlayer());
     const respecBtnHtml = (club && respecInfo.refundPe > 0)
       ? `<button type="button" class="btn btn-outline btn-xs cd-respec-btn" onclick="StandaloneApp.respecCustomPlayer(${selectedPlayerIdx})">${canRespecDlc ? `↺ ${escapeHtml(tr("Reorganizar PE"))} (+${respecInfo.refundPe} PE)` : `🔒 ↺ ${escapeHtml(tr("Reorganizar PE"))} (Club Manager)`}</button>`
@@ -2690,6 +2847,7 @@
         nameLocked: nameLockedNow,
         spentPe: Number(sp.spentPe) || (prevP ? (Number(prevP.spentPe) || 0) : 0),
         baseSkills: sp.baseSkills || (prevP ? prevP.baseSkills || null : null),
+        legacySynced: Boolean(sp.legacySynced || (prevP && prevP.legacySynced)),
         club_actual: clubName,
         numero_actual: String(sp.numero_actual || k + 1).trim(),
         posicion_actual: pPos,
@@ -2909,7 +3067,14 @@
         let needGoals = getGoalsForAutoUpgrade(player.puntaje);
         while (player.goalsBank >= needGoals && player.puntaje < CUSTOM_CLUB_MAX_RATING) {
           player.goalsBank -= needGoals;
+          const beforeSk = { limado: player.limado, pulido: player.pulido, velocidad: player.velocidad, dureza: player.dureza };
           const upKeys = upgradePlayerTowardOptimal(player, 1);
+          if (player.baseSkills) {
+            ["limado", "pulido", "velocidad", "dureza"].forEach((k) => {
+              const delta = Math.max(0, (Number(player[k]) || 0) - (Number(beforeSk[k]) || 0));
+              if (delta > 0) player.baseSkills[k] = Math.min(20, (Number(player.baseSkills[k]) || beforeSk[k]) + delta);
+            });
+          }
           if (upKeys && upKeys[0]) pushPlayerEvoLog(player, upKeys[0], Math.max(1, (player[upKeys[0]] || 1) - 1), player[upKeys[0]] || 1, player.puntaje, "partido");
           levelUps.push({ name: player.nombre_completo, newRating: player.puntaje, reason: `${needGoals} goles` });
           needGoals = getGoalsForAutoUpgrade(player.puntaje);
@@ -2926,7 +3091,14 @@
         let needCs = getCleanSheetsForAutoUpgrade(gk.puntaje);
         while (gk.csBank >= needCs && gk.puntaje < CUSTOM_CLUB_MAX_RATING) {
           gk.csBank -= needCs;
+          const beforeSk = { limado: gk.limado, pulido: gk.pulido, velocidad: gk.velocidad, dureza: gk.dureza };
           const upKeys = upgradePlayerTowardOptimal(gk, 1);
+          if (gk.baseSkills) {
+            ["limado", "pulido", "velocidad", "dureza"].forEach((k) => {
+              const delta = Math.max(0, (Number(gk[k]) || 0) - (Number(beforeSk[k]) || 0));
+              if (delta > 0) gk.baseSkills[k] = Math.min(20, (Number(gk.baseSkills[k]) || beforeSk[k]) + delta);
+            });
+          }
           if (upKeys && upKeys[0]) pushPlayerEvoLog(gk, upKeys[0], Math.max(1, (gk[upKeys[0]] || 1) - 1), gk[upKeys[0]] || 1, gk.puntaje, "partido");
           levelUps.push({ name: gk.nombre_completo, newRating: gk.puntaje, reason: `${needCs} vallas invictas` });
           needCs = getCleanSheetsForAutoUpgrade(gk.puntaje);
@@ -3269,7 +3441,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.20.0",
+          version: "1.20.1",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
