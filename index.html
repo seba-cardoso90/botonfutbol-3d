@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.19.0">
+  <link rel="stylesheet" href="style.css?v=1.20.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.19.0</span></h1>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.20.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
@@ -380,7 +380,8 @@
           <div id="gameSubView_rewards" class="hidden" style="margin-top:0.75rem;">
             <div class="champ-main-tabs rewards-tabs">
               <button type="button" id="btnRewardsTab_shop" class="btn btn-primary btn-xs" onclick="BotonGame.UI.setRewardsTab('shop')">🛒 Tienda 3D &amp; Cosméticos</button>
-              <button type="button" id="btnRewardsTab_missions" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setRewardsTab('missions')">🎯 Misiones &amp; Fin de Semana</button>
+              <button type="button" id="btnRewardsTab_missions" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setRewardsTab('missions')">🎯 Misiones</button>
+              <button type="button" id="btnRewardsTab_dlc" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setRewardsTab('dlc')">💎 Expansiones DLC</button>
               <button type="button" id="btnRewardsTab_trophies" class="btn btn-outline btn-xs" onclick="BotonGame.UI.setRewardsTab('trophies')">🏅 Vitrina de Temporadas</button>
             </div>
 
@@ -394,8 +395,8 @@
               <div class="card" style="padding:0.9rem;background:rgba(15,23,42,0.62);border:1px solid rgba(52,211,153,0.3);">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
                   <div>
-                    <div style="font-weight:800;font-size:0.95rem;color:#34d399;">🎯 Misiones Semanales y Desafío de Fin de Semana</div>
-                    <div style="font-size:0.76rem;color:#94a3b8;">Completá objetivos en partidos Offline u Online para ganar Puntos de Prestigio y Trofeos de Fin de Semana.</div>
+                    <div style="font-weight:800;font-size:0.95rem;color:#34d399;">🎯 Misiones</div>
+                    <div style="font-size:0.76rem;color:#94a3b8;">Completá objetivos diarios, semanales y de fin de semana para ganar Puntos de Prestigio y Trofeos.</div>
                   </div>
                   <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLeaderboard()">🔄 Actualizar</button>
                 </div>
@@ -404,6 +405,12 @@
                 <div id="gameOnlineMissionsList" class="online-missions-grid">
                   <div class="text-muted" style="font-size:0.82rem;padding:0.6rem 0;">⏳ Cargando misiones semanales...</div>
                 </div>
+              </div>
+            </div>
+
+            <div id="rewardsTab_dlc" class="hidden">
+              <div class="card store-shell-card">
+                <div id="gameDlcStoreBox"></div>
               </div>
             </div>
 
@@ -848,6 +855,19 @@
             <input type="color" id="crestColor2" value="#f8fafc" onchange="StandaloneApp.onCrestFieldChange()" class="crest-color-input">
             <div id="crestColorPresets" class="crest-color-presets"></div>
           </div>
+          <div class="club-kit-studio-row">
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+              <label for="clubKitPatternSel" style="font-size:0.76rem;color:#e2e8f0;font-weight:800;">👕 Camiseta de botones 3D:</label>
+              <select id="clubKitPatternSel" class="form-control" style="width:auto;min-width:170px;height:30px;padding:0.2rem 0.5rem;font-size:0.78rem;" onchange="StandaloneApp.onKitPatternChange(this.value)">
+                <option value="solid">Liso clásico</option>
+                <option value="stripes">Rayas Verticales</option>
+                <option value="hoops">Franjas Horizontales</option>
+                <option value="sash">Banda Diagonal</option>
+                <option value="half">Mitad y Mitad</option>
+              </select>
+            </div>
+            <span id="clubKitDlcBadge" class="home-mode-pill is-gold">👑 Club Manager</span>
+          </div>
           <div class="crest-frames-head">
             <strong>🛡️ Escudos Sofisticados</strong>
             <span id="crestPrestigeLabel" class="home-mode-pill is-gold">⭐ 0 Prestigio</span>
@@ -1127,24 +1147,24 @@
 
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
-  <script src="game/edition.js?v=1.9.33"></script>
-  <script src="game/progression.js?v=1.19.0"></script>
+  <script src="game/edition.js?v=1.20.0"></script>
+  <script src="game/progression.js?v=1.20.0"></script>
   <script src="game/achievements.js?v=1.9.22"></script>
   <script src="game/themes.js?v=1.19.0"></script>
   <script src="game/attributes.js?v=1.15.0"></script>
   <script src="game/physics.js?v=1.19.0"></script>
-  <script src="game/rules.js?v=1.19.0"></script>
+  <script src="game/rules.js?v=1.20.0"></script>
   <script src="game/ai.js?v=1.17.2"></script>
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.10.3"></script>
   <script src="game/championship.js?v=1.19.0"></script>
   <script src="game/challenges.js?v=1.9.34"></script>
   <script src="game/renderer.js?v=1.15.0"></script>
-  <script src="game/renderer3d.js?v=1.17.2"></script>
+  <script src="game/renderer3d.js?v=1.20.0"></script>
   <script src="game/tutorial.js?v=1.14.0"></script>
-  <script src="game/game_ui.js?v=1.19.0"></script>
-  <script src="i18n.js?v=1.19.0"></script>
+  <script src="game/game_ui.js?v=1.20.0"></script>
+  <script src="i18n.js?v=1.20.0"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.19.0"></script>
+  <script src="standalone_adapter.js?v=1.20.0"></script>
 </body>
 </html>

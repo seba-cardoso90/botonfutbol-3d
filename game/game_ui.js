@@ -327,6 +327,16 @@ window.BotonGame = window.BotonGame || {};
     const [pal1, pal2] = BG.Attributes.getContrastingTeamPalettes
       ? BG.Attributes.getContrastingTeamPalettes(team1Name, team2Name)
       : [BG.Attributes.getTeamPalette(team1Name, 0), BG.Attributes.getTeamPalette(team2Name, 3)];
+    if (window.StandaloneApp && typeof window.StandaloneApp.getClubKitConfig === "function") {
+      [[pal1, team1Name], [pal2, team2Name]].forEach(([pal, tName]) => {
+        const kit = window.StandaloneApp.getClubKitConfig(tName);
+        if (kit && kit.kitPattern && kit.kitPattern !== "solid") {
+          pal.kitPattern = kit.kitPattern;
+          if (kit.color1) pal.primary = kit.color1;
+          if (kit.color2) pal.secondary = kit.color2;
+        }
+      });
+    }
 
     if (BG.Renderer3D && BG.Renderer3D.resetSceneButtons) {
       BG.Renderer3D.resetSceneButtons();
@@ -2126,6 +2136,8 @@ window.BotonGame = window.BotonGame || {};
         window.showToast(`💾 ${trF("Formación")} "${trF(name.trim())}" ${trF("guardada y lista para usar.")}`, "success");
       }
       syncHud();
+    } else if (BG.Rules.canCreateNewCustomFormation && !BG.Rules.canCreateNewCustomFormation(name.trim()).ok && BG.Edition && BG.Edition.openDlcPrompt) {
+      BG.Edition.openDlcPrompt("Más formaciones guardadas", "club_manager");
     }
   }
 
@@ -2473,8 +2485,8 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function setRewardsTab(tab) {
-    activeRewardsTab = ["shop", "missions", "trophies"].includes(tab) ? tab : "shop";
-    ["shop", "missions", "trophies"].forEach((t) => {
+    activeRewardsTab = ["shop", "missions", "dlc", "trophies"].includes(tab) ? tab : "shop";
+    ["shop", "missions", "dlc", "trophies"].forEach((t) => {
       el(`rewardsTab_${t}`)?.classList.toggle("hidden", t !== activeRewardsTab);
       const b = el(`btnRewardsTab_${t}`);
       if (b) {
@@ -2488,6 +2500,69 @@ window.BotonGame = window.BotonGame || {};
     if (activeRewardsTab === "missions") {
       renderOnlineMissionsPanel(lastOnlineBoardRes || {});
     }
+    if (activeRewardsTab === "dlc") {
+      renderDlcStorePanel();
+    }
+  }
+
+  function renderDlcStorePanel() {
+    const box = el("gameDlcStoreBox");
+    if (!box || !BG.Edition || !Array.isArray(BG.Edition.DLC_CATALOG)) return;
+    const trD = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const isSteam = BG.Edition.isSteamBuild && BG.Edition.isSteamBuild();
+    const pMult = BG.Edition.getPrestigeMultiplier ? BG.Edition.getPrestigeMultiplier() : 1;
+
+    box.innerHTML = `
+      <div class="dlc-hero-box">
+        <div>
+          <div style="font-family:var(--font-heading,Outfit,sans-serif);font-size:1.05rem;font-weight:900;color:#fef08a;">💎 ${escapeHtml(trD("Expansiones y DLC"))}</div>
+          <div style="font-size:0.78rem;color:#cbd5e1;margin-top:0.12rem;">${escapeHtml(trD("100% libre de Pay-to-Win: comodidad de gestión, personalización 3D y colecciones temáticas."))}</div>
+        </div>
+        ${pMult > 1 ? `<span class="home-mode-pill is-green">⚡ ⭐ Prestigio ×${pMult}</span>` : `<span class="home-mode-pill is-gold">Steam DLC</span>`}
+      </div>
+      <div class="dlc-grid">
+        ${BG.Edition.DLC_CATALOG.map((dlc) => {
+          const owned = BG.Edition.hasDlc(dlc.id);
+          const statusPill = owned
+            ? `<span class="home-mode-pill is-green">${escapeHtml(trD("✓ Activo"))}</span>`
+            : dlc.ready
+              ? `<span class="dlc-price-pill">${escapeHtml(dlc.price)}</span>`
+              : `<span class="home-mode-pill">${escapeHtml(trD("Próxima etapa"))}</span>`;
+          const previewBtn = (!isSteam && dlc.ready)
+            ? `<button type="button" class="btn ${owned ? "btn-outline" : "btn-glossy-green"} btn-xs" style="width:100%;font-weight:800;" onclick="BotonGame.UI.toggleDlcPreview('${dlc.id}')">${owned ? `✓ ${escapeHtml(trD("Modo Prueba Activo"))}` : `🧪 ${escapeHtml(trD("Probar gratis ahora"))}`}</button>`
+            : "";
+          const steamBtn = `<button type="button" class="btn ${owned ? "btn-outline" : "btn-primary"} btn-xs" style="width:100%;font-weight:800;" onclick="BotonGame.Edition.openSteamWishlist()">🛒 ${escapeHtml(trD(owned ? "Disponible" : "Ver en Steam"))} • ${escapeHtml(dlc.price)}</button>`;
+          return `<div class="dlc-card ${owned ? "is-owned" : !dlc.ready ? "is-soon" : ""}">
+            <div class="dlc-card-head">
+              <div>
+                <div class="dlc-title">${dlc.icon} ${escapeHtml(dlc.name)}</div>
+                <div style="font-size:0.7rem;color:#94a3b8;margin-top:0.1rem;">${escapeHtml(trD(dlc.badge))}</div>
+              </div>
+              ${statusPill}
+            </div>
+            <div style="font-size:0.78rem;color:#cbd5e1;line-height:1.4;">${escapeHtml(dlc.desc)}</div>
+            <ul class="dlc-feature-list">
+              ${dlc.features.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}
+            </ul>
+            <div class="dlc-card-foot">
+              ${previewBtn}
+              ${steamBtn}
+            </div>
+          </div>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function toggleDlcPreview(dlcId) {
+    if (!BG.Edition || typeof BG.Edition.togglePreviewDlc !== "function") return;
+    const nowOn = BG.Edition.togglePreviewDlc(dlcId);
+    const trD = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    if (typeof window.showToast === "function") {
+      window.showToast(nowOn ? `👑 ${trD("Modo Prueba Activo")}: Club Manager` : "Modo Prueba desactivado.", nowOn ? "success" : "info");
+    }
+    renderDlcStorePanel();
+    renderHomeHub();
+    renderOnlineRewardsPanel(lastOnlineBoardRes || {});
   }
 
   function setShopCategory(cat) {
@@ -3717,6 +3792,28 @@ window.BotonGame = window.BotonGame || {};
     if (uniBox && BG.Progression && typeof BG.Progression.getUnifiedWeeklyMissions === "function") {
       const wMissions = BG.Progression.getUnifiedWeeklyMissions();
       const doneCnt = wMissions.filter((m) => m.completed).length;
+      const trMs = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      const daily = typeof BG.Progression.getDailyMission === "function" ? BG.Progression.getDailyMission() : null;
+      const dailyPct = daily ? Math.min(100, Math.round(((daily.progress || 0) / Math.max(1, daily.target || 1)) * 100)) : 0;
+      const dailyCardHtml = daily
+        ? `<div class="missions-daily-card ${daily.completed ? "is-done" : ""}">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
+              <div>
+                <div style="font-weight:900;font-size:0.9rem;color:#7dd3fc;">📅 ${escapeHtml(trMs("Misión Diaria"))}: ${daily.icon || "🎯"} ${escapeHtml(daily.title)}</div>
+                <div style="font-size:0.76rem;color:#cbd5e1;">${escapeHtml(daily.desc)}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.38rem;">
+                ${daily.canReroll ? `<button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.rerollDailyMission(); BotonGame.UI.setRewardsTab('missions');">${escapeHtml(trMs("🔄 Cambiar"))}</button>` : ""}
+                <span class="home-mode-pill ${daily.completed ? "is-green" : "is-gold"}">${daily.completed ? escapeHtml(trMs("✓ Completado")) : `+${daily.prestige} ⭐`}</span>
+              </div>
+            </div>
+            <div class="online-progress-track" style="margin-top:0.5rem;"><div class="online-progress-fill is-cyan" style="width:${dailyPct}%;"></div></div>
+            <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:center;align-items:center;gap:0.55rem;text-align:center;margin-top:0.25rem;">
+              <span>Progreso: <strong>${daily.progress}/${daily.target}</strong></span>
+              ${daily.completed ? `<span>✓ +${daily.prestige} ⭐</span>` : `<span>+${daily.xp} XP</span>`}
+            </div>
+          </div>`
+        : "";
       const fe = typeof BG.Progression.getFlashEvent === "function" ? BG.Progression.getFlashEvent() : null;
       const fePct = fe ? Math.min(100, Math.round(((fe.progress || 0) / Math.max(1, fe.target || 1)) * 100)) : 0;
       const flashCardHtml = fe
@@ -3726,7 +3823,7 @@ window.BotonGame = window.BotonGame || {};
                 <div style="font-weight:900;font-size:0.9rem;color:#fde68a;">${fe.icon} Evento Relámpago: ${escapeHtml(fe.title)}</div>
                 <div style="font-size:0.76rem;color:#cbd5e1;">${escapeHtml(fe.desc)}</div>
               </div>
-              <span class="home-mode-pill ${fe.completed ? "is-green" : "is-gold"}">${fe.completed ? "✓ Completado" : `⏳ ${fe.hoursLeft}h • +${fe.prestige} ⭐`}</span>
+              <span class="home-mode-pill ${fe.completed ? "is-green" : "is-gold"}">${fe.completed ? escapeHtml(trMs("✓ Completado")) : `⏳ ${fe.hoursLeft}h • +${fe.prestige} ⭐`}</span>
             </div>
             <div class="online-progress-track" style="margin-top:0.5rem;"><div class="online-progress-fill" style="width:${fePct}%;"></div></div>
             <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:space-between;margin-top:0.25rem;">
@@ -3736,6 +3833,7 @@ window.BotonGame = window.BotonGame || {};
           </div>`
         : "";
       uniBox.innerHTML = `
+        ${dailyCardHtml}
         ${flashCardHtml}
         <div style="margin-bottom:0.85rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
@@ -3979,7 +4077,7 @@ window.BotonGame = window.BotonGame || {};
           <div class="store-hero-top">
             <div>
               <div class="store-hero-kicker">✨ TIENDA OFICIAL 3D • 100% COSMÉTICA</div>
-              <div class="store-hero-balance">⭐ ${unifiedPrestige} Puntos de Prestigio</div>
+              <div class="store-hero-balance">⭐ ${unifiedPrestige} Puntos de Prestigio${BG.Edition && BG.Edition.getPrestigeMultiplier && BG.Edition.getPrestigeMultiplier() > 1 ? ` <span class="home-mode-pill is-green" style="font-size:0.68rem;vertical-align:middle;">⚡ ×${BG.Edition.getPrestigeMultiplier()}</span>` : ""}</div>
               <div class="store-hero-sub">Unificado entre Offline y Online • 🎖️ Entrenador Nv. ${progLvl.level}</div>
             </div>
             <div class="store-hero-right">
@@ -6617,6 +6715,15 @@ window.BotonGame = window.BotonGame || {};
       if (!input || !input.trim()) return;
       targetName = input.trim().slice(0, 32);
     }
+    if (typeof BG.Rules.canCreateNewCustomFormation === "function") {
+      const cap = BG.Rules.canCreateNewCustomFormation(targetName);
+      if (!cap.ok) {
+        if (BG.Edition && typeof BG.Edition.openDlcPrompt === "function") {
+          BG.Edition.openDlcPrompt(`Límite de formaciones (${cap.count}/${cap.max}) — Más formaciones guardadas`, "club_manager");
+        }
+        return;
+      }
+    }
     const coords = lineupEditor.draftCoords && lineupEditor.draftCoords.length >= 11
       ? lineupEditor.draftCoords
       : cloneDraftCoordsForFormation(lineupEditor.formationName);
@@ -7575,6 +7682,8 @@ window.BotonGame = window.BotonGame || {};
     switchSetupView,
     openPrestigeShop,
     setRewardsTab,
+    renderDlcStorePanel,
+    toggleDlcPreview,
     setShopCategory,
     rerollDailyMission,
     startNewMatch,

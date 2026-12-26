@@ -756,6 +756,38 @@ window.BotonGame = window.BotonGame || {};
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
+      // Estudio de Camisetas 3D (DLC Club Manager): diseño sobre la cara del botón
+      if (!btn.isGK && pal && pal.kitPattern && pal.kitPattern !== "solid") {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 9, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = pal.secondary || "#f8fafc";
+        ctx.globalAlpha = 0.72;
+        if (pal.kitPattern === "stripes") {
+          for (let sx = cx - r; sx < cx + r; sx += 44) {
+            ctx.fillRect(sx, 0, 22, 256);
+          }
+        } else if (pal.kitPattern === "hoops") {
+          for (let sy = 14; sy < 256; sy += 46) {
+            ctx.fillRect(0, sy, 256, 22);
+          }
+        } else if (pal.kitPattern === "half") {
+          ctx.fillRect(cx, 0, r, 256);
+        } else if (pal.kitPattern === "sash") {
+          ctx.translate(cx, cy);
+          ctx.rotate(-Math.PI / 4);
+          ctx.fillRect(-160, -24, 320, 48);
+        }
+        ctx.restore();
+        const gloss = ctx.createRadialGradient(cx - 42, cy - 42, 8, cx, cy, r);
+        gloss.addColorStop(0, "rgba(255,255,255,0.28)");
+        gloss.addColorStop(0.55, "rgba(255,255,255,0.03)");
+        gloss.addColorStop(1, "rgba(0,0,0,0.24)");
+        ctx.fillStyle = gloss;
+        ctx.beginPath(); ctx.arc(cx, cy, r - 9, 0, Math.PI * 2); ctx.fill();
+      }
+
       // Anillo exterior limpio de resina
       ctx.strokeStyle = btn.isGK ? "#0f172a" : pal.secondary;
       ctx.lineWidth = btn.isGK ? 12 : 9;

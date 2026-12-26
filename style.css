@@ -4809,6 +4809,137 @@ body.match-active .game-controls-strip {
   border: 1px solid rgba(148, 163, 184, 0.18);
   margin-bottom: 0.8rem;
 }
+.champ-main-tabs.rewards-tabs {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 0.9rem;
+  gap: 0.45rem;
+  padding: 0.36rem 0.44rem;
+  border-radius: 14px;
+}
+.champ-main-tabs.rewards-tabs .btn {
+  flex: 0 1 auto;
+  min-height: 40px;
+  padding: 0.5rem 1.25rem !important;
+  font-size: 0.85rem !important;
+  font-weight: 800;
+  border-radius: 10px !important;
+  white-space: nowrap;
+}
+.club-kit-studio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+}
+.cd-respec-btn {
+  width: 100%;
+  margin-top: 0.45rem;
+  font-weight: 800;
+  border-color: rgba(250, 204, 21, 0.5) !important;
+  color: #fde68a !important;
+}
+.cd-respec-btn:hover {
+  background: rgba(250, 204, 21, 0.14) !important;
+}
+.dlc-hero-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+  padding: 0.8rem 1rem;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(15, 23, 42, 0.88) 60%, rgba(250, 204, 21, 0.16));
+  border: 1px solid rgba(250, 204, 21, 0.4);
+}
+.dlc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 0.8rem;
+}
+.dlc-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: 100%;
+  gap: 0.65rem;
+  padding: 1rem 1.05rem;
+  border-radius: 14px;
+  background: linear-gradient(165deg, rgba(24, 38, 66, 0.88), rgba(10, 18, 34, 0.95));
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+}
+.dlc-card.is-owned {
+  border-color: rgba(74, 222, 128, 0.72);
+  background: linear-gradient(165deg, rgba(16, 62, 42, 0.75), rgba(10, 18, 34, 0.95));
+  box-shadow: 0 0 22px rgba(34, 197, 94, 0.16);
+}
+.dlc-card.is-soon {
+  opacity: 0.88;
+  border-style: dashed;
+}
+.dlc-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.dlc-title {
+  font-family: var(--font-heading, Outfit, sans-serif);
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+.dlc-price-pill {
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  white-space: nowrap;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.52);
+  color: #fef08a;
+}
+.dlc-feature-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.78rem;
+  color: #e2e8f0;
+  line-height: 1.38;
+}
+.dlc-card-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding-top: 0.35rem;
+}
+.missions-daily-card {
+  margin-bottom: 0.85rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.18), rgba(15, 23, 42, 0.9));
+  border: 1.5px solid rgba(56, 189, 248, 0.52);
+}
+.missions-daily-card.is-done {
+  border-color: rgba(74, 222, 128, 0.65);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(15, 23, 42, 0.9));
+}
 .champ-main-tabs .btn {
   flex: 1 1 130px;
 }

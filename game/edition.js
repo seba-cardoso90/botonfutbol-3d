@@ -49,6 +49,157 @@ window.BotonGame = window.BotonGame || {};
   const DEMO_MAX_AI_LEVEL = 3;
   const DEMO_ONLINE_DAILY_LIMIT = 3;
   const DEMO_ONLINE_STORAGE_KEY = "botonfutbol_demo_online_daily_v1";
+  const DLC_PREVIEW_STORAGE_KEY = "botonfutbol_dlc_preview_v1";
+
+  const DLC_CATALOG = [
+    {
+      id: "club_manager",
+      icon: "👑",
+      name: "Club Manager / Supporter Pack",
+      price: "USD 3.99",
+      ready: true,
+      badge: "Gestión & Progreso",
+      desc: "Llevá la gestión de tus clubes al máximo sin alterar el balance competitivo.",
+      features: [
+        "Hasta 10 clubes personalizados (vs 2 base)",
+        "Hasta 15 formaciones guardadas (vs 4 base)",
+        "Renombre ilimitado de jugadores",
+        "Respec de entrenamiento (recuperá y reasigná PE)",
+        "Estudio de Camisetas en botones 3D + Escudos Pro",
+        "⭐ Prestigio ×2 permanente en todos los modos",
+      ],
+    },
+    {
+      id: "pack_retro",
+      icon: "📼",
+      name: "Pack Retro '70/'80",
+      price: "USD 1.99",
+      ready: false,
+      badge: "Estético 3D • Próxima etapa",
+      desc: "Colección 100% estética vintage de fútbol de botones clásico.",
+      features: [
+        "Acabado de botones Galalita / Vidrio Vintage",
+        "Red tejida crema de época",
+        "Celebración de gol con papelitos retro",
+        "Marco de escudo clásico de colección",
+      ],
+    },
+    {
+      id: "pack_final_copa",
+      icon: "🏆",
+      name: "Pack Noche de Final",
+      price: "USD 1.99",
+      ready: false,
+      badge: "Estético 3D • Próxima etapa",
+      desc: "Atmósfera de gran final internacional 100% estética.",
+      features: [
+        "Acabado Oro Espejo / Platino en tus botones",
+        "Festejo de gol con humo/bengalas de tu club",
+        "Copa 3D luminosa al borde de la cancha",
+        "Red de gala dorada",
+      ],
+    },
+  ];
+
+  function loadPreviewDlcs() {
+    try {
+      const raw = localStorage.getItem(DLC_PREVIEW_STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function savePreviewDlcs(set) {
+    try {
+      localStorage.setItem(DLC_PREVIEW_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    } catch (_) {}
+  }
+
+  function isSteamBuild() {
+    return !!(window.BotonSteam && typeof window.BotonSteam.hasDlc === "function");
+  }
+
+  function getUrlDlcOverride() {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const val = (qs.get("dlc") || "").trim().toLowerCase();
+      if (!val) return null;
+      if (val === "all" || val === "1" || val === "true") return new Set(DLC_CATALOG.map((d) => d.id));
+      if (val === "none" || val === "0" || val === "false") return new Set();
+      return new Set(val.split(",").map((s) => s.trim()).filter(Boolean));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function hasDlc(dlcId) {
+    if (!dlcId) return false;
+    const urlOv = getUrlDlcOverride();
+    if (urlOv !== null) return urlOv.has(dlcId);
+    if (isDemo()) return false;
+    if (isSteamBuild()) {
+      try { return !!window.BotonSteam.hasDlc(dlcId); } catch (_) { return false; }
+    }
+    return loadPreviewDlcs().has(dlcId);
+  }
+
+  function togglePreviewDlc(dlcId) {
+    if (isSteamBuild()) return false;
+    const set = loadPreviewDlcs();
+    const next = !set.has(dlcId);
+    if (next) set.add(dlcId);
+    else set.delete(dlcId);
+    savePreviewDlcs(set);
+    return next;
+  }
+
+  function getMaxCustomClubs() {
+    if (isDemo()) return 0;
+    return hasDlc("club_manager") ? 10 : 2;
+  }
+
+  function getMaxCustomFormations() {
+    if (isDemo()) return 2;
+    return hasDlc("club_manager") ? 15 : 4;
+  }
+
+  function hasUnlimitedRename() {
+    return hasDlc("club_manager");
+  }
+
+  function canRespecPlayer() {
+    return hasDlc("club_manager");
+  }
+
+  function hasKitStudio() {
+    return hasDlc("club_manager");
+  }
+
+  function getPrestigeMultiplier() {
+    return hasDlc("club_manager") ? 2 : 1;
+  }
+
+  function openDlcPrompt(featureLabel, dlcId) {
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const dlc = DLC_CATALOG.find((d) => d.id === (dlcId || "club_manager")) || DLC_CATALOG[0];
+    const label = featureLabel || dlc.name;
+    if (typeof window.showToast === "function") {
+      window.showToast(`👑 ${tr(label)} — ${tr("incluido en")} «${dlc.name}».`, "info");
+    }
+    const edDlg = document.getElementById("modalClubEditor");
+    if (edDlg && edDlg.open && window.StandaloneApp && typeof window.StandaloneApp.closeClubEditor === "function") {
+      window.StandaloneApp.closeClubEditor();
+    }
+    const lnDlg = document.getElementById("modalGameLineup");
+    if (lnDlg && lnDlg.open && BG.UI && typeof BG.UI.closeLineupModal === "function") {
+      BG.UI.closeLineupModal();
+    }
+    if (BG.UI && typeof BG.UI.openPrestigeShop === "function" && !document.body.classList.contains("match-active")) {
+      BG.UI.openPrestigeShop("dlc");
+    }
+  }
 
   function todayDateKey() {
     const d = new Date();
@@ -219,10 +370,21 @@ window.BotonGame = window.BotonGame || {};
     DEMO_FORMATS,
     DEMO_MAX_AI_LEVEL,
     DEMO_ONLINE_DAILY_LIMIT,
+    DLC_CATALOG,
     getEdition,
     isDemo,
     isFull,
     isDesktopApp,
+    isSteamBuild,
+    hasDlc,
+    togglePreviewDlc,
+    getMaxCustomClubs,
+    getMaxCustomFormations,
+    hasUnlimitedRename,
+    canRespecPlayer,
+    hasKitStudio,
+    getPrestigeMultiplier,
+    openDlcPrompt,
     getDemoOnlineQuota,
     consumeDemoOnlineMatch,
     canStartOnlineMatch,

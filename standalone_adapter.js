@@ -22,6 +22,7 @@
   let editingPresetKey = null;
   let pendingCrestDataUrl = "";
   let pendingCrestConfig = null;
+  let pendingKitPattern = "solid";
   let crestBuilderOpen = false;
   let crestUploadedCustom = false;
 
@@ -200,10 +201,54 @@
 
   function isCrestUnlocked(frameId) {
     if (!frameId || frameId === "none") return true;
+    if (window.BotonGame && window.BotonGame.Edition && typeof window.BotonGame.Edition.hasKitStudio === "function" && window.BotonGame.Edition.hasKitStudio()) {
+      return true;
+    }
     const prog = window.BotonGame && window.BotonGame.Progression;
     if (!prog || typeof prog.getState !== "function") return false;
     const st = prog.getState();
     return Array.isArray(st && st.unlockedCosmetics) && st.unlockedCosmetics.includes(frameId);
+  }
+
+  function isPlayerNameEffectivelyLocked(p) {
+    if (window.BotonGame && window.BotonGame.Edition && typeof window.BotonGame.Edition.hasUnlimitedRename === "function" && window.BotonGame.Edition.hasUnlimitedRename()) {
+      return false;
+    }
+    return !!(p && p.nameLocked);
+  }
+
+  function onKitPatternChange(val) {
+    const ed = window.BotonGame && window.BotonGame.Edition;
+    const hasStudio = !!(ed && typeof ed.hasKitStudio === "function" && ed.hasKitStudio());
+    const allowed = ["solid", "stripes", "hoops", "sash", "half"];
+    const next = allowed.includes(val) ? val : "solid";
+    if (next !== "solid" && !hasStudio) {
+      const sel = document.getElementById("clubKitPatternSel");
+      if (sel) sel.value = pendingKitPattern || "solid";
+      if (ed && typeof ed.openDlcPrompt === "function") ed.openDlcPrompt("Estudio de Camisetas 3D", "club_manager");
+      return;
+    }
+    pendingKitPattern = next;
+    const club = getActiveEditingClub();
+    if (club) {
+      club.kitPattern = next;
+      saveActiveClubStorage(club);
+    }
+  }
+
+  function getClubKitConfig(teamName) {
+    if (!teamName) return null;
+    const key = normKey(teamName);
+    const c = customClubs.find((x) => normKey(x.nombre) === key);
+    if (!c) return null;
+    const ed = window.BotonGame && window.BotonGame.Edition;
+    const hasStudio = !!(ed && typeof ed.hasKitStudio === "function" && ed.hasKitStudio());
+    const pat = (hasStudio && c.kitPattern && c.kitPattern !== "solid") ? c.kitPattern : "solid";
+    return {
+      kitPattern: pat,
+      color1: (c.crestConfig && c.crestConfig.color1) || null,
+      color2: (c.crestConfig && c.crestConfig.color2) || null,
+    };
   }
 
   function renderCrestBuilder() {
@@ -223,12 +268,20 @@
     const c2In = document.getElementById("crestColor2");
     const monoIn = document.getElementById("crestMonogram");
     const iconSel = document.getElementById("crestIconSel");
+    const kitSel = document.getElementById("clubKitPatternSel");
+    const kitBadge = document.getElementById("clubKitDlcBadge");
     if (shapeSel) shapeSel.value = cfg.shape;
     if (patSel) patSel.value = cfg.pattern;
     if (c1In) c1In.value = sanitizeHex(cfg.color1, "#0284c7");
     if (c2In) c2In.value = sanitizeHex(cfg.color2, "#f8fafc");
     if (monoIn && document.activeElement !== monoIn) monoIn.value = cfg.monogram || "";
     if (iconSel) iconSel.value = cfg.icon;
+    const hasKit = !!(window.BotonGame && window.BotonGame.Edition && window.BotonGame.Edition.hasKitStudio && window.BotonGame.Edition.hasKitStudio());
+    if (kitSel) kitSel.value = hasKit ? (pendingKitPattern || "solid") : "solid";
+    if (kitBadge) {
+      kitBadge.textContent = hasKit ? "✓ Club Manager" : "👑 Club Manager";
+      kitBadge.className = `home-mode-pill ${hasKit ? "is-green" : "is-gold"}`;
+    }
 
     const swBox = document.getElementById("crestColorPresets");
     if (swBox) {
@@ -1513,7 +1566,7 @@
     if (!p) return;
     if (field === "num") {
       p.numero_actual = String(val || "").slice(0, 3);
-    } else if (field === "name" && !p.nameLocked) {
+    } else if (field === "name" && !isPlayerNameEffectivelyLocked(p)) {
       p.nombre_completo = String(val || "").slice(0, 30);
     }
   }
@@ -1529,6 +1582,78 @@
     } else {
       renderRosterRows(rows);
     }
+  }
+
+  function computePlayerRespecInfo(p) {
+    if (!p) return { refundPe: 0, targetSkills: null };
+    const storedSpent = Math.max(0, Math.round(Number(p.spentPe) || 0));
+    let refundPe = storedSpent;
+    let targetSkills = p.baseSkills ? Object.assign({}, p.baseSkills) : null;
+    if (refundPe === 0 && Array.isArray(p.evoLog)) {
+      const peLogs = p.evoLog.filter((ev) => ev && ev.via === "PE" && ev.attrKey);
+      if (peLogs.length > 0) {
+        refundPe = peLogs.length * 3;
+        if (!targetSkills) {
+          targetSkills = { limado: p.limado, pulido: p.pulido, velocidad: p.velocidad, dureza: p.dureza };
+          peLogs.forEach((ev) => {
+            if (targetSkills[ev.attrKey] !== undefined && Number.isFinite(Number(ev.from))) {
+              targetSkills[ev.attrKey] = Math.max(1, Math.min(targetSkills[ev.attrKey], Math.round(Number(ev.from))));
+            }
+          });
+        }
+      }
+    }
+    return { refundPe, targetSkills };
+  }
+
+  async function respecCustomPlayer(playerIdx) {
+    const club = getActiveEditingClub();
+    if (!club) return;
+    const ed = window.BotonGame && window.BotonGame.Edition;
+    if (ed && typeof ed.canRespecPlayer === "function" && !ed.canRespecPlayer()) {
+      ed.openDlcPrompt("Respec de entrenamiento (recuperá y reasigná PE)", "club_manager");
+      return;
+    }
+    const p = club.jugadores && club.jugadores[playerIdx];
+    if (!p) return;
+    const info = computePlayerRespecInfo(p);
+    if (info.refundPe <= 0 || !info.targetSkills) {
+      window.showToast("Este jugador no tiene mejoras de PE para reorganizar.", "info");
+      return;
+    }
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const ok = await showAppConfirm({
+      title: tr("↺ Reorganizar PE"),
+      message: `${tr("¿Reiniciar las mejoras entrenadas de")} "${p.nombre_completo}" ${tr("y recuperar")} +${info.refundPe} PE?`,
+      confirmText: `+${info.refundPe} PE`,
+      cancelText: tr("Cancelar"),
+    });
+    if (!ok) return;
+    ["limado", "pulido", "velocidad", "dureza"].forEach((k) => {
+      if (Number.isFinite(Number(info.targetSkills[k]))) {
+        p[k] = Math.max(1, Math.min(20, Math.round(Number(info.targetSkills[k]))));
+      }
+    });
+    p.spentPe = 0;
+    p.baseSkills = null;
+    if (Array.isArray(p.evoLog)) p.evoLog = p.evoLog.filter((ev) => ev && ev.via !== "PE");
+    club.trainingPoints = (Number(club.trainingPoints) || 0) + info.refundPe;
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
+      const calcV = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
+      if (Number.isFinite(calcV)) {
+        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
+      }
+    }
+    recomputeClubRating(club);
+    saveActiveClubStorage(club);
+    rebuildClubIndex();
+    refreshGameSelectors();
+    syncExternalClubViews();
+    renderClubEditorEvoBar();
+    renderActiveClubEditorTab();
+    renderCustomClubList();
+    window.showToast(`↺ ${p.nombre_completo}: +${info.refundPe} PE ${tr("recuperados para reasignar.")}`, "success");
   }
 
   function renderPlayerDetailPane(club, rows, split) {
@@ -1622,8 +1747,13 @@
       ? `<div class="cd-evo-list">${evoArr.slice(0, 5).map((ev) => `<div class="cd-evo-item"><span><strong>${escapeHtml(tr(ev.attrAbbr || ev.attrKey))}</strong> ${ev.from}→${ev.to} (${ev.via})</span><span style="color:#4ade80;font-weight:800;">OVR ${ev.ovr}</span></div>`).join("")}</div>`
       : `<div style="font-size:0.68rem;color:#64748b;">${escapeHtml(tr("Sin mejoras registradas aún."))}</div>`;
 
-    const nameLockControl = (club && p.nameLocked)
+    const nameLockControl = (club && isPlayerNameEffectivelyLocked(p))
       ? `<button type="button" class="pcf-name-lock-btn" onclick="StandaloneApp.requestPlayerRename(${selectedPlayerIdx})" title="${escapeHtml(tr("Nombre fijado • Usá un Pase de Cambio de Nombre en la Tienda para volver a editarlo"))}">🔒</button>`
+      : "";
+    const respecInfo = club ? computePlayerRespecInfo(p) : { refundPe: 0 };
+    const canRespecDlc = !!(window.BotonGame && window.BotonGame.Edition && window.BotonGame.Edition.canRespecPlayer && window.BotonGame.Edition.canRespecPlayer());
+    const respecBtnHtml = (club && respecInfo.refundPe > 0)
+      ? `<button type="button" class="btn btn-outline btn-xs cd-respec-btn" onclick="StandaloneApp.respecCustomPlayer(${selectedPlayerIdx})">${canRespecDlc ? `↺ ${escapeHtml(tr("Reorganizar PE"))} (+${respecInfo.refundPe} PE)` : `🔒 ↺ ${escapeHtml(tr("Reorganizar PE"))} (Club Manager)`}</button>`
       : "";
 
     pane.innerHTML = `
@@ -1650,6 +1780,7 @@
       <div class="cd-section">
         <div class="cd-sec-title"><span>⚡ ${escapeHtml(tr("Habilidades Técnicas (Entrenables • 1–20)"))}</span><span>${cost !== null ? `${cost} PE` : "MAX"}</span></div>
         ${techRowsHtml}
+        ${respecBtnHtml}
       </div>
 
       <div class="cd-section">
@@ -1762,13 +1893,13 @@
       const isSel = i === selectedPlayerIdx;
       const bestVal = Math.max(...PCF_ATTR_DEFS.map((d) => Math.round(Number(p[d.key]) || 0)));
       const opts = positions.map((pos) => `<option value="${pos}"${curPos === pos ? " selected" : ""}>${escapeHtml(tr(pos))}</option>`).join("");
-      const isNameLocked = !!(club && p.nameLocked);
+      const isNameLocked = !!(club && isPlayerNameEffectivelyLocked(p));
       const nameHtml = isNameLocked
         ? `<div class="pcf-name-locked-wrap" onclick="event.stopPropagation()">
              <input type="text" class="pcf-in-name is-locked" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" readonly tabindex="-1">
              <button type="button" class="pcf-name-lock-btn" onclick="StandaloneApp.requestPlayerRename(${i})" title="${escapeHtml(tr("Nombre fijado • Usá un Pase de Cambio de Nombre en la Tienda para volver a editarlo"))}">🔒</button>
            </div>`
-        : `<input type="text" class="pcf-in-name" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="${escapeHtml(tr("Nombre del jugador"))}" title="${escapeHtml(tr("Editable gratis 1 vez (al guardar queda fijado)"))}" onclick="event.stopPropagation()" oninput="StandaloneApp.onRosterFieldInput(${i}, 'name', this.value)">`;
+        : `<input type="text" class="pcf-in-name" value="${escapeHtml(p.nombre_completo || "")}" maxlength="30" placeholder="${escapeHtml(tr("Nombre del jugador"))}" title="${escapeHtml(tr(club && window.BotonGame && window.BotonGame.Edition && window.BotonGame.Edition.hasUnlimitedRename && window.BotonGame.Edition.hasUnlimitedRename() ? "Editable en modo Club Manager (renombre ilimitado)" : "Editable gratis 1 vez (al guardar queda fijado)"))}" onclick="event.stopPropagation()" oninput="StandaloneApp.onRosterFieldInput(${i}, 'name', this.value)">`;
 
       const skillChips = PCF_ATTR_DEFS.map((d) => {
         const val = Math.max(1, Math.min(20, Math.round(Number(p[d.key]) || 10)));
@@ -2131,6 +2262,15 @@
       if (!input || !input.trim()) return;
       targetName = input.trim().slice(0, 32);
     }
+    if (typeof rulesMod.canCreateNewCustomFormation === "function") {
+      const cap = rulesMod.canCreateNewCustomFormation(targetName);
+      if (!cap.ok) {
+        if (window.BotonGame && window.BotonGame.Edition && typeof window.BotonGame.Edition.openDlcPrompt === "function") {
+          window.BotonGame.Edition.openDlcPrompt(`Límite de formaciones (${cap.count}/${cap.max}) — Más formaciones guardadas`, "club_manager");
+        }
+        return;
+      }
+    }
     const coords = tacticsDraftCoords && tacticsDraftCoords.length >= 11 ? tacticsDraftCoords : cloneClubDraftCoords(targetName);
     if (!rulesMod.saveFormationBySlots(targetName, coords, true)) {
       window.showToast("No se pudo guardar la formación.", "error");
@@ -2348,6 +2488,14 @@
   }
 
   function startNewCustomClub() {
+    const ed = window.BotonGame && window.BotonGame.Edition;
+    if (ed && typeof ed.getMaxCustomClubs === "function") {
+      const maxC = ed.getMaxCustomClubs();
+      if (customClubs.length >= maxC) {
+        ed.openDlcPrompt(`Límite de clubes (${customClubs.length}/${maxC}) — Más clubes personalizados`, "club_manager");
+        return;
+      }
+    }
     editingCustomIdx = -1;
     editingPresetKey = null;
     lastUpgradedInfo = null;
@@ -2362,6 +2510,7 @@
     draftNewRoster = createDraftRoster();
     pendingCrestDataUrl = "";
     pendingCrestConfig = defaultCrestConfig("FC");
+    pendingKitPattern = "solid";
     crestUploadedCustom = false;
     const nameIn = document.getElementById("clubEditorName");
     if (nameIn) { nameIn.value = ""; nameIn.readOnly = false; }
@@ -2392,6 +2541,7 @@
     tacticsFormationName = (savedL && savedL.formation) || "4.3.3 Saque inicial";
     pendingCrestDataUrl = c.escudo || "";
     pendingCrestConfig = c.crestConfig ? Object.assign({}, c.crestConfig) : defaultCrestConfig(c.nombre);
+    pendingKitPattern = c.kitPattern || "solid";
     crestUploadedCustom = !!(c.escudo && !String(c.escudo).startsWith("data:image/svg+xml"));
     const nameIn = document.getElementById("clubEditorName");
     if (nameIn) { nameIn.value = c.nombre || ""; nameIn.readOnly = false; }
@@ -2510,6 +2660,16 @@
     const existingClub = (editingCustomIdx >= 0 && customClubs[editingCustomIdx])
       ? customClubs[editingCustomIdx]
       : customClubs.find((c) => normKey(c.nombre) === normKey(clubName)) || null;
+    if (!existingClub) {
+      const ed = window.BotonGame && window.BotonGame.Edition;
+      if (ed && typeof ed.getMaxCustomClubs === "function") {
+        const maxC = ed.getMaxCustomClubs();
+        if (customClubs.length >= maxC) {
+          ed.openDlcPrompt(`Límite de clubes (${customClubs.length}/${maxC}) — Más clubes personalizados`, "club_manager");
+          return;
+        }
+      }
+    }
     const prevClubName = existingClub ? String(existingClub.nombre || "") : "";
     const prevRoster = existingClub && Array.isArray(existingClub.jugadores) ? existingClub.jugadores : [];
 
@@ -2522,11 +2682,14 @@
       if (!pName) continue;
       const pPos = sp.posicion_actual || "Volante";
       const prevP = prevRoster[k] || prevRoster.find((rp) => normKey(rp.nombre_completo) === normKey(pName)) || null;
-      const finalName = (prevP && prevP.nameLocked) ? prevP.nombre_completo : pName;
-      const nameLockedNow = (prevP && prevP.nameLocked) ? true : !isDefaultTemplateName(finalName);
+      const unlimRename = !!(window.BotonGame && window.BotonGame.Edition && window.BotonGame.Edition.hasUnlimitedRename && window.BotonGame.Edition.hasUnlimitedRename());
+      const finalName = (!unlimRename && prevP && prevP.nameLocked) ? prevP.nombre_completo : pName;
+      const nameLockedNow = (!unlimRename && prevP && prevP.nameLocked) ? true : !isDefaultTemplateName(finalName);
       const pRec = {
         nombre_completo: finalName,
         nameLocked: nameLockedNow,
+        spentPe: Number(sp.spentPe) || (prevP ? (Number(prevP.spentPe) || 0) : 0),
+        baseSkills: sp.baseSkills || (prevP ? prevP.baseSkills || null : null),
         club_actual: clubName,
         numero_actual: String(sp.numero_actual || k + 1).trim(),
         posicion_actual: pPos,
@@ -2562,6 +2725,7 @@
       nombre: clubName,
       escudo: finalCrestUrl,
       crestConfig: crestUploadedCustom ? null : (pendingCrestConfig || defaultCrestConfig(clubName)),
+      kitPattern: pendingKitPattern || (existingClub && existingClub.kitPattern) || "solid",
       apodo: "Club Personalizado",
       isCustom: true,
       trainingPoints: existingClub ? (Number(existingClub.trainingPoints) || 0) : 0,
@@ -2675,6 +2839,10 @@
       return;
     }
 
+    if (!p.baseSkills) {
+      p.baseSkills = { limado: p.limado, pulido: p.pulido, velocidad: p.velocidad, dureza: p.dureza };
+    }
+    p.spentPe = (Number(p.spentPe) || 0) + cost;
     club.trainingPoints -= cost;
     p[attrKey] = info.nextVal;
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
@@ -3101,7 +3269,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.19.0",
+          version: "1.20.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -3385,6 +3553,8 @@
     onCustomCrestFile,
     toggleCrestBuilder,
     onCrestFieldChange,
+    onKitPatternChange,
+    getClubKitConfig,
     applyCrestColors,
     selectCrestFrame,
     buildCrestSvgDataUrl,
@@ -3395,6 +3565,7 @@
     trainCustomPlayer,
     togglePlayerTraining,
     trainCustomPlayerAttr,
+    respecCustomPlayer,
     onRosterPosChange,
     onRosterFieldInput,
     setClubEditorTab,

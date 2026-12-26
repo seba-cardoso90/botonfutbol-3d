@@ -353,9 +353,13 @@ window.BotonGame = window.BotonGame || {};
   function addUnifiedRewards(prestigeAdd, xpAdd, opts) {
     ensureFreshPeriods();
     const respectCap = !!(opts && opts.respectDailyCap);
-    let pAdd = Math.max(0, Math.round(prestigeAdd || 0));
+    const pMult = (BG.Edition && typeof BG.Edition.getPrestigeMultiplier === "function")
+      ? Math.max(1, Number(BG.Edition.getPrestigeMultiplier()) || 1)
+      : 1;
+    let pAdd = Math.max(0, Math.round((prestigeAdd || 0) * pMult));
     if (respectCap && pAdd > 0) {
-      const rem = Math.max(0, OFFLINE_DAILY_PRESTIGE_CAP - (state.offlineCapUsed || 0));
+      const effCap = OFFLINE_DAILY_PRESTIGE_CAP * pMult;
+      const rem = Math.max(0, effCap - (state.offlineCapUsed || 0));
       pAdd = Math.min(pAdd, rem);
       state.offlineCapUsed = (state.offlineCapUsed || 0) + pAdd;
     }

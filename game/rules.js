@@ -3215,9 +3215,29 @@ window.BotonGame = window.BotonGame || {};
     return [...builtIn, ...customs];
   }
 
+  function canCreateNewCustomFormation(name) {
+    const clean = String(name || "").trim().slice(0, 32);
+    if (!clean) return { ok: true, count: 0, max: 15 };
+    if (BG.Attributes && BG.Attributes.FORMATIONS && BG.Attributes.FORMATIONS[clean]) {
+      return { ok: true, count: 0, max: 15 };
+    }
+    const map = loadCustomFormationsMap();
+    if (map[clean]) return { ok: true, count: 0, max: 15 };
+    const customKeys = Object.keys(map).filter((k) => !(BG.Attributes && BG.Attributes.FORMATIONS && BG.Attributes.FORMATIONS[k]));
+    const max = (BG.Edition && typeof BG.Edition.getMaxCustomFormations === "function")
+      ? BG.Edition.getMaxCustomFormations()
+      : 4;
+    if (customKeys.length >= max) {
+      return { ok: false, count: customKeys.length, max };
+    }
+    return { ok: true, count: customKeys.length, max };
+  }
+
   function saveFormationBySlots(name, slots11, fullPitch) {
     const clean = String(name || "").trim().slice(0, 32);
     if (!clean || !Array.isArray(slots11) || slots11.length < 11) return false;
+    const capCheck = canCreateNewCustomFormation(clean);
+    if (!capCheck.ok) return false;
     const normSlots = slots11.slice(0, 11).map((s, idx) => ({
       role: s.role || (idx === 0 ? "GK" : "MC"),
       fx: Math.round(clamp(Number(s.fx) || 0, 0, 1) * 1000) / 1000,
@@ -3540,6 +3560,7 @@ window.BotonGame = window.BotonGame || {};
     dragBallInGoalKick,
     autoArrangeForCurrentPhase,
     listSavedFormations,
+    canCreateNewCustomFormation,
     saveFormationBySlots,
     resetBuiltInFormation,
     saveTeamFormation,
