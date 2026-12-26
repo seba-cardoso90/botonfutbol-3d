@@ -2014,13 +2014,120 @@
     node.addEventListener("pointercancel", onUp);
   }
 
-  function clubTacticsSaveFormation(asNew) {
+  let _appActionActiveCleanup = null;
+
+  function openAppActionDialog(opts) {
+    const dlg = document.getElementById("modalAppActionDialog");
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const isPrompt = !!(opts && opts.mode === "prompt");
+    if (!dlg) {
+      if (isPrompt) return Promise.resolve(window.prompt(opts.message || "", opts.defaultValue || ""));
+      return Promise.resolve(window.confirm((opts && opts.message) || ""));
+    }
+    if (_appActionActiveCleanup) {
+      try { _appActionActiveCleanup(isPrompt ? null : false); } catch (_) {}
+    }
+
+    const titleEl = document.getElementById("appActionDialogTitle");
+    const msgEl = document.getElementById("appActionDialogMsg");
+    const inputEl = document.getElementById("appActionDialogInput");
+    const cancelBtn = document.getElementById("btnAppActionCancel");
+    const confirmBtn = document.getElementById("btnAppActionConfirm");
+
+    const host = document.fullscreenElement || document.body;
+    if (dlg.parentNode !== host) host.appendChild(dlg);
+
+    dlg.classList.toggle("is-danger", !!(opts && opts.danger));
+    if (titleEl) titleEl.textContent = (opts && opts.title) || tr(isPrompt ? "Ingresar dato" : "Confirmación");
+    if (msgEl) msgEl.textContent = (opts && opts.message) || "";
+    if (cancelBtn) cancelBtn.textContent = (opts && opts.cancelText) || tr("Cancelar");
+    if (confirmBtn) {
+      confirmBtn.textContent = (opts && opts.confirmText) || tr(isPrompt ? "Guardar" : "Confirmar");
+      confirmBtn.classList.toggle("btn-danger", !!(opts && opts.danger));
+      confirmBtn.classList.toggle("btn-success", !(opts && opts.danger));
+    }
+    if (inputEl) {
+      inputEl.classList.toggle("hidden", !isPrompt);
+      if (isPrompt) {
+        inputEl.value = (opts && opts.defaultValue) || "";
+        inputEl.placeholder = (opts && opts.placeholder) || "";
+        inputEl.maxLength = (opts && Number(opts.maxLength)) || 32;
+      }
+    }
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        _appActionActiveCleanup = null;
+        if (cancelBtn) cancelBtn.removeEventListener("click", onCancel);
+        if (confirmBtn) confirmBtn.removeEventListener("click", onConfirm);
+        if (inputEl) inputEl.removeEventListener("keydown", onKey);
+        dlg.removeEventListener("cancel", onDialogCancel);
+        dlg.removeEventListener("click", onBackdrop);
+        if (dlg.open) dlg.close();
+        if (dlg.parentNode !== document.body && !document.fullscreenElement) {
+          document.body.appendChild(dlg);
+        }
+        resolve(val);
+      };
+      const onCancel = () => finish(isPrompt ? null : false);
+      const onConfirm = () => finish(isPrompt ? (inputEl ? inputEl.value : "") : true);
+      const onKey = (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          onConfirm();
+        }
+      };
+      const onDialogCancel = (ev) => {
+        ev.preventDefault();
+        onCancel();
+      };
+      const onBackdrop = (ev) => {
+        if (ev.target === dlg) onCancel();
+      };
+
+      _appActionActiveCleanup = finish;
+      if (cancelBtn) cancelBtn.addEventListener("click", onCancel);
+      if (confirmBtn) confirmBtn.addEventListener("click", onConfirm);
+      if (inputEl) inputEl.addEventListener("keydown", onKey);
+      dlg.addEventListener("cancel", onDialogCancel);
+      dlg.addEventListener("click", onBackdrop);
+      dlg.showModal();
+      setTimeout(() => {
+        if (isPrompt && inputEl) {
+          inputEl.focus();
+          inputEl.select();
+        } else if (confirmBtn) {
+          confirmBtn.focus();
+        }
+      }, 20);
+    });
+  }
+
+  function showAppConfirm(opts) {
+    return openAppActionDialog(Object.assign({}, opts, { mode: "confirm" }));
+  }
+
+  function showAppPrompt(opts) {
+    return openAppActionDialog(Object.assign({}, opts, { mode: "prompt" }));
+  }
+
+  async function clubTacticsSaveFormation(asNew) {
     const rulesMod = window.BotonGame && window.BotonGame.Rules;
     if (!rulesMod || typeof rulesMod.saveFormationBySlots !== "function") return;
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     let targetName = tacticsFormationName || "4.3.3 Saque inicial";
     if (asNew) {
-      const input = window.prompt(tr("Nombre para la nueva formación:"), "");
+      const input = await showAppPrompt({
+        title: tr("💾 Guardar Formación"),
+        message: tr("Nombre para la nueva formación:"),
+        placeholder: tr("Ej: 4.3.3 Ataque"),
+        confirmText: tr("Guardar"),
+        cancelText: tr("Cancelar"),
+        maxLength: 32,
+      });
       if (!input || !input.trim()) return;
       targetName = input.trim().slice(0, 32);
     }
@@ -2144,14 +2251,20 @@
     </div>`;
   }
 
-  function requestPlayerRename(playerIdx) {
+  async function requestPlayerRename(playerIdx) {
     const club = getActiveEditingClub();
     const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
     if (!p) return;
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const passes = getRenamePasses();
     if (passes > 0) {
-      if (!window.confirm(tr(`¿Usar 1 Pase de Cambio de Nombre para desbloquear a "${p.nombre_completo}"? (Te quedarán ${passes - 1})`))) return;
+      const okUse = await showAppConfirm({
+        title: tr("✏️ Cambiar Nombre"),
+        message: tr(`¿Usar 1 Pase de Cambio de Nombre para desbloquear a "${p.nombre_completo}"? (Te quedarán ${passes - 1})`),
+        confirmText: tr("Confirmar"),
+        cancelText: tr("Cancelar"),
+      });
+      if (!okUse) return;
       setRenamePasses(passes - 1);
       p.nameLocked = false;
       saveActiveClubStorage(club);
@@ -2160,7 +2273,13 @@
       if (inp) { inp.focus(); inp.select(); }
       return;
     }
-    if (window.confirm(tr("El nombre de cada jugador es editable gratis 1 vez. Para volver a editarlo necesitás un Pase de Cambio de Nombre en la Tienda. ¿Querés abrir la Tienda?"))) {
+    const okShop = await showAppConfirm({
+      title: tr("🔒 Nombre Bloqueado"),
+      message: tr("El nombre de cada jugador es editable gratis 1 vez. Para volver a editarlo necesitás un Pase de Cambio de Nombre en la Tienda. ¿Querés abrir la Tienda?"),
+      confirmText: tr("Confirmar"),
+      cancelText: tr("Cancelar"),
+    });
+    if (okShop) {
       closeClubEditor();
       if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.openPrestigeShop === "function") {
         window.BotonGame.UI.openPrestigeShop("shop");
@@ -2319,11 +2438,18 @@
     renderCustomClubList();
   }
 
-  function resetPresetClub() {
+  async function resetPresetClub() {
     if (!editingPresetKey || !clubOverrides[editingPresetKey]) return;
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const clubName = clubOverrides[editingPresetKey].nombre;
-    if (!window.confirm(tr(`¿Restaurar "${clubName}" a su plantel y nivel original de fábrica? Se reiniciarán sus PE y mejoras guardadas.`))) return;
+    const okReset = await showAppConfirm({
+      title: tr("↺ Restaurar Club"),
+      message: tr(`¿Restaurar "${clubName}" a su plantel y nivel original de fábrica? Se reiniciarán sus PE y mejoras guardadas.`),
+      confirmText: tr("Restaurar Original"),
+      cancelText: tr("Cancelar"),
+      danger: true,
+    });
+    if (!okReset) return;
     delete clubOverrides[editingPresetKey];
     saveClubOverridesToStorage();
     rebuildClubIndex();
@@ -2734,7 +2860,7 @@
     openClubEditor();
   }
 
-  function deleteCustomClub() {
+  async function deleteCustomClub() {
     if (editingPresetKey && clubOverrides[editingPresetKey]) {
       resetPresetClub();
       return;
@@ -2743,7 +2869,14 @@
     const target = customClubs[editingCustomIdx];
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     const confirmMsg = `${tr("⚠️ ¿Eliminar permanentemente el club")} "${target.nombre}" ${tr("y todo su progreso de entrenamiento? Esta acción borra el club entero (no solo la formación).")}`;
-    if (!window.confirm(confirmMsg)) return;
+    const okDel = await showAppConfirm({
+      title: tr("🗑️ Eliminar Club"),
+      message: confirmMsg,
+      confirmText: tr("Eliminar Club"),
+      cancelText: tr("Cancelar"),
+      danger: true,
+    });
+    if (!okDel) return;
     try {
       localStorage.setItem("botonfutbol_last_deleted_club_v1", JSON.stringify(target));
     } catch (_) {}
@@ -2968,7 +3101,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.18.1",
+          version: "1.18.2",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -3303,6 +3436,8 @@
     toggleArenaPanel,
     applySavedArenaPanelState,
     applyPendingUpdate,
+    showAppConfirm,
+    showAppPrompt,
   };
 
   document.addEventListener("DOMContentLoaded", init);

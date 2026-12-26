@@ -483,9 +483,12 @@ window.BotonGame = window.BotonGame || {};
     forceRenderNextFrame = true;
     const btn = el("btnGameFullscreen");
     if (btn) {
-      btn.textContent = active ? "🗗 Salir Completa" : "⛶ Pantalla Completa";
-      btn.classList.toggle("btn-success", !!active);
-      btn.classList.toggle("btn-primary", !active);
+      const trFs = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      btn.textContent = active ? "🗗" : "⛶";
+      const lbl = trFs(active ? "Salir de Pantalla Completa" : "Pantalla Completa");
+      btn.title = lbl;
+      btn.setAttribute("aria-label", lbl);
+      btn.classList.toggle("is-active", !!active);
     }
     // En iPad/iOS y tablets táctiles, usar pantalla completa CSS (100dvh) en lugar de requestFullscreen() nativo,
     // porque Safari/iPadOS interpreta el gesto de arrastrar el dedo hacia atrás/abajo como "salir de pantalla completa"
@@ -510,6 +513,20 @@ window.BotonGame = window.BotonGame || {};
     return !!(st.shotCount > 0 || st.clockSec > 0 || (st.phase !== "TOSS" && st.phase !== "KICKOFF_SETUP_0"));
   }
 
+  function uiConfirm(opts) {
+    if (window.StandaloneApp && typeof window.StandaloneApp.showAppConfirm === "function") {
+      return window.StandaloneApp.showAppConfirm(opts);
+    }
+    return Promise.resolve(window.confirm((opts && opts.message) || ""));
+  }
+
+  function uiPrompt(opts) {
+    if (window.StandaloneApp && typeof window.StandaloneApp.showAppPrompt === "function") {
+      return window.StandaloneApp.showAppPrompt(opts);
+    }
+    return Promise.resolve(window.prompt((opts && opts.message) || "", (opts && opts.defaultValue) || ""));
+  }
+
   async function backToSetup(forceNoConfirm) {
     const st = matchState;
     const wasChamp = !!(st && st.championshipCtx);
@@ -520,9 +537,13 @@ window.BotonGame = window.BotonGame || {};
     if (!forceNoConfirm && isMatchStartedInProgress(st)) {
       const tr = (s) => (window.BotonI18n ? window.BotonI18n.tr(s) : s);
       if (wasChamp && activeChamp && BG.Championship) {
-        const ok = window.confirm(
-          tr("⚠️ Si abandonás un partido en curso, se te dará por PERDIDO por abandono (0-3) y avanzará la fecha. ¿Seguro que querés abandonar?")
-        );
+        const ok = await uiConfirm({
+          title: tr("🏳️ Abandonar Partido"),
+          message: tr("⚠️ Si abandonás un partido en curso, se te dará por PERDIDO por abandono (0-3) y avanzará la fecha. ¿Seguro que querés abandonar?"),
+          confirmText: tr("Abandonar"),
+          cancelText: tr("Cancelar"),
+          danger: true,
+        });
         if (!ok) return;
 
         const ctx = st.championshipCtx;
@@ -557,9 +578,13 @@ window.BotonGame = window.BotonGame || {};
           window.showToast(tr(`🏳️ Partido perdido por abandono (${finalUserG}-${finalRivalG}). Fecha registrada.`), "warning");
         }
       } else if (wasOnline) {
-        const ok = window.confirm(
-          tr("⚠️ Si salís ahora de la partida online, se te dará por perdida por abandono (y afectará tu Ranking Mundial). ¿Confirmar salida?")
-        );
+        const ok = await uiConfirm({
+          title: tr("🏳️ Abandonar Partido"),
+          message: tr("⚠️ Si salís ahora de la partida online, se te dará por perdida por abandono (y afectará tu Ranking Mundial). ¿Confirmar salida?"),
+          confirmText: tr("Abandonar"),
+          cancelText: tr("Cancelar"),
+          danger: true,
+        });
         if (!ok) return;
         // Reportar abandono voluntario inmediatamente al servidor antes de abandonar la sala
         if (st.onlineRoom && BG.Online && typeof BG.Online.reportMatchResult === "function" && !st.onlineReported) {
@@ -578,9 +603,13 @@ window.BotonGame = window.BotonGame || {};
         }
         st._voluntaryOnlineForfeit = true;
       } else if (st.mode === "ai") {
-        const ok = window.confirm(
-          tr("⚠️ Si abandonás este partido en curso, se registrará como derrota (0-3). ¿Seguro que querés salir?")
-        );
+        const ok = await uiConfirm({
+          title: tr("🏳️ Abandonar Partido"),
+          message: tr("⚠️ Si abandonás este partido en curso, se registrará como derrota (0-3). ¿Seguro que querés salir?"),
+          confirmText: tr("Abandonar"),
+          cancelText: tr("Cancelar"),
+          danger: true,
+        });
         if (!ok) return;
         const userTeamIdx = 1 - st.aiTeam;
         st.teams[userTeamIdx].score = 0;
@@ -2075,17 +2104,27 @@ window.BotonGame = window.BotonGame || {};
     syncHud();
   }
 
-  function saveCurrentQuickFormation() {
+  async function saveCurrentQuickFormation() {
     if (!matchState || isInputBlocked(matchState)) return;
-    const promptTxt = window.BotonI18n ? window.BotonI18n.tr("Nombre para guardar esta formación (ej: Mi defensa córner, Saque ofensivo):") : "Nombre para guardar esta formación (ej: Mi defensa córner, Saque ofensivo):";
-    const name = window.prompt(promptTxt, "");
+    const trF = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const promptTxt = trF("Nombre para guardar esta formación (ej: Mi defensa córner, Saque ofensivo):");
+    const name = await uiPrompt({
+      title: trF("💾 Guardar Formación"),
+      message: promptTxt,
+      placeholder: trF("Ej: Mi defensa córner"),
+      confirmText: trF("Guardar"),
+      cancelText: trF("Cancelar"),
+      maxLength: 32,
+    });
     if (!name || !name.trim()) return;
     const ok = BG.Rules.saveTeamFormation(matchState, matchState.phaseTeam, name.trim());
     if (ok) {
       populateSavedFormationsDropdown();
       const sel = el("gameQuickFormationSelect");
       if (sel) sel.value = "custom:" + name.trim().slice(0, 32);
-      if (typeof window.showToast === "function") window.showToast(`Formación "${name.trim()}" guardada`, "success");
+      if (typeof window.showToast === "function") {
+        window.showToast(`💾 ${trF("Formación")} "${trF(name.trim())}" ${trF("guardada y lista para usar.")}`, "success");
+      }
       syncHud();
     }
   }
@@ -2250,13 +2289,20 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  function resetAiMemory() {
+  async function resetAiMemory() {
     if (!BG.AI || !BG.AI.resetMemory) return;
-    const confirmMem = window.BotonI18n ? window.BotonI18n.tr("¿Reiniciar la memoria táctica aprendida por la IA?") : "¿Reiniciar la memoria táctica aprendida por la IA?";
-    if (!window.confirm(confirmMem)) return;
+    const trM = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const okMem = await uiConfirm({
+      title: trM("🧠 Memoria Táctica IA"),
+      message: trM("¿Reiniciar la memoria táctica aprendida por la IA?"),
+      confirmText: trM("Reiniciar"),
+      cancelText: trM("Cancelar"),
+      danger: true,
+    });
+    if (!okMem) return;
     BG.AI.resetMemory();
     renderAiMemoryBanner();
-    if (typeof window.showToast === "function") window.showToast("Memoria táctica de la IA reiniciada", "info");
+    if (typeof window.showToast === "function") window.showToast(trM("Memoria táctica de la IA reiniciada"), "info");
   }
 
   function syncAiDiffVisibility() {
@@ -2823,11 +2869,24 @@ window.BotonGame = window.BotonGame || {};
       const miniCrest = getBadgeUrl(activeChamp.userTeam);
       let metaSub = "";
       let ctaLabel = "▶ Continuar";
+      const trH = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
       if (isCareer && activeChamp.phase === "season_end") {
-        metaSub = `Fin Temp. ${activeChamp.seasonNumber || 1}`;
-        ctaLabel = `🚀 Temp. ${(activeChamp.seasonNumber || 1) + 1}`;
+        metaSub = `${escapeHtml(trH("Fin de Temporada"))} ${activeChamp.seasonNumber || 1}`;
+        ctaLabel = `🚀 ${escapeHtml(trH("Comenzar Temporada"))} ${(activeChamp.seasonNumber || 1) + 1}`;
+        hero.innerHTML = `
+          <div class="home-hero-centered">
+            <div class="home-hero-status-group">
+              <span class="hero-live-pill">● ${escapeHtml(trH("EN CURSO"))}</span>
+              ${miniCrest ? `<img class="home-hero-mini-crest" src="${escapeHtml(miniCrest)}" alt="">` : ""}
+              <strong class="home-hero-team">${escapeHtml(activeChamp.userTeam)}</strong>
+              <span class="hero-sep">•</span>
+              <span class="home-hero-sub-inline">${metaSub}</span>
+            </div>
+            <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel} »</button>
+          </div>`;
       } else if (nextM) {
         const rival = nextM.home === activeChamp.userTeam ? nextM.away : nextM.home;
+        const rivalCrest = getBadgeUrl(rival);
         const stageStr = String(nextM.stage || "");
         const divTag = isCupNow ? "🏅 Copa" : `Liga ${uDiv || ""}`;
         metaSub = isCupNow && stageStr.toLowerCase().includes("copa nacional")
@@ -2835,40 +2894,61 @@ window.BotonGame = window.BotonGame || {};
           : (!isCupNow && uDiv && stageStr.toLowerCase().includes(`liga ${String(uDiv).toLowerCase()}`))
             ? escapeHtml(stageStr)
             : `${divTag} • ${escapeHtml(stageStr)}`;
-        ctaLabel = isCupNow ? `🏆 Copa vs ${escapeHtml(rival)}` : `▶ vs ${escapeHtml(rival)}`;
+        const playLbl = isCupNow ? `🏆 ${escapeHtml(trH("Jugar Copa"))}` : `▶ ${escapeHtml(trH("Jugar Partido"))}`;
+        hero.innerHTML = `
+          <div class="home-hero-centered">
+            <div class="home-hero-status-group">
+              <span class="hero-live-pill">● ${escapeHtml(trH("EN CURSO"))}</span>
+              <span class="home-hero-sub-inline">${metaSub}</span>
+            </div>
+            <div class="home-hero-match-pill">
+              ${miniCrest ? `<img class="home-hero-mini-crest" src="${escapeHtml(miniCrest)}" alt="">` : "🛡️"}
+              <strong class="home-hero-team">${escapeHtml(activeChamp.userTeam)}</strong>
+              <span class="home-hero-vs">VS</span>
+              ${rivalCrest ? `<img class="home-hero-mini-crest" src="${escapeHtml(rivalCrest)}" alt="">` : "🛡️"}
+              <strong class="home-hero-rival">${escapeHtml(rival)}</strong>
+            </div>
+            <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('champ')">${playLbl} »</button>
+          </div>`;
       } else {
         metaSub = `Temp. ${activeChamp.seasonNumber || 1}`;
+        hero.innerHTML = `
+          <div class="home-hero-centered">
+            <div class="home-hero-status-group">
+              <span class="hero-live-pill">● ${escapeHtml(trH("EN CURSO"))}</span>
+              ${miniCrest ? `<img class="home-hero-mini-crest" src="${escapeHtml(miniCrest)}" alt="">` : ""}
+              <strong class="home-hero-team">${escapeHtml(activeChamp.userTeam)}</strong>
+              <span class="hero-sep">•</span>
+              <span class="home-hero-sub-inline">${metaSub}</span>
+            </div>
+            <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel} »</button>
+          </div>`;
       }
-      hero.innerHTML = `
-        <div class="home-hero-compact-left">
-          <span class="hero-live-pill">● EN CURSO</span>
-          ${miniCrest ? `<img class="home-hero-mini-crest" src="${escapeHtml(miniCrest)}" alt="">` : ""}
-          <strong class="home-hero-team">${escapeHtml(activeChamp.userTeam)}</strong>
-          <span class="hero-sep">|</span>
-          <span class="home-hero-sub-inline">${metaSub}</span>
-        </div>
-        <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel} »</button>`;
     } else {
       const isDemoEd = !!(BG.Edition && BG.Edition.isDemo());
       if (champPill) champPill.textContent = isDemoEd ? "Copa 8" : "3 Ligas + Copa";
       if (isDemoEd) {
         hero.innerHTML = `
-          <div class="home-hero-compact-left">
-            <span class="hero-live-pill">🆓 DEMO</span>
-            <strong class="home-hero-team">8 clubes • 2 estadios • 6 desafíos • 3 online/día</strong>
-            <span class="hero-sep">|</span>
-            <span class="home-hero-sub-inline">Edición Demo Gratuita — Probá la física 3D real</span>
-          </div>
-          <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya »</button>`;
+          <div class="home-hero-centered">
+            <div class="home-hero-status-group">
+              <span class="hero-live-pill">🆓 DEMO</span>
+              <strong class="home-hero-team">8 clubes • 2 estadios • 6 desafíos • 3 online/día</strong>
+              <span class="hero-sep">|</span>
+              <span class="home-hero-sub-inline">Edición Demo Gratuita — Probá la física 3D real</span>
+            </div>
+            <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya »</button>
+          </div>`;
       } else {
         hero.innerHTML = `
-          <div class="home-hero-compact-left">
-            <span class="hero-live-pill">⚽ MESA 3D</span>
-            <strong class="home-hero-team">48 clubes • 8 estadios • 28 desafíos</strong>
-            <span class="hero-sep">|</span>
-            <span class="home-hero-sub-inline">Elegí modo o gestioná tu club arriba</span>
-          </div>
-          <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya »</button>`;
+          <div class="home-hero-centered">
+            <div class="home-hero-status-group">
+              <span class="hero-live-pill">⚽ MESA 3D</span>
+              <strong class="home-hero-team">48 clubes • 8 estadios • 28 desafíos</strong>
+              <span class="hero-sep">|</span>
+              <span class="home-hero-sub-inline">Elegí modo o gestioná tu club arriba</span>
+            </div>
+            <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('quick')">⚽ Jugar Ya »</button>
+          </div>`;
       }
     }
   }
@@ -4801,9 +4881,18 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  function resetChampionship() {
-    const confirmNewChamp = window.BotonI18n ? window.BotonI18n.tr("¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?") : "¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?";
-    if (activeChamp && !window.confirm(confirmNewChamp)) return;
+  async function resetChampionship() {
+    const trC = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    if (activeChamp) {
+      const okReset = await uiConfirm({
+        title: trC("🗑️ Nuevo Torneo"),
+        message: trC("¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?"),
+        confirmText: trC("Nuevo Torneo"),
+        cancelText: trC("Cancelar"),
+        danger: true,
+      });
+      if (!okReset) return;
+    }
     const endedTeam = activeChamp && activeChamp.userTeam;
     activeChamp = null;
     if (BG.Championship) BG.Championship.save(null);
@@ -6233,9 +6322,12 @@ window.BotonGame = window.BotonGame || {};
     const pendingUserMatch = BG.Championship.getNextUserMatch ? BG.Championship.getNextUserMatch(activeChamp) : null;
     if (pendingUserMatch) {
       const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
-      const ok = window.confirm(
-        tr("⚠️ ¿Simular esta fecha completa sin jugar tu partido? El resultado de tu equipo se calculará automáticamente.")
-      );
+      const ok = await uiConfirm({
+        title: tr("⏭️ Simular Fecha"),
+        message: tr("⚠️ ¿Simular esta fecha completa sin jugar tu partido? El resultado de tu equipo se calculará automáticamente."),
+        confirmText: tr("Simular Fecha"),
+        cancelText: tr("Cancelar"),
+      });
       if (!ok) return;
     }
     isSimulatingChampRound = true;
@@ -6408,12 +6500,19 @@ window.BotonGame = window.BotonGame || {};
     node.addEventListener("pointercancel", onUp);
   }
 
-  function lineupSaveFormation(asNew) {
+  async function lineupSaveFormation(asNew) {
     if (!lineupEditor || !BG.Rules || typeof BG.Rules.saveFormationBySlots !== "function") return;
     let targetName = lineupEditor.formationName;
     if (asNew) {
       const trF = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
-      const input = window.prompt(trF("Nombre para la nueva formación:"), "");
+      const input = await uiPrompt({
+        title: trF("💾 Guardar Formación"),
+        message: trF("Nombre para la nueva formación:"),
+        placeholder: trF("Ej: 4.3.3 Ataque"),
+        confirmText: trF("Guardar"),
+        cancelText: trF("Cancelar"),
+        maxLength: 32,
+      });
       if (!input || !input.trim()) return;
       targetName = input.trim().slice(0, 32);
     }

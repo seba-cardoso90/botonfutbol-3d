@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.18.0">
+  <link rel="stylesheet" href="style.css?v=1.18.2">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.18.1</span></h1>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.18.2</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
@@ -581,12 +581,12 @@
               <button type="button" id="btnGameReplay" class="btn btn-outline btn-xs arena-chip-btn" onclick="BotonGame.UI.toggleReplayPanel()" title="Replays del partido">🎬 0</button>
               <button type="button" id="btnGamePauseClock" class="btn btn-outline btn-xs arena-icon-btn" onclick="BotonGame.UI.togglePauseClock()" title="Pausar / Reanudar">⏸</button>
               <button type="button" id="btnToggleLogPanel" class="btn btn-outline btn-xs arena-icon-btn is-active" onclick="StandaloneApp.toggleArenaPanel('log')" title="Mostrar / ocultar Relato">📜</button>
+              <button type="button" id="btnGameFullscreen" class="btn btn-outline btn-xs arena-icon-btn arena-fs-btn" onclick="BotonGame.UI.toggleFullscreen()" title="Pantalla Completa" aria-label="Pantalla Completa">⛶</button>
               <div class="arena-sys-menu-wrap">
                 <button type="button" id="btnArenaSystemMenu" class="btn btn-outline btn-xs arena-icon-btn arena-sys-trigger" onclick="StandaloneApp.toggleArenaSystemMenu(event)" aria-expanded="false" title="Menú y opciones del sistema">⚙️</button>
                 <div id="gameSystemMenuPopover" class="arena-sys-popover hidden" role="menu">
                   <button type="button" id="btnGameToggleArrow" class="arena-sys-item" onclick="BotonGame.UI.toggleAimArrow()">🏹 Flecha: ON</button>
                   <button type="button" id="btnArenaSound" class="arena-sys-item" onclick="BotonSound.toggle()">🔊 Sonido: ON</button>
-                  <button type="button" id="btnGameFullscreen" class="arena-sys-item" onclick="BotonGame.UI.toggleFullscreen()">⛶ Pantalla Completa</button>
                   <button type="button" class="arena-sys-item" onclick="StandaloneApp.closeArenaSystemMenu(); StandaloneApp.openHelpModal('rules')">📖 <span data-i18n="sys_rules_guide">Reglamento y Guía</span></button>
                   <div class="arena-sys-sep"></div>
                   <button type="button" class="arena-sys-item" onclick="StandaloneApp.toggleArenaPanel('specs'); StandaloneApp.closeArenaSystemMenu()">🔎 <span data-i18n="toggle_specs_panel">Mostrar / ocultar Ficha Física</span></button>
@@ -688,7 +688,7 @@
             <!-- Panel flotante estandarizado de Sorteo Inicial (centrado sobre la mesa) -->
             <div id="gameTossPanel" class="card game-toss-panel hidden">
               <div id="gameTossPrompt" style="font-size:0.95rem;margin-bottom:0.75rem;"></div>
-              <div id="gameTossActions" style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;"></div>
+              <div id="gameTossActions" class="game-toss-actions"></div>
             </div>
 
             <div id="gameAimHud3D" data-no-i18n="1" class="hidden" style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.9);border:1px solid rgba(56,189,248,0.65);border-radius:999px;padding:0.26rem 0.85rem;font-size:0.8rem;font-weight:700;color:#f8fafc;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,0.45);white-space:nowrap;z-index:20;"></div>
@@ -1109,6 +1109,20 @@
     <button type="button" class="btn btn-outline btn-xs" onclick="this.parentElement.classList.add('hidden')">✕</button>
   </div>
 
+  <dialog id="modalAppActionDialog" class="app-dialog app-action-dialog">
+    <div class="dialog-content app-action-dialog-body">
+      <div class="app-action-dialog-head">
+        <h3 id="appActionDialogTitle" class="app-action-dialog-title">Confirmación</h3>
+      </div>
+      <p id="appActionDialogMsg" class="app-action-dialog-msg"></p>
+      <input type="text" id="appActionDialogInput" class="form-control app-action-dialog-input hidden" maxlength="40" autocomplete="off">
+      <div class="app-action-dialog-actions">
+        <button type="button" id="btnAppActionCancel" class="btn btn-outline btn-sm">Cancelar</button>
+        <button type="button" id="btnAppActionConfirm" class="btn btn-success btn-sm">Confirmar</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
@@ -1128,9 +1142,9 @@
   <script src="game/renderer.js?v=1.15.0"></script>
   <script src="game/renderer3d.js?v=1.17.2"></script>
   <script src="game/tutorial.js?v=1.14.0"></script>
-  <script src="game/game_ui.js?v=1.18.0"></script>
-  <script src="i18n.js?v=1.18.1"></script>
+  <script src="game/game_ui.js?v=1.18.2"></script>
+  <script src="i18n.js?v=1.18.2"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.18.1"></script>
+  <script src="standalone_adapter.js?v=1.18.2"></script>
 </body>
 </html>
