@@ -182,8 +182,12 @@ window.BotonGame = window.BotonGame || {};
 
     selects.forEach((sel, idx) => {
       const prev = sel.value;
-      sel.innerHTML = html;
-      if (prev && equipos.some((e) => e.nombre === prev)) {
+      const trLoc = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      const randomOpt = sel.id === "gameTeam2"
+        ? `<option value="__RANDOM__">🎲 ${escapeHtml(trLoc("Rival aleatorio"))}</option>`
+        : "";
+      sel.innerHTML = randomOpt + html;
+      if (prev && (prev === "__RANDOM__" || equipos.some((e) => e.nombre === prev))) {
         sel.value = prev;
       } else {
         sel.value = idx % 2 === 0
@@ -276,7 +280,7 @@ window.BotonGame = window.BotonGame || {};
       if (!sel) return;
       const prev = sel.value || "4.3.3 Saque inicial";
       sel.innerHTML = list
-        .map((f) => `<option value="${escapeHtml(f.name)}">${f.custom ? "⭐ " : (f.modifiedBuiltIn ? "✎ " : "")}${escapeHtml(f.name)}</option>`)
+        .map((f) => `<option value="${escapeHtml(f.name)}">${f.custom || f.modifiedBuiltIn ? "⭐ " : ""}${escapeHtml(f.name)}</option>`)
         .join("");
       if (list.some((f) => f.name === prev)) sel.value = prev;
       else if (list.some((f) => f.name === "4.3.3 Saque inicial")) sel.value = "4.3.3 Saque inicial";
@@ -401,23 +405,40 @@ window.BotonGame = window.BotonGame || {};
 
   async function startNewMatch() {
     const team1Name = el("gameTeam1")?.value;
-    const team2Name = el("gameTeam2")?.value;
+    let team2Name = el("gameTeam2")?.value;
     const mode = el("gameMode")?.value || "ai";
     const aiDifficulty = clamp(Number(el("gameAiDifficulty")?.value) || 3, 1, 5);
     const matchDurationMin = Number(el("gameMatchDuration")?.value) || 15;
     const form1 = el("gameForm1")?.value || "4.3.3 Saque inicial";
     const form2 = mode === "2p" ? (el("gameForm2")?.value || "4.3.3 Saque inicial") : "4.3.3 Saque inicial";
     const showAimArrow = el("gameShowArrowSetup") ? !!el("gameShowArrowSetup").checked : true;
+    const trS = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
 
     if (!team1Name || !team2Name) {
-      if (typeof window.showToast === "function") window.showToast("Elegí dos equipos para comenzar", "error");
+      if (typeof window.showToast === "function") window.showToast(trS("Elegí dos equipos para comenzar"), "error");
       return;
+    }
+
+    const wasRandomRival = team2Name === "__RANDOM__";
+    if (wasRandomRival) {
+      const poolAll = getBootstrapTeams()
+        .map((e) => (e && e.nombre) || "")
+        .filter((n) => n && (!BG.Edition || !BG.Edition.canUseClub || BG.Edition.canUseClub(n)));
+      const poolNoSelf = poolAll.filter((n) => n !== team1Name);
+      const pool = poolNoSelf.length > 0 ? poolNoSelf : poolAll;
+      if (pool.length === 0) {
+        if (typeof window.showToast === "function") window.showToast(trS("Elegí dos equipos para comenzar"), "error");
+        return;
+      }
+      team2Name = pool[Math.floor(Math.random() * pool.length)];
+      if (typeof window.showToast === "function") {
+        window.showToast(`🎲 ${trS("Rival sorteado:")} ${team2Name}`, "info");
+      }
     }
 
     const btnStart = el("btnStartGameMatch");
     if (btnStart) {
       btnStart.disabled = true;
-      const trS = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
       btnStart.textContent = trS("⏳ Preparando mesa y botones...");
     }
 
@@ -428,7 +449,7 @@ window.BotonGame = window.BotonGame || {};
         form1,
         form2,
         lineup1: getCustomLineupForSlot("quick1", team1Name),
-        lineup2: mode === "2p" ? getCustomLineupForSlot("quick2", team2Name) : null,
+        lineup2: (!wasRandomRival && mode === "2p") ? getCustomLineupForSlot("quick2", team2Name) : null,
         mode,
         aiTeam: 1,
         aiDifficulty,
@@ -438,7 +459,7 @@ window.BotonGame = window.BotonGame || {};
     } finally {
       if (btnStart) {
         btnStart.disabled = false;
-        btnStart.textContent = "⚽ Saltar a la Mesa";
+        btnStart.textContent = trS("⚽ Saltar a la Mesa");
       }
     }
   }
@@ -2216,11 +2237,16 @@ window.BotonGame = window.BotonGame || {};
     const box = el("gameAiMemoryInfo");
     if (!box || !BG.AI || !BG.AI.getMemorySummary) return;
     const m = BG.AI.getMemorySummary();
+    const trM = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const curLang = (window.BotonI18n && typeof window.BotonI18n.getLang === "function") ? window.BotonI18n.getLang() : "es";
+    const wL = curLang === "en" ? "W" : curLang === "pt" ? "V" : "G";
+    const dL = curLang === "en" ? "D" : "E";
+    const lL = curLang === "en" ? "L" : curLang === "pt" ? "D" : "P";
     if (m.matchesPlayed === 0 && m.shotsObserved === 0) {
-      box.innerHTML = `🧠 <strong>Memoria Táctica IA:</strong> Lista para aprender tu estilo de juego (se activa en Niveles 4 y 5).`;
+      box.innerHTML = `🧠 <strong>${escapeHtml(trM("Memoria Táctica IA:"))}</strong> ${escapeHtml(trM("Lista para aprender tu estilo de juego (se activa en Niveles 4 y 5)."))}`;
     } else {
-      box.innerHTML = `🧠 <strong>Memoria Táctica IA:</strong> ${m.matchesPlayed} partido(s) y ${m.shotsObserved} tiros analizados (Adaptación <strong>${m.adaptPct}%</strong> • Balance IA: ${m.aiWins}G-${m.draws}E-${m.aiLosses}P)
-        <button type="button" class="btn btn-outline btn-xs" style="margin-left:0.4rem;" onclick="BotonGame.UI.resetAiMemory()" title="Borrar aprendizaje acumulado de la IA">↺ Reiniciar memoria</button>`;
+      box.innerHTML = `🧠 <strong>${escapeHtml(trM("Memoria Táctica IA:"))}</strong> ${m.matchesPlayed} ${escapeHtml(trM("partido(s)"))} ${escapeHtml(trM("y"))} ${m.shotsObserved} ${escapeHtml(trM("tiros analizados"))} (${escapeHtml(trM("Adaptación"))} <strong>${m.adaptPct}%</strong> • ${escapeHtml(trM("Balance IA"))}: <span data-no-i18n="1">${m.aiWins}${wL}-${m.draws}${dL}-${m.aiLosses}${lL}</span>)
+        <button type="button" class="btn btn-outline btn-xs" style="margin-left:0.4rem;" onclick="BotonGame.UI.resetAiMemory()" title="${escapeHtml(trM("Borrar aprendizaje acumulado de la IA"))}">${escapeHtml(trM("↺ Reiniciar memoria"))}</button>`;
     }
   }
 
@@ -2305,12 +2331,12 @@ window.BotonGame = window.BotonGame || {};
       const sel = el(id);
       if (!sel) return;
       Array.from(sel.options).forEach((opt) => {
-        if (!BG.Edition.canUseClub(opt.value)) {
+        if (opt.value !== "__RANDOM__" && !BG.Edition.canUseClub(opt.value)) {
           opt.disabled = true;
           if (!opt.textContent.includes("🔒")) opt.textContent = "🔒 " + opt.textContent;
         }
       });
-      if (!BG.Edition.canUseClub(sel.value)) {
+      if (sel.value !== "__RANDOM__" && !BG.Edition.canUseClub(sel.value)) {
         const firstAllowed = Array.from(sel.options).find((o) => !o.disabled);
         if (firstAllowed) sel.value = firstAllowed.value;
       }
@@ -2322,6 +2348,10 @@ window.BotonGame = window.BotonGame || {};
       const box = el(boxId);
       const name = el(selId)?.value || "";
       if (!box) return;
+      if (name === "__RANDOM__") {
+        box.innerHTML = "🎲";
+        return;
+      }
       const badge = getBadgeUrl(name);
       box.innerHTML = badge ? `<img src="${badge}" alt="">` : "🛡️";
     });
@@ -2362,6 +2392,7 @@ window.BotonGame = window.BotonGame || {};
         cleanSheet: sOpp === 0,
         scorerEntries,
         gkName: (gkBtn && gkBtn.name) || "",
+        isChampionship: !!st.championshipCtx,
       });
     }
     if (typeof window.showToast === "function") {
@@ -2594,15 +2625,15 @@ window.BotonGame = window.BotonGame || {};
             }
           </div>
           ${canBuy
-            ? `<button type="button" class="btn btn-glossy-green btn-xs" style="font-weight:800;flex-shrink:0;" onclick="BotonGame.UI.unlockOnlineCosmetic('${spotItem.id}')">🔓 ${cost}⭐</button>`
-            : `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;border-radius:999px;" onclick="BotonGame.UI.openPrestigeShop('shop')">${escapeHtml(tr("Tienda"))} ▸</button>`
+            ? `<button type="button" class="btn btn-glossy-green btn-xs" style="font-weight:800;flex-shrink:0;" onclick="event.stopPropagation(); BotonGame.UI.unlockOnlineCosmetic('${spotItem.id}')">🔓 ${cost}⭐</button>`
+            : `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;border-radius:999px;" onclick="event.stopPropagation(); BotonGame.UI.openPrestigeShop('shop')">${escapeHtml(tr("Tienda"))} ▸</button>`
           }
         </div>`;
     } else {
       spotHtml = `
         <div class="home-reward-spotlight is-ready" style="justify-content:space-between;">
-          <span style="font-size:0.74rem;color:#fde68a;font-weight:800;">👑 ¡Colección 3D completa!</span>
-          <button type="button" class="btn btn-outline btn-xs" style="border-radius:999px;" onclick="BotonGame.UI.openPrestigeShop('shop')">${escapeHtml(tr("Tienda"))} ▸</button>
+          <span style="font-size:0.74rem;color:#fde68a;font-weight:800;">👑 ${escapeHtml(tr("¡Colección 3D completa!"))}</span>
+          <button type="button" class="btn btn-outline btn-xs" style="border-radius:999px;" onclick="event.stopPropagation(); BotonGame.UI.openPrestigeShop('shop')">${escapeHtml(tr("Tienda"))} ▸</button>
         </div>`;
     }
 
@@ -2624,12 +2655,12 @@ window.BotonGame = window.BotonGame || {};
 
       ${clubCardHtml}
 
-      <div id="btnHomeShop" class="home-prog-card is-rewards">
+      <div id="btnHomeShop" class="home-prog-card is-rewards" role="button" tabindex="0" onclick="BotonGame.UI.openPrestigeShop('shop')">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.3rem;flex-wrap:wrap;">
           <strong style="color:#fef08a;font-size:0.82rem;">⭐ ${escapeHtml(tr("Tienda & Premios"))}</strong>
           <div style="display:flex;align-items:center;gap:0.25rem;">
-            <button type="button" class="home-mode-pill is-gold" style="cursor:pointer;" onclick="BotonGame.UI.openPrestigeShop('shop')" title="Abrir Tienda de Prestigio">⭐ ${prest}</button>
-            <button type="button" class="rewards-kpi-pill" onclick="BotonGame.UI.openPrestigeShop('shop')" title="Ver colección completa">🎁 ${unlockedCount}/${catalog.length}</button>
+            <button type="button" class="home-mode-pill is-gold" style="cursor:pointer;" onclick="event.stopPropagation(); BotonGame.UI.openPrestigeShop('shop')" title="Abrir Tienda de Prestigio">⭐ ${prest}</button>
+            <button type="button" class="rewards-kpi-pill" onclick="event.stopPropagation(); BotonGame.UI.openPrestigeShop('shop')" title="Ver colección completa">🎁 ${unlockedCount}/${catalog.length}</button>
           </div>
         </div>
         ${spotHtml}
@@ -2691,7 +2722,7 @@ window.BotonGame = window.BotonGame || {};
           </div>
           <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
             ${flashPillHtml}
-            <button type="button" class="btn btn-outline btn-xs home-section-link-btn" onclick="BotonGame.UI.openPrestigeShop('missions')">${escapeHtml(tr("Ver todas"))} ▸</button>
+            <button type="button" class="btn btn-xs home-section-link-btn is-missions-cta" onclick="BotonGame.UI.openPrestigeShop('missions')">🎯 ${escapeHtml(tr("Ver Misiones"))} ▸</button>
           </div>
         </div>
         <div class="home-missions-unified-grid">
@@ -3263,7 +3294,8 @@ window.BotonGame = window.BotonGame || {};
     const def = BG.Challenges.get(challengeId);
     const equipos = getBootstrapTeams();
     const t1 = el("gameTeam1")?.value || (equipos[0] && (equipos[0].nombre || equipos[0])) || "Mostar Velez";
-    const t2Candidate = el("gameTeam2")?.value || (equipos[1] && (equipos[1].nombre || equipos[1])) || "World BC";
+    const rawT2 = el("gameTeam2")?.value || "";
+    const t2Candidate = (rawT2 && rawT2 !== "__RANDOM__") ? rawT2 : ((equipos[1] && (equipos[1].nombre || equipos[1])) || "World BC");
     const t2 = t2Candidate !== t1 ? t2Candidate : ((equipos.find((e) => (e.nombre || e) !== t1) || {}).nombre || "World BC");
     await launchConfiguredMatch({
       team1Name: t1,
@@ -3341,6 +3373,7 @@ window.BotonGame = window.BotonGame || {};
       renderTableThemeBar();
     } else if (target === "quick") {
       syncQuickMatchCrests();
+      renderAiMemoryBanner();
     } else if (target === "champ") {
       if (!activeChamp && BG.Championship) {
         activeChamp = BG.Championship.loadSaved();
@@ -3524,21 +3557,22 @@ window.BotonGame = window.BotonGame || {};
     const listEl = el("gameOnlineLobbyList");
     const countEl = el("gameOnlineCountPill");
     const res = await BG.Online.getLobby();
+    const trL = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     if (!res || !res.success) {
-      if (listEl) listEl.innerHTML = '<div class="text-muted" style="font-size:0.82rem;">🟡 El servidor online está despertando. Reintentá en unos segundos.</div>';
+      if (listEl) listEl.innerHTML = `<div class="text-muted" style="font-size:0.82rem;">${escapeHtml(trL("🟡 El servidor online está despertando. Reintentá en unos segundos."))}</div>`;
       return;
     }
     if (countEl) countEl.textContent = `🟢 ${res.onlineCount || 0} online`;
     const tabBtn = el("btnOnlineTab_lobby");
     const rooms = Array.isArray(res.rooms) ? res.rooms : [];
-    if (tabBtn) tabBtn.textContent = rooms.length > 0 ? `📋 Salas Abiertas (${rooms.length})` : "📋 Salas Abiertas";
+    if (tabBtn) tabBtn.textContent = rooms.length > 0 ? `📋 ${trL("Salas Abiertas")} (${rooms.length})` : `📋 ${trL("Salas Abiertas")}`;
     if (!listEl) return;
 
     if (rooms.length === 0) {
       listEl.innerHTML = `
         <div style="grid-column:1/-1;text-align:center;padding:1.1rem 0.5rem;color:#94a3b8;font-size:0.84rem;">
-          🏟️ No hay salas públicas esperando en este instante.<br>
-          <span style="font-size:0.78rem;">Tocá <strong>«🔎 Buscar Rival Automático»</strong> en Jugar Online para abrir una sala pública al instante.</span>
+          ${escapeHtml(trL("🏟️ No hay salas públicas esperando en este instante."))}<br>
+          <span style="font-size:0.78rem;">${escapeHtml(trL("Tocá «🔎 Buscar Rival Automático» o «➕ Crear Sala Pública» para abrir una sala pública al instante."))}</span>
         </div>`;
       return;
     }
@@ -3573,7 +3607,7 @@ window.BotonGame = window.BotonGame || {};
           ${boPill} ${proPill}
         </div>
         <button type="button" class="btn btn-success btn-xs" style="font-weight:800;width:100%;" onclick="BotonGame.UI.joinPublicLobbyRoom('${escapeHtml(r.code)}', '${escapeHtml(r.mode)}', ${r.seriesBestOf || 1}, ${r.proMode ? "true" : "false"})">
-          ▶ Unirme ahora
+          ${escapeHtml(trL("▶ Unirme ahora"))}
         </button>
       </div>`;
     }).join("");
@@ -3607,7 +3641,7 @@ window.BotonGame = window.BotonGame || {};
         ${flashCardHtml}
         <div style="margin-bottom:0.85rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
-            <strong style="font-size:0.86rem;color:#bae6fd;">🗓️ Misiones Semanales Unificadas (Offline + Online)</strong>
+            <strong style="font-size:0.86rem;color:#bae6fd;">🗓️ ${escapeHtml((window.BotonI18n ? window.BotonI18n.tr("Misiones Semanales") : "Misiones Semanales"))}</strong>
             <span class="home-mode-pill ${doneCnt === wMissions.length ? "is-green" : ""}">${doneCnt}/${wMissions.length} listas</span>
           </div>
           <div class="online-missions-grid">
@@ -3620,9 +3654,9 @@ window.BotonGame = window.BotonGame || {};
                 </div>
                 <div style="font-size:0.75rem;color:#cbd5e1;">${escapeHtml(m.desc)}</div>
                 <div class="online-progress-track"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
-                <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:space-between;">
+                <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:center;align-items:center;gap:0.55rem;text-align:center;margin-top:0.2rem;">
                   <span>Progreso: <strong>${m.progress}/${m.target}</strong></span>
-                  <span>${m.completed ? `Recompensa acreditada (+${m.prestige} ⭐)` : `+${m.xp} XP al completar`}</span>
+                  ${m.completed ? `<span>✓ +${m.prestige} ⭐</span>` : `<span>+${m.xp} XP</span>`}
                 </div>
               </div>`;
             }).join("")}
@@ -3675,9 +3709,9 @@ window.BotonGame = window.BotonGame || {};
             </div>
             <div style="font-size:0.75rem;color:#cbd5e1;">${escapeHtml(m.desc)}</div>
             <div class="online-progress-track"><div class="online-progress-fill" style="width:${pct}%;"></div></div>
-            <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:space-between;">
+            <div style="font-size:0.72rem;color:#94a3b8;display:flex;justify-content:center;align-items:center;gap:0.55rem;text-align:center;margin-top:0.2rem;">
               <span>Progreso: <strong>${m.progress}/${m.target}</strong></span>
-              <span>${m.completed ? `Recompensa acreditada (+${m.prestige} ⭐)` : "Se acredita automáticamente"}</span>
+              ${m.completed ? `<span>✓ +${m.prestige} ⭐</span>` : ""}
             </div>
           </div>`;
         }).join("");
@@ -4209,6 +4243,12 @@ window.BotonGame = window.BotonGame || {};
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "➕ Crear Sala con Código"; }
     }
+  }
+
+  async function createPublicOnlineRoom() {
+    const pubCb = el("gameOnlinePublic");
+    if (pubCb) pubCb.checked = true;
+    return createOnlineRoom();
   }
 
   async function joinPublicLobbyRoom(code, roomMode, seriesBestOf, proMode) {
@@ -4764,8 +4804,10 @@ window.BotonGame = window.BotonGame || {};
   function resetChampionship() {
     const confirmNewChamp = window.BotonI18n ? window.BotonI18n.tr("¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?") : "¿Seguro que querés cerrar el campeonato actual y crear uno nuevo?";
     if (activeChamp && !window.confirm(confirmNewChamp)) return;
+    const endedTeam = activeChamp && activeChamp.userTeam;
     activeChamp = null;
     if (BG.Championship) BG.Championship.save(null);
+    window.StandaloneApp?.clearPresetClubOverride?.(endedTeam);
     renderChampionshipHub();
   }
 
@@ -6246,8 +6288,11 @@ window.BotonGame = window.BotonGame || {};
       const selId = SLOT_SELECT_MAP[slotKey];
       teamName = selId ? (el(selId)?.value || "") : "";
     }
-    if (!teamName) {
-      if (typeof window.showToast === "function") window.showToast("Elegí un equipo primero", "error");
+    if (!teamName || teamName === "__RANDOM__") {
+      const trE = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      if (typeof window.showToast === "function") {
+        window.showToast(trE(teamName === "__RANDOM__" ? "Elegí un club específico para personalizar su 11 inicial." : "Elegí un equipo primero"), "error");
+      }
       return;
     }
 
@@ -6388,7 +6433,8 @@ window.BotonGame = window.BotonGame || {};
       formSel.value = targetName;
     }
     if (typeof window.showToast === "function") {
-      window.showToast(`💾 Formación "${targetName}" guardada y lista para usar.`, "success");
+      const trF = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      window.showToast(`💾 ${trF("Formación")} "${trF(targetName)}" ${trF("guardada y lista para usar.")}`, "success");
     }
     renderLineupModal();
   }
@@ -6590,7 +6636,7 @@ window.BotonGame = window.BotonGame || {};
               <select class="form-control" style="padding:0.18rem 0.45rem;font-size:0.75rem;height:auto;width:auto;min-width:155px;" onchange="BotonGame.UI.lineupChangeFormation(this.value)">
                 ${allFormNames.map((fn) => {
                   const fm = allSavedMeta.find((x) => x.name === fn);
-                  const prefix = fm && fm.custom ? "⭐ " : (fm && fm.modifiedBuiltIn ? "✎ " : "");
+                  const prefix = fm && (fm.custom || fm.modifiedBuiltIn) ? "⭐ " : "";
                   return `<option value="${escapeHtml(fn)}" ${fn === ed.formationName ? "selected" : ""}>${prefix}${escapeHtml(tr(fn))}</option>`;
                 }).join("")}
               </select>
@@ -7389,6 +7435,7 @@ window.BotonGame = window.BotonGame || {};
     joinPublicLobbyRoom,
     requestOnlineRematch,
     createOnlineRoom,
+    createPublicOnlineRoom,
     joinOnlineRoom,
     copyOnlineCode,
     copyOnlineInviteLink,

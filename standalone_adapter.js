@@ -797,6 +797,57 @@
     }
   }
 
+  function getActiveTournamentUserTeam() {
+    const isDemo = !!(window.BotonGame && window.BotonGame.Edition && typeof window.BotonGame.Edition.isDemo === "function" && window.BotonGame.Edition.isDemo());
+    const key = isDemo ? "botonapp_virtual_championship_demo_v1" : "botonapp_virtual_championship_v1";
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return "";
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.userTeam || parsed.phase === "finished") return "";
+      return String(parsed.userTeam);
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function isPresetClubInActiveTournament(teamName) {
+    const activeTeam = getActiveTournamentUserTeam();
+    if (!activeTeam || !teamName) return false;
+    return normKey(activeTeam) === normKey(teamName);
+  }
+
+  function pruneInactivePresetOverrides() {
+    let changed = false;
+    Object.keys(clubOverrides).forEach((k) => {
+      const c = clubOverrides[k];
+      if (!c || !isPresetClubInActiveTournament(c.nombre)) {
+        delete clubOverrides[k];
+        if (editingPresetKey === k) editingPresetKey = null;
+        changed = true;
+      }
+    });
+    if (changed) saveClubOverridesToStorage();
+    return changed;
+  }
+
+  function clearPresetClubOverride(teamName) {
+    const k = normKey(teamName);
+    let changed = false;
+    if (k && clubOverrides[k]) {
+      delete clubOverrides[k];
+      if (editingPresetKey === k) editingPresetKey = null;
+      changed = true;
+    }
+    if (pruneInactivePresetOverrides()) changed = true;
+    if (changed) {
+      saveClubOverridesToStorage();
+      rebuildClubIndex();
+      refreshGameSelectors();
+      syncExternalClubViews();
+    }
+  }
+
   function saveClubOverridesToStorage() {
     try {
       localStorage.setItem(CLUB_OVERRIDES_KEY, JSON.stringify(clubOverrides));
@@ -979,11 +1030,15 @@
         .map((e) => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)} (${e.nivel || 74})${e.isCustom ? " ★" : ""}</option>`)
         .join("");
 
+      const trSel = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
       ids.forEach((id, idx) => {
         const sel = document.getElementById(id);
         if (!sel) return;
-        sel.innerHTML = optsHtml;
-        if (prevVals[id] && equipos.some((e) => e.nombre === prevVals[id])) {
+        const randomOpt = id === "gameTeam2"
+          ? `<option value="__RANDOM__">🎲 ${escapeHtml(trSel("Rival aleatorio"))}</option>`
+          : "";
+        sel.innerHTML = randomOpt + optsHtml;
+        if (prevVals[id] && (prevVals[id] === "__RANDOM__" || equipos.some((e) => e.nombre === prevVals[id]))) {
           sel.value = prevVals[id];
         } else if ((idx === 0 || idx === 3) && equipos.some((e) => e.nombre === "Mostar Velez")) {
           sel.value = "Mostar Velez";
@@ -1052,15 +1107,20 @@
     if (metaEl) {
       metaEl.innerHTML = club
         ? `<span class="club-hpill is-level">${escapeHtml(tr("Nivel"))} ${level}</span>
-           <span class="club-hpill is-tp">🏋️ ${pe} ${escapeHtml(tr("PE disponibles"))}</span>
            <span class="club-hpill-stats">${mp} ${escapeHtml(tr("partidos"))} · ${wins} ${escapeHtml(tr("victorias"))}</span>`
         : `<span class="club-hpill is-level">${escapeHtml(tr("Nivel"))} ${CUSTOM_CLUB_START_RATING}</span>
-           <span class="club-hpill is-tp">🌱 ${escapeHtml(tr("Nuevo club"))}</span>`;
+           <span class="club-hpill-stats">🌱 ${escapeHtml(tr("Nuevo club"))}</span>`;
     }
     if (ovrEl) {
       ovrEl.innerHTML = `
-        <div class="club-hero-ovr-num ${tierCls}">${level}</div>
-        <div class="club-hero-ovr-lbl">${renderStarsHtml(level)}</div>`;
+        ${club ? `<div class="club-hero-tp-box${pe >= 3 ? " is-hot" : ""}">
+          <div class="club-hero-tp-num">🏋️ ${pe}</div>
+          <div class="club-hero-tp-lbl">${escapeHtml(tr("PE disponibles"))}</div>
+        </div>` : ""}
+        <div class="club-hero-ovr-inner">
+          <div class="club-hero-ovr-num ${tierCls}">${level}</div>
+          <div class="club-hero-ovr-lbl">${renderStarsHtml(level)}</div>
+        </div>`;
     }
     if (!bar) return;
     if (!club) {
@@ -1087,29 +1147,22 @@
   function renderPresetClubSelector() {
     const sel = document.getElementById("presetClubManageSelect");
     if (!sel) return;
-    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
-    const list = baseClubs
-      .slice()
-      .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
-    sel.innerHTML = `<option value="">🏟️ ${escapeHtml(tr("Gestionar Club Existente..."))}</option>` + list
-      .map((c) => {
-        const ov = clubOverrides[normKey(c.nombre)];
-        const rat = ov ? Math.round(Number(ov.nivel) || 74) : Math.round(Number(c.nivel) || 74);
-        const tag = ov ? " ★" : "";
-        return `<option value="${escapeHtml(c.nombre)}">${escapeHtml(c.nombre)} (${rat})${tag}</option>`;
-      })
-      .join("");
+    sel.classList.add("hidden");
   }
 
   function renderCustomClubList() {
     renderPresetClubSelector();
     const listEl = document.getElementById("customClubsList");
     if (!listEl) return;
+    const activeTourneyTeam = getActiveTournamentUserTeam();
+    if (activeTourneyTeam && !customClubs.some((c) => normKey(c.nombre) === normKey(activeTourneyTeam))) {
+      ensurePresetClubOverride(activeTourneyTeam);
+    }
     const presetItems = Object.keys(clubOverrides)
       .map((k) => ({ key: k, club: clubOverrides[k] }))
-      .filter((x) => x.club && x.club.nombre);
+      .filter((x) => x.club && x.club.nombre && isPresetClubInActiveTournament(x.club.nombre));
     if (customClubs.length === 0 && presetItems.length === 0) {
-      listEl.innerHTML = `<div class="text-muted" style="font-size:0.76rem;padding:0.25rem 0.4rem;">Creá un club nuevo o elegí un club existente arriba para entrenarlo.</div>`;
+      listEl.innerHTML = `<div class="text-muted" style="font-size:0.76rem;padding:0.25rem 0.4rem;">Creá un club nuevo para entrenarlo siempre, o iniciá un torneo con un club existente.</div>`;
       return;
     }
     const customHtml = customClubs
@@ -1117,7 +1170,6 @@
         const badge = c.escudo
           ? `<img src="${escapeHtml(c.escudo)}" style="width:20px;height:20px;object-fit:contain;border-radius:4px;">`
           : "🛡️";
-        const peTag = (c.trainingPoints || 0) > 0 ? `<span class="club-pe-mini">${c.trainingPoints} PE</span>` : "";
         const isActive = !editingPresetKey && idx === editingCustomIdx;
         return `
           <div class="club-list-item${isActive ? " active" : ""}" onclick="StandaloneApp.selectCustomClub(${idx})">
@@ -1125,7 +1177,6 @@
               ${badge} <span>${escapeHtml(c.nombre)}</span>
             </span>
             <span style="display:flex;align-items:center;gap:0.3rem;flex-shrink:0;">
-              ${peTag}
               <span style="font-size:0.7rem;color:#fde68a;font-weight:800;">Nv.${c.nivel || CUSTOM_CLUB_START_RATING}</span>
             </span>
           </div>
@@ -1137,7 +1188,6 @@
         const badge = c.escudo
           ? `<img src="${escapeHtml(c.escudo)}" style="width:20px;height:20px;object-fit:contain;border-radius:4px;">`
           : "🏟️";
-        const peTag = (c.trainingPoints || 0) > 0 ? `<span class="club-pe-mini">${c.trainingPoints} PE</span>` : "";
         const isActive = editingPresetKey === key;
         return `
           <div class="club-list-item is-preset${isActive ? " active" : ""}" onclick="StandaloneApp.selectPresetClub('${escapeHtml(c.nombre).replace(/'/g, "\\'")}')">
@@ -1145,7 +1195,6 @@
               ${badge} <span>${escapeHtml(c.nombre)}</span>
             </span>
             <span style="display:flex;align-items:center;gap:0.3rem;flex-shrink:0;">
-              ${peTag}
               <span style="font-size:0.7rem;color:#7dd3fc;font-weight:800;">Nv.${c.nivel || 74}</span>
             </span>
           </div>
@@ -1987,7 +2036,8 @@
       const split = resolveClubStartersSplit(club, rows);
       saveClubLineupFromSplit(club, rows, split.starterEntries, split.benchEntries, targetName);
     }
-    window.showToast(`💾 Formación "${targetName}" guardada y lista para usar.`, "success");
+    const trF = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    window.showToast(`💾 ${trF("Formación")} "${trF(targetName)}" ${trF("guardada y lista para usar.")}`, "success");
     renderActiveClubEditorTab();
   }
 
@@ -2229,6 +2279,11 @@
   }
 
   function selectPresetClub(teamName) {
+    if (!isPresetClubInActiveTournament(teamName)) {
+      const trE = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      window.showToast(trE("Los clubes existentes solo se pueden entrenar mientras disputás un campeonato con ellos."), "info");
+      return;
+    }
     const c = ensurePresetClubOverride(teamName);
     if (!c) return;
     editingPresetKey = normKey(c.nombre);
@@ -2462,6 +2517,11 @@
       window.showToast("Primero guardá el club para empezar a entrenarlo.", "info");
       return;
     }
+    if (club.isPresetOverride && !isPresetClubInActiveTournament(club.nombre)) {
+      const trE = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      window.showToast(trE("Los clubes existentes solo se pueden entrenar mientras disputás un campeonato con ellos."), "info");
+      return;
+    }
     normalizeCustomClub(club);
     const p = club.jugadores && club.jugadores[playerIdx];
     if (!p) return;
@@ -2522,11 +2582,12 @@
     togglePlayerTraining(playerIdx);
   }
 
-  function recordCustomClubMatch({ teamName, won, cleanSheet, scorerEntries, gkName }) {
+  function recordCustomClubMatch({ teamName, won, cleanSheet, scorerEntries, gkName, isChampionship }) {
     const key = normKey(teamName);
     let club = customClubs.find((c) => normKey(c.nombre) === key);
     if (club) normalizeCustomClub(club);
-    else club = ensurePresetClubOverride(teamName);
+    else if (isChampionship && isPresetClubInActiveTournament(teamName)) club = ensurePresetClubOverride(teamName);
+    else return null;
     if (!club) return null;
     const peGained = 1 + (won ? 2 : 0) + (cleanSheet ? 1 : 0);
     club.trainingPoints = (club.trainingPoints || 0) + peGained;
@@ -2591,7 +2652,8 @@
     const key = normKey(teamName);
     let club = customClubs.find((c) => normKey(c.nombre) === key);
     if (club) normalizeCustomClub(club);
-    else club = ensurePresetClubOverride(teamName);
+    else if (isPresetClubInActiveTournament(teamName)) club = ensurePresetClubOverride(teamName);
+    else return null;
     if (!club) return null;
     const peGained = kind === "title" ? 12 : 8;
     club.trainingPoints = (club.trainingPoints || 0) + peGained;
@@ -2620,7 +2682,7 @@
       };
     }
     const ov = clubOverrides[key];
-    if (ov) {
+    if (ov && isPresetClubInActiveTournament(ov.nombre)) {
       normalizePresetClubOverride(ov);
       return {
         idx: -1,
@@ -2633,7 +2695,7 @@
       };
     }
     const base = baseClubs.find((b) => normKey(b.nombre) === key);
-    if (base) {
+    if (base && isPresetClubInActiveTournament(base.nombre)) {
       return {
         idx: -1,
         isPreset: true,
@@ -2648,15 +2710,20 @@
   }
 
   function openClubEditorFor(teamName) {
+    pruneInactivePresetOverrides();
     const key = normKey(teamName);
     const cIdx = customClubs.findIndex((c) => normKey(c.nombre) === key);
     if (cIdx >= 0) {
       editingCustomIdx = cIdx;
       editingPresetKey = null;
-    } else if (baseClubs.some((b) => normKey(b.nombre) === key) || clubOverrides[key]) {
+    } else if (isPresetClubInActiveTournament(teamName) && (baseClubs.some((b) => normKey(b.nombre) === key) || clubOverrides[key])) {
       ensurePresetClubOverride(teamName);
       editingPresetKey = key;
       editingCustomIdx = -1;
+    } else {
+      const trE = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      window.showToast(trE("Los clubes existentes solo se pueden entrenar mientras disputás un campeonato con ellos."), "info");
+      return;
     }
     openClubEditor();
   }
@@ -2691,6 +2758,7 @@
       window.BotonGame.Edition.openUpgradePrompt("Editor de Clubes Personalizados");
       return;
     }
+    pruneInactivePresetOverrides();
     const dlg = document.getElementById("modalClubEditor");
     if (!dlg) return;
     if (!dlg._syncOnCloseBound) {
@@ -2828,7 +2896,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.17.5",
+          version: "1.18.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -3072,6 +3140,7 @@
       window.showToast("Abrí el juego desde un servidor local (probar_local.bat) o GitHub Pages.", "error");
     }
 
+    pruneInactivePresetOverrides();
     rebuildClubIndex();
     refreshGameSelectors();
     registerServiceWorker();
@@ -3143,6 +3212,7 @@
     refreshClubEditorView,
     recordCustomClubMatch,
     recordCustomClubMilestone,
+    clearPresetClubOverride,
     getCustomClubMeta,
     openHelpModal,
     closeHelpModal,

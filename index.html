@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.17.5">
+  <link rel="stylesheet" href="style.css?v=1.18.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.17.5</span></h1>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.18.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
@@ -333,7 +333,10 @@
                     <div style="font-weight:800;font-size:0.95rem;color:#f8fafc;">📋 Salas Públicas Esperando Rival</div>
                     <div style="font-size:0.76rem;color:#94a3b8;">Tocá «Unirme» para entrar al instante con el equipo que elegiste en Jugar Online.</div>
                   </div>
-                  <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLobby()">🔄 Actualizar Lobby</button>
+                  <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-success btn-xs" style="font-weight:800;" onclick="BotonGame.UI.createPublicOnlineRoom()">➕ Crear Sala Pública</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.refreshOnlineLobby()">🔄 Actualizar Lobby</button>
+                  </div>
                 </div>
                 <div id="gameOnlineLobbyList" class="online-lobby-list">
                   <div class="text-muted" style="font-size:0.82rem;padding:0.6rem 0;">⏳ Cargando salas abiertas...</div>
@@ -772,13 +775,13 @@
           <h3 data-i18n="editor_title" style="margin:0;">🛠️ Mis Clubes Personalizados</h3>
           <div data-i18n="editor_sub" style="font-size:0.78rem;color:#94a3b8;margin-top:0.12rem;">Creá tus propios equipos con escudo y plantel.</div>
         </div>
-        <button type="button" class="btn-close-dialog" onclick="StandaloneApp.closeClubEditor()">✕</button>
+        <button type="button" class="btn btn-outline btn-sm club-mgr-back-btn" data-i18n="btn_back_menu" onclick="StandaloneApp.closeClubEditor()">← Volver al Menú</button>
       </div>
       <div class="club-editor-stack">
         <!-- 1. Selector de club -->
         <div class="club-switcher-strip">
           <button type="button" class="btn btn-primary btn-xs" data-i18n="editor_new" onclick="StandaloneApp.startNewCustomClub()">➕ Nuevo Club</button>
-          <select id="presetClubManageSelect" class="club-sq-sort" style="height:26px;max-width:210px;" aria-label="Gestionar Club Existente" onchange="if(this.value){StandaloneApp.selectPresetClub(this.value);this.value='';}">
+          <select id="presetClubManageSelect" class="club-sq-sort hidden" style="height:26px;max-width:210px;" aria-label="Gestionar Club Existente" onchange="if(this.value){StandaloneApp.selectPresetClub(this.value);this.value='';}">
             <option value="">🏟️ Gestionar Club Existente...</option>
           </select>
           <div id="customClubsList" class="club-list-strip"></div>
@@ -1117,14 +1120,14 @@
   <script src="game/ai.js?v=1.17.2"></script>
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.10.3"></script>
-  <script src="game/championship.js?v=1.16.2"></script>
+  <script src="game/championship.js?v=1.18.0"></script>
   <script src="game/challenges.js?v=1.9.34"></script>
   <script src="game/renderer.js?v=1.15.0"></script>
   <script src="game/renderer3d.js?v=1.17.2"></script>
   <script src="game/tutorial.js?v=1.14.0"></script>
-  <script src="game/game_ui.js?v=1.17.5"></script>
-  <script src="i18n.js?v=1.17.5"></script>
+  <script src="game/game_ui.js?v=1.18.0"></script>
+  <script src="i18n.js?v=1.18.0"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.17.5"></script>
+  <script src="standalone_adapter.js?v=1.18.0"></script>
 </body>
 </html>

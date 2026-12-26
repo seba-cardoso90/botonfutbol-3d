@@ -1156,6 +1156,7 @@ window.BotonGame = window.BotonGame || {};
           BG.Progression?.recordChampionshipMilestone?.("title");
           window.StandaloneApp?.recordCustomClubMilestone?.(champ.userTeam, "title");
         }
+        window.StandaloneApp?.clearPresetClubOverride?.(champ.userTeam);
       }
     } else if (champ.phase === "knockout") {
       const lastRound = champ.knockoutRounds[champ.knockoutRounds.length - 1];
@@ -1169,6 +1170,7 @@ window.BotonGame = window.BotonGame || {};
           BG.Progression?.recordChampionshipMilestone?.("title");
           window.StandaloneApp?.recordCustomClubMilestone?.(champ.userTeam, "title");
         }
+        window.StandaloneApp?.clearPresetClubOverride?.(champ.userTeam);
       } else {
         const pairs = [];
         for (let i = 0; i < winners.length; i += 2) {
