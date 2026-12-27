@@ -3089,7 +3089,8 @@ window.BotonGame = window.BotonGame || {};
                 <span class="hero-live-pill">● ${escapeHtml(trH("EN CURSO"))}</span>
                 <span class="home-hero-bc-comp">${compLbl}</span>
               </div>
-              ${roundLbl ? `<span class="home-hero-bc-round">${roundLbl}</span>` : ""}
+              <button type="button" class="btn btn-glossy-green home-hero-bc-cta" onclick="BotonGame.UI.switchSetupView('champ')">${ctaTxt}</button>
+              <span class="home-hero-bc-round">${roundLbl}</span>
             </div>
             <div class="home-hero-bc-match">
               <div class="home-hero-bc-side is-home ${isUserHome ? "is-user" : ""}">
@@ -3107,9 +3108,6 @@ window.BotonGame = window.BotonGame || {};
                   <span class="home-hero-bc-role">${awayLbl}</span>
                 </div>
               </div>
-            </div>
-            <div class="home-hero-bc-foot">
-              <button type="button" class="btn btn-glossy-green home-hero-bc-cta" onclick="BotonGame.UI.switchSetupView('champ')">${ctaTxt}</button>
             </div>
           </div>`;
       } else {
