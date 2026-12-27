@@ -378,6 +378,7 @@ body {
               linear-gradient(180deg, rgba(11, 20, 38, 0.97), rgba(6, 12, 26, 0.99));
 }
 .club-mgr-header {
+  justify-content: flex-start;
   padding-bottom: 0.48rem;
   border-bottom: 1px solid rgba(125, 211, 252, 0.16);
 }
