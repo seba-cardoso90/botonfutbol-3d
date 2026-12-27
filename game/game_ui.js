@@ -4027,13 +4027,23 @@ window.BotonGame = window.BotonGame || {};
       const eqTrailItem = catalog.find((c) => c.id === eqTrail);
       const activeThemeObj = BG.TableThemes && BG.TableThemes.getActive ? BG.TableThemes.getActive() : null;
 
+      const isItemOwnedForCount = (it) => {
+        if (!it) return false;
+        if (it.dlcId) return !!(BG.Edition && typeof BG.Edition.hasDlc === "function" && BG.Edition.hasDlc(it.dlcId));
+        if (it.kind === "theme" && it.isBaseTheme) {
+          const tid = themeIdForCosmetic(it);
+          return !(BG.Edition && !BG.Edition.canUseTheme(tid));
+        }
+        return unlockedSet.has(it.id);
+      };
+
       const renderGroup = (catId, title, items) => {
         if (!items || items.length === 0) return "";
         return `
         <div class="store-section-block">
           <div class="store-section-head">
             <span>${title}</span>
-            <span class="home-mode-pill">${items.filter((i) => unlockedSet.has(i.id)).length}/${items.length}</span>
+            <span class="home-mode-pill">${items.filter(isItemOwnedForCount).length}/${items.length}</span>
           </div>
           <div class="online-cosmetics-grid">
             ${items.map((item) => {
@@ -4099,14 +4109,14 @@ window.BotonGame = window.BotonGame || {};
                 <div class="store-card-top">
                   ${badgeHtml}
                 </div>
-                <div style="display:flex;align-items:flex-start;gap:0.55rem;">
+                <div class="store-card-body">
                   ${renderCosmeticSwatch(item)}
-                  <div style="min-width:0;flex:1;">
-                    <div style="font-weight:800;font-size:0.84rem;color:#f8fafc;">${escapeHtml(item.name)}</div>
-                    <div style="font-size:0.72rem;color:#94a3b8;margin-top:0.15rem;">${escapeHtml(item.desc || "")}</div>
+                  <div class="store-card-text">
+                    <div class="store-card-title" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
+                    <div class="store-card-desc" title="${escapeHtml(item.desc || "")}">${escapeHtml(item.desc || "")}</div>
                   </div>
                 </div>
-                ${renderItemPhysicsPills(item)}
+                <div class="store-card-bonus">${renderItemPhysicsPills(item)}</div>
                 <div class="store-card-foot">${btnHtml}</div>
               </div>`;
             }).join("")}
@@ -4115,7 +4125,7 @@ window.BotonGame = window.BotonGame || {};
       };
 
       const totalCatalog = catalog.length;
-      const totalUnlocked = catalog.filter((c) => unlockedSet.has(c.id)).length;
+      const totalUnlocked = catalog.filter(isItemOwnedForCount).length;
       const colPct = totalCatalog > 0 ? Math.round((totalUnlocked / totalCatalog) * 100) : 0;
       const visibleCats = activeShopCategory === "all"
         ? catMeta.filter((c) => c.id !== "all")
