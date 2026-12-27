@@ -1,5 +1,5 @@
 /**
- * BotonGame - Campo de Entrenamiento Interactivo 3D (v1.23.0)
+ * BotonGame - Campo de Entrenamiento Interactivo 3D (v1.23.1)
  * Permite practicar Tiros Libres (con/sin barrera y golero), Práctica Libre,
  * Penales, Córners/Centros y Saque de Arco — moviendo la pelota y cualquier botón
  * libremente sobre la mesa real (165 x 100 cm).
@@ -18,9 +18,9 @@ window.BotonGame = window.BotonGame || {};
     {
       id: "freekick",
       icon: "🧱",
-      title: "Tiro Libre",
-      shortTitle: "Tiro Libre",
-      desc: "Elegí dónde va la pelota, cuántos ponen barrera y cómo reacciona el golero.",
+      title: "Tiros Libres con Barrera",
+      shortTitle: "Tiros Libres",
+      desc: "Poné la pelota donde quieras y practicá remates al arco superando la barrera.",
       defaultWall: 3,
       defaultGk: "smart",
       defaultSquad: 1,
@@ -30,9 +30,9 @@ window.BotonGame = window.BotonGame || {};
     {
       id: "open",
       icon: "⚽",
-      title: "Práctica Libre",
+      title: "Tiro y Pase Libre",
       shortTitle: "Libre",
-      desc: "Tirá desde cualquier lado sin reloj ni turnos. Probá toques, pases y remates.",
+      desc: "Pateá y hacé pases desde cualquier sector de la cancha, sin reloj ni límite de turnos.",
       defaultWall: 0,
       defaultGk: "smart",
       defaultSquad: 3,
@@ -42,9 +42,9 @@ window.BotonGame = window.BotonGame || {};
     {
       id: "penalty",
       icon: "🎯",
-      title: "Penales",
+      title: "Tanda de Penales",
       shortTitle: "Penales",
-      desc: "Afiná tu definición desde el punto oficial del medio o desde donde quieras.",
+      desc: "Practicá definiciones mano a mano frente al golero desde el punto penal (o donde elijas).",
       defaultWall: 0,
       defaultGk: "smart",
       defaultSquad: 1,
@@ -54,9 +54,9 @@ window.BotonGame = window.BotonGame || {};
     {
       id: "corner",
       icon: "🚩",
-      title: "Córners y Centros",
+      title: "Córners y Centros al Área",
       shortTitle: "Córners",
-      desc: "Practicá tiros de esquina y jugadas preparadas con compañeros en el área.",
+      desc: "Ejecutá tiros de esquina y buscá a tus compañeros en el área para rematar de primera.",
       defaultWall: 2,
       defaultGk: "smart",
       defaultSquad: 3,
@@ -66,9 +66,9 @@ window.BotonGame = window.BotonGame || {};
     {
       id: "goalkick",
       icon: "🧤",
-      title: "Saque de Arco",
+      title: "Saque de Arco y Salidas",
       shortTitle: "Saque Arco",
-      desc: "Ubicá al golero y practicá salidas precisas o pelotazos largos.",
+      desc: "Practicá despejes largos y pases precisos saliendo desde tu propia área con el golero.",
       defaultWall: 2,
       defaultGk: "smart",
       defaultSquad: 3,
