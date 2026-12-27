@@ -2533,7 +2533,7 @@ window.BotonGame = window.BotonGame || {};
           <div style="font-family:var(--font-heading,Outfit,sans-serif);font-size:1.05rem;font-weight:900;color:#fef08a;">💎 ${escapeHtml(trD("Expansiones y DLC"))}</div>
           <div style="font-size:0.78rem;color:#cbd5e1;margin-top:0.12rem;">${escapeHtml(trD("100% libre de Pay-to-Win: comodidad de gestión, personalización 3D y colecciones temáticas."))}</div>
         </div>
-        ${pMult > 1 ? `<span class="home-mode-pill is-green">⚡ ⭐ Prestigio ×${pMult}</span>` : `<span class="home-mode-pill is-gold">Steam DLC</span>`}
+        ${pMult > 1 ? `<span class="home-mode-pill is-green">⚡ ⭐ ${escapeHtml(trD("Prestigio"))} ×${pMult}</span>` : `<span class="home-mode-pill is-gold">Steam DLC</span>`}
       </div>
       <div class="dlc-grid">
         ${BG.Edition.DLC_CATALOG.map((dlc) => {
@@ -2550,14 +2550,14 @@ window.BotonGame = window.BotonGame || {};
           return `<div class="dlc-card ${owned ? "is-owned" : !dlc.ready ? "is-soon" : ""}">
             <div class="dlc-card-head">
               <div>
-                <div class="dlc-title">${dlc.icon} ${escapeHtml(dlc.name)}</div>
+                <div class="dlc-title">${dlc.icon} ${escapeHtml(trD(dlc.name))}</div>
                 <div style="font-size:0.7rem;color:#94a3b8;margin-top:0.1rem;">${escapeHtml(trD(dlc.badge))}</div>
               </div>
               ${statusPill}
             </div>
-            <div style="font-size:0.78rem;color:#cbd5e1;line-height:1.4;">${escapeHtml(dlc.desc)}</div>
+            <div style="font-size:0.78rem;color:#cbd5e1;line-height:1.4;">${escapeHtml(trD(dlc.desc))}</div>
             <ul class="dlc-feature-list">
-              ${dlc.features.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}
+              ${dlc.features.map((f) => `<li>${escapeHtml(trD(f))}</li>`).join("")}
             </ul>
             <div class="dlc-card-foot">
               ${previewBtn}
@@ -2573,7 +2573,7 @@ window.BotonGame = window.BotonGame || {};
     const nowOn = BG.Edition.togglePreviewDlc(dlcId);
     const trD = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     if (typeof window.showToast === "function") {
-      window.showToast(nowOn ? `👑 ${trD("Modo Prueba Activo")}: Club Manager` : "Modo Prueba desactivado.", nowOn ? "success" : "info");
+      window.showToast(nowOn ? `👑 ${trD("Modo Prueba Activo")}: ${trD("Club Manager / Supporter Pack")}` : trD("Modo Prueba desactivado."), nowOn ? "success" : "info");
     }
     renderDlcStorePanel();
     renderHomeHub();

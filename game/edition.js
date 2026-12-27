@@ -186,7 +186,7 @@ window.BotonGame = window.BotonGame || {};
     const dlc = DLC_CATALOG.find((d) => d.id === (dlcId || "club_manager")) || DLC_CATALOG[0];
     const label = featureLabel || dlc.name;
     if (typeof window.showToast === "function") {
-      window.showToast(`👑 ${tr(label)} — ${tr("incluido en")} «${dlc.name}».`, "info");
+      window.showToast(`👑 ${tr(label)} — ${tr("incluido en")} «${tr(dlc.name)}».`, "info");
     }
     const edDlg = document.getElementById("modalClubEditor");
     if (edDlg && edDlg.open && window.StandaloneApp && typeof window.StandaloneApp.closeClubEditor === "function") {
