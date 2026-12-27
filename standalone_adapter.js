@@ -3536,7 +3536,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.22.2",
+          version: "1.22.3",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -3858,6 +3858,7 @@
     requestPlayerRename,
     getRenamePasses,
     refreshClubEditorView,
+    refreshForLanguageChange,
     recordCustomClubMatch,
     recordCustomClubMilestone,
     clearPresetClubOverride,
@@ -3880,6 +3881,19 @@
     showAppConfirm,
     showAppPrompt,
   };
+
+  function refreshForLanguageChange() {
+    try { refreshGameSelectors(); } catch (_) {}
+    const edDlg = document.getElementById("modalClubEditor");
+    if (edDlg && edDlg.open) {
+      try { renderCustomClubList(); } catch (_) {}
+      try { renderClubEditorEvoBar(); } catch (_) {}
+      try { renderActiveClubEditorTab(); } catch (_) {}
+      if (crestBuilderOpen) {
+        try { renderCrestBuilder(); } catch (_) {}
+      }
+    }
+  }
 
   document.addEventListener("DOMContentLoaded", init);
 })();

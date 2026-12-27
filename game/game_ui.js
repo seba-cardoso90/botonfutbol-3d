@@ -8046,8 +8046,36 @@ window.BotonGame = window.BotonGame || {};
     });
   }
 
+  function refreshForLanguageChange() {
+    const safeRun = (fn) => {
+      try { fn(); } catch (_) {}
+    };
+    safeRun(() => renderHomeHub());
+    safeRun(() => renderAiMemoryBanner());
+    safeRun(() => refreshAllFormationSelects());
+    safeRun(() => updateLineupBadges());
+    safeRun(() => syncQuickMatchCrests());
+    safeRun(() => renderDlcStorePanel());
+    safeRun(() => renderOnlineRewardsPanel(lastOnlineBoardRes || {}));
+    safeRun(() => renderOnlineMissionsPanel(lastOnlineBoardRes || {}));
+    safeRun(() => renderChallengesHub());
+    if (activeChamp || (el("gameSubView_champ") && !el("gameSubView_champ").classList.contains("hidden"))) {
+      safeRun(() => renderChampionshipHub());
+    }
+    if (lineupEditor && el("modalGameLineup") && el("modalGameLineup").open) {
+      safeRun(() => renderLineupModal());
+    }
+    if (matchState) {
+      safeRun(() => syncHud());
+      if (matchState.phase === "FULL_TIME" && !matchState.challenge && !matchState._matchSummaryDismissed) {
+        safeRun(() => renderMatchSummaryOverlay(matchState, true));
+      }
+    }
+  }
+
   BG.UI = {
     init,
+    refreshForLanguageChange,
     renderHomeHub,
     renderChampionshipHub,
     refreshClubViews,

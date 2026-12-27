@@ -4583,6 +4583,15 @@
       localStorage.setItem(LANG_KEY, lang);
     } catch (_) {}
     applyTranslations();
+    if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.refreshForLanguageChange === "function") {
+      try { window.BotonGame.UI.refreshForLanguageChange(); } catch (_) {}
+    }
+    if (window.StandaloneApp && typeof window.StandaloneApp.refreshForLanguageChange === "function") {
+      try { window.StandaloneApp.refreshForLanguageChange(); } catch (_) {}
+    }
+    if (document.body) {
+      translateSubtree(document.body, true);
+    }
   }
 
   window.BotonI18n = {
