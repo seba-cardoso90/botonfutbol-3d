@@ -74,8 +74,9 @@ window.BotonGame = window.BotonGame || {};
       icon: "📼",
       name: "Pack Retro '70/'80",
       price: "USD 1.99",
-      ready: false,
-      badge: "Estético 3D • Próxima etapa",
+      ready: true,
+      badge: "Estético 3D",
+      bundleItems: ["finish_galalite", "net_retro_cream", "goal_ticker_tape"],
       desc: "Colección 100% estética vintage de fútbol de botones clásico.",
       features: [
         "Acabado de botones Galalita / Vidrio Vintage",
@@ -89,8 +90,9 @@ window.BotonGame = window.BotonGame || {};
       icon: "🏆",
       name: "Pack Noche de Final",
       price: "USD 1.99",
-      ready: false,
-      badge: "Estético 3D • Próxima etapa",
+      ready: true,
+      badge: "Estético 3D",
+      bundleItems: ["finish_gold_mirror", "net_gala_gold", "goal_smoke_flares", "pfx_final_trophy"],
       desc: "Atmósfera de gran final internacional 100% estética.",
       features: [
         "Acabado Oro Espejo / Platino en tus botones",

@@ -2454,6 +2454,29 @@ window.BotonGame = window.BotonGame || {};
       trophyHaloMesh.rotation.x = -Math.PI / 2;
       trophyHaloMesh.position.y = 0.12;
       cupGrp.add(ped, base, stem, bowl, rim, trophyHaloMesh);
+      if (fx.cupDeluxe) {
+        cupGrp.scale.set(1.22, 1.22, 1.22);
+        const hGeo = new THREE.TorusGeometry(2.1, 0.34, 8, 16, Math.PI * 1.15);
+        const hLeft = new THREE.Mesh(hGeo, goldMat);
+        hLeft.position.set(-2.9, 9.6, 0);
+        hLeft.rotation.z = Math.PI * 0.42;
+        const hRight = new THREE.Mesh(hGeo, goldMat);
+        hRight.position.set(2.9, 9.6, 0);
+        hRight.rotation.z = -Math.PI * 0.42;
+        hRight.rotation.y = Math.PI;
+        const outerHalo = new THREE.Mesh(
+          new THREE.RingGeometry(6.3, 7.1, 36),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        outerHalo.rotation.x = -Math.PI / 2;
+        outerHalo.position.y = 0.18;
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(4.2, 6.2, 26, 20, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        beam.position.y = 13.5;
+        cupGrp.add(hLeft, hRight, outerHalo, beam);
+      }
       cupGrp.position.set(0, 0, -(C.CENTER_Y + 12.2));
       grp.add(cupGrp);
     }
@@ -2654,6 +2677,86 @@ window.BotonGame = window.BotonGame || {};
         items.push({ type: "flame", mesh: m, sx, sz, delay: Math.random() * 0.5, speedY: 11 + Math.random() * 8, radius: 1.4, phase: i });
       }
       goalFx.durationMs = 2800;
+    } else if (kind === "goal_ticker_tape") {
+      flashHex = 0xfef3c7;
+      const cols = ["#fef3c7", "#ffffff", "#e7e5e4", "#fde68a", pal.primary || "#0284c7", pal.secondary || "#f8fafc"];
+      const geo = new THREE.PlaneGeometry(1.75, 0.52);
+      for (let i = 0; i < 130; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i % cols.length]), side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
+        const m = new THREE.Mesh(geo, mat);
+        const sx = goalX - ev.side * (Math.random() * 24 - 4);
+        const sy = 14 + Math.random() * 16;
+        const sz = (Math.random() - 0.5) * 44;
+        m.position.set(sx, sy, sz);
+        grp.add(m);
+        items.push({
+          type: "ticker",
+          mesh: m,
+          sx, sy, sz,
+          delay: Math.random() * 0.55,
+          fallSpd: 6.2 + Math.random() * 5.2,
+          swayAmp: 1.8 + Math.random() * 2.8,
+          swayFreq: 2.2 + Math.random() * 2.6,
+          spinX: 4 + Math.random() * 6,
+          spinY: 3 + Math.random() * 5,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+      goalFx.durationMs = 3100;
+    } else if (kind === "goal_smoke_flares") {
+      flashHex = new THREE.Color(pal.primary || "#facc15").getHex();
+      const smokeCols = [pal.primary || "#0284c7", pal.secondary || "#f8fafc", pal.accent || "#38bdf8"];
+      const smokeGeo = new THREE.SphereGeometry(1.15, 8, 8);
+      [z1, z2].forEach((pz, pIdx) => {
+        for (let i = 0; i < 24; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(smokeCols[(i + pIdx) % smokeCols.length]),
+            transparent: true,
+            opacity: 0.62,
+            depthWrite: false,
+          });
+          const m = new THREE.Mesh(smokeGeo, mat);
+          m.position.set(goalX, 0.8, pz);
+          m.visible = false;
+          grp.add(m);
+          items.push({
+            type: "smoke",
+            mesh: m,
+            sx: goalX + (Math.random() - 0.5) * 2.2,
+            sz: pz + (Math.random() - 0.5) * 1.8,
+            delay: i * 0.085,
+            riseSpd: 6.2 + Math.random() * 3.8,
+            driftX: -ev.side * (2.5 + Math.random() * 5.5),
+            driftZ: (pIdx === 0 ? -1 : 1) * (Math.random() * 4.2),
+            phase: i * 0.7,
+          });
+        }
+      });
+      const sparkGeo = new THREE.SphereGeometry(0.38, 6, 6);
+      const sparkCols = [0xffffff, 0xfef08a, flashHex];
+      [z1, z2].forEach((pz) => {
+        for (let i = 0; i < 26; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: sparkCols[i % sparkCols.length], transparent: true, opacity: 1, blending: THREE.AdditiveBlending });
+          const m = new THREE.Mesh(sparkGeo, mat);
+          m.position.set(goalX, 1.2, pz);
+          m.visible = false;
+          grp.add(m);
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 8 + Math.random() * 14;
+          items.push({
+            type: "spark",
+            mesh: m,
+            sx: goalX,
+            sy: 1.4,
+            sz: pz,
+            vx: Math.cos(ang) * spd * 0.7 - ev.side * 4,
+            vy: 14 + Math.random() * 14,
+            vz: Math.sin(ang) * spd * 0.7,
+            delay: (i % 10) * 0.06,
+          });
+        }
+      });
+      goalFx.durationMs = 3000;
     }
 
     // Resplandor luminoso sobre el césped frente al arco
@@ -2764,6 +2867,32 @@ window.BotonGame = window.BotonGame || {};
         const sc = Math.max(0.15, (1.28 - life * 1.05));
         it.mesh.scale.set(sc, sc * 1.5, sc);
         it.mesh.material.opacity = Math.max(0, 1 - life);
+      } else if (it.type === "ticker") {
+        const lt = elapsedSec - it.delay;
+        if (lt < 0) { it.mesh.visible = false; continue; }
+        it.mesh.visible = true;
+        const life = Math.min(1, lt / (durSec - it.delay));
+        const py = Math.max(0.22, it.sy - lt * it.fallSpd);
+        it.mesh.position.set(
+          it.sx + Math.sin(lt * it.swayFreq + it.phase) * it.swayAmp,
+          py,
+          it.sz + Math.cos(lt * it.swayFreq * 0.8 + it.phase) * it.swayAmp * 0.85
+        );
+        it.mesh.rotation.set(lt * it.spinX, lt * it.spinY, Math.sin(lt * 3.1 + it.phase) * 0.9);
+        it.mesh.material.opacity = Math.max(0, 1 - Math.max(0, (life - 0.65) / 0.35));
+      } else if (it.type === "smoke") {
+        const lt = elapsedSec - it.delay;
+        if (lt < 0) { it.mesh.visible = false; continue; }
+        it.mesh.visible = true;
+        const life = Math.min(1, lt / Math.max(0.6, durSec - it.delay));
+        it.mesh.position.set(
+          it.sx + it.driftX * life + Math.sin(lt * 2.5 + it.phase) * 1.1,
+          0.9 + lt * it.riseSpd,
+          it.sz + it.driftZ * life + Math.cos(lt * 2.0 + it.phase) * 0.9
+        );
+        const sc = 0.55 + life * 2.05;
+        it.mesh.scale.set(sc, sc * 0.9, sc);
+        it.mesh.material.opacity = Math.max(0, 0.58 * (1 - life));
       }
     }
   }

@@ -2546,6 +2546,9 @@ window.BotonGame = window.BotonGame || {};
           const previewBtn = (!isSteam && dlc.ready)
             ? `<button type="button" class="btn ${owned ? "btn-outline" : "btn-glossy-green"} btn-xs" style="width:100%;font-weight:800;" onclick="BotonGame.UI.toggleDlcPreview('${dlc.id}')">${owned ? `✓ ${escapeHtml(trD("Modo Prueba Activo"))}` : `🧪 ${escapeHtml(trD("Probar gratis ahora"))}`}</button>`
             : "";
+          const equipBundleBtn = (owned && Array.isArray(dlc.bundleItems) && dlc.bundleItems.length > 0)
+            ? `<button type="button" class="btn btn-glossy-gold btn-xs" style="width:100%;font-weight:900;" onclick="BotonGame.UI.equipDlcBundle('${dlc.id}')">${escapeHtml(trD("✨ Equipar todo el pack ahora"))}</button>`
+            : "";
           const steamBtn = `<button type="button" class="btn ${owned ? "btn-outline" : "btn-primary"} btn-xs" style="width:100%;font-weight:800;" onclick="BotonGame.Edition.openSteamWishlist()">🛒 ${escapeHtml(trD(owned ? "Disponible" : "Ver en Steam"))} • ${escapeHtml(dlc.price)}</button>`;
           return `<div class="dlc-card ${owned ? "is-owned" : !dlc.ready ? "is-soon" : ""}">
             <div class="dlc-card-head">
@@ -2560,6 +2563,7 @@ window.BotonGame = window.BotonGame || {};
               ${dlc.features.map((f) => `<li>${escapeHtml(trD(f))}</li>`).join("")}
             </ul>
             <div class="dlc-card-foot">
+              ${equipBundleBtn}
               ${previewBtn}
               ${steamBtn}
             </div>
@@ -2568,12 +2572,34 @@ window.BotonGame = window.BotonGame || {};
       </div>`;
   }
 
+  function equipDlcBundle(dlcId) {
+    if (!BG.Edition || !Array.isArray(BG.Edition.DLC_CATALOG) || !BG.Progression) return;
+    const dlc = BG.Edition.DLC_CATALOG.find((d) => d.id === dlcId);
+    if (!dlc || !Array.isArray(dlc.bundleItems) || dlc.bundleItems.length === 0) return;
+    const trD = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    if (!BG.Edition.hasDlc(dlcId)) {
+      BG.Edition.openDlcPrompt(dlc.name, dlcId);
+      return;
+    }
+    dlc.bundleItems.forEach((cid) => {
+      BG.Progression.equipCosmetic(cid);
+    });
+    if (typeof window.showToast === "function") {
+      window.showToast(`✨ ${trD(dlc.name)}: ${trD("¡Todo el pack 3D equipado! Entrá a un partido para verlo.")}`, "success");
+    }
+    renderDlcStorePanel();
+    renderOnlineRewardsPanel(lastOnlineBoardRes || {});
+    renderHomeHub();
+  }
+
   function toggleDlcPreview(dlcId) {
     if (!BG.Edition || typeof BG.Edition.togglePreviewDlc !== "function") return;
     const nowOn = BG.Edition.togglePreviewDlc(dlcId);
+    const dlc = (BG.Edition.DLC_CATALOG || []).find((d) => d.id === dlcId);
     const trD = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const packTitle = dlc ? trD(dlc.name) : dlcId;
     if (typeof window.showToast === "function") {
-      window.showToast(nowOn ? `👑 ${trD("Modo Prueba Activo")}: ${trD("Club Manager / Supporter Pack")}` : trD("Modo Prueba desactivado."), nowOn ? "success" : "info");
+      window.showToast(nowOn ? `💎 ${trD("Modo Prueba Activo")}: ${packTitle}` : `${trD("Modo Prueba desactivado.")} (${packTitle})`, nowOn ? "success" : "info");
     }
     renderDlcStorePanel();
     renderHomeHub();
@@ -2737,8 +2763,8 @@ window.BotonGame = window.BotonGame || {};
     const progSt = BG.Progression.getState();
     const catalog = BG.Progression.getCatalog ? BG.Progression.getCatalog() : [];
     const unlockedSet = new Set(Array.isArray(progSt.unlockedCosmetics) ? progSt.unlockedCosmetics : []);
-    const unlockedCount = catalog.filter((c) => unlockedSet.has(c.id)).length;
-    const locked = catalog.filter((c) => !unlockedSet.has(c.id) && (c.cost || 0) > 0);
+    const unlockedCount = catalog.filter((c) => !c.dlcId && unlockedSet.has(c.id)).length;
+    const locked = catalog.filter((c) => !c.dlcId && !unlockedSet.has(c.id) && (c.cost || 0) > 0);
     const affordable = locked.filter((c) => prest >= c.cost).sort((a, b) => b.cost - a.cost);
     const upcoming = locked.filter((c) => prest < c.cost).sort((a, b) => a.cost - b.cost);
     const spotItem = affordable[0] || upcoming[0] || null;
@@ -4012,8 +4038,12 @@ window.BotonGame = window.BotonGame || {};
           <div class="online-cosmetics-grid">
             ${items.map((item) => {
               const tId = item.kind === "theme" ? themeIdForCosmetic(item) : "";
+              const isDlcItem = !!item.dlcId;
               const lockedDemo = item.kind === "theme" && BG.Edition && !BG.Edition.canUseTheme(tId);
-              const isUnl = item.isBaseTheme ? !lockedDemo : unlockedSet.has(item.id);
+              const isUnl = isDlcItem
+                ? !!(BG.Edition && typeof BG.Edition.hasDlc === "function" && BG.Edition.hasDlc(item.dlcId))
+                : (item.isBaseTheme ? !lockedDemo : unlockedSet.has(item.id));
+              const trStore = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
               const isEq = (item.kind === "ball" && eqBall === item.id)
                 || (item.kind === "trail" && eqTrail === item.id)
                 || (item.kind === "goal_fx" && eqGoalFx === item.id)
@@ -4026,6 +4056,8 @@ window.BotonGame = window.BotonGame || {};
               let btnHtml = "";
               if (lockedDemo) {
                 btnHtml = `<button type="button" class="btn btn-outline btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('${tId}');">🔒 Versión Completa</button>`;
+              } else if (isDlcItem && !isUnl) {
+                btnHtml = `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.setRewardsTab('dlc')">💎 ${escapeHtml(trStore("Ver en Expansiones DLC"))}</button>`;
               } else if (isUnl) {
                 if (item.kind === "theme") {
                   btnHtml = isEq
@@ -4053,14 +4085,16 @@ window.BotonGame = window.BotonGame || {};
                   </div>`;
               }
               const isUnlOrBase = (item.kind === "theme" && item.isBaseTheme) ? !lockedDemo : isUnl;
-              const affordClass = !lockedDemo && !isUnlOrBase && unifiedPrestige >= effCost ? "is-affordable" : "";
+              const affordClass = !lockedDemo && !isDlcItem && !isUnlOrBase && unifiedPrestige >= effCost ? "is-affordable" : "";
               const badgeHtml = isEq
                 ? `<span class="store-card-badge is-eq">✓ Activo</span>`
                 : lockedDemo
                   ? `<span class="store-card-badge is-cost">🔒 Full</span>`
-                  : isUnlOrBase
-                    ? `<span class="store-card-badge is-owned">Tuyo</span>`
-                    : `<span class="store-card-badge is-cost">${effCost === 0 ? "Gratis" : `${effCost} ⭐`}</span>`;
+                  : (isDlcItem && !isUnl)
+                    ? `<span class="store-card-badge is-cost">💎 DLC</span>`
+                    : isUnlOrBase
+                      ? `<span class="store-card-badge is-owned">Tuyo</span>`
+                      : `<span class="store-card-badge is-cost">${effCost === 0 ? "Gratis" : `${effCost} ⭐`}</span>`;
               return `<div class="online-cosmetic-card is-store-card ${isEq ? "is-equipped" : ""} ${affordClass}">
                 <div class="store-card-top">
                   ${badgeHtml}
@@ -8006,6 +8040,7 @@ window.BotonGame = window.BotonGame || {};
     openPrestigeShop,
     setRewardsTab,
     renderDlcStorePanel,
+    equipDlcBundle,
     toggleDlcPreview,
     setShopCategory,
     rerollDailyMission,

@@ -67,6 +67,15 @@ window.BotonGame = window.BotonGame || {};
     { id: "crest_diamond", kind: "crest", name: "Diamante Imperial",    icon: "💎", cost: 110, desc: "Escudo facetado en diamante con bisel dorado y destellos." },
     { id: "crest_flame",   kind: "crest", name: "Fénix Incandescente",  icon: "🔥", cost: 125, desc: "Emblema competitivo con flama superior y ribete incandescente." },
     { id: "crest_stars",   kind: "crest", name: "Galaxia Tricampeón",   icon: "🌟", cost: 140, desc: "Escudo de gala con triple estrella dorada, cinta inferior y brillo espejo." },
+    // Exclusivos de DLC Estéticos 3D (Etapa B — v1.22.0)
+    { id: "goal_ticker_tape",  kind: "goal_fx",    name: "Papelitos Retro '78",         icon: "🗞️", cost: 0, dlcId: "pack_retro",      desc: "Lluvia clásica de papelitos y serpentinas cayendo sobre el arco." },
+    { id: "finish_galalite",   kind: "btn_finish", name: "Galalita / Vidrio Vintage",   icon: "🏺", cost: 0, dlcId: "pack_retro",      desc: "Acabado vidriado ámbar-crema artesanal estilo años '70/'80." },
+    { id: "net_retro_cream",   kind: "goal_style", name: "Red Tejida Crema '70",        icon: "🧶", cost: 0, dlcId: "pack_retro",      desc: "Hilo grueso crema de época y postes marfil clásicos." },
+    { id: "crest_vintage",     kind: "crest",      name: "Marco Clásico '70",           icon: "📼", cost: 0, dlcId: "pack_retro",      desc: "Escudo retro de colección con aro trenzado, estrella y cinta clásica." },
+    { id: "goal_smoke_flares", kind: "goal_fx",    name: "Humo y Bengalas de tu Club",  icon: "💨", cost: 0, dlcId: "pack_final_copa", desc: "Bengalas luminosas y humo con los colores de tu club en ambos postes." },
+    { id: "finish_gold_mirror",kind: "btn_finish", name: "Oro Espejo / Platino",        icon: "✨", cost: 0, dlcId: "pack_final_copa", desc: "Acabado metálico espejo dorado y platino de gran final." },
+    { id: "net_gala_gold",     kind: "goal_style", name: "Red de Gala Dorada",          icon: "✨", cost: 0, dlcId: "pack_final_copa", desc: "Postes oro metálico y malla dorada brillante de campeonato." },
+    { id: "pfx_final_trophy",  kind: "pitch_fx",   name: "Copa 3D Luminosa de Final",   icon: "🏆", cost: 0, dlcId: "pack_final_copa", desc: "Trofeo monumental con asas, reflector vertical y banderines de gala." },
   ];
   const COSMETICS_BY_ID = new Map(COSMETICS_CATALOG.map((c) => [c.id, c]));
 
@@ -789,11 +798,23 @@ window.BotonGame = window.BotonGame || {};
     return { success: true };
   }
 
+  function hasCosmetic(id) {
+    const item = COSMETICS_BY_ID.get(id);
+    if (item && item.dlcId) {
+      return !!(BG.Edition && typeof BG.Edition.hasDlc === "function" && BG.Edition.hasDlc(item.dlcId));
+    }
+    return state.unlockedCosmetics.includes(id);
+  }
+
+  function safeEquipped(curId, fallbackId) {
+    return curId && hasCosmetic(curId) ? curId : fallbackId;
+  }
+
   function equipCosmetic(cosmeticId) {
     const item = COSMETICS_BY_ID.get(cosmeticId);
     if (!item) return { success: false, error: "Cosmético inexistente." };
-    if (!state.unlockedCosmetics.includes(cosmeticId)) {
-      return { success: false, error: "Primero debés desbloquear este cosmético." };
+    if (!hasCosmetic(cosmeticId)) {
+      return { success: false, error: item.dlcId ? "Activá el pack DLC correspondiente para equipar este artículo." : "Primero debés desbloquear este cosmético." };
     }
     if (item.kind === "ball") state.equippedBall = cosmeticId;
     else if (item.kind === "trail") state.equippedTrail = cosmeticId;
@@ -900,13 +921,13 @@ window.BotonGame = window.BotonGame || {};
     getFlashEvent,
     getCatalog: () => COSMETICS_CATALOG.slice(),
     getBallPhysics,
-    hasCosmetic: (id) => state.unlockedCosmetics.includes(id),
-    getEquippedBall: () => state.equippedBall || "ball_classic",
-    getEquippedTrail: () => state.equippedTrail || "trail_classic",
-    getEquippedGoalFx: () => state.equippedGoalFx || "goal_classic",
-    getEquippedButtonFinish: () => state.equippedButtonFinish || "finish_classic",
-    getEquippedGoalStyle: () => state.equippedGoalStyle || "net_classic",
-    getEquippedPitchFx: () => state.equippedPitchFx || "pfx_classic",
+    hasCosmetic,
+    getEquippedBall: () => safeEquipped(state.equippedBall, "ball_classic"),
+    getEquippedTrail: () => safeEquipped(state.equippedTrail, "trail_classic"),
+    getEquippedGoalFx: () => safeEquipped(state.equippedGoalFx, "goal_classic"),
+    getEquippedButtonFinish: () => safeEquipped(state.equippedButtonFinish, "finish_classic"),
+    getEquippedGoalStyle: () => safeEquipped(state.equippedGoalStyle, "net_classic"),
+    getEquippedPitchFx: () => safeEquipped(state.equippedPitchFx, "pfx_classic"),
     getEquippedTitle: () => state.equippedTitle || "title_none",
     recordMatchCompleted,
     recordChallengeWon,

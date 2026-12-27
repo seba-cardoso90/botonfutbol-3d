@@ -406,8 +406,10 @@ window.BotonGame = window.BotonGame || {};
     goal_confetti:  { id: "goal_confetti" },
     goal_fireworks: { id: "goal_fireworks" },
     goal_shockwave: { id: "goal_shockwave" },
-    goal_flames:    { id: "goal_flames" },
-    goal_aurora:    { id: "goal_aurora" },
+    goal_flames:       { id: "goal_flames" },
+    goal_aurora:       { id: "goal_aurora" },
+    goal_ticker_tape:  { id: "goal_ticker_tape" },
+    goal_smoke_flares: { id: "goal_smoke_flares" },
   };
 
   const BUTTON_FINISHES = {
@@ -466,6 +468,24 @@ window.BotonGame = window.BotonGame || {};
       crownVisible: true, crownHex: 0x6ee7b7, crownMetalness: 0.92, crownRoughness: 0.10,
       c2dRim: "#34d399", c2dCrown: "#a7f3d0",
     },
+    finish_galalite: {
+      id: "finish_galalite",
+      sideRoughness: 0.06, sideMetalness: 0.24,
+      capRoughness: 0.04, capMetalness: 0.22,
+      emissiveHex: 0x92400e, emissiveIntensity: 0.16,
+      rimVisible: true, rimHex: 0xfef3c7, rimMetalness: 0.45, rimRoughness: 0.08,
+      crownVisible: true, crownHex: 0xfde68a, crownMetalness: 0.55, crownRoughness: 0.06,
+      c2dRim: "#fef3c7", c2dCrown: "#fde68a",
+    },
+    finish_gold_mirror: {
+      id: "finish_gold_mirror",
+      sideRoughness: 0.03, sideMetalness: 0.96,
+      capRoughness: 0.06, capMetalness: 0.55,
+      emissiveHex: 0xca8a04, emissiveIntensity: 0.22,
+      rimVisible: true, rimHex: 0xfef08a, rimMetalness: 1.0, rimRoughness: 0.03,
+      crownVisible: true, crownHex: 0xffffff, crownMetalness: 1.0, crownRoughness: 0.03,
+      c2dRim: "#fde047", c2dCrown: "#ffffff",
+    },
   };
 
   const GOAL_STYLES = {
@@ -505,6 +525,18 @@ window.BotonGame = window.BotonGame || {};
       netColor1: "#a7f3d0", netColor2: "#10b981", netOpacity: 0.62, netEmissive: 0x059669, netEmissiveInt: 0.28, lineWidth: 2.5,
       c2dPost: "#34d399", c2dFrame: "#10b981", c2dNet: "rgba(52, 211, 153, 0.55)", c2dFill: "rgba(16, 185, 129, 0.15)",
     },
+    net_retro_cream: {
+      id: "net_retro_cream",
+      postHex: 0xf5ebd6, postRoughness: 0.42, postMetalness: 0.04, postEmissive: 0x000000, postEmissiveInt: 0,
+      netColor1: "#fef3c7", netColor2: "#d6b87c", netOpacity: 0.72, netEmissive: 0x451a03, netEmissiveInt: 0.05, lineWidth: 4.4,
+      c2dPost: "#f5ebd6", c2dFrame: "#e7d5b0", c2dNet: "rgba(254, 243, 199, 0.58)", c2dFill: "rgba(254, 243, 199, 0.16)",
+    },
+    net_gala_gold: {
+      id: "net_gala_gold",
+      postHex: 0xfacc15, postRoughness: 0.08, postMetalness: 0.94, postEmissive: 0xb45309, postEmissiveInt: 0.28,
+      netColor1: "#fde047", netColor2: "#f59e0b", netOpacity: 0.68, netEmissive: 0xca8a04, netEmissiveInt: 0.26, lineWidth: 2.8,
+      c2dPost: "#fde047", c2dFrame: "#facc15", c2dNet: "rgba(253, 224, 71, 0.62)", c2dFill: "rgba(250, 204, 21, 0.18)",
+    },
   };
 
   const PITCH_FX_SKINS = {
@@ -512,6 +544,7 @@ window.BotonGame = window.BotonGame || {};
     pfx_gold_flags:   { id: "pfx_gold_flags",   poleHex: 0xfacc15, flagHex: 0xfde047, emissiveHex: 0x854d0e, emissiveInt: 0.25, cup: false },
     pfx_neon_lines:   { id: "pfx_neon_lines",   poleHex: 0x22d3ee, flagHex: 0x38bdf8, emissiveHex: 0x06b6d4, emissiveInt: 0.85, cup: false },
     pfx_champion_cup: { id: "pfx_champion_cup", poleHex: 0xfacc15, flagHex: 0xfde047, emissiveHex: 0xb45309, emissiveInt: 0.35, cup: true },
+    pfx_final_trophy: { id: "pfx_final_trophy", poleHex: 0xfacc15, flagHex: 0xdc2626, emissiveHex: 0xb45309, emissiveInt: 0.42, cup: true, cupDeluxe: true },
   };
 
   function getActivePitchFx() {

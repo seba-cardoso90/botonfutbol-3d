@@ -34,6 +34,7 @@
     { id: "crest_diamond", label: "Diamante",  icon: "💎", cost: 110 },
     { id: "crest_flame",   label: "Fénix",     icon: "🔥", cost: 125 },
     { id: "crest_stars",   label: "Tricampeón",icon: "🌟", cost: 140 },
+    { id: "crest_vintage", label: "Clásico '70",icon: "📼", cost: 0, dlcId: "pack_retro" },
   ];
 
   const CREST_COLOR_PRESETS = [
@@ -97,6 +98,8 @@
       ? "#e2e8f0"
       : frame === "crest_flame"
       ? "#fb923c"
+      : frame === "crest_vintage"
+      ? "#eab308"
       : isPrem
       ? "#facc15"
       : "#e2e8f0";
@@ -179,6 +182,11 @@
         <polygon transform="translate(84,19) scale(0.75)" points="0,-9 2.5,-2.6 9,-2.6 3.7,1.4 5.7,7.5 0,3.8 -5.7,7.5 -3.7,1.4 -9,-2.6 -2.5,-2.6"/>
       </g>
       <path d="M22 96 Q60 112 98 96 L94 105 Q60 120 26 105 Z" fill="url(#gGold)" stroke="#78350f" stroke-width="1.2"/>`;
+    } else if (frame === "crest_vintage") {
+      backDeco = `<circle cx="60" cy="64" r="46" fill="rgba(120,53,15,0.22)" stroke="#eab308" stroke-width="3.2" stroke-dasharray="5 3"/>`;
+      frontDeco = `<polygon transform="translate(60,15)" points="0,-9 2.6,-2.7 9.4,-2.7 3.9,1.5 5.9,7.8 0,4 -5.9,7.8 -3.9,1.5 -9.4,-2.7 -2.6,-2.7" fill="url(#gGold)" stroke="#78350f" stroke-width="1.3"/>
+      <path d="M22 95 Q60 110 98 95 L95 107 Q60 121 25 107 Z" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+      <text x="60" y="109" text-anchor="middle" font-family="Georgia,serif" font-weight="900" font-size="9.5" fill="#78350f" letter-spacing="1.2">1970</text>`;
     }
 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">`
@@ -201,6 +209,10 @@
 
   function isCrestUnlocked(frameId) {
     if (!frameId || frameId === "none") return true;
+    const fr = PREMIUM_CREST_FRAMES.find((f) => f.id === frameId);
+    if (fr && fr.dlcId) {
+      return !!(window.BotonGame && window.BotonGame.Edition && typeof window.BotonGame.Edition.hasDlc === "function" && window.BotonGame.Edition.hasDlc(fr.dlcId));
+    }
     if (window.BotonGame && window.BotonGame.Edition && typeof window.BotonGame.Edition.hasKitStudio === "function" && window.BotonGame.Edition.hasKitStudio()) {
       return true;
     }
@@ -304,6 +316,8 @@
           ? `<span class="crest-frame-tag is-active">✓ Activo</span>`
           : unlocked
           ? `<span class="crest-frame-tag">Usar</span>`
+          : fr.dlcId
+          ? `<span class="crest-frame-tag is-locked">💎 Retro '70</span>`
           : `<span class="crest-frame-tag ${canAfford ? "is-buy" : "is-locked"}">🔓 ${fr.cost}⭐</span>`;
         return `<button type="button" class="crest-frame-card ${active ? "is-active" : ""} ${!unlocked ? "is-locked" : ""}" onclick="StandaloneApp.selectCrestFrame('${fr.id}')">
           <img src="${previewUrl}" alt="${escapeHtml(fr.label)}" class="crest-frame-img">
@@ -352,6 +366,10 @@
     const fr = PREMIUM_CREST_FRAMES.find((f) => f.id === frameId);
     if (!fr) return;
     if (!isCrestUnlocked(frameId)) {
+      if (fr.dlcId && window.BotonGame && window.BotonGame.Edition && typeof window.BotonGame.Edition.openDlcPrompt === "function") {
+        window.BotonGame.Edition.openDlcPrompt("Marco de escudo clásico de colección", fr.dlcId);
+        return;
+      }
       const prog = window.BotonGame && window.BotonGame.Progression;
       if (!prog || typeof prog.unlockCosmetic !== "function") return;
       const res = prog.unlockCosmetic(frameId, 1000);
@@ -3518,7 +3536,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.21.1",
+          version: "1.22.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,

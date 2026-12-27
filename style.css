@@ -5685,6 +5685,12 @@ button.rewards-kpi-pill:hover {
 .skin-net_retro { border-color: #fde68a; background: repeating-linear-gradient(45deg, rgba(254,240,138,0.45) 0 2.5px, transparent 2.5px 8px), repeating-linear-gradient(-45deg, rgba(254,240,138,0.4) 0 2.5px, transparent 2.5px 8px), #1c1917; }
 .skin-net_neon  { border-color: #22d3ee; box-shadow: 0 0 9px rgba(34, 211, 238, 0.45); background: repeating-linear-gradient(45deg, rgba(34,211,238,0.52) 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, rgba(163,230,53,0.45) 0 2px, transparent 2px 7px), #090d16; }
 .skin-net_gold  { border-color: #facc15; box-shadow: 0 0 9px rgba(250, 204, 21, 0.45); background: repeating-linear-gradient(45deg, rgba(254,249,195,0.45) 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, rgba(250,204,21,0.4) 0 2px, transparent 2px 7px), #1c1917; }
+.skin-goal_ticker_tape  { background: linear-gradient(135deg, rgba(254, 243, 199, 0.36), rgba(214, 184, 124, 0.28), #1c1917); border-color: #fde68a; }
+.skin-goal_smoke_flares { background: radial-gradient(circle at 50% 65%, rgba(250, 204, 21, 0.55), rgba(56, 189, 248, 0.32), #0f172a); border-color: #facc15; }
+.skin-finish_galalite   { background: radial-gradient(circle at 35% 30%, #fef3c7, #d97706 62%, #78350f); border-color: #fde68a; box-shadow: 0 0 8px rgba(253, 230, 138, 0.45); }
+.skin-finish_gold_mirror{ background: radial-gradient(circle at 32% 28%, #ffffff, #facc15 48%, #a16207); border-color: #fef08a; box-shadow: 0 0 11px rgba(250, 204, 21, 0.72); }
+.skin-net_retro_cream   { border-color: #e7d5b0; background: repeating-linear-gradient(45deg, rgba(254,243,199,0.5) 0 2.5px, transparent 2.5px 7px), repeating-linear-gradient(-45deg, rgba(214,184,124,0.45) 0 2.5px, transparent 2.5px 7px), #292524; }
+.skin-net_gala_gold     { border-color: #fde047; box-shadow: 0 0 12px rgba(250, 204, 21, 0.62); background: repeating-linear-gradient(45deg, rgba(253,224,71,0.58) 0 2px, transparent 2px 6.5px), repeating-linear-gradient(-45deg, rgba(245,158,11,0.52) 0 2px, transparent 2px 6.5px), #1c1917; }
 .skin-net_emerald { border-color: #34d399; box-shadow: 0 0 9px rgba(16, 185, 129, 0.5); background: repeating-linear-gradient(45deg, rgba(167,243,208,0.45) 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, rgba(16,185,129,0.4) 0 2px, transparent 2px 7px), #052e16; }
 .swatch-pitch-fx {
   display: flex;
