@@ -327,7 +327,7 @@ window.BotonGame = window.BotonGame || {};
       const s0 = def.slots[0];
       if (def.fullPitch && s0) {
         gk.x = side === -1 ? s0.fx * C.PITCH_W : C.PITCH_W - s0.fx * C.PITCH_W;
-        gk.y = clamp(s0.fy * C.PITCH_H, gk.r + 0.5, C.PITCH_H - gk.r - 0.5);
+        gk.y = clamp(s0.fy * C.PITCH_H, gk.r, C.PITCH_H - gk.r);
       } else {
         gk.x = side === -1 ? 0.5 : C.PITCH_W - 0.5;
         gk.y = C.CENTER_Y;
@@ -345,7 +345,7 @@ window.BotonGame = window.BotonGame || {};
         const xFromOwnLine = s.fx * (C.CENTER_X - 4);
         b.x = side === -1 ? Math.max(b.r + 1, xFromOwnLine) : Math.min(C.PITCH_W - b.r - 1, C.PITCH_W - xFromOwnLine);
       }
-      b.y = clamp(s.fy * C.PITCH_H, b.r + 1, C.PITCH_H - b.r - 1);
+      b.y = clamp(s.fy * C.PITCH_H, b.r, C.PITCH_H - b.r);
       b.vx = 0;
       b.vy = 0;
       enforceOwnHalfOutsideCenter(b, side);
@@ -370,7 +370,7 @@ window.BotonGame = window.BotonGame || {};
     if (gk && def.slots[0]) {
       const s0 = def.slots[0];
       gk.x = def.fullPitch ? (side === -1 ? s0.fx * C.PITCH_W : C.PITCH_W - s0.fx * C.PITCH_W) : (side === -1 ? 0.5 : C.PITCH_W - 0.5);
-      gk.y = clamp(s0.fy * C.PITCH_H, gk.r + 0.5, C.PITCH_H - gk.r - 0.5);
+      gk.y = clamp(s0.fy * C.PITCH_H, gk.r, C.PITCH_H - gk.r);
     }
 
     const lockedShooterId = ctx && (ctx.shooterId || ctx.takerId);
@@ -385,7 +385,7 @@ window.BotonGame = window.BotonGame || {};
         b.x = side === -1 ? xFromOwnLine : C.PITCH_W - xFromOwnLine;
       }
       const targetY = s.alignBallY && st.ball ? st.ball.y : s.fy * C.PITCH_H;
-      b.y = clamp(targetY, b.r + 1, C.PITCH_H - b.r - 1);
+      b.y = clamp(targetY, b.r, C.PITCH_H - b.r);
       keepButtonNotOverlappingBall(b, st.ball);
     });
 
@@ -3240,8 +3240,8 @@ window.BotonGame = window.BotonGame || {};
     if (!capCheck.ok) return false;
     const normSlots = slots11.slice(0, 11).map((s, idx) => ({
       role: s.role || (idx === 0 ? "GK" : "MC"),
-      fx: Math.round(clamp(Number(s.fx) || 0, 0, 1) * 1000) / 1000,
-      fy: Math.round(clamp(Number(s.fy) || 0.5, 0, 1) * 1000) / 1000,
+      fx: Math.round(clamp(Number(s.fx) || 0, 0, 1) * 10000) / 10000,
+      fy: Math.round(clamp(Number(s.fy) || 0.5, 0, 1) * 10000) / 10000,
       alignBallY: !!s.alignBallY,
     }));
     const map = loadCustomFormationsMap();
@@ -3284,8 +3284,8 @@ window.BotonGame = window.BotonGame || {};
       const fy = b.y / C.PITCH_H;
       return {
         role: inferSlotRole(b, isGkFlag),
-        fx: Math.round(clamp(fx, 0, 1) * 1000) / 1000,
-        fy: Math.round(clamp(fy, 0, 1) * 1000) / 1000,
+        fx: Math.round(clamp(fx, 0, 1) * 10000) / 10000,
+        fy: Math.round(clamp(fy, 0, 1) * 10000) / 10000,
       };
     };
 
@@ -3333,7 +3333,7 @@ window.BotonGame = window.BotonGame || {};
       const s0 = found.slots[0];
       const wx = found.fullPitch ? (side === -1 ? s0.fx * C.PITCH_W : C.PITCH_W - s0.fx * C.PITCH_W) : (side === -1 ? 0.5 : C.PITCH_W - 0.5);
       gk.x = wx;
-      gk.y = clamp(s0.fy * C.PITCH_H, gk.r + 0.5, C.PITCH_H - gk.r - 0.5);
+      gk.y = clamp(s0.fy * C.PITCH_H, gk.r, C.PITCH_H - gk.r);
     }
 
     const fieldSlots = found.slots.slice(1);
@@ -3348,7 +3348,7 @@ window.BotonGame = window.BotonGame || {};
         b.x = side === -1 ? xFromOwnLine : C.PITCH_W - xFromOwnLine;
       }
       const targetY = s.alignBallY && st.ball ? st.ball.y : s.fy * C.PITCH_H;
-      b.y = clamp(targetY, b.r + 1, C.PITCH_H - b.r - 1);
+      b.y = clamp(targetY, b.r, C.PITCH_H - b.r);
       keepButtonNotOverlappingBall(b, st.ball);
     });
 

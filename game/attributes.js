@@ -707,7 +707,7 @@ window.BotonGame = window.BotonGame || {};
 
     return slots11.map((s, idx) => {
       const role = inferRole(s, idx);
-      const fy = clamp(Number(s.fy) || 0.5, 0.03, 0.97);
+      const fy = clamp(Number(s.fy) || 0.5, 0.01, 0.99);
       const fx = clamp(Number(s.fx) || 0, 0, 1);
 
       let zoneTag = "";

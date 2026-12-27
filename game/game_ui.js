@@ -56,6 +56,7 @@ window.BotonGame = window.BotonGame || {};
   // Selecciones temporales de 11 inicial por slot de UI (sin sobrescribir predeterminado salvo que se guarde)
   const slotCustomLineups = {}; // { [slotKey]: { team, gk, outfield: [] } }
   let lineupEditor = null;      // { slotKey, teamName, allPlayers: [], gkKey, outfieldKeys: [] }
+  let lineupTacticsBoardInst = null;
   let subsEditor = {
     open: false,
     teamIdx: 0,
@@ -6636,6 +6637,9 @@ window.BotonGame = window.BotonGame || {};
       selectedSlot: null,
       selectedBenchKey: null,
       editFormationMode: false,
+      zoomMode: "full",
+      showLabels: true,
+      kickoffGuide: /saque inicial|kickoff/i.test(String(formationName || "")),
       draftCoords: cloneDraftCoordsForFormation(formationName),
     };
 
@@ -6644,6 +6648,10 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function closeLineupModal() {
+    if (lineupTacticsBoardInst && typeof lineupTacticsBoardInst.destroy === "function") {
+      lineupTacticsBoardInst.destroy();
+      lineupTacticsBoardInst = null;
+    }
     const dlg = el("modalGameLineup");
     if (dlg && dlg.open) dlg.close();
   }
@@ -6652,6 +6660,7 @@ window.BotonGame = window.BotonGame || {};
     if (!lineupEditor || !newForm) return;
     lineupEditor.formationName = newForm;
     lineupEditor.draftCoords = cloneDraftCoordsForFormation(newForm);
+    lineupEditor.kickoffGuide = /saque inicial|kickoff/i.test(String(newForm || ""));
     // Sincronizar también el selector de formación en la pantalla principal si existe
     const formSelId = SLOT_FORM_MAP[lineupEditor.slotKey];
     const formSel = formSelId ? el(formSelId) : null;
@@ -6672,7 +6681,26 @@ window.BotonGame = window.BotonGame || {};
     lineupEditor.selectedBenchKey = null;
     if (lineupEditor.editFormationMode) {
       lineupEditor.draftCoords = cloneDraftCoordsForFormation(lineupEditor.formationName);
+      lineupEditor.kickoffGuide = /saque inicial|kickoff/i.test(String(lineupEditor.formationName || ""));
     }
+    renderLineupModal();
+  }
+
+  function lineupToggleZoom() {
+    if (!lineupEditor) return;
+    lineupEditor.zoomMode = lineupEditor.zoomMode === "box" ? "full" : "box";
+    renderLineupModal();
+  }
+
+  function lineupToggleLabels() {
+    if (!lineupEditor) return;
+    lineupEditor.showLabels = !lineupEditor.showLabels;
+    renderLineupModal();
+  }
+
+  function lineupToggleKickoffGuide() {
+    if (!lineupEditor) return;
+    lineupEditor.kickoffGuide = !lineupEditor.kickoffGuide;
     renderLineupModal();
   }
 
@@ -6878,7 +6906,7 @@ window.BotonGame = window.BotonGame || {};
 
     let pitchHintHtml = "";
     if (ed.editFormationMode) {
-      pitchHintHtml = `📐 <strong>${escapeHtml(tr("Arrastrá cualquier botón libremente sobre la cancha y guardá la formación."))}</strong>`;
+      pitchHintHtml = `📐 <strong>${escapeHtml(tr("Arrastrá cualquier botón (1:1 con la mesa real) o usá las flechas del teclado para ajuste fino."))}</strong>`;
     } else if (selBench) {
       pitchHintHtml = `<span style="color:#6ee7b7;font-weight:800;">🪑 ${escapeHtml(tr("Suplente elegido"))}: #${escapeHtml(selBench.number)} ${escapeHtml(selBench.shortName)}</span> — ${escapeHtml(tr("Tocá un titular o puesto en la cancha para hacer el cambio."))}
          <button type="button" class="btn btn-outline btn-xs" style="margin-left:0.35rem;" onclick="BotonGame.UI.lineupClearSelection()">✕ ${escapeHtml(tr("Cancelar"))}</button>`;
@@ -6886,44 +6914,14 @@ window.BotonGame = window.BotonGame || {};
       pitchHintHtml = `<span style="color:#fde047;font-weight:800;">📍 ${escapeHtml(tr("Puesto elegido"))}: #${ed.selectedSlot + 1} ${escapeHtml(tr(selDesc.shortRole))}${selPlayer ? ` (${escapeHtml(selPlayer.shortName)})` : ` ${escapeHtml(tr("(Vacío)"))}`}</span> — ${escapeHtml(tr("Tocá otro puesto para intercambiar o tocá un suplente para ponerlo ahí."))}
          <button type="button" class="btn btn-outline btn-xs" style="margin-left:0.35rem;" onclick="BotonGame.UI.lineupClearSelection()">✕ ${escapeHtml(tr("Cancelar"))}</button>`;
     } else {
-      pitchHintHtml = escapeHtml(tr("💡 Tocá o arrastrá un jugador sobre otro (titular o suplente) para cambiar posiciones en 1 clic."));
+      pitchHintHtml = escapeHtml(tr("Tocá o arrastrá un botón sobre otro para cambiar puestos (o elegí un suplente)."));
     }
 
-    // Mapeo 1:1 con borde de línea de gol al 4.5% (fx=0.00 coloca al golero mitad dentro del arco real!)
-    const visPos = (ed.editFormationMode && Array.isArray(ed.draftCoords) && ed.draftCoords.length >= 11)
-      ? ed.draftCoords.map((c) => ({ px: 4.5 + Math.max(0, Math.min(1, Number(c.fx) || 0)) * 91, py: 3 + Math.max(0.02, Math.min(0.98, Number(c.fy) || 0.5)) * 94 }))
-      : slotDescs.map((d) => ({ px: 4.5 + Math.max(0, Math.min(1, Number(d.fx) || (Number(d.px) || 0) / 100)) * 91, py: 3 + Math.max(0.02, Math.min(0.98, Number(d.fy) || (Number(d.py) || 50) / 100)) * 94 }));
-
-    // Nodos de los 11 puestos en la mini-cancha interactiva
     const pal = ed.palette;
     const isFreeEdit = !!ed.editFormationMode;
-    const pitchNodesHtml = slotDescs
-      .map((desc, sIdx) => {
-        const key = ed.slots[sIdx];
-        const p = key ? byKey.get(key) : null;
-        const isSel = !isFreeEdit && ed.selectedSlot === sIdx;
-        const isTarget = !isFreeEdit && !isSel && hasAnySelection;
-        const isGk = sIdx === 0;
-        const bgCol = p ? (isGk ? "#ca8a04" : pal.primary) : "rgba(15,23,42,0.75)";
-        const borderCol = isFreeEdit ? "#fde047" : (isSel ? "#38bdf8" : isTarget ? "#4ade80" : isGk ? "#fde047" : (pal.secondary || "#f8fafc"));
-        const dragAttrs = isFreeEdit
-          ? `draggable="false" onpointerdown="BotonGame.UI.lineupStartFreeDrag(event, ${sIdx})"`
-          : `draggable="${p ? "true" : "false"}" ondragstart="BotonGame.UI.lineupDragStart(event, 'slot', ${sIdx})" ondragover="event.preventDefault()" ondrop="BotonGame.UI.lineupDropOnSlot(event, ${sIdx})" onclick="BotonGame.UI.lineupClickSlot(${sIdx})"`;
-        return `<div class="lineup-pitch-node ${isFreeEdit ? "is-free-edit" : ""} ${isSel ? "is-selected" : ""} ${isTarget ? "is-swap-target" : ""} ${!p ? "is-empty" : ""}"
-          data-lp-slot="${sIdx}"
-          style="left:${visPos[sIdx].px.toFixed(1)}%;top:${visPos[sIdx].py.toFixed(1)}%;"
-          ${dragAttrs}
-          onmouseenter="BotonGame.UI.lineupHoverSlot(${sIdx})"
-          onmouseleave="BotonGame.UI.lineupHoverSlot(-1)"
-          title="${escapeHtml(tr(desc.label))}${p ? ` — #${p.number} ${p.name} (${tr(p.pos)}, OVR ${roundOvr(p.puntaje)})` : ` — ${tr("Vacante")}`}">
-          <div class="lineup-pitch-disc" style="background:${bgCol};border-color:${borderCol};">
-            ${p ? escapeHtml(p.number) : "?"}
-          </div>
-          <div class="lineup-pitch-name">${p ? escapeHtml(p.shortName) : escapeHtml(tr("(Vacío)"))}</div>
-          <div class="lineup-pitch-role">${escapeHtml(desc.shortRole)}</div>
-        </div>`;
-      })
-      .join("");
+    const coordsSrc = (isFreeEdit && Array.isArray(ed.draftCoords) && ed.draftCoords.length >= 11)
+      ? ed.draftCoords
+      : slotDescs;
 
     const formToolsHtml = isFreeEdit
       ? `<div class="lp-form-tools">
@@ -6952,7 +6950,7 @@ window.BotonGame = window.BotonGame || {};
             <div style="display:flex;align-items:center;gap:0.35rem;width:100%;justify-content:space-between;flex-wrap:wrap;">
               <div class="lp-mode-switch">
                 <button type="button" class="btn btn-xs ${!isFreeEdit ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.lineupSetEditFormationMode(false)">🔄 ${escapeHtml(tr("Jugadores"))}</button>
-                <button type="button" class="btn btn-xs ${isFreeEdit ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.lineupSetEditFormationMode(true)">📐 ${escapeHtml(tr("Editar Formación"))}</button>
+                <button type="button" class="btn btn-xs ${isFreeEdit ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.lineupSetEditFormationMode(true)">📐 ${escapeHtml(tr("Mover Botones"))}</button>
               </div>
               <select class="form-control" style="padding:0.18rem 0.45rem;font-size:0.75rem;height:auto;width:auto;min-width:155px;" onchange="BotonGame.UI.lineupChangeFormation(this.value)">
                 ${allFormNames.map((fn) => {
@@ -6964,17 +6962,13 @@ window.BotonGame = window.BotonGame || {};
             </div>
             ${formToolsHtml}
           </div>
-          <div class="game-lineup-pitch lp-tall-pitch ${isFreeEdit ? "is-free-edit" : ""}">
-            <div class="pitch-field-border"></div>
-            <div class="pitch-goal-cage is-left"></div>
-            <div class="pitch-goal-cage is-right"></div>
-            <div class="lp-line-mid"></div>
-            <div class="lp-circle-mid"></div>
-            <div class="lp-box-left"></div>
-            <div class="lp-box-right"></div>
-            <div class="lp-dir-hint">⬅️ ${escapeHtml(tr("Arco propio"))} &nbsp;&nbsp;•&nbsp;&nbsp; ${escapeHtml(tr("Ataque"))} ➡️</div>
-            ${pitchNodesHtml}
+          <div class="tactics-view-tools">
+            <button type="button" class="tactics-tool-pill${ed.zoomMode === "box" ? " is-active" : ""}" onclick="BotonGame.UI.lineupToggleZoom()">${ed.zoomMode === "box" ? `🌐 ${escapeHtml(tr("Cancha completa"))}` : `🔍 ${escapeHtml(tr("Zoom Área"))}`}</button>
+            <button type="button" class="tactics-tool-pill${ed.showLabels ? " is-active" : ""}" onclick="BotonGame.UI.lineupToggleLabels()">🏷️ ${escapeHtml(tr("Nombres"))}</button>
+            ${isFreeEdit ? `<button type="button" class="tactics-tool-pill${ed.kickoffGuide ? " is-active" : ""}" onclick="BotonGame.UI.lineupToggleKickoffGuide()">⚽ ${escapeHtml(tr("Límite saque"))}</button>` : ""}
           </div>
+          <div id="lineupTacticsBoardHost" class="tactics-board-host"></div>
+          <div id="lineupTacticsInspector" class="tactics-board-inspector"></div>
           <div class="lp-pitch-status ${hasAnySelection || isFreeEdit ? "is-active" : ""}">${pitchHintHtml}</div>
         </div>
       </div>`;
@@ -7125,6 +7119,88 @@ window.BotonGame = window.BotonGame || {};
           <button type="button" class="btn btn-success btn-sm" style="font-weight:800;" ${isValid ? "" : "disabled"} onclick="BotonGame.UI.lineupApply(true)">${ed.slotKey === "clubEditor" ? "⭐ Guardar 11 Predeterminado" : "⭐ Guardar Predeterminado y Usar"}</button>
         </div>`;
     }
+
+    // Montar / actualizar la Pizarra Táctica 1:1 en Canvas dentro del modal
+    const tbHost = el("lineupTacticsBoardHost");
+    const tbInsp = el("lineupTacticsInspector");
+    if (tbHost && BG.TacticsBoard && typeof BG.TacticsBoard.mount === "function") {
+      const tbSlots = slotDescs.map((desc, sIdx) => {
+        const key = ed.slots[sIdx];
+        const p = key ? byKey.get(key) : null;
+        const co = coordsSrc[sIdx] || desc;
+        const rawR = p && p.phys && Number.isFinite(Number(p.phys.radius)) ? Number(p.phys.radius) : null;
+        const diam = (p && p.attrs && Number(p.attrs.diametro)) || (p && p.raw && Number(p.raw.diametro)) || 14;
+        return {
+          number: p ? (p.number || sIdx + 1) : "?",
+          shortName: p ? p.shortName : tr("(Vacío)"),
+          name: p ? p.name : tr("Vacante"),
+          pos: p ? p.pos : desc.shortRole,
+          shortRole: desc.shortRole,
+          ovr: p ? roundOvr(p.puntaje) : 0,
+          diametro: diam,
+          radiusCm: rawR,
+          fx: Math.max(0, Math.min(1, Number(co.fx) || 0)),
+          fy: Math.max(0, Math.min(1, Number(co.fy) || 0.5)),
+          isEmpty: !p,
+        };
+      });
+      const updateTbInsp = (slotIdx, cmPos) => {
+        if (!tbInsp) return;
+        if (slotIdx < 0 || !tbSlots[slotIdx] || !cmPos) {
+          tbInsp.innerHTML = `<span class="tb-insp-muted">📏 ${escapeHtml(tr("Escala real 1:1 (165 × 100 cm) — Elegí un botón para ver diámetro y posición exacta."))}</span>`;
+          return;
+        }
+        const sl = tbSlots[slotIdx];
+        tbInsp.innerHTML = `<span class="tb-insp-main"><strong>${sl.isEmpty ? "—" : `#${escapeHtml(sl.number)} ${escapeHtml(sl.shortName)}`}</strong> <span class="tb-insp-chip">${escapeHtml(tr(sl.shortRole))}</span>${sl.ovr ? ` <span class="tb-insp-ovr">OVR ${sl.ovr}</span>` : ""}</span>
+          <span class="tb-insp-coords">Ø ${cmPos.diamCm.toFixed(1)} cm • X ${cmPos.x.toFixed(1)} cm • Y ${cmPos.y.toFixed(1)} cm</span>`;
+      };
+      lineupTacticsBoardInst = BG.TacticsBoard.mount(tbHost, {
+        slots: tbSlots,
+        teamColor: pal.primary || "#0284c7",
+        borderColor: pal.secondary || "#f8fafc",
+        editMode: isFreeEdit,
+        selectedSlot: ed.selectedSlot !== null ? ed.selectedSlot : -1,
+        hoveredSlot: -1,
+        hasBenchSelection: !!ed.selectedBenchKey,
+        zoom: ed.zoomMode || "full",
+        showLabels: ed.showLabels !== false,
+        enforceKickoff: isFreeEdit && !!ed.kickoffGuide,
+        onCoordChange(slotIdx, fx, fy) {
+          if (ed.draftCoords && ed.draftCoords[slotIdx]) {
+            ed.draftCoords[slotIdx].fx = fx;
+            ed.draftCoords[slotIdx].fy = fy;
+          }
+          if (tbSlots[slotIdx]) {
+            tbSlots[slotIdx].fx = fx;
+            tbSlots[slotIdx].fy = fy;
+          }
+        },
+        onClickSlot(slotIdx) {
+          if (isFreeEdit) {
+            ed.selectedSlot = slotIdx;
+            return;
+          }
+          lineupClickSlot(slotIdx);
+        },
+        onSwapSlots(a, b) {
+          if (isFreeEdit || a === b) return;
+          const tmp = ed.slots[a];
+          ed.slots[a] = ed.slots[b];
+          ed.slots[b] = tmp;
+          ed.selectedSlot = null;
+          ed.selectedBenchKey = null;
+          renderLineupModal();
+        },
+        onDropExternal(ev, slotIdx) {
+          lineupDropOnSlot(ev, slotIdx);
+        },
+        onHoverChange(hIdx) {
+          document.querySelectorAll(".lp-row.is-hovered").forEach((n) => n.classList.remove("is-hovered"));
+          if (hIdx >= 0) document.querySelector(`.lp-row[data-lp-row="${hIdx}"]`)?.classList.add("is-hovered");
+        },
+        onInspect: updateTbInsp,
+      });
+    }
   }
 
   function lineupClearSelection() {
@@ -7135,9 +7211,11 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function lineupHoverSlot(slotIdx) {
-    document.querySelectorAll(".lineup-pitch-node.is-hovered, .lp-row.is-hovered").forEach((n) => n.classList.remove("is-hovered"));
+    document.querySelectorAll(".lp-row.is-hovered").forEach((n) => n.classList.remove("is-hovered"));
+    if (lineupTacticsBoardInst && typeof lineupTacticsBoardInst.setHoveredSlot === "function") {
+      lineupTacticsBoardInst.setHoveredSlot(slotIdx);
+    }
     if (slotIdx < 0) return;
-    document.querySelector(`.lineup-pitch-node[data-lp-slot="${slotIdx}"]`)?.classList.add("is-hovered");
     document.querySelector(`.lp-row[data-lp-row="${slotIdx}"]`)?.classList.add("is-hovered");
   }
 
@@ -7959,6 +8037,9 @@ window.BotonGame = window.BotonGame || {};
     lineupDropOnBench,
     lineupHoverSlot,
     lineupSetEditFormationMode,
+    lineupToggleZoom,
+    lineupToggleLabels,
+    lineupToggleKickoffGuide,
     lineupStartFreeDrag,
     lineupSaveFormation,
     lineupResetOrDeleteFormation,

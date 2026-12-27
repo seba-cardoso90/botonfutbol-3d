@@ -479,6 +479,10 @@
   let tacticsSelectedBenchIdx = -1;
   let tacticsDraftCoords = null;
   let tacticsFormationName = "";
+  let tacticsZoomMode = "full";
+  let tacticsShowLabels = true;
+  let tacticsKickoffGuide = true;
+  let clubTacticsBoardInst = null;
   let draftNewRoster = null;
 
   function createDraftRoster() {
@@ -2102,26 +2106,6 @@
     const reserves = (split.reserveEntries || []).slice();
     const coords = tacticsEditMode ? tacticsDraftCoords : cloneClubDraftCoords(curForm);
 
-    const nodesHtml = starters.map((e, sIdx) => {
-      const p = e.player;
-      const co = coords[sIdx] || { fx: 0.5, fy: 0.5, shortRole: "MC" };
-      const px = 4.5 + Math.max(0, Math.min(1, Number(co.fx) || 0)) * 91;
-      const py = 3 + Math.max(0.02, Math.min(0.98, Number(co.fy) || 0.5)) * 94;
-      const isGk = sIdx === 0;
-      const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60)));
-      const bg = isGk ? "linear-gradient(135deg,#f59e0b,#eab308)" : c1;
-      const border = isGk ? "#fef08a" : c2;
-      const isSel = !tacticsEditMode && tacticsSelectedSlot === sIdx;
-      const evAttrs = tacticsEditMode
-        ? `draggable="false" onpointerdown="StandaloneApp.clubTacticsStartFreeDrag(event, ${sIdx})"`
-        : `draggable="true" ondragstart="StandaloneApp.clubTacticsDragStart(event, 'slot', ${sIdx})" ondragover="event.preventDefault()" ondrop="StandaloneApp.clubTacticsDropOnSlot(event, ${sIdx})" onclick="StandaloneApp.clubTacticsClickSlot(${sIdx})"`;
-      return `<div class="club-pitch-token${isGk ? " is-gk" : ""}${isSel ? " is-selected" : ""}${tacticsEditMode ? " is-free-edit" : ""}" style="left:${px.toFixed(1)}%;top:${py.toFixed(1)}%;" ${evAttrs}>
-        <span class="club-pt-dot" style="background:${bg};border-color:${border};">${escapeHtml(p.numero_actual || sIdx + 1)}<span class="club-pt-ovr">${rat}</span></span>
-        <span class="club-pt-name">${escapeHtml(shortPlayerLabel(p.nombre_completo, p.numero_actual))}</span>
-        <span class="club-pt-role">${escapeHtml(tr(co.shortRole || (isGk ? "GK" : "MC")))}</span>
-      </div>`;
-    }).join("");
-
     const formOpts = Array.from(new Set([...formList.map((f) => f.name), curForm]))
       .map((fn) => `<option value="${escapeHtml(fn)}"${fn === curForm ? " selected" : ""}>${escapeHtml(tr(fn))}</option>`).join("");
 
@@ -2136,7 +2120,6 @@
       </div>`;
     }).join("");
 
-    const selStarter = tacticsSelectedSlot >= 0 && starters[tacticsSelectedSlot] ? starters[tacticsSelectedSlot] : null;
     const resetOrDelBtn = (curFormMeta && (curFormMeta.custom || curFormMeta.modifiedBuiltIn))
       ? `<button type="button" class="btn btn-outline btn-xs" onclick="StandaloneApp.clubTacticsResetOrDeleteFormation()">${curFormMeta.modifiedBuiltIn ? `↺ ${escapeHtml(tr("Restaurar"))}` : `🗑️ ${escapeHtml(tr("Eliminar"))}`}</button>`
       : "";
@@ -2146,26 +2129,21 @@
         <div class="club-tactics-bar">
           <div style="display:flex;gap:0.3rem;align-items:center;">
             <button type="button" class="btn btn-xs ${!tacticsEditMode ? "btn-primary" : "btn-outline"}" onclick="StandaloneApp.clubTacticsSetMode(false)">🔄 ${escapeHtml(tr("Jugadores"))}</button>
-            <button type="button" class="btn btn-xs ${tacticsEditMode ? "btn-primary" : "btn-outline"}" onclick="StandaloneApp.clubTacticsSetMode(true)">📐 ${escapeHtml(tr("Editar Formación"))}</button>
+            <button type="button" class="btn btn-xs ${tacticsEditMode ? "btn-primary" : "btn-outline"}" onclick="StandaloneApp.clubTacticsSetMode(true)">📐 ${escapeHtml(tr("Mover Botones"))}</button>
           </div>
           <select class="club-sq-sort" style="height:28px;max-width:220px;" onchange="StandaloneApp.clubTacticsChangeFormation(this.value)">${formOpts}</select>
           <div style="display:flex;gap:0.28rem;flex-wrap:wrap;">
-            ${tacticsEditMode ? `<button type="button" class="btn btn-success btn-xs" onclick="StandaloneApp.clubTacticsSaveFormation(false)">💾 ${escapeHtml(tr("Guardar"))}</button><button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.clubTacticsSaveFormation(true)">➕ ${escapeHtml(tr("Guardar como Nueva"))}</button>${resetOrDelBtn}` : (selStarter ? `<button type="button" class="btn btn-outline btn-xs" onclick="StandaloneApp.jumpToPlayerInSquad(${selStarter.origIdx})">${escapeHtml(tr("Ver ficha →"))}</button>` : "")}
+            ${tacticsEditMode ? `<button type="button" class="btn btn-success btn-xs" onclick="StandaloneApp.clubTacticsSaveFormation(false)">💾 ${escapeHtml(tr("Guardar"))}</button><button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.clubTacticsSaveFormation(true)">➕ ${escapeHtml(tr("Guardar como Nueva"))}</button>${resetOrDelBtn}` : ""}
           </div>
         </div>
-        <div class="club-big-pitch${tacticsEditMode ? " is-free-edit" : ""}">
-          <div class="pitch-field-border"></div>
-          <div class="pitch-goal-cage is-left"></div>
-          <div class="pitch-goal-cage is-right"></div>
-          <div class="pcf-pitch-halfline"></div>
-          <div class="pcf-pitch-circle"></div>
-          <div class="pcf-pitch-box is-left"></div>
-          <div class="pcf-pitch-box is-right"></div>
-          ${nodesHtml}
+        <div class="tactics-view-tools">
+          <button type="button" class="tactics-tool-pill${tacticsZoomMode === "box" ? " is-active" : ""}" onclick="StandaloneApp.clubTacticsToggleZoom()">${tacticsZoomMode === "box" ? `🌐 ${escapeHtml(tr("Cancha completa"))}` : `🔍 ${escapeHtml(tr("Zoom Área"))}`}</button>
+          <button type="button" class="tactics-tool-pill${tacticsShowLabels ? " is-active" : ""}" onclick="StandaloneApp.clubTacticsToggleLabels()">🏷️ ${escapeHtml(tr("Nombres"))}</button>
+          ${tacticsEditMode ? `<button type="button" class="tactics-tool-pill${tacticsKickoffGuide ? " is-active" : ""}" onclick="StandaloneApp.clubTacticsToggleKickoffGuide()">⚽ ${escapeHtml(tr("Límite saque"))}</button>` : ""}
+          <span class="tactics-tool-hint">${escapeHtml(tr(tacticsEditMode ? "Arrastrá cualquier botón (1:1 con la mesa real) o usá las flechas del teclado para ajuste fino." : "Tocá o arrastrá un botón sobre otro para cambiar puestos (o elegí un suplente)."))}</span>
         </div>
-        <div style="font-size:0.72rem;color:#94a3b8;text-align:center;">
-          ${escapeHtml(tr(tacticsEditMode ? "Arrastrá cualquier botón libremente sobre la cancha y guardá la formación." : "Tocá un jugador en la cancha para ver su ficha o intercambiarlo con otro titular o suplente."))}
-        </div>
+        <div id="clubTacticsBoardHost" class="tactics-board-host"></div>
+        <div id="clubTacticsInspector" class="tactics-board-inspector"></div>
       </div>
       <aside class="club-tactics-side">
         <div class="cd-section">
@@ -2178,13 +2156,105 @@
         </div>
       </aside>
     </div>`;
+
+    const boardHost = document.getElementById("clubTacticsBoardHost");
+    const inspEl = document.getElementById("clubTacticsInspector");
+    const tbMod = window.BotonGame && window.BotonGame.TacticsBoard;
+    const boardSlots = starters.map((e, sIdx) => {
+      const p = e.player;
+      const co = coords[sIdx] || { fx: 0.5, fy: 0.5, shortRole: sIdx === 0 ? "GK" : "MC" };
+      return {
+        number: p.numero_actual || sIdx + 1,
+        shortName: shortPlayerLabel(p.nombre_completo, p.numero_actual),
+        name: p.nombre_completo,
+        pos: p.posicion_actual || "",
+        shortRole: co.shortRole || (sIdx === 0 ? "GK" : "MC"),
+        ovr: Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60))),
+        diametro: Number(p.diametro) || 14,
+        fx: Math.max(0, Math.min(1, Number(co.fx) || 0)),
+        fy: Math.max(0, Math.min(1, Number(co.fy) || 0.5)),
+        origIdx: e.origIdx,
+        isEmpty: false,
+      };
+    });
+
+    const updateInspector = (slotIdx, cmPos) => {
+      if (!inspEl) return;
+      if (slotIdx < 0 || !boardSlots[slotIdx] || !cmPos) {
+        inspEl.innerHTML = `<span class="tb-insp-muted">📏 ${escapeHtml(tr("Escala real 1:1 (165 × 100 cm) — Elegí un botón para ver diámetro y posición exacta."))}</span>`;
+        return;
+      }
+      const sl = boardSlots[slotIdx];
+      inspEl.innerHTML = `<span class="tb-insp-main"><strong>#${escapeHtml(sl.number)} ${escapeHtml(sl.shortName)}</strong> <span class="tb-insp-chip">${escapeHtml(tr(sl.shortRole))}</span> <span class="tb-insp-ovr">OVR ${sl.ovr}</span></span>
+        <span class="tb-insp-coords">Ø ${cmPos.diamCm.toFixed(1)} cm • X ${cmPos.x.toFixed(1)} cm • Y ${cmPos.y.toFixed(1)} cm</span>
+        <button type="button" class="btn btn-outline btn-xs" style="padding:0.1rem 0.42rem;font-size:0.66rem;" onclick="StandaloneApp.jumpToPlayerInSquad(${sl.origIdx})">${escapeHtml(tr("Ver ficha →"))}</button>`;
+    };
+
+    if (boardHost && tbMod && typeof tbMod.mount === "function") {
+      clubTacticsBoardInst = tbMod.mount(boardHost, {
+        slots: boardSlots,
+        teamColor: c1,
+        borderColor: c2,
+        editMode: tacticsEditMode,
+        selectedSlot: tacticsSelectedSlot,
+        hoveredSlot: -1,
+        hasBenchSelection: tacticsSelectedBenchIdx >= 0,
+        zoom: tacticsZoomMode,
+        showLabels: tacticsShowLabels,
+        enforceKickoff: tacticsEditMode && tacticsKickoffGuide,
+        onCoordChange(slotIdx, fx, fy) {
+          if (tacticsDraftCoords && tacticsDraftCoords[slotIdx]) {
+            tacticsDraftCoords[slotIdx].fx = fx;
+            tacticsDraftCoords[slotIdx].fy = fy;
+          }
+          if (boardSlots[slotIdx]) {
+            boardSlots[slotIdx].fx = fx;
+            boardSlots[slotIdx].fy = fy;
+          }
+        },
+        onClickSlot(slotIdx) {
+          if (tacticsEditMode) {
+            tacticsSelectedSlot = slotIdx;
+            return;
+          }
+          clubTacticsClickSlot(slotIdx);
+        },
+        onSwapSlots(a, b) {
+          swapClubLineupPositions("slot", a, "slot", b);
+        },
+        onDropExternal(ev, slotIdx) {
+          clubTacticsDropOnSlot(ev, slotIdx);
+        },
+        onInspect: updateInspector,
+      });
+    } else {
+      updateInspector(tacticsSelectedSlot, null);
+    }
   }
 
   function clubTacticsSetMode(freeEdit) {
     tacticsEditMode = !!freeEdit;
     tacticsSelectedSlot = -1;
     tacticsSelectedBenchIdx = -1;
-    if (tacticsEditMode) tacticsDraftCoords = cloneClubDraftCoords(tacticsFormationName);
+    if (tacticsEditMode) {
+      tacticsDraftCoords = cloneClubDraftCoords(tacticsFormationName);
+      tacticsKickoffGuide = /saque inicial|kickoff/i.test(String(tacticsFormationName || ""));
+    }
+    renderActiveClubEditorTab();
+  }
+
+  function clubTacticsToggleZoom() {
+    tacticsZoomMode = tacticsZoomMode === "box" ? "full" : "box";
+    renderActiveClubEditorTab();
+  }
+
+  function clubTacticsToggleLabels() {
+    tacticsShowLabels = !tacticsShowLabels;
+    renderActiveClubEditorTab();
+  }
+
+  function clubTacticsToggleKickoffGuide() {
+    tacticsKickoffGuide = !tacticsKickoffGuide;
     renderActiveClubEditorTab();
   }
 
@@ -2192,6 +2262,7 @@
     if (!formName) return;
     tacticsFormationName = formName;
     tacticsDraftCoords = cloneClubDraftCoords(formName);
+    tacticsKickoffGuide = /saque inicial|kickoff/i.test(String(formName || ""));
     const club = getActiveEditingClub();
     const rows = getWorkingRoster();
     if (club && club.nombre) {
@@ -2441,6 +2512,9 @@
       saveClubLineupFromSplit(club, rows, split.starterEntries, split.benchEntries, targetName);
     }
     const trF = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.refreshAllFormationSelects === "function") {
+      window.BotonGame.UI.refreshAllFormationSelects();
+    }
     window.showToast(`💾 ${trF("Formación")} "${trF(targetName)}" ${trF("guardada y lista para usar.")}`, "success");
     renderActiveClubEditorTab();
   }
@@ -2459,6 +2533,9 @@
       tacticsFormationName = "4.3.3 Saque inicial";
       tacticsDraftCoords = cloneClubDraftCoords(tacticsFormationName);
       window.showToast(`🗑️ Formación "${cur.name}" eliminada.`, "info");
+    }
+    if (window.BotonGame && window.BotonGame.UI && typeof window.BotonGame.UI.refreshAllFormationSelects === "function") {
+      window.BotonGame.UI.refreshAllFormationSelects();
     }
     renderActiveClubEditorTab();
   }
@@ -3441,7 +3518,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.20.1",
+          version: "1.21.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -3748,6 +3825,9 @@
     setComparePlayer,
     jumpToPlayerInSquad,
     clubTacticsSetMode,
+    clubTacticsToggleZoom,
+    clubTacticsToggleLabels,
+    clubTacticsToggleKickoffGuide,
     clubTacticsChangeFormation,
     clubTacticsClickSlot,
     clubTacticsClickBench,
