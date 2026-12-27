@@ -967,14 +967,17 @@ window.BotonGame = window.BotonGame || {};
     updateFloatingEventBanner(matchState);
   }
 
-  function classifyToastKind(title) {
+  function classifyToastKind(title, explicitKind) {
+    if (explicitKind === "invalid") return "toast-invalid";
+    if (explicitKind === "goal") return "toast-goal";
     const u = String(title || "").toUpperCase();
-    if (/GOOO+L|\bGOL\b|PENAL CONVERTIDO|GOAL/.test(u) && !/INV[ÁA]LIDO|ANULADO|INVALID|NO VALE/.test(u)) return "toast-goal";
+    if (/🚫|SIN VALIDEZ|SEM VALIDADE|INV[ÁA]LIDO|ANULADO|INVALID|DISALLOWED|NO VALE|NO GOAL/.test(u)) return "toast-invalid";
+    if (/GOOO+L|\bGOL\b|PENAL CONVERTIDO|\bGOAL\b/.test(u)) return "toast-goal";
     if (/ROJA|EXPULSAD|RED CARD/.test(u)) return "toast-red";
     if (/AMARILLA|YELLOW/.test(u)) return "toast-yellow";
     if (/PENAL/.test(u)) return "toast-penalty";
     if (/ATAJAD|SAVED/.test(u)) return "toast-save";
-    if (/INV[ÁA]LIDO|ANULADO|INVALID|NO VALE|FALTA|MANO|FOUL|HANDBALL/.test(u)) return "toast-invalid";
+    if (/FALTA|MANO|FOUL|HANDBALL/.test(u)) return "toast-invalid";
     return "toast-info";
   }
 
@@ -1029,7 +1032,7 @@ window.BotonGame = window.BotonGame || {};
       if (toastKey !== lastToastKey) {
         lastToastKey = toastKey;
         if (showToast) {
-          const kindCls = classifyToastKind(st.goalBanner.title || "");
+          const kindCls = classifyToastKind(st.goalBanner.title || "", st.goalBanner.kind);
           box.classList.remove("hidden", "toast-goal", "toast-red", "toast-yellow", "toast-penalty", "toast-save", "toast-invalid", "toast-info", "is-pop");
           box.classList.add(kindCls);
           void box.offsetWidth;
@@ -1038,8 +1041,8 @@ window.BotonGame = window.BotonGame || {};
           const subEl = el("gameHudToastSub");
           if (titleEl) titleEl.textContent = tTitle;
           if (subEl) subEl.textContent = tSub;
+          const centerBar = document.querySelector(".arena-bar-center");
           if (kindCls === "toast-goal") {
-            const centerBar = document.querySelector(".arena-bar-center");
             if (centerBar) {
               centerBar.classList.remove("score-goal-flash");
               void centerBar.offsetWidth;
@@ -1047,6 +1050,12 @@ window.BotonGame = window.BotonGame || {};
               if (scoreGoalFlashTimer) clearTimeout(scoreGoalFlashTimer);
               scoreGoalFlashTimer = setTimeout(() => centerBar.classList.remove("score-goal-flash"), 1400);
             }
+          } else if (kindCls === "toast-invalid" && centerBar) {
+            if (scoreGoalFlashTimer) {
+              clearTimeout(scoreGoalFlashTimer);
+              scoreGoalFlashTimer = null;
+            }
+            centerBar.classList.remove("score-goal-flash");
           }
         } else {
           box.classList.add("hidden");

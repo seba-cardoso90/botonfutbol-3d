@@ -829,7 +829,7 @@ window.BotonGame = window.BotonGame || {};
         // REGLA OFICIAL: Si la pelota entra al arco en un saque lateral, NO se convalida el gol → Saque de arco
         const reason = "Saque lateral al arco (no vale gol)";
         addLog(st, "🚫", `${reason} — Saque de arco para ${st.teams[goalDefTeam].name}.`);
-        showToastBanner(st, "🚫 SIN VALIDEZ DE GOL", `${reason} → Saque de arco para ${st.teams[goalDefTeam].name}.`);
+        showToastBanner(st, "🚫 SIN VALIDEZ DE GOL", `${reason} → Saque de arco para ${st.teams[goalDefTeam].name}.`, undefined, "invalid");
         st.tracker = null;
         startGoalKick(st, goalDefTeam);
         return;
@@ -853,7 +853,7 @@ window.BotonGame = window.BotonGame || {};
         });
         st.lastShotOutcome = { kind: "own_goal", important: true, title: `⚽ Gol en contra (${ownName}) • ${st.teams[0].score}-${st.teams[1].score}` };
         addLog(st, "⚽", `¡GOL EN CONTRA! ${ownName} (${st.teams[goalDefTeam].name}) anotó en propia puerta — gol para ${st.teams[goalAttTeam].name}. (${st.teams[0].score} - ${st.teams[1].score})`);
-        showToastBanner(st, `⚽ ¡GOL EN CONTRA!`, `Gol para ${st.teams[goalAttTeam].name} (${ownName} e/c) • ${st.teams[0].name} ${st.teams[0].score} - ${st.teams[1].score} ${st.teams[1].name}`);
+        showToastBanner(st, `⚽ ¡GOL EN CONTRA!`, `Gol para ${st.teams[goalAttTeam].name} (${ownName} e/c) • ${st.teams[0].name} ${st.teams[0].score} - ${st.teams[1].score} ${st.teams[1].name}`, undefined, "goal");
         st.tracker = null;
 
         if (st.overtimeFinalPlay) {
@@ -869,7 +869,7 @@ window.BotonGame = window.BotonGame || {};
         const reason = "El ejecutante no tocó la pelota (no vale gol)";
         st.lastShotOutcome = { kind: "miss", important: false, title: `🚫 Gol anulado (${reason})` };
         addLog(st, "🚫", `${reason} — Saque de arco para ${st.teams[goalDefTeam].name}.`);
-        showToastBanner(st, "🚫 SIN VALIDEZ DE GOL", `${reason} → Saque de arco para ${st.teams[goalDefTeam].name}.`);
+        showToastBanner(st, "🚫 SIN VALIDEZ DE GOL", `${reason} → Saque de arco para ${st.teams[goalDefTeam].name}.`, undefined, "invalid");
         st.tracker = null;
         startGoalKick(st, goalDefTeam);
         return;
@@ -898,7 +898,7 @@ window.BotonGame = window.BotonGame || {};
           title: `⚽ ¡GOL de ${scorerName}${suffix}! (${st.teams[0].score}-${st.teams[1].score})`,
         };
         addLog(st, "⚽", `¡GOOOOL${suffix} de ${st.teams[goalAttTeam].name}! Anotó ${scorerName}. (${st.teams[0].score} - ${st.teams[1].score})`);
-        showToastBanner(st, `⚽ ¡GOOOL DE ${st.teams[goalAttTeam].name.toUpperCase()}!`, `${scorerName}${suffix} • ${st.teams[0].name} ${st.teams[0].score} - ${st.teams[1].score} ${st.teams[1].name}`);
+        showToastBanner(st, `⚽ ¡GOOOL DE ${st.teams[goalAttTeam].name.toUpperCase()}!`, `${scorerName}${suffix} • ${st.teams[0].name} ${st.teams[0].score} - ${st.teams[1].score} ${st.teams[1].name}`, undefined, "goal");
         st.tracker = null;
 
         if (st.overtimeFinalPlay) {
@@ -910,7 +910,7 @@ window.BotonGame = window.BotonGame || {};
       } else {
         const reason = "Tiro desde campo propio (no vale gol)";
         addLog(st, "🚫", `${reason} — Saque de arco para ${st.teams[goalDefTeam].name}.`);
-        showToastBanner(st, "🚫 SIN VALIDEZ DE GOL", `${reason} → Saque de arco para ${st.teams[goalDefTeam].name}.`);
+        showToastBanner(st, "🚫 SIN VALIDEZ DE GOL", `${reason} → Saque de arco para ${st.teams[goalDefTeam].name}.`, undefined, "invalid");
         st.tracker = null;
         startGoalKick(st, goalDefTeam);
         return;
@@ -2811,7 +2811,7 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
-  function showToastBanner(st, title, sub, durationOpt) {
+  function showToastBanner(st, title, sub, durationOpt, kindOpt) {
     const t = String(title || "").toUpperCase();
     let sec = typeof durationOpt === "number" ? durationOpt : 3.2;
     if (durationOpt === undefined) {
@@ -2819,7 +2819,7 @@ window.BotonGame = window.BotonGame || {};
         sec = 3.8;
       }
     }
-    st.goalBanner = { title, sub, timer: sec };
+    st.goalBanner = { title, sub, timer: sec, kind: kindOpt || null };
   }
 
   // ==================== ALARGUE Y TANDA DE PENALES (ELIMINACIÓN DIRECTA) ====================
@@ -3051,7 +3051,7 @@ window.BotonGame = window.BotonGame || {};
       so.history[attTeam].push("G");
       st.lastShotOutcome = { kind: "goal", important: true, title: `⚽ Penal convertido por ${shName} (${so.scores[0]}-${so.scores[1]})` };
       addLog(st, "⚽", `PENAL CONVERTIDO por ${shName} (${st.teams[attTeam].name}) — Penales: ${so.scores[0]} - ${so.scores[1]}.`);
-      showToastBanner(st, `⚽ ¡GOL DE PENAL! (${so.scores[0]}-${so.scores[1]})`, `${shName} (${st.teams[attTeam].name}) convirtió.`);
+      showToastBanner(st, `⚽ ¡GOL DE PENAL! (${so.scores[0]}-${so.scores[1]})`, `${shName} (${st.teams[attTeam].name}) convirtió.`, undefined, "goal");
     } else {
       so.history[attTeam].push("X");
       const why = tr.overCrossbar ? "por arriba del travesaño" : tr.touchedDefender ? "atajado por el golero" : "errado";
