@@ -9883,5 +9883,172 @@ body.match-active .game-phase-banner {
   .tactics-tool-hint { display: none; }
 }
 
+/* ==================== CAMPO DE ENTRENAMIENTO LIBRE (v1.23.0) ==================== */
+.quick-subtabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+  padding: 0.28rem;
+  border-radius: 12px;
+  background: rgba(9, 17, 34, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.quick-subtab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-heading, Outfit, sans-serif);
+  font-size: 0.84rem;
+  font-weight: 800;
+  padding: 0.48rem 0.75rem;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.quick-subtab:hover {
+  color: #f8fafc;
+  background: rgba(30, 41, 59, 0.62);
+}
+.quick-subtab.is-active {
+  color: #fef08a;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(16, 185, 129, 0.22));
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.35);
+}
+.train-club-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.train-club-bar .quick-team-col {
+  flex: 1 1 260px;
+}
+.train-club-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+.train-drills-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.58rem;
+}
+.train-drill-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.2rem;
+  padding: 0.62rem 0.48rem;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: linear-gradient(180deg, rgba(24, 38, 66, 0.8), rgba(13, 22, 42, 0.9));
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.train-drill-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.6);
+}
+.train-drill-card.is-active {
+  border-color: rgba(74, 222, 128, 0.85);
+  background: linear-gradient(160deg, rgba(16, 185, 129, 0.26), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.2);
+}
+.train-drill-icon {
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+.train-drill-card strong {
+  font-size: 0.78rem;
+  color: #f8fafc;
+}
+.train-drill-card small {
+  font-size: 0.65rem;
+  line-height: 1.25;
+  color: #94a3b8;
+}
+.train-config-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.58rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 11px;
+  background: rgba(12, 22, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.train-config-grid .form-group {
+  margin: 0;
+}
+.train-setup-hint {
+  font-size: 0.7rem;
+  color: #7dd3fc;
+  font-weight: 600;
+}
+.game-training-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  padding: 0.34rem 0.6rem;
+  margin-bottom: 0.35rem;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(9, 17, 34, 0.94), rgba(15, 29, 52, 0.94));
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.trn-hud-group {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.trn-hud-sel {
+  height: 26px;
+  padding: 0 0.4rem;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 7px;
+}
+.trn-hud-btn {
+  padding: 0.18rem 0.46rem !important;
+  font-size: 0.69rem !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+}
+.trn-hud-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.1);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  border-radius: 999px;
+  padding: 0.16rem 0.56rem;
+  white-space: nowrap;
+}
+.trn-hud-note {
+  font-size: 0.67rem;
+  color: #7dd3fc;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .train-drills-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .train-config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 
 

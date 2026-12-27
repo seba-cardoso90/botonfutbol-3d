@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.22.3">
+  <link rel="stylesheet" href="style.css?v=1.23.0">
 </head>
 <body>
   <div class="app-container">
@@ -23,7 +23,7 @@
       <div class="header-brand" style="cursor:pointer;" onclick="BotonGame.UI.switchSetupView('home')" title="Volver al Menú Principal">
         <div class="brand-icon">⚽</div>
         <div>
-          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.22.3</span></h1>
+          <h1 class="brand-title">BUTTONPITCH 3D <span class="app-version-pill">v1.23.0</span></h1>
           <p class="brand-subtitle" data-i18n="brand_sub">Fútbol de Botones • Simulador Auténtico</p>
         </div>
       </div>
@@ -83,10 +83,10 @@
                 <button type="button" class="home-mode-card is-accent-blue" onclick="BotonGame.UI.switchSetupView('quick')">
                   <div class="home-mode-top">
                     <div class="home-mode-icon">⚽</div>
-                    <span class="home-mode-pill" data-i18n="home_pill_instant">1vIA • 1v1</span>
+                    <span class="home-mode-pill" data-i18n="home_pill_instant">1vIA • 1v1 • Práctica</span>
                   </div>
-                  <div class="home-mode-title" data-i18n="tab_quick">Partido Rápido</div>
-                  <div class="home-mode-desc" data-i18n="home_desc_quick_short">1vIA o 1v1 en esta mesa</div>
+                  <div class="home-mode-title" data-i18n="tab_quick">Partido y Entrenamiento</div>
+                  <div class="home-mode-desc" data-i18n="home_desc_quick_short">1vIA, 1v1 local o práctica libre</div>
                   <span class="home-mode-cta is-cta-green" data-i18n="cta_play">▶ Jugar</span>
                 </button>
 
@@ -126,8 +126,13 @@
             <div id="gameHomeWeeklyMissions" class="home-weekly-missions-box is-compact home-section-block"></div>
           </div>
 
-          <!-- SUB-VISTA A: PARTIDO RÁPIDO (Compacta sin scroll vertical: clubes + ajustes + formaciones visibles) -->
+          <!-- SUB-VISTA A: PARTIDO RÁPIDO Y ENTRENAMIENTO -->
           <div id="gameSubView_quick" class="hidden">
+            <div class="quick-subtabs">
+              <button type="button" id="btnQuickSub_match" class="quick-subtab is-active" onclick="BotonGame.UI.switchQuickSubTab('match')">⚽ <span data-i18n="quick_sub_match">Partido (1 vs IA / 2P Local)</span></button>
+              <button type="button" id="btnQuickSub_training" class="quick-subtab" onclick="BotonGame.UI.switchQuickSubTab('training')">🎯 <span data-i18n="quick_sub_training">Entrenamiento Libre</span></button>
+            </div>
+            <div id="quickPanel_match">
             <div class="quick-matchup-card">
               <div class="quick-team-col">
                 <label for="gameTeam1" data-i18n="lbl_team1">Equipo Local / Jugador 1</label>
@@ -228,6 +233,101 @@
               </button>
               <button type="button" id="btnQuickThemePick" class="btn btn-outline" onclick="BotonGame.UI.openThemeModal()">🎨 Cambiar Estadio</button>
               <button type="button" id="btnQuickBallPick" class="btn btn-outline" onclick="BotonGame.UI.openBallPickerModal()">⚽ Pelota Clásica</button>
+            </div>
+            </div>
+
+            <div id="quickPanel_training" class="hidden">
+              <div class="quick-matchup-card train-club-bar">
+                <div class="quick-team-col">
+                  <label for="trainTeamSelect" data-i18n="train_lbl_club">Tu Club para Entrenar</label>
+                  <div class="quick-team-row">
+                    <span id="trainCrest" class="quick-crest-box">🛡️</span>
+                    <select id="trainTeamSelect" class="form-control select-team" onchange="BotonGame.UI.syncQuickMatchCrests()"></select>
+                  </div>
+                </div>
+                <div class="train-club-actions">
+                  <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openThemeModal()">🎨 <span data-i18n="train_btn_stadium">Estadio</span></button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.openBallPickerModal()">⚽ <span data-i18n="train_btn_ball">Pelota</span></button>
+                </div>
+              </div>
+
+              <div class="train-drills-grid" id="trainDrillsGrid">
+                <button type="button" class="train-drill-card is-active" data-drill="freekick" onclick="BotonGame.UI.selectTrainingDrill('freekick')">
+                  <span class="train-drill-icon">🧱</span>
+                  <strong data-i18n="train_drill_fk">Tiro Libre</strong>
+                  <small data-i18n="train_drill_fk_desc">Barrera 0–4, pelota libre y golero</small>
+                </button>
+                <button type="button" class="train-drill-card" data-drill="open" onclick="BotonGame.UI.selectTrainingDrill('open')">
+                  <span class="train-drill-icon">⚽</span>
+                  <strong data-i18n="train_drill_open">Práctica Libre</strong>
+                  <small data-i18n="train_drill_open_desc">Tiros y pases sin reloj ni turnos</small>
+                </button>
+                <button type="button" class="train-drill-card" data-drill="penalty" onclick="BotonGame.UI.selectTrainingDrill('penalty')">
+                  <span class="train-drill-icon">🎯</span>
+                  <strong data-i18n="train_drill_pen">Penales</strong>
+                  <small data-i18n="train_drill_pen_desc">Punto oficial o posición libre</small>
+                </button>
+                <button type="button" class="train-drill-card" data-drill="corner" onclick="BotonGame.UI.selectTrainingDrill('corner')">
+                  <span class="train-drill-icon">🚩</span>
+                  <strong data-i18n="train_drill_cor">Córners y Centros</strong>
+                  <small data-i18n="train_drill_cor_desc">Desde arriba o abajo con rematadores</small>
+                </button>
+                <button type="button" class="train-drill-card" data-drill="goalkick" onclick="BotonGame.UI.selectTrainingDrill('goalkick')">
+                  <span class="train-drill-icon">🧤</span>
+                  <strong data-i18n="train_drill_gk">Saque de Arco</strong>
+                  <small data-i18n="train_drill_gk_desc">Salidas largas y presión opcional</small>
+                </button>
+              </div>
+              <input type="hidden" id="trainDrillId" value="freekick">
+
+              <div class="train-config-grid">
+                <div class="form-group">
+                  <label for="trainWallSelect" data-i18n="train_lbl_wall">Barrera / Defensores</label>
+                  <select id="trainWallSelect" class="form-control">
+                    <option value="0" data-i18n="train_wall_0">Sin barrera (0)</option>
+                    <option value="2" data-i18n="train_wall_2">2 jugadores</option>
+                    <option value="3" selected data-i18n="train_wall_3">3 jugadores</option>
+                    <option value="4" data-i18n="train_wall_4">4 jugadores</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="trainGkSelect" data-i18n="train_lbl_gk">Golero Rival</label>
+                  <select id="trainGkSelect" class="form-control">
+                    <option value="smart" selected data-i18n="train_gk_smart">🤖 Se acomoda al ángulo</option>
+                    <option value="static" data-i18n="train_gk_static">🧤 Estático en el arco</option>
+                    <option value="off" data-i18n="train_gk_off">🚫 Sin golero (arco vacío)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="trainSquadSelect" data-i18n="train_lbl_squad">Tus Jugadores</label>
+                  <select id="trainSquadSelect" class="form-control">
+                    <option value="1" selected data-i18n="train_sq_1">1 ejecutante</option>
+                    <option value="3" data-i18n="train_sq_3">3 (tocar y definir)</option>
+                    <option value="11" data-i18n="train_sq_11">11 (equipo completo)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="trainRepeatSelect" data-i18n="train_lbl_after">Tras cada tiro</label>
+                  <select id="trainRepeatSelect" class="form-control">
+                    <option value="1" selected data-i18n="train_rep_1">🔄 Repetir misma posición</option>
+                    <option value="0" data-i18n="train_rep_0">▶ Seguir donde frenó</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="quick-tactics-footer" style="margin-top:0.45rem;">
+                <label class="quick-arrow-toggle">
+                  <input type="checkbox" id="trainShowArrowSetup" checked style="width:16px;height:16px;accent-color:#38bdf8;">
+                  <strong data-i18n="lbl_arrow_setup">🏹 Mostrar flecha guía de dirección al apuntar</strong>
+                </label>
+                <span class="train-setup-hint" data-i18n="train_setup_hint">En la cancha podés arrastrar la pelota y activar ✋ Acomodar para mover cualquier botón.</span>
+              </div>
+
+              <div class="quick-action-row" style="margin-top:0.55rem;">
+                <button type="button" id="btnStartTraining" class="btn btn-success" onclick="BotonGame.UI.startTrainingSession()">
+                  🎯 <span data-i18n="train_btn_start">Entrar al Campo de Entrenamiento</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -646,6 +746,9 @@
               <button type="button" id="btnShowMatchSummary" class="btn btn-outline btn-xs hidden" onclick="BotonGame.UI.openMatchSummary()">📊 Resumen</button>
             </div>
           </div>
+
+          <!-- Barra compacta de controles en vivo para el Campo de Entrenamiento -->
+          <div id="gameTrainingHudBar" class="hidden game-training-hud-bar"></div>
 
           <!-- Área principal de partido: Ficha Física (izq, minimizable) | Mesa 3D/2.5D (centro) | Relato (der, minimizable) -->
           <div id="gameStageGrid" class="game-stage-grid">
@@ -1150,25 +1253,26 @@
 
   <!-- Motor del juego + Idiomas + Sonido + Adaptador Standalone Offline -->
   <script src="game/vendor/three.min.js?v=1.1.0"></script>
-  <script src="game/edition.js?v=1.22.3"></script>
-  <script src="game/progression.js?v=1.22.3"></script>
+  <script src="game/edition.js?v=1.23.0"></script>
+  <script src="game/progression.js?v=1.23.0"></script>
   <script src="game/achievements.js?v=1.9.22"></script>
-  <script src="game/themes.js?v=1.22.3"></script>
-  <script src="game/attributes.js?v=1.22.3"></script>
+  <script src="game/themes.js?v=1.23.0"></script>
+  <script src="game/attributes.js?v=1.23.0"></script>
   <script src="game/physics.js?v=1.19.0"></script>
-  <script src="game/rules.js?v=1.22.3"></script>
-  <script src="game/tactics_board.js?v=1.22.3"></script>
+  <script src="game/rules.js?v=1.23.0"></script>
+  <script src="game/tactics_board.js?v=1.23.0"></script>
   <script src="game/ai.js?v=1.17.2"></script>
   <script src="game/replays.js?v=1.1.0"></script>
   <script src="game/online.js?v=1.10.3"></script>
   <script src="game/championship.js?v=1.19.0"></script>
   <script src="game/challenges.js?v=1.9.34"></script>
-  <script src="game/renderer.js?v=1.15.0"></script>
-  <script src="game/renderer3d.js?v=1.22.3"></script>
+  <script src="game/training.js?v=1.23.0"></script>
+  <script src="game/renderer.js?v=1.23.0"></script>
+  <script src="game/renderer3d.js?v=1.23.0"></script>
   <script src="game/tutorial.js?v=1.14.0"></script>
-  <script src="game/game_ui.js?v=1.22.3"></script>
-  <script src="i18n.js?v=1.22.3"></script>
+  <script src="game/game_ui.js?v=1.23.0"></script>
+  <script src="i18n.js?v=1.23.0"></script>
   <script src="sound.js?v=1.9.15"></script>
-  <script src="standalone_adapter.js?v=1.22.3"></script>
+  <script src="standalone_adapter.js?v=1.23.0"></script>
 </body>
 </html>

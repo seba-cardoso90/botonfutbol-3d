@@ -934,6 +934,7 @@ window.BotonGame = window.BotonGame || {};
 
   function canDragInCurrentPhase(st, btn) {
     if (!st || !btn || btn.expelled) return false;
+    if (st.training && st.training.arrangeMode) return true;
     if (st.phase === "KICKOFF_SETUP_0" || st.phase === "KICKOFF_SETUP_1") return btn.team === st.phaseTeam;
     const ctx = st.setupContext;
     if (!ctx) return false;

@@ -395,10 +395,12 @@ window.BotonGame = window.BotonGame || {};
     populateSavedFormationsDropdown();
     bindCanvasEventsOnce();
     syncCanvasVisibility();
-    if (opts.challengeId && BG.Challenges) {
+    if (opts.trainingConfig && BG.Training) {
+      BG.Training.applyTrainingToMatchState(matchState, opts.trainingConfig);
+    } else if (opts.challengeId && BG.Challenges) {
       BG.Challenges.applyChallengeToMatchState(matchState, opts.challengeId);
     }
-    if (BG.Achievements && typeof BG.Achievements.recordMatchStarted === "function") {
+    if (!opts.trainingConfig && BG.Achievements && typeof BG.Achievements.recordMatchStarted === "function") {
       BG.Achievements.recordMatchStarted(BG.TableThemes ? BG.TableThemes.getActiveId() : "clasica");
     }
     if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
@@ -520,7 +522,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function isMatchStartedInProgress(st) {
-    if (!st || st.challenge || st.phase === "FULL_TIME") return false;
+    if (!st || st.challenge || st.training || st.phase === "FULL_TIME") return false;
     return !!(st.shotCount > 0 || st.clockSec > 0 || (st.phase !== "TOSS" && st.phase !== "KICKOFF_SETUP_0"));
   }
 
@@ -543,6 +545,10 @@ window.BotonGame = window.BotonGame || {};
     const wasChamp = !!(st && st.championshipCtx);
     const wasOnline = !!(st && st.mode === "online");
     const wasChallenge = !!(st && st.challenge);
+    const wasTraining = !!(st && st.training);
+    if (wasTraining && BG.Training && typeof BG.Training.cancelAutoReset === "function") {
+      BG.Training.cancelAutoReset(st);
+    }
 
     // Regla anti-abandono: si el partido ya comenzó y no terminó, salir cuenta como DERROTA por abandono (0-3)
     if (!forceNoConfirm && isMatchStartedInProgress(st)) {
@@ -644,6 +650,7 @@ window.BotonGame = window.BotonGame || {};
     clearTossFlipTimers();
     matchState = null;
     el("gameChallengeOverlay")?.classList.add("hidden");
+    el("gameTrainingHudBar")?.classList.add("hidden");
     el("gameArenaWrap")?.classList.add("hidden");
     el("gameSetupCard")?.classList.remove("hidden");
     el("gameOnlineLobbyBox")?.classList.add("hidden");
@@ -654,6 +661,9 @@ window.BotonGame = window.BotonGame || {};
       switchSetupView("champ");
     } else if (wasChallenge) {
       switchSetupView("challenges");
+    } else if (wasTraining) {
+      switchSetupView("quick");
+      switchQuickSubTab("training");
     } else {
       switchSetupView("home");
     }
@@ -819,7 +829,7 @@ window.BotonGame = window.BotonGame || {};
     }
 
     const prevPhase = st.phase;
-    const autoAdvanced = BG.Rules.tickClock(st, dt);
+    const autoAdvanced = st.training ? false : BG.Rules.tickClock(st, dt);
     updateClockDisplay(st);
     updateSetupTimerDisplay(st);
     if (prevPhase !== "FULL_TIME" && st.phase === "FULL_TIME") {
@@ -845,7 +855,10 @@ window.BotonGame = window.BotonGame || {};
     // Murmullo dinámico de tribuna (throttled para evitar reprogramar WebAudio 60 veces/seg)
     if (window.BotonSound && typeof window.BotonSound.setCrowdExcitement === "function" && st.ball) {
       let exc = 0.14;
-      if (st.shootout && st.shootout.active) {
+      if (st.training) {
+      nextText = `🎯 ${trClk("PRÁCTICA")}`;
+      nextColor = "#38bdf8";
+    } else if (st.shootout && st.shootout.active) {
         exc = 0.72;
       } else {
         const dL = hypot(st.ball.x, st.ball.y - C.CENTER_Y);
@@ -885,31 +898,40 @@ window.BotonGame = window.BotonGame || {};
         physicsAccum = 0;
         const trackerBeforeResolve = st.tracker;
         const preEnd = st.phase === "FULL_TIME";
-        BG.Rules.resolveCompletedShot(st);
-        if (st.challenge && BG.Challenges) {
-          BG.Challenges.onShotResolved(st, trackerBeforeResolve, st.lastShotOutcome);
-        } else if (!preEnd && st.phase === "FULL_TIME") {
-          if (window.BotonSound && typeof window.BotonSound.playWhistle === "function") {
-            window.BotonSound.playWhistle("final");
+        if (st.training && BG.Training) {
+          BG.Training.onShotResolved(st, trackerBeforeResolve, () => {
+            if (matchState === st) {
+              forceRenderNextFrame = true;
+              syncHud();
+            }
+          });
+        } else {
+          BG.Rules.resolveCompletedShot(st);
+          if (st.challenge && BG.Challenges) {
+            BG.Challenges.onShotResolved(st, trackerBeforeResolve, st.lastShotOutcome);
+          } else if (!preEnd && st.phase === "FULL_TIME") {
+            if (window.BotonSound && typeof window.BotonSound.playWhistle === "function") {
+              window.BotonSound.playWhistle("final");
+            }
+            if (BG.Achievements && typeof BG.Achievements.onMatchFinished === "function") {
+              BG.Achievements.onMatchFinished(st);
+            }
+            awardProgressionForMatch(st);
           }
-          if (BG.Achievements && typeof BG.Achievements.onMatchFinished === "function") {
-            BG.Achievements.onMatchFinished(st);
+          if (!st.challenge && BG.Achievements && typeof BG.Achievements.onShotResolvedByUser === "function") {
+            const userTeamAch = st.mode === "ai"
+              ? (1 - st.aiTeam)
+              : (st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : null);
+            BG.Achievements.onShotResolvedByUser(st, trackerBeforeResolve, st.lastShotOutcome, userTeamAch);
+          } else if (st.lastShotOutcome && st.lastShotOutcome.kind === "goal" && !st.challenge && st.mode === "ai" && trackerBeforeResolve && trackerBeforeResolve.shooterTeam === (1 - st.aiTeam)) {
+            if (BG.Achievements && typeof BG.Achievements.onGoalScoredByUser === "function") {
+              BG.Achievements.onGoalScoredByUser();
+            }
           }
-          awardProgressionForMatch(st);
-        }
-        if (!st.challenge && BG.Achievements && typeof BG.Achievements.onShotResolvedByUser === "function") {
-          const userTeamAch = st.mode === "ai"
-            ? (1 - st.aiTeam)
-            : (st.mode === "online" && st.onlineRoom ? st.onlineRoom.seat : null);
-          BG.Achievements.onShotResolvedByUser(st, trackerBeforeResolve, st.lastShotOutcome, userTeamAch);
-        } else if (st.lastShotOutcome && st.lastShotOutcome.kind === "goal" && !st.challenge && st.mode === "ai" && trackerBeforeResolve && trackerBeforeResolve.shooterTeam === (1 - st.aiTeam)) {
-          if (BG.Achievements && typeof BG.Achievements.onGoalScoredByUser === "function") {
-            BG.Achievements.onGoalScoredByUser();
+          if (st.mode === "ai" && !st.challenge && BG.AI) {
+            if (BG.AI.recordShotOutcome) BG.AI.recordShotOutcome(st, trackerBeforeResolve, st.lastShotOutcome);
+            if (st.phase === "FULL_TIME" && BG.AI.recordMatchFinished) BG.AI.recordMatchFinished(st);
           }
-        }
-        if (st.mode === "ai" && !st.challenge && BG.AI) {
-          if (BG.AI.recordShotOutcome) BG.AI.recordShotOutcome(st, trackerBeforeResolve, st.lastShotOutcome);
-          if (st.phase === "FULL_TIME" && BG.AI.recordMatchFinished) BG.AI.recordMatchFinished(st);
         }
         if (BG.Replays) BG.Replays.finishRecording(st, st.lastShotOutcome);
         syncHud();
@@ -1065,7 +1087,10 @@ window.BotonGame = window.BotonGame || {};
     const trClk = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
     let nextText;
     let nextColor;
-    if (st.shootout && st.shootout.active) {
+    if (st.training) {
+      nextText = `🎯 ${trClk("PRÁCTICA")}`;
+      nextColor = "#38bdf8";
+    } else if (st.shootout && st.shootout.active) {
       nextText = `🎯 ${trClk("PENALES")} ${st.shootout.scores[0]}-${st.shootout.scores[1]}`;
       nextColor = "#facc15";
     } else if (st.shootout && st.shootout.winner !== null) {
@@ -1151,9 +1176,9 @@ window.BotonGame = window.BotonGame || {};
   function updateSetupTimerDisplay(st) {
     const badge = el("gameSetupTimerBadge");
     if (!badge) return;
-    const isMulti = st.mode === "2p" || st.mode === "online";
-    const isAiHumanTurn = st.mode === "ai" && !st.challenge && st.currentTurn !== st.aiTeam;
-    const isAiHumanGkSetup = st.mode === "ai" && !st.challenge && st.phaseTeam !== st.aiTeam && BG.Rules.isSetupPhase(st.phase);
+    const isMulti = !st.training && (st.mode === "2p" || st.mode === "online");
+    const isAiHumanTurn = !st.training && st.mode === "ai" && !st.challenge && st.currentTurn !== st.aiTeam;
+    const isAiHumanGkSetup = !st.training && st.mode === "ai" && !st.challenge && st.phaseTeam !== st.aiTeam && BG.Rules.isSetupPhase(st.phase);
     const showSetup = (isMulti || isAiHumanGkSetup) && BG.Rules.isSetupPhase(st.phase) && st.setupTimerSec > 0;
     const showShot = (isMulti || isAiHumanTurn) && st.phase === "PLAYING" && st.shotTimerSec > 0 && !st.onlineOpponentDisconnected;
 
@@ -1195,7 +1220,7 @@ window.BotonGame = window.BotonGame || {};
     if (!st) return true;
     if (st.isPaused) return true;
     if (BG.Replays && BG.Replays.isPlaying()) return true;
-    if (BG.AI.isAiTurn(st)) return true;
+    if (BG.AI.isAiTurn(st) && !st.training) return true;
     if (st.mode === "online" && st.onlineOpponentDisconnected) return true;
     if (st.mode === "online" && BG.Online && !BG.Online.isMyTurn(st)) return true;
     return false;
@@ -1372,6 +1397,9 @@ window.BotonGame = window.BotonGame || {};
       if (st.championshipCtx) {
         const sTag = st.championshipCtx.seasonNum > 1 ? `T${st.championshipCtx.seasonNum} • ` : "";
         ctxLabel = `🏆 ${sTag}${st.championshipCtx.stageName || "Campeonato"}`;
+      } else if (st.training && BG.Training) {
+        const dr = BG.Training.getDrill(st.training.drillId);
+        ctxLabel = `${dr.icon} Entrenamiento • ${dr.title}`;
       } else if (st.challenge && st.challenge.def) {
         ctxLabel = `${st.challenge.def.icon || "🎯"} Desafío • ${st.challenge.def.title || ""}`;
       } else if (st.mode === "online" && st.onlineRoom) {
@@ -1429,6 +1457,16 @@ window.BotonGame = window.BotonGame || {};
     } else {
       chHudBar?.classList.add("hidden");
       chOverlay?.classList.add("hidden");
+    }
+
+    // HUD compacto en vivo del Campo de Entrenamiento
+    const trnBar = el("gameTrainingHudBar");
+    if (st.training && BG.Training) {
+      if (subsBtn) subsBtn.disabled = true;
+      renderTrainingHudBar(st);
+      trnBar?.classList.remove("hidden");
+    } else {
+      trnBar?.classList.add("hidden");
     }
 
     // Botón de flecha de puntería
@@ -1516,10 +1554,10 @@ window.BotonGame = window.BotonGame || {};
       } else {
         tossPanel.classList.add("hidden");
         lastTossRenderKey = "";
-        if (!matchTutorialScheduled && !st.challenge && BG.Tutorial && typeof BG.Tutorial.maybeStart === "function" && st.phase !== "FULL_TIME") {
+        if (!matchTutorialScheduled && !st.challenge && !st.training && BG.Tutorial && typeof BG.Tutorial.maybeStart === "function" && st.phase !== "FULL_TIME") {
           matchTutorialScheduled = true;
           setTimeout(() => {
-            if (matchState && !matchState.challenge && matchState.phase !== "TOSS" && matchState.phase !== "FULL_TIME") {
+            if (matchState && !matchState.challenge && !matchState.training && matchState.phase !== "TOSS" && matchState.phase !== "FULL_TIME") {
               BG.Tutorial.maybeStart("match");
             }
           }, 420);
@@ -1640,7 +1678,7 @@ window.BotonGame = window.BotonGame || {};
     }
 
     // Overlay de Resumen Final del Partido (Resultado, Goles y Tarjetas)
-    const showSummaryAvail = !!(st.phase === "FULL_TIME" && !st.challenge);
+    const showSummaryAvail = !!(st.phase === "FULL_TIME" && !st.challenge && !st.training);
     const btnSummary = el("btnShowMatchSummary");
     if (btnSummary) btnSummary.classList.toggle("hidden", !showSummaryAvail);
     const sumOverlay = el("gameMatchSummaryOverlay");
@@ -1854,15 +1892,17 @@ window.BotonGame = window.BotonGame || {};
 
       const canDragBallNow =
         st.phase === "GOAL_KICK_DEF_PLACE" ||
+        !!(st.training && st.phase === "PLAYING") ||
         !!(st.challenge && st.setupContext && st.setupContext.allowBallDrag);
       if (canDragBallNow) {
         const ballTol = st.phase === "GOAL_KICK_DEF_PLACE" ? (isTouch ? 6.5 : 3.8) : (isTouch ? 5.2 : 3.0);
         const dBall = hypot(st.ball.x - wx, st.ball.y - wy);
         if (dBall <= ballTol) {
-          const activeTeamTmp = st.phase === "PLAYING" ? st.currentTurn : st.phaseTeam;
+          const activeTeamTmp = (st.training && st.training.arrangeMode) ? undefined : (st.phase === "PLAYING" ? st.currentTurn : st.phaseTeam);
           const nearBtn = findButtonAt(wx, wy, isTouch ? 3.2 : 1.2, activeTeamTmp);
           const dBtn = nearBtn ? hypot(nearBtn.x - wx, nearBtn.y - wy) : Infinity;
           if (!nearBtn || dBall < dBtn) {
+            if (st.training && BG.Training) BG.Training.cancelAutoReset(st);
             interaction.draggingBall = true;
             e.preventDefault();
             return;
@@ -1870,7 +1910,7 @@ window.BotonGame = window.BotonGame || {};
         }
       }
 
-      const activeTeam = st.phase === "PLAYING" ? st.currentTurn : st.phaseTeam;
+      const activeTeam = (st.training && st.training.arrangeMode) ? undefined : (st.phase === "PLAYING" ? st.currentTurn : st.phaseTeam);
       const btn = findButtonAt(wx, wy, isTouch ? 4.2 : 1.5, activeTeam);
 
       if (st.phase === "KICKOFF_PICK_TAKER" && btn && btn.team === st.setupContext.kickoffTeam) {
@@ -1977,7 +2017,9 @@ window.BotonGame = window.BotonGame || {};
       const { wx, wy } = getWorldPoint(e);
 
       if (interaction.draggingBall) {
-        if (st.challenge && st.setupContext && st.setupContext.allowBallDrag && BG.Challenges && typeof BG.Challenges.dragBallInSetup === "function") {
+        if (st.training && BG.Training && typeof BG.Training.dragBall === "function") {
+          BG.Training.dragBall(st, wx, wy);
+        } else if (st.challenge && st.setupContext && st.setupContext.allowBallDrag && BG.Challenges && typeof BG.Challenges.dragBallInSetup === "function") {
           BG.Challenges.dragBallInSetup(st, wx, wy);
         } else {
           BG.Rules.dragBallInGoalKick(st, wx, wy);
@@ -1988,7 +2030,13 @@ window.BotonGame = window.BotonGame || {};
 
       if (interaction.draggingButtonId) {
         const btn = st.buttons.find((b) => b.id === interaction.draggingButtonId);
-        if (btn) BG.Rules.dragButtonInSetup(st, btn, wx, wy);
+        if (btn) {
+          if (st.training && BG.Training && typeof BG.Training.dragButton === "function") {
+            BG.Training.dragButton(st, btn, wx, wy);
+          } else {
+            BG.Rules.dragButtonInSetup(st, btn, wx, wy);
+          }
+        }
         e.preventDefault();
         return;
       }
@@ -2070,6 +2118,10 @@ window.BotonGame = window.BotonGame || {};
         interaction.aimPower01 = 0;
 
         if (pow >= 0.06) {
+          if (st.training && BG.Training) {
+            BG.Training.cancelAutoReset(st);
+            if (!st.training.autoRepeat) BG.Training.saveSnapshot(st);
+          }
           if (st.mode === "online" && BG.Online) {
             BG.Online.sendShot(st, btnId, dx, dy, pow);
           }
@@ -2417,7 +2469,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function syncQuickMatchCrests() {
-    [["gameTeam1", "quickCrest1"], ["gameTeam2", "quickCrest2"]].forEach(([selId, boxId]) => {
+    [["gameTeam1", "quickCrest1"], ["gameTeam2", "quickCrest2"], ["trainTeamSelect", "trainCrest"]].forEach(([selId, boxId]) => {
       const box = el(boxId);
       const name = el(selId)?.value || "";
       if (!box) return;
@@ -2431,7 +2483,7 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function awardProgressionForMatch(st) {
-    if (!st || st.challenge || st._progressionAwarded || !BG.Progression) return;
+    if (!st || st.challenge || st.training || st._progressionAwarded || !BG.Progression) return;
     st._progressionAwarded = true;
     const mySeat = st.mode === "online" && st.onlineRoom
       ? (st.onlineRoom.seat === 1 ? 1 : 0)
@@ -3152,6 +3204,19 @@ window.BotonGame = window.BotonGame || {};
           const wrap = el("gameArenaWrap");
           if (wrap && wrap.classList.contains("game-fullscreen")) {
             setFullscreen(false);
+          }
+          return;
+        }
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "select" || tag === "textarea") return;
+        if (matchState && matchState.training && BG.Training) {
+          const k = (e.key || "").toLowerCase();
+          if (k === "r") {
+            e.preventDefault();
+            trainingRepeatShot();
+          } else if (k === "m") {
+            e.preventDefault();
+            trainingToggleArrange();
           }
         }
       });
@@ -8046,6 +8111,126 @@ window.BotonGame = window.BotonGame || {};
     });
   }
 
+  // ==================== CAMPO DE ENTRENAMIENTO LIBRE (v1.23.0) ====================
+
+  function switchQuickSubTab(sub) {
+    const isTrain = sub === "training";
+    el("btnQuickSub_match")?.classList.toggle("is-active", !isTrain);
+    el("btnQuickSub_training")?.classList.toggle("is-active", isTrain);
+    el("quickPanel_match")?.classList.toggle("hidden", isTrain);
+    el("quickPanel_training")?.classList.toggle("hidden", !isTrain);
+    if (isTrain) {
+      const trSel = el("trainTeamSelect");
+      const g1 = el("gameTeam1");
+      if (trSel && g1 && (!trSel.value || !Array.from(trSel.options).some((o) => o.value === trSel.value)) && g1.value) {
+        trSel.value = g1.value;
+      }
+      syncQuickMatchCrests();
+    }
+  }
+
+  function selectTrainingDrill(drillId) {
+    const inp = el("trainDrillId");
+    if (inp) inp.value = drillId;
+    document.querySelectorAll("#trainDrillsGrid .train-drill-card").forEach((card) => {
+      card.classList.toggle("is-active", card.getAttribute("data-drill") === drillId);
+    });
+    if (BG.Training) {
+      const d = BG.Training.getDrill(drillId);
+      if (el("trainWallSelect")) el("trainWallSelect").value = String(d.defaultWall);
+      if (el("trainGkSelect")) el("trainGkSelect").value = d.defaultGk;
+      if (el("trainSquadSelect")) el("trainSquadSelect").value = String(d.defaultSquad);
+      if (el("trainRepeatSelect")) el("trainRepeatSelect").value = d.defaultAutoRepeat ? "1" : "0";
+    }
+  }
+
+  async function startTrainingSession() {
+    if (!BG.Training) return;
+    const equipos = getBootstrapTeams();
+    const team1Name = el("trainTeamSelect")?.value || el("gameTeam1")?.value || (equipos[0] && (equipos[0].nombre || equipos[0])) || "Mostar Velez";
+    const rivalCand = (equipos.find((e) => (e.nombre || e) !== team1Name) || {}).nombre || "World BC";
+    const drillId = el("trainDrillId")?.value || "freekick";
+    const wallCount = Number(el("trainWallSelect")?.value ?? 3);
+    const gkMode = el("trainGkSelect")?.value || "smart";
+    const squadCount = Number(el("trainSquadSelect")?.value || 1);
+    const autoRepeat = el("trainRepeatSelect")?.value !== "0";
+    const showAimArrow = el("trainShowArrowSetup") ? !!el("trainShowArrowSetup").checked : true;
+
+    await launchConfiguredMatch({
+      team1Name,
+      team2Name: rivalCand,
+      form1: "4.3.3 Saque inicial",
+      form2: "4.3.3 Saque inicial",
+      lineup1: getCustomLineupForSlot("quick1", team1Name),
+      mode: "ai",
+      aiTeam: 1,
+      aiDifficulty: 3,
+      matchDurationMin: 15,
+      showAimArrow,
+      trainingConfig: { drillId, wallCount, gkMode, squadCount, autoRepeat },
+    });
+  }
+
+  function renderTrainingHudBar(st) {
+    const bar = el("gameTrainingHudBar");
+    if (!bar || !st || !st.training || !BG.Training) return;
+    const trn = st.training;
+    const trT = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+
+    const drillOpts = BG.Training.DRILLS.map((d) =>
+      `<option value="${d.id}"${d.id === trn.drillId ? " selected" : ""}>${d.icon} ${escapeHtml(trT(d.title))}</option>`
+    ).join("");
+
+    const shooterBtns = (st.buttons || []).filter((b) => b.team === 0);
+    const shooterOpts = shooterBtns.map((b) =>
+      `<option value="${b.slot}"${Number(b.slot) === Number(trn.shooterSlot) ? " selected" : ""}>#${escapeHtml(b.number)} ${escapeHtml(b.shortName)} (${b.attrs ? b.attrs.angulo_borde : "-"})</option>`
+    ).join("");
+
+    const wallOpts = [0, 1, 2, 3, 4].map((n) =>
+      `<option value="${n}"${Number(trn.wallCount) === n ? " selected" : ""}>🧱 ${trT("Barrera")}: ${n}</option>`
+    ).join("");
+
+    const gkLbl = trn.gkMode === "smart" ? `🤖 ${trT("Golero IA")}` : trn.gkMode === "static" ? `🧤 ${trT("Golero Fijo")}` : `🚫 ${trT("Sin Golero")}`;
+    const cornerBtn = trn.drillId === "corner"
+      ? `<button type="button" class="btn btn-outline btn-xs trn-hud-btn" onclick="BotonGame.UI.trainingToggleCornerSide()">🚩 ${trn.cornerSide === "bottom" ? "↓" : "↑"}</button>`
+      : "";
+    const noteHtml = trn.lastNote ? `<span class="trn-hud-note">${escapeHtml(trn.lastNote)}</span>` : "";
+
+    bar.innerHTML = `
+      <div class="trn-hud-group">
+        <select class="trn-hud-sel" onchange="BotonGame.UI.trainingSetDrill(this.value)">${drillOpts}</select>
+        <select class="trn-hud-sel" title="Ejecutante (ángulo borde)" onchange="BotonGame.UI.trainingSetShooter(this.value)">${shooterOpts}</select>
+        <select class="trn-hud-sel" onchange="BotonGame.UI.trainingSetWall(this.value)">${wallOpts}</select>
+        <button type="button" class="btn btn-outline btn-xs trn-hud-btn" onclick="BotonGame.UI.trainingCycleGk()">${escapeHtml(gkLbl)}</button>
+        <select class="trn-hud-sel" onchange="BotonGame.UI.trainingSetSquadCount(this.value)">
+          <option value="1"${trn.squadCount === 1 ? " selected" : ""}>👤 1</option>
+          <option value="3"${trn.squadCount === 3 ? " selected" : ""}>👥 3</option>
+          <option value="11"${trn.squadCount === 11 ? " selected" : ""}>🏟️ 11</option>
+        </select>
+        ${cornerBtn}
+      </div>
+      <div class="trn-hud-group">
+        <button type="button" class="btn btn-xs trn-hud-btn ${trn.arrangeMode ? "btn-warning" : "btn-outline"}" onclick="BotonGame.UI.trainingToggleArrange()">${escapeHtml(trT(trn.arrangeMode ? "🎯 Tirar" : "✋ Acomodar"))}</button>
+        <button type="button" class="btn btn-xs trn-hud-btn ${trn.autoRepeat ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.trainingToggleAutoRepeat()">${escapeHtml(trT(trn.autoRepeat ? "Auto-repetir" : "Continuo"))}</button>
+        <button type="button" class="btn btn-success btn-xs trn-hud-btn" onclick="BotonGame.UI.trainingRepeatShot()">🔄 R</button>
+        <span class="trn-hud-stats">⚽ ${trn.goals}/${trn.shots} • 🔥 ${trn.streak}</span>
+        ${noteHtml}
+        <button type="button" class="btn btn-outline btn-xs trn-hud-btn" title="Reiniciar contador" onclick="BotonGame.UI.trainingResetStats()">↺</button>
+      </div>
+    `;
+  }
+
+  function trainingSetDrill(drillId) { if (matchState && matchState.training && BG.Training) { BG.Training.setDrill(matchState, drillId); forceRenderNextFrame = true; syncHud(); } }
+  function trainingSetShooter(slotIdx) { if (matchState && matchState.training && BG.Training) { BG.Training.setShooterSlot(matchState, slotIdx); forceRenderNextFrame = true; syncHud(); } }
+  function trainingSetWall(count) { if (matchState && matchState.training && BG.Training) { BG.Training.setWallCount(matchState, count); forceRenderNextFrame = true; syncHud(); } }
+  function trainingCycleGk() { if (matchState && matchState.training && BG.Training) { BG.Training.cycleGkMode(matchState); forceRenderNextFrame = true; syncHud(); } }
+  function trainingSetSquadCount(count) { if (matchState && matchState.training && BG.Training) { BG.Training.setSquadCount(matchState, count); forceRenderNextFrame = true; syncHud(); } }
+  function trainingToggleAutoRepeat() { if (matchState && matchState.training && BG.Training) { BG.Training.toggleAutoRepeat(matchState); syncHud(); } }
+  function trainingToggleArrange() { if (matchState && matchState.training && BG.Training) { BG.Training.toggleArrangeMode(matchState); forceRenderNextFrame = true; syncHud(); } }
+  function trainingToggleCornerSide() { if (matchState && matchState.training && BG.Training) { BG.Training.toggleCornerSide(matchState); forceRenderNextFrame = true; syncHud(); } }
+  function trainingRepeatShot() { if (matchState && matchState.training && BG.Training) { BG.Training.restoreSnapshot(matchState); forceRenderNextFrame = true; syncHud(); } }
+  function trainingResetStats() { if (matchState && matchState.training && BG.Training) { BG.Training.resetStats(matchState); syncHud(); } }
+
   function refreshForLanguageChange() {
     const safeRun = (fn) => {
       try { fn(); } catch (_) {}
@@ -8067,7 +8252,10 @@ window.BotonGame = window.BotonGame || {};
     }
     if (matchState) {
       safeRun(() => syncHud());
-      if (matchState.phase === "FULL_TIME" && !matchState.challenge && !matchState._matchSummaryDismissed) {
+      if (matchState.training && BG.Training) {
+        safeRun(() => { BG.Training.refreshBanner(matchState); renderTrainingHudBar(matchState); });
+      }
+      if (matchState.phase === "FULL_TIME" && !matchState.challenge && !matchState.training && !matchState._matchSummaryDismissed) {
         safeRun(() => renderMatchSummaryOverlay(matchState, true));
       }
     }
@@ -8192,5 +8380,19 @@ window.BotonGame = window.BotonGame || {};
     retryActiveChallenge,
     nextChallenge,
     exitChallengeToHub,
+    switchQuickSubTab,
+    selectTrainingDrill,
+    startTrainingSession,
+    trainingSetDrill,
+    trainingSetShooter,
+    trainingSetWall,
+    trainingCycleGk,
+    trainingSetSquadCount,
+    trainingToggleAutoRepeat,
+    trainingToggleArrange,
+    trainingToggleCornerSide,
+    trainingRepeatShot,
+    trainingResetStats,
+    syncQuickMatchCrests,
   };
 })(window.BotonGame);

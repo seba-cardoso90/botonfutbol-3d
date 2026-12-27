@@ -1090,7 +1090,7 @@
 
   function refreshGameSelectors() {
     const prevVals = {};
-    const ids = ["gameTeam1", "gameTeam2", "gameChampTeam", "gameOnlineHostTeam", "gameOnlineGuestTeam"];
+    const ids = ["gameTeam1", "gameTeam2", "trainTeamSelect", "gameChampTeam", "gameOnlineHostTeam", "gameOnlineGuestTeam"];
     ids.forEach((id) => {
       const sel = document.getElementById(id);
       if (sel) prevVals[id] = sel.value;
@@ -3536,7 +3536,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.22.3",
+          version: "1.23.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
