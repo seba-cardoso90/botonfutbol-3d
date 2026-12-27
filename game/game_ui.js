@@ -3034,7 +3034,7 @@ window.BotonGame = window.BotonGame || {};
     }
 
     const champPill = el("homeChampPill");
-    hero.classList.remove("is-hero-3col");
+    hero.classList.remove("is-hero-3col", "is-match-card");
     if (activeChamp && activeChamp.phase !== "finished") {
       const isCareer = activeChamp.kind === "career_leagues" && !!activeChamp.divisions;
       const uDiv = isCareer ? (BG.Championship.getUserDivision(activeChamp) || "C") : null;
@@ -3062,30 +3062,55 @@ window.BotonGame = window.BotonGame || {};
             <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('champ')">${ctaLabel} »</button>
           </div>`;
       } else if (nextM) {
-        const rival = nextM.home === activeChamp.userTeam ? nextM.away : nextM.home;
-        const rivalCrest = getBadgeUrl(rival);
+        hero.classList.add("is-match-card");
+        const homeTeam = nextM.home;
+        const awayTeam = nextM.away;
+        const homeCrest = getBadgeUrl(homeTeam);
+        const awayCrest = getBadgeUrl(awayTeam);
+        const isUserHome = homeTeam === activeChamp.userTeam;
+        const isUserAway = awayTeam === activeChamp.userTeam;
         const stageStr = String(nextM.stage || "");
-        const divTag = isCupNow ? "🏅 Copa" : `Liga ${uDiv || ""}`;
-        metaSub = isCupNow && stageStr.toLowerCase().includes("copa nacional")
-          ? escapeHtml(stageStr)
-          : (!isCupNow && uDiv && stageStr.toLowerCase().includes(`liga ${String(uDiv).toLowerCase()}`))
-            ? escapeHtml(stageStr)
-            : `${divTag} • ${escapeHtml(stageStr)}`;
-        const playLbl = isCupNow ? `🏆 ${escapeHtml(trH("Jugar Copa"))}` : `▶ ${escapeHtml(trH("Jugar Partido"))}`;
+        let compRaw = isCupNow ? "Copa Nacional" : (isCareer ? `Liga ${uDiv || ""}` : (activeChamp.name || "Campeonato"));
+        let roundRaw = stageStr;
+        if (stageStr.includes(" • ")) {
+          const parts = stageStr.split(" • ");
+          compRaw = parts[0].trim();
+          roundRaw = parts.slice(1).join(" • ").trim();
+        }
+        const compLbl = escapeHtml(trH(compRaw));
+        const roundLbl = escapeHtml(trH(roundRaw));
+        const homeLbl = escapeHtml(trH("Local"));
+        const awayLbl = escapeHtml(trH("Visitante"));
+        const ctaTxt = isCupNow ? `🏆 ${escapeHtml(trH("Jugar Copa"))}` : `▶ ${escapeHtml(trH("Continuar Partido"))}`;
         hero.innerHTML = `
-          <div class="home-hero-centered">
-            <div class="home-hero-status-group">
-              <span class="hero-live-pill">● ${escapeHtml(trH("EN CURSO"))}</span>
-              <span class="home-hero-sub-inline">${metaSub}</span>
+          <div class="home-hero-broadcast">
+            <div class="home-hero-bc-head">
+              <div class="home-hero-bc-head-left">
+                <span class="hero-live-pill">● ${escapeHtml(trH("EN CURSO"))}</span>
+                <span class="home-hero-bc-comp">${compLbl}</span>
+              </div>
+              ${roundLbl ? `<span class="home-hero-bc-round">${roundLbl}</span>` : ""}
             </div>
-            <div class="home-hero-match-pill">
-              ${miniCrest ? `<img class="home-hero-mini-crest" src="${escapeHtml(miniCrest)}" alt="">` : "🛡️"}
-              <strong class="home-hero-team">${escapeHtml(activeChamp.userTeam)}</strong>
-              <span class="home-hero-vs">VS</span>
-              ${rivalCrest ? `<img class="home-hero-mini-crest" src="${escapeHtml(rivalCrest)}" alt="">` : "🛡️"}
-              <strong class="home-hero-rival">${escapeHtml(rival)}</strong>
+            <div class="home-hero-bc-match">
+              <div class="home-hero-bc-side is-home ${isUserHome ? "is-user" : ""}">
+                <span class="home-hero-bc-crest">${homeCrest ? `<img src="${escapeHtml(homeCrest)}" alt="">` : "🛡️"}</span>
+                <div class="home-hero-bc-team-txt">
+                  <strong class="home-hero-bc-name">${escapeHtml(homeTeam)}</strong>
+                  <span class="home-hero-bc-role">${homeLbl}</span>
+                </div>
+              </div>
+              <span class="home-hero-bc-vs">VS</span>
+              <div class="home-hero-bc-side is-away ${isUserAway ? "is-user" : ""}">
+                <span class="home-hero-bc-crest">${awayCrest ? `<img src="${escapeHtml(awayCrest)}" alt="">` : "🛡️"}</span>
+                <div class="home-hero-bc-team-txt">
+                  <strong class="home-hero-bc-name">${escapeHtml(awayTeam)}</strong>
+                  <span class="home-hero-bc-role">${awayLbl}</span>
+                </div>
+              </div>
             </div>
-            <button type="button" class="btn btn-glossy-green btn-sm home-hero-cta-main" onclick="BotonGame.UI.switchSetupView('champ')">${playLbl} »</button>
+            <div class="home-hero-bc-foot">
+              <button type="button" class="btn btn-glossy-green home-hero-bc-cta" onclick="BotonGame.UI.switchSetupView('champ')">${ctaTxt}</button>
+            </div>
           </div>`;
       } else {
         metaSub = `Temp. ${activeChamp.seasonNumber || 1}`;

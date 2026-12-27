@@ -1012,6 +1012,7 @@
     "Salir de Pantalla Completa": { pt: "Sair da Tela Cheia", en: "Exit Fullscreen" },
     "Pantalla Completa": { pt: "Tela Cheia", en: "Fullscreen" },
     "Jugar Partido": { pt: "Jogar Partida", en: "Play Match" },
+    "Continuar Partido": { pt: "Continuar Partida", en: "Continue Match" },
     "Jugar Copa": { pt: "Jogar Copa", en: "Play Cup" },
     "EN CURSO": { pt: "EM ANDAMENTO", en: "IN PROGRESS" },
     "🗑️ Eliminar Club": { pt: "🗑️ Excluir Clube", en: "🗑️ Delete Club" },
