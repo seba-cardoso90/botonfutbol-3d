@@ -4067,7 +4067,8 @@ window.BotonGame = window.BotonGame || {};
               if (lockedDemo) {
                 btnHtml = `<button type="button" class="btn btn-outline btn-xs" style="width:100%;" onclick="BotonGame.UI.selectTableTheme('${tId}');">🔒 Versión Completa</button>`;
               } else if (isDlcItem && !isUnl) {
-                btnHtml = `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.setRewardsTab('dlc')">💎 ${escapeHtml(trStore("Ver en Expansiones DLC"))}</button>`;
+                const dlcPackName = item.dlcId === "pack_retro" ? "Pack Retro '70/'80" : "Pack Noche de Final";
+                btnHtml = `<button type="button" class="btn btn-primary btn-xs" style="width:100%;" onclick="BotonGame.UI.setRewardsTab('dlc')">💎 ${escapeHtml(trStore(dlcPackName))}</button>`;
               } else if (isUnl) {
                 if (item.kind === "theme") {
                   btnHtml = isEq
@@ -4105,8 +4106,14 @@ window.BotonGame = window.BotonGame || {};
                     : isUnlOrBase
                       ? `<span class="store-card-badge is-owned">Tuyo</span>`
                       : `<span class="store-card-badge is-cost">${effCost === 0 ? "Gratis" : `${effCost} ⭐`}</span>`;
+              const originBadgeHtml = item.dlcId === "pack_retro"
+                ? `<span class="store-origin-badge is-retro" title="${escapeHtml(trStore("Pack Retro '70/'80"))}">📼 ${escapeHtml(trStore("Retro '70/'80"))}</span>`
+                : item.dlcId === "pack_final_copa"
+                  ? `<span class="store-origin-badge is-final" title="${escapeHtml(trStore("Pack Noche de Final"))}">🏆 ${escapeHtml(trStore("Noche de Final"))}</span>`
+                  : `<span class="store-origin-badge is-base">📦 ${escapeHtml(trStore("Juego Base"))}</span>`;
               return `<div class="online-cosmetic-card is-store-card ${isEq ? "is-equipped" : ""} ${affordClass}">
                 <div class="store-card-top">
+                  ${originBadgeHtml}
                   ${badgeHtml}
                 </div>
                 <div class="store-card-body">

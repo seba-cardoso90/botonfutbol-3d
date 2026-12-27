@@ -6462,11 +6462,38 @@ button.rewards-kpi-pill:hover {
 }
 .store-card-top {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
+  gap: 0.35rem;
   height: 20px;
   margin-bottom: 0;
   flex-shrink: 0;
+}
+.store-origin-badge {
+  font-size: 0.61rem;
+  font-weight: 800;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 1.25;
+}
+.store-origin-badge.is-base {
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.55);
+}
+.store-origin-badge.is-retro {
+  color: #fde68a;
+  border: 1px solid rgba(217, 119, 6, 0.55);
+  background: rgba(120, 53, 15, 0.35);
+}
+.store-origin-badge.is-final {
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  background: rgba(202, 138, 4, 0.24);
 }
 .store-card-badge {
   font-size: 0.64rem;
