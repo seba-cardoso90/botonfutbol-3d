@@ -7864,7 +7864,7 @@ select option:hover,
 .club-sq-head,
 .club-sq-row {
   display: grid;
-  grid-template-columns: 30px minmax(128px, 1.5fr) 88px repeat(4, minmax(46px, 1fr)) 46px;
+  grid-template-columns: 30px minmax(118px, 1.45fr) 84px repeat(4, minmax(42px, 1fr)) 44px 44px;
   gap: 5px;
   align-items: center;
   padding: 0.28rem 0.56rem;
@@ -7959,6 +7959,35 @@ select option:hover,
 }
 .sq-ovr-pill.is-gold { color: #fde047; border-color: rgba(250, 204, 21, 0.55); background: rgba(113, 63, 18, 0.38); }
 .sq-ovr-pill.is-blue { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); background: rgba(12, 74, 110, 0.36); }
+.sq-pot-pill {
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.16rem 0.24rem;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  white-space: nowrap;
+}
+.sq-pot-pill.is-gem { color: #fef08a; border-color: rgba(250, 204, 21, 0.65); background: rgba(113, 63, 18, 0.4); }
+.sq-pot-pill.is-elite { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.48); background: rgba(12, 74, 110, 0.34); }
+.cd-pot-tier {
+  display: inline-block;
+  margin-top: 0.14rem;
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 0.08rem 0.38rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.65);
+  white-space: nowrap;
+}
+.cd-pot-tier.is-gem { color: #fef08a; border-color: rgba(250, 204, 21, 0.62); background: rgba(113, 63, 18, 0.42); }
+.cd-pot-tier.is-elite { color: #bae6fd; border-color: rgba(56, 189, 248, 0.55); background: rgba(12, 74, 110, 0.38); }
+.cd-pot-tier.is-solid { color: #bbf7d0; border-color: rgba(74, 222, 128, 0.42); background: rgba(20, 83, 45, 0.32); }
+.cd-pot-tier.is-rot { color: #94a3b8; }
 
 /* Inspector lateral del jugador */
 .club-detail-pane {

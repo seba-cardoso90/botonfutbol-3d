@@ -2654,9 +2654,21 @@
     "⚽ Jugar Ya": { pt: "⚽ Jogar Já", en: "⚽ Play Now" },
     "🌱 Nuevo Club en Desarrollo": { pt: "🌱 Novo Clube em Desenvolvimento", en: "🌱 New Developing Club" },
     "Arranca en Nv. 60 (ideal Liga C)": { pt: "Começa no Nv. 60 (ideal Liga C)", en: "Starts at Lv. 60 (ideal for League C)" },
-    "Guardalo para empezar a ganar 🏋️ Puntos de Entrenamiento (PE) y evolucionarlo hasta Nv. 93.": {
-      pt: "Salve-o para começar a ganhar 🏋️ Pontos de Treino (PE) e evoluí-lo até o Nv. 93.",
-      en: "Save it to start earning 🏋️ Training Points (PE) and evolve it up to Lv. 93.",
+    "Guardalo para empezar a ganar 🏋️ Puntos de Entrenamiento (PE) y evolucionarlo.": {
+      pt: "Salve-o para começar a ganhar 🏋️ Pontos de Treino (PE) e evoluí-lo.",
+      en: "Save it to start earning 🏋️ Training Points (PE) and evolve it.",
+    },
+    "Media del club": { pt: "Média do clube", en: "Club rating" },
+    "Potencial Máximo": { pt: "Potencial Máximo", en: "Max Potential" },
+    "Potencial máximo": { pt: "Potencial máximo", en: "Max potential" },
+    "Joya del Club": { pt: "Joia do Clube", en: "Club Wonderkid" },
+    "Titular Élite": { pt: "Titular de Elite", en: "Elite Starter" },
+    "Titular Sólido": { pt: "Titular Sólido", en: "Solid Starter" },
+    "Rotación": { pt: "Rotação", en: "Squad Rotation" },
+    "OVR 60+ • 1–99": { pt: "OVR 60+ • 1–99", en: "OVR 60+ • 1–99" },
+    "Creá tu club propio, diseñá el escudo y desarrollá el potencial de tus 21 jugadores": {
+      pt: "Crie seu próprio clube, desenhe o escudo e desenvolva o potencial dos seus 21 jogadores",
+      en: "Create your own club, design the crest, and develop the potential of all 21 players",
     },
     "+1 PE por partido • +2 por victoria • +1 valla invicta • Costo y metas suben progresivamente con el nivel": {
       pt: "+1 PT por partida • +2 por vitória • +1 sem sofrer gols • Custo e metas sobem progressivamente com o nível",

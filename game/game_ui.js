@@ -2779,7 +2779,8 @@ window.BotonGame = window.BotonGame || {};
       if (pickName && meta) {
         const curLvl = Math.round(Number(meta.nivel) || 60);
         const pe = Math.round(Number(meta.trainingPoints) || 0);
-        const clubPct = curLvl >= 93 ? 100 : Math.max(8, Math.min(100, Math.round(((curLvl - 45) / (93 - 45)) * 100)));
+        const clubPot = Math.max(curLvl, Math.round(Number(meta.potencial) || 91));
+        const clubPct = curLvl >= clubPot ? 100 : Math.max(8, Math.min(100, Math.round(((curLvl - 50) / Math.max(1, clubPot - 50)) * 100)));
         const crest = getBadgeUrl(pickName);
         const isCareerAct = !!(activeChamp && activeChamp.kind === "career_leagues" && activeChamp.divisions && activeChamp.userTeam === pickName);
         const uDiv = isCareerAct ? (BG.Championship.getUserDivision(activeChamp) || "") : "";
@@ -2791,7 +2792,7 @@ window.BotonGame = window.BotonGame || {};
               <strong class="home-club-kicker">🛡️ ${escapeHtml(tr("Mi Club"))}</strong>
               <div style="display:flex;align-items:center;gap:0.28rem;">
                 ${uDiv ? `<span class="career-div-pill div-${uDiv}" style="font-size:0.62rem;padding:0.06rem 0.4rem;">Liga ${uDiv}</span>` : ""}
-                <span class="home-mode-pill is-gold">Nv. ${curLvl}</span>
+                <span class="home-mode-pill is-gold">OVR ${curLvl}</span>
               </div>
             </div>
             <div class="home-club-hero-row">
@@ -2800,7 +2801,7 @@ window.BotonGame = window.BotonGame || {};
                 <div class="home-club-name" title="${escapeHtml(pickName)}">${escapeHtml(pickName)}</div>
                 <div class="online-progress-track" style="height:5px;"><div class="online-progress-fill is-lime" style="width:${clubPct}%;"></div></div>
                 <div class="home-club-sub">
-                  <span>${curLvl >= 93 ? "MAX" : `${curLvl} / 93`}</span>
+                  <span>${curLvl >= clubPot ? "🏆 POT MAX" : `${escapeHtml(tr("Pot."))} ${clubPot}`}</span>
                   <span class="home-club-pe${hasPe ? " is-hot" : ""}">🏋️ ${pe} PE</span>
                 </div>
               </div>
@@ -2812,9 +2813,9 @@ window.BotonGame = window.BotonGame || {};
           <div id="btnHomeMyClubs" class="home-prog-card is-myclub is-create" role="button" tabindex="0" onclick="StandaloneApp.openClubEditor()">
             <div class="home-club-top">
               <strong class="home-club-kicker">🛡️ ${escapeHtml(tr("Mi Club"))}</strong>
-              <span class="home-mode-pill is-gold">Nv. 60 → 93</span>
+              <span class="home-mode-pill is-gold">OVR 60+ • 1–99</span>
             </div>
-            <div class="home-club-empty-desc">${escapeHtml(tr("Creá tu club propio (Nv. 60), diseñá el escudo y entrená a tus 21 jugadores"))}</div>
+            <div class="home-club-empty-desc">${escapeHtml(tr("Creá tu club propio, diseñá el escudo y desarrollá el potencial de tus 21 jugadores"))}</div>
             <button type="button" class="btn btn-glossy-gold btn-xs home-club-open-btn" onclick="event.stopPropagation(); StandaloneApp.openClubEditor()">🛠️ ${escapeHtml(tr("Crear Mi Club"))} ▸</button>
           </div>`;
       }
@@ -5314,9 +5315,14 @@ window.BotonGame = window.BotonGame || {};
       const userCrest = getBadgeUrl(champ.userTeam);
       const crestHtml = userCrest ? `<img src="${escapeHtml(userCrest)}" alt="">` : "🛡️";
       const curLvl = customMeta ? Math.round(Number(customMeta.nivel) || 60) : (typeof window.getTeamRating === "function" ? window.getTeamRating(champ.userTeam) : 74);
-      const nextLvl = Math.min(93, curLvl + 1);
+      const clubPot = customMeta ? Math.max(curLvl, Math.round(Number(customMeta.potencial) || 91)) : Math.min(99, curLvl + 5);
+      const nextLvl = Math.min(clubPot, curLvl + 1);
       const curPe = customMeta ? (Number(customMeta.trainingPoints) || 0) : 0;
-      const lvlPct = curLvl >= 93 ? 100 : Math.max(8, Math.min(100, Math.round(((curLvl - 45) / (93 - 45)) * 100)));
+      const lvlPct = curLvl >= clubPot
+        ? 100
+        : (customMeta && Number.isFinite(Number(customMeta.exactNivel)))
+          ? Math.max(8, Math.min(96, Math.round((Number(customMeta.exactNivel) - (curLvl - 0.5)) * 100)))
+          : Math.max(8, Math.min(100, Math.round(((curLvl - 50) / Math.max(1, clubPot - 50)) * 100)));
       const suspBadge = userSusp.length > 0
         ? `<div class="chv2-susp">⛔ ${escapeHtml(tr("Sancionados"))}: ${userSusp.map((s) => `${escapeHtml(s.player)} (${s.remaining}f)`).join(", ")}</div>`
         : "";
@@ -5336,7 +5342,7 @@ window.BotonGame = window.BotonGame || {};
             <div class="chv2-id-text">
               <div class="chv2-id-pills">
                 ${isCareer ? divPillHtml(userDiv) : `<span class="career-div-pill div-A">🏆 ${escapeHtml(champ.formatName)}</span>`}
-                <span class="home-mode-pill is-gold">Nv. ${curLvl}</span>
+                <span class="home-mode-pill is-gold">OVR ${curLvl}</span>
               </div>
               <div class="chv2-club-name">${escapeHtml(champ.userTeam)}</div>
               <div class="chv2-id-sub">
@@ -5348,7 +5354,7 @@ window.BotonGame = window.BotonGame || {};
           </div>
           <div class="chv2-lvl-prog">
             <div class="chv2-lvl-head">
-              <span>${curLvl >= 93 ? `🏆 ${escapeHtml(tr("Nivel Máximo"))}` : `${escapeHtml(tr("Siguiente nivel"))}: <strong>Nv. ${nextLvl}</strong>`}</span>
+              <span>${curLvl >= clubPot ? `🏆 ${escapeHtml(tr("Potencial Máximo"))}` : `${escapeHtml(tr("Siguiente nivel"))}: <strong>OVR ${nextLvl}</strong> • ${escapeHtml(tr("Pot."))} ${clubPot}`}</span>
               <span class="chv2-pe-lbl">🏋️ ${curPe} PE</span>
             </div>
             <div class="chv2-lvl-track"><i style="width:${lvlPct}%;"></i></div>
@@ -7020,7 +7026,7 @@ window.BotonGame = window.BotonGame || {};
     const defArr = activeStarters.filter((p, idx) => idx > 0 && lineClassFor(slotDescs[idx] ? slotDescs[idx].shortRole : p.pos) === "is-line-def");
     const midArr = activeStarters.filter((p, idx) => idx > 0 && lineClassFor(slotDescs[idx] ? slotDescs[idx].shortRole : p.pos) === "is-line-mid");
     const fwdArr = activeStarters.filter((p, idx) => idx > 0 && lineClassFor(slotDescs[idx] ? slotDescs[idx].shortRole : p.pos) === "is-line-fwd");
-    const starVal = Math.max(1, Math.min(5, 1 + ((Math.max(50, Math.min(93, team11Ovr)) - 50) / 43) * 4));
+    const starVal = Math.max(1, Math.min(5, 1 + ((Math.max(50, Math.min(92, team11Ovr)) - 50) / 42) * 4));
     const starFull = Math.round(starVal * 2) / 2;
     let starsHtml = "";
     for (let si = 1; si <= 5; si++) {
@@ -7034,7 +7040,7 @@ window.BotonGame = window.BotonGame || {};
       { label: "MEDIO", icon: "⚙️", val: avgOvr(midArr, team11Ovr), cls: "is-mid" },
       { label: "ATAQUE", icon: "⚡", val: avgOvr(fwdArr, team11Ovr), cls: "is-fwd" },
     ].map((ln) => {
-      const pct = Math.max(8, Math.min(100, Math.round(((ln.val - 45) / 48) * 100)));
+      const pct = Math.max(8, Math.min(100, Math.round(((ln.val - 45) / 54) * 100)));
       return `<div class="pcf-line-row ${ln.cls}">
         <span class="pcf-line-name">${ln.icon} ${escapeHtml(tr(ln.label))}</span>
         <div class="pcf-line-track"><i style="width:${pct}%;"></i></div>

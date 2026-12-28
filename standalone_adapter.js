@@ -11,7 +11,12 @@
   const CUSTOM_CLUBS_KEY = "botonfutbol_custom_clubs_v1";
   const CLUB_OVERRIDES_KEY = "botonfutbol_club_overrides_v1";
   const CUSTOM_CLUB_START_RATING = 60;
-  const CUSTOM_CLUB_MAX_RATING = 93;
+  const PLAYER_OVR_MAX = 99;
+  const CLUB_OVR_MAX = 99;
+  const STAR_SCALE_MAX = 92; // ≥ 92 OVR = 5★ (estilo FIFA: élite mundial = 5 estrellas)
+  const CUSTOM_STARTER_POT_POOL = [97, 95, 93, 92, 91, 90, 89, 89, 88, 87, 86];
+  const CUSTOM_BENCH_POT_POOL   = [93, 90, 87, 86, 85, 84, 82];
+  const CUSTOM_RESERVE_POT_POOL = [88, 84, 81];
   // Servidor público de salas online 1v1 en tiempo real (Render, sin tocar datos privados)
   window.BOTON_ONLINE_API_BASE = window.BOTON_ONLINE_API_BASE || "https://botonapp.onrender.com";
   let baseClubs = [];
@@ -504,7 +509,7 @@
   let draftNewRoster = null;
 
   function createDraftRoster() {
-    return DEFAULT_ROSTER_TEMPLATE.map((r, i) => {
+    const roster = DEFAULT_ROSTER_TEMPLATE.map((r, i) => {
       const dp = {
         numero_actual: r.num,
         nombre_completo: r.name,
@@ -523,6 +528,8 @@
       dp.legacySynced = true;
       return dp;
     });
+    assignSquadPotentials(roster, "draft_preview", false);
+    return roster;
   }
 
   function getActiveEditingClub() {
@@ -542,17 +549,104 @@
     return draftNewRoster;
   }
 
-  function computePlayerPotential(p) {
+  function seededShuffleList(arr, seedStr) {
+    const out = arr.slice();
+    let h = 2166136261 >>> 0;
+    const s = String(seedStr || "club");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    const nextRand = () => {
+      h = (Math.imul(h ^ (h >>> 15), 2246822507) + 1013904223) >>> 0;
+      return h / 4294967296;
+    };
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRand() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function computePhysicalMaxOvr(p) {
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
     if (!p || !attrMod || typeof attrMod.calculateOfficialPlayerValue !== "function") {
-      return CUSTOM_CLUB_MAX_RATING;
+      return PLAYER_OVR_MAX;
     }
     const maxProbe = {
       limado: 20, pulido: 20, velocidad: 20, dureza: 20,
       diametro: p.diametro, altura: p.altura, peso: p.peso, angulo_borde: p.angulo_borde,
     };
     const v = attrMod.calculateOfficialPlayerValue(maxProbe, p.posicion_actual);
-    return Number.isFinite(v) ? Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(v))) : CUSTOM_CLUB_MAX_RATING;
+    return Number.isFinite(v) ? Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(v))) : PLAYER_OVR_MAX;
+  }
+
+  function assignSquadPotentials(players, seedName, isPreset) {
+    if (!Array.isArray(players) || players.length === 0) return false;
+    let mutated = false;
+    if (isPreset) {
+      for (let i = 0; i < players.length; i++) {
+        const p = players[i];
+        if (!p || typeof p !== "object") continue;
+        const cur = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 65)));
+        const existing = Number(p.potencial);
+        if (Number.isFinite(existing) && existing >= 50) {
+          const physMax = computePhysicalMaxOvr(p);
+          const clamped = Math.max(cur, Math.min(PLAYER_OVR_MAX, Math.min(physMax, Math.round(existing))));
+          if (clamped !== p.potencial) { p.potencial = clamped; mutated = true; }
+          continue;
+        }
+        const bump = cur >= 93 ? 2 : cur >= 86 ? 4 : 6;
+        const physMax = computePhysicalMaxOvr(p);
+        p.potencial = Math.max(cur, Math.min(PLAYER_OVR_MAX, Math.min(physMax, cur + bump)));
+        mutated = true;
+      }
+      return mutated;
+    }
+
+    const starterPool = seededShuffleList(CUSTOM_STARTER_POT_POOL, `${seedName || "custom_club"}:xi`);
+    const benchPool   = seededShuffleList(CUSTOM_BENCH_POT_POOL,   `${seedName || "custom_club"}:bench`);
+    const reservePool = seededShuffleList(CUSTOM_RESERVE_POT_POOL, `${seedName || "custom_club"}:res`);
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      if (!p || typeof p !== "object") continue;
+      const cur = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING)));
+      const physMax = computePhysicalMaxOvr(p);
+      const existing = Number(p.potencial);
+      if (Number.isFinite(existing) && existing >= 50) {
+        const clamped = Math.max(cur, Math.min(PLAYER_OVR_MAX, Math.min(physMax, Math.round(existing))));
+        if (clamped !== p.potencial) { p.potencial = clamped; mutated = true; }
+        continue;
+      }
+      let targetPot = 84;
+      if (i < 11) targetPot = starterPool[i] || 88;
+      else if (i < 18) targetPot = benchPool[i - 11] || 85;
+      else targetPot = reservePool[(i - 18) % reservePool.length] || 84;
+      p.potencial = Math.max(cur, Math.min(PLAYER_OVR_MAX, Math.min(physMax, targetPot)));
+      mutated = true;
+    }
+    return mutated;
+  }
+
+  function computePlayerPotential(p) {
+    if (!p) return 90;
+    const cur = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING)));
+    const physMax = computePhysicalMaxOvr(p);
+    const rawPot = Number(p.potencial);
+    if (Number.isFinite(rawPot) && rawPot >= 50) {
+      return Math.max(cur, Math.min(PLAYER_OVR_MAX, Math.min(physMax, Math.round(rawPot))));
+    }
+    return Math.max(cur, physMax);
+  }
+
+  function getPotentialTierInfo(pot) {
+    const v = Math.round(Number(pot) || 0);
+    if (v >= 94) return { icon: "🌟", label: "Joya del Club", cls: "is-gem" };
+    if (v >= 90) return { icon: "⭐", label: "Titular Élite", cls: "is-elite" };
+    if (v >= 85) return { icon: "🔹", label: "Titular Sólido", cls: "is-solid" };
+    return { icon: "📋", label: "Rotación", cls: "is-rot" };
   }
 
   function pushPlayerEvoLog(p, attrKey, fromVal, toVal, newOvr, via) {
@@ -628,7 +722,7 @@
     const hasSchemaV3 = p.attrSchemaVer === 3;
     if (hasSchemaV3 && skillsOk && physOk) return false;
 
-    const preservedOvr = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING)));
+    const preservedOvr = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING)));
     const posKey = attrMod && attrMod.normalizePos ? attrMod.normalizePos(p.posicion_actual) : "MC";
     const isNumberNine = posKey !== "GK" && (posKey === "DL" || (String(p.numero_actual || "").trim() === "9" && posKey !== "DFC" && posKey !== "LT"));
 
@@ -666,7 +760,7 @@
     if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
       const calcVal = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
       if (Number.isFinite(calcVal)) {
-        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcVal)));
+        p.puntaje = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(calcVal)));
       }
     }
     return true;
@@ -674,16 +768,17 @@
 
   function upgradePlayerTowardOptimal(p, targetGain) {
     ensurePlayerPhysicalAttrs(p);
+    const cap = computePlayerPotential(p);
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
     if (!attrMod || !attrMod.SKILL_WEIGHTS_BY_POS || typeof attrMod.calculateOfficialPlayerValue !== "function") {
-      p.puntaje = Math.min(CUSTOM_CLUB_MAX_RATING, (Number(p.puntaje) || CUSTOM_CLUB_START_RATING) + (targetGain || 1));
+      p.puntaje = Math.min(cap, (Number(p.puntaje) || CUSTOM_CLUB_START_RATING) + (targetGain || 1));
       return [];
     }
     const posKey = attrMod.normalizePos(p.posicion_actual);
     const weights = attrMod.SKILL_WEIGHTS_BY_POS[posKey] || attrMod.SKILL_WEIGHTS_BY_POS.MC;
     const curRaw = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
     const startVal = Number.isFinite(curRaw) ? curRaw : (Number(p.puntaje) || CUSTOM_CLUB_START_RATING);
-    const targetVal = Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || startVal) + (targetGain || 1));
+    const targetVal = Math.min(cap, Math.round(Number(p.puntaje) || startVal) + (targetGain || 1));
     const changed = {};
 
     for (let stepIdx = 0; stepIdx < 16; stepIdx++) {
@@ -709,15 +804,16 @@
 
     const finalVal = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
     p.puntaje = Math.min(
-      CUSTOM_CLUB_MAX_RATING,
+      cap,
       Math.max(targetVal, Number.isFinite(finalVal) ? Math.round(finalVal) : targetVal)
     );
     return Object.keys(changed);
   }
 
-  function getTrainingCost(rating) {
+  function getTrainingCost(rating, maxCapOpt) {
     const r = Math.round(Number(rating) || CUSTOM_CLUB_START_RATING);
-    if (r >= CUSTOM_CLUB_MAX_RATING) return null;
+    const cap = Number.isFinite(Number(maxCapOpt)) ? Math.min(PLAYER_OVR_MAX, Math.round(Number(maxCapOpt))) : PLAYER_OVR_MAX;
+    if (r >= cap) return null;
     if (r < 65) return 3;
     if (r < 70) return 4;
     if (r < 75) return 6;
@@ -725,7 +821,9 @@
     if (r < 84) return 13;
     if (r < 87) return 18;
     if (r < 90) return 25;
-    return 35;
+    if (r < 93) return 35;
+    if (r < 96) return 48;
+    return 65;
   }
 
   function getGoalsForAutoUpgrade(rating) {
@@ -747,7 +845,11 @@
   function recomputeClubRating(club) {
     const players = Array.isArray(club && club.jugadores) ? club.jugadores : [];
     if (players.length === 0) {
-      if (club) club.nivel = CUSTOM_CLUB_START_RATING;
+      if (club) {
+        club.nivel = CUSTOM_CLUB_START_RATING;
+        club.exactNivel = CUSTOM_CLUB_START_RATING;
+        club.potencial = 90;
+      }
       return CUSTOM_CLUB_START_RATING;
     }
     const gks = players.filter((p) => isGkPos(p && p.posicion_actual)).sort((a, b) => (Number(b.puntaje) || 60) - (Number(a.puntaje) || 60));
@@ -759,8 +861,12 @@
       for (let i = 1; i < gks.length && xi.length < 11; i++) xi.push(gks[i]);
     }
     const sum = xi.reduce((acc, p) => acc + (Number(p && p.puntaje) || CUSTOM_CLUB_START_RATING), 0);
-    const avg = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(sum / Math.max(1, xi.length))));
+    const exact = Math.max(50, Math.min(CLUB_OVR_MAX, sum / Math.max(1, xi.length)));
+    const avg = Math.round(exact);
+    const potSum = xi.reduce((acc, p) => acc + computePlayerPotential(p), 0);
     club.nivel = avg;
+    club.exactNivel = Math.round(exact * 100) / 100;
+    club.potencial = Math.max(avg, Math.min(CLUB_OVR_MAX, Math.round(potSum / Math.max(1, xi.length))));
     return avg;
   }
 
@@ -823,7 +929,7 @@
         p.puntaje = starterInitialRating(idx, p.posicion_actual);
         mutated = true;
       } else {
-        const clamped = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(curR)));
+        const clamped = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(curR)));
         if (clamped !== p.puntaje) { p.puntaje = clamped; mutated = true; }
       }
       if (!Number.isFinite(Number(p.careerGoals))) p.careerGoals = 0;
@@ -836,6 +942,7 @@
       }
       if (ensurePlayerPhysicalAttrs(p)) mutated = true;
     });
+    if (assignSquadPotentials(club.jugadores, club.nombre || "club", false)) mutated = true;
     const prevN = Number(club.nivel);
     const nextN = recomputeClubRating(club);
     if (prevN !== nextN) mutated = true;
@@ -949,7 +1056,7 @@
     club.jugadores.forEach((p, idx) => {
       if (!p || typeof p !== "object") return;
       if (!Number.isFinite(Number(p.puntaje)) || Number(p.puntaje) <= 0) {
-        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(baseOvr - (idx >= 11 ? 3 : 0))));
+        p.puntaje = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(baseOvr - (idx >= 11 ? 3 : 0))));
         mutated = true;
       }
       if (!Number.isFinite(Number(p.careerGoals))) p.careerGoals = 0;
@@ -960,6 +1067,7 @@
       if (!Array.isArray(p.evoLog)) p.evoLog = [];
       if (ensurePlayerPhysicalAttrs(p)) mutated = true;
     });
+    if (assignSquadPotentials(club.jugadores, club.nombre || "preset", true)) mutated = true;
     const prevN = Number(club.nivel);
     const nextN = recomputeClubRating(club);
     if (prevN !== nextN) mutated = true;
@@ -1201,21 +1309,26 @@
         </div>`;
     }
     if (!bar) return;
+    const splitForPot = resolveClubStartersSplit(club, rows);
+    const stForPot = splitForPot.starterEntries.map((e) => e.player).filter(Boolean);
+    const xiPot = stForPot.length
+      ? Math.max(level, Math.round(stForPot.reduce((a, p) => a + computePlayerPotential(p), 0) / stForPot.length))
+      : 91;
     if (!club) {
       bar.innerHTML = `
         <div class="club-hp-head">
-          <strong>${escapeHtml(tr("Progreso del club"))}</strong>
-          <span>${CUSTOM_CLUB_START_RATING} / ${CUSTOM_CLUB_MAX_RATING}</span>
+          <strong>${escapeHtml(tr("Media del club"))}</strong>
+          <span>OVR ${CUSTOM_CLUB_START_RATING} • ${escapeHtml(tr("Pot."))} ${xiPot}</span>
         </div>
-        <div class="club-hp-track"><div class="club-hp-fill" style="width:${Math.round(((CUSTOM_CLUB_START_RATING - 45) / (CUSTOM_CLUB_MAX_RATING - 45)) * 100)}%;"></div></div>
+        <div class="club-hp-track"><div class="club-hp-fill" style="width:${Math.max(8, Math.round(((CUSTOM_CLUB_START_RATING - 50) / Math.max(1, xiPot - 50)) * 100))}%;"></div></div>
         <div class="club-hp-sub">${escapeHtml(tr("Guardá el club para empezar a ganar Puntos de Entrenamiento (PE) y evolucionarlo."))}</div>`;
       return;
     }
-    const pct = Math.max(4, Math.min(100, Math.round(((level - 45) / (CUSTOM_CLUB_MAX_RATING - 45)) * 100)));
+    const pct = level >= xiPot ? 100 : Math.max(6, Math.min(100, Math.round(((level - 50) / Math.max(1, xiPot - 50)) * 100)));
     bar.innerHTML = `
       <div class="club-hp-head">
-        <strong>${escapeHtml(tr("Progreso del club"))}</strong>
-        <span>${level} / ${CUSTOM_CLUB_MAX_RATING}</span>
+        <strong>${escapeHtml(tr("Media del club"))}</strong>
+        <span>${level >= xiPot ? `🏆 OVR ${level} (${escapeHtml(tr("Potencial Máximo"))})` : `OVR ${level} • ${escapeHtml(tr("Pot."))} ${xiPot}`}</span>
       </div>
       <div class="club-hp-track"><div class="club-hp-fill" style="width:${pct}%;"></div></div>
       <div class="club-hp-sub">${escapeHtml(tr("Jugá partidos, conseguí victorias y mejorá tu club para desbloquear nuevas posibilidades."))}</div>`;
@@ -1409,7 +1522,7 @@
   }
 
   function renderStarsHtml(rating) {
-    const val = Math.max(1, Math.min(5, 1 + ((Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, rating)) - 50) / (CUSTOM_CLUB_MAX_RATING - 50)) * 4));
+    const val = Math.max(1, Math.min(5, 1 + ((Math.max(50, Math.min(STAR_SCALE_MAX, rating)) - 50) / (STAR_SCALE_MAX - 50)) * 4));
     const full = Math.round(val * 2) / 2;
     let out = "";
     for (let i = 1; i <= 5; i++) {
@@ -1432,7 +1545,7 @@
 
     const avgOf = (arr, fallback) => {
       if (!arr.length) return fallback;
-      const sum = arr.reduce((acc, p) => acc + Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING))), 0);
+      const sum = arr.reduce((acc, p) => acc + Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || CUSTOM_CLUB_START_RATING))), 0);
       return Math.round(sum / arr.length);
     };
 
@@ -1463,7 +1576,7 @@
     const c2 = (pendingCrestConfig && pendingCrestConfig.c2) || (club && club.crestConfig && club.crestConfig.c2) || "#f8fafc";
 
     const linesHtml = lines.map((ln) => {
-      const pct = Math.max(8, Math.min(100, Math.round(((ln.val - 45) / (CUSTOM_CLUB_MAX_RATING - 45)) * 100)));
+      const pct = Math.max(8, Math.min(100, Math.round(((ln.val - 45) / (PLAYER_OVR_MAX - 45)) * 100)));
       return `<div class="pcf-line-row ${ln.cls}">
         <span class="pcf-line-name">${ln.icon} ${escapeHtml(tr(ln.label))}</span>
         <div class="pcf-line-track"><i style="width:${pct}%;"></i></div>
@@ -1701,9 +1814,9 @@
     const getOvr = () => {
       if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
         const cv = attrMod.calculateOfficialPlayerValue(probe, p.posicion_actual);
-        if (Number.isFinite(cv)) return Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(cv)));
+        if (Number.isFinite(cv)) return Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(cv)));
       }
-      return Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60)));
+      return Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60)));
     };
     let probeOvr = getOvr();
     let totalPe = 0;
@@ -1729,11 +1842,11 @@
   function computePlayerRespecInfo(club, p, playerIdx) {
     if (!p) return { refundPe: 0, targetSkills: null, currentOvr: 60, targetOvr: 60 };
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    const currentOvr = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60)));
+    const currentOvr = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60)));
     const calcOvrFor = (sk) => {
       if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
         const cv = attrMod.calculateOfficialPlayerValue(Object.assign({}, p, sk), p.posicion_actual);
-        if (Number.isFinite(cv)) return Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(cv)));
+        if (Number.isFinite(cv)) return Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(cv)));
       }
       return currentOvr;
     };
@@ -1821,7 +1934,7 @@
     if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
       const calcV = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
       if (Number.isFinite(calcV)) {
-        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
+        p.puntaje = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(calcV)));
       }
     }
     recomputeClubRating(club);
@@ -1845,10 +1958,12 @@
     ensurePlayerPhysicalAttrs(p);
     const curPos = p.posicion_actual || "Volante";
     const isGk = isGkPos(curPos);
-    const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60)));
+    const rat = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60)));
     const pot = computePlayerPotential(p);
+    const potTier = getPotentialTierInfo(pot);
+    const reachedPot = rat >= pot;
     const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "";
-    const cost = getTrainingCost(rat);
+    const cost = getTrainingCost(rat, pot);
     const pe = club ? (Number(club.trainingPoints) || 0) : 0;
     const analysis = analyzePlayerUpgrades(p);
     const bestSkillVal = Math.max(...PCF_ATTR_DEFS.map((d) => Math.round(Number(p[d.key]) || 0)));
@@ -1883,10 +1998,12 @@
       const val = Math.round(info.cur);
       const pct = Math.max(5, Math.min(100, Math.round((val / 20) * 100)));
       const isBest = val === bestSkillVal;
-      const canTrainThis = !!(club && cost !== null && pe >= cost && info.canUpgrade);
+      const canTrainThis = !!(club && !reachedPot && cost !== null && pe >= cost && info.canUpgrade);
       let btnHtml = "";
       if (!info.canUpgrade) {
         btnHtml = `<button type="button" class="cd-train-btn" disabled>20✓</button>`;
+      } else if (reachedPot) {
+        btnHtml = `<button type="button" class="cd-train-btn" disabled title="${escapeHtml(tr("Potencial máximo"))}: ${pot}">POT ✓</button>`;
       } else if (!club) {
         btnHtml = `<button type="button" class="cd-train-btn" disabled>${tr("Guardar")}</button>`;
       } else {
@@ -1948,6 +2065,7 @@
         <div class="cd-ovr-box">
           <div class="cd-ovr-val ${tierCls}">${rat}${cmp ? deltaHtml(rat, cmp.puntaje) : ""}</div>
           <div class="cd-pot-lbl">${escapeHtml(tr("Pot."))} ${pot}</div>
+          <span class="cd-pot-tier ${potTier.cls}">${potTier.icon} ${escapeHtml(tr(potTier.label))}</span>
         </div>
       </div>
 
@@ -1957,7 +2075,7 @@
       </div>
 
       <div class="cd-section">
-        <div class="cd-sec-title"><span>⚡ ${escapeHtml(tr("Habilidades Técnicas (Entrenables • 1–20)"))}</span><span>${cost !== null ? `${cost} PE` : "MAX"}</span></div>
+        <div class="cd-sec-title"><span>⚡ ${escapeHtml(tr("Habilidades Técnicas (Entrenables • 1–20)"))}</span><span>${reachedPot ? `POT MAX (${pot})` : (cost !== null ? `${cost} PE` : "MAX")}</span></div>
         ${techRowsHtml}
         ${respecBtnHtml}
       </div>
@@ -2060,6 +2178,7 @@
       <span>${escapeHtml(tr("Pos."))}</span>
       ${PCF_ATTR_DEFS.map((d) => `<span title="${escapeHtml(tr(d.tip || d.name))}">${escapeHtml(tr(d.abbr))}</span>`).join("")}
       <span>OVR</span>
+      <span title="${escapeHtml(tr("Potencial máximo"))}">POT</span>
     </div>`;
 
     const rowsHtml = entries.map((entry) => {
@@ -2067,7 +2186,8 @@
       const i = entry.origIdx;
       const curPos = p.posicion_actual || "Volante";
       const lineCls = lineClassForPos(curPos);
-      const rat = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60)));
+      const rat = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60)));
+      const pot = computePlayerPotential(p);
       const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "";
       const isSel = i === selectedPlayerIdx;
       const bestVal = Math.max(...PCF_ATTR_DEFS.map((d) => Math.round(Number(p[d.key]) || 0)));
@@ -2096,6 +2216,7 @@
         <select class="pcf-in-pos" onclick="event.stopPropagation()" onchange="StandaloneApp.onRosterPosChange(${i}, this.value)">${opts}</select>
         ${skillChips}
         <span class="sq-ovr-pill ${tierCls}">${rat}</span>
+        <span class="sq-pot-pill${pot >= 94 ? " is-gem" : pot >= 90 ? " is-elite" : ""}" title="${escapeHtml(tr("Potencial máximo"))}: ${pot}">${pot >= 94 ? "🌟" : ""}${pot}</span>
       </div>`;
     }).join("");
 
@@ -2187,7 +2308,7 @@
         name: p.nombre_completo,
         pos: p.posicion_actual || "",
         shortRole: co.shortRole || (sIdx === 0 ? "GK" : "MC"),
-        ovr: Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(Number(p.puntaje) || 60))),
+        ovr: Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60))),
         diametro: Number(p.diametro) || 14,
         fx: Math.max(0, Math.min(1, Number(co.fx) || 0)),
         fy: Math.max(0, Math.min(1, Number(co.fy) || 0.5)),
@@ -2566,7 +2687,7 @@
     const starters = split.starterEntries.map((e) => e.player).filter(Boolean);
     const avgOf = (arr, fb) => arr.length ? Math.round(arr.reduce((a, p) => a + (Number(p.puntaje) || fb), 0) / arr.length) : fb;
     const teamAvg = avgOf(starters.length ? starters : rows, CUSTOM_CLUB_START_RATING);
-    const xiPot = starters.length ? Math.round(starters.reduce((a, p) => a + computePlayerPotential(p), 0) / starters.length) : CUSTOM_CLUB_MAX_RATING;
+    const xiPot = starters.length ? Math.round(starters.reduce((a, p) => a + computePlayerPotential(p), 0) / starters.length) : 91;
 
     const lineBars = [
       { label: "ARCO", icon: "🧤", val: avgOf(starters.filter((p) => isGkPos(p.posicion_actual)), teamAvg), cls: "is-gk" },
@@ -2574,7 +2695,7 @@
       { label: "MEDIO", icon: "⚙️", val: avgOf(starters.filter((p) => posGroupFor(p.posicion_actual) === "MED"), teamAvg), cls: "is-mid" },
       { label: "ATAQUE", icon: "⚡", val: avgOf(starters.filter((p) => posGroupFor(p.posicion_actual) === "FWD"), teamAvg), cls: "is-fwd" },
     ].map((ln) => {
-      const pct = Math.max(8, Math.min(100, Math.round(((ln.val - 45) / (CUSTOM_CLUB_MAX_RATING - 45)) * 100)));
+      const pct = Math.max(8, Math.min(100, Math.round(((ln.val - 45) / (PLAYER_OVR_MAX - 45)) * 100)));
       return `<div class="pcf-line-row ${ln.cls}"><span class="pcf-line-name">${ln.icon} ${escapeHtml(tr(ln.label))}</span><div class="pcf-line-track"><i style="width:${pct}%;"></i></div><strong class="pcf-line-val">${ln.val}</strong></div>`;
     }).join("");
 
@@ -2690,7 +2811,7 @@
     if (typeof attrMod.calculateOfficialPlayerValue === "function") {
       const calcV = attrMod.calculateOfficialPlayerValue(p, newPos);
       if (Number.isFinite(calcV)) {
-        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
+        p.puntaje = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(calcV)));
       }
     }
     if (club) {
@@ -3044,10 +3165,11 @@
     normalizeCustomClub(club);
     const p = club.jugadores && club.jugadores[playerIdx];
     if (!p) return;
-    const cost = getTrainingCost(p.puntaje);
+    const pot = computePlayerPotential(p);
+    const cost = getTrainingCost(p.puntaje, pot);
     const analysis = analyzePlayerUpgrades(p);
     if (cost === null || analysis.upgradeable.length === 0) {
-      window.showToast(`🏆 ${p.nombre_completo} ya alcanzó el nivel máximo (${CUSTOM_CLUB_MAX_RATING}).`, "info");
+      window.showToast(`🏆 ${p.nombre_completo} ya alcanzó su potencial máximo (Pot. ${pot}).`, "info");
       trainingOpenIdx = -1;
       renderRosterRows(club.jugadores);
       return;
@@ -3074,9 +3196,10 @@
     normalizeCustomClub(club);
     const p = club.jugadores && club.jugadores[playerIdx];
     if (!p) return;
-    const cost = getTrainingCost(p.puntaje);
+    const pot = computePlayerPotential(p);
+    const cost = getTrainingCost(p.puntaje, pot);
     if (cost === null) {
-      window.showToast(`🏆 ${p.nombre_completo} ya alcanzó el nivel máximo (${CUSTOM_CLUB_MAX_RATING}).`, "info");
+      window.showToast(`🏆 ${p.nombre_completo} ya alcanzó su potencial máximo (Pot. ${pot}).`, "info");
       trainingOpenIdx = -1;
       renderRosterRows(club.jugadores);
       return;
@@ -3102,7 +3225,7 @@
     if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
       const calcV = attrMod.calculateOfficialPlayerValue(p, p.posicion_actual);
       if (Number.isFinite(calcV)) {
-        p.puntaje = Math.max(50, Math.min(CUSTOM_CLUB_MAX_RATING, Math.round(calcV)));
+        p.puntaje = Math.max(50, Math.min(pot, Math.round(calcV)));
       }
     }
     pushPlayerEvoLog(p, attrKey, info.cur, info.nextVal, p.puntaje, "PE");
@@ -3113,7 +3236,7 @@
     refreshGameSelectors();
     syncExternalClubViews();
 
-    const nextCost = getTrainingCost(p.puntaje);
+    const nextCost = getTrainingCost(p.puntaje, pot);
     const nextAnalysis = analyzePlayerUpgrades(p);
     if (nextCost !== null && (club.trainingPoints || 0) >= nextCost && nextAnalysis.upgradeable.length > 0) {
       trainingOpenIdx = playerIdx;
@@ -3160,7 +3283,8 @@
         player.careerGoals = (player.careerGoals || 0) + 1;
         player.goalsBank = (player.goalsBank || 0) + 1;
         let needGoals = getGoalsForAutoUpgrade(player.puntaje);
-        while (player.goalsBank >= needGoals && player.puntaje < CUSTOM_CLUB_MAX_RATING) {
+        const pPot = computePlayerPotential(player);
+        while (player.goalsBank >= needGoals && player.puntaje < pPot) {
           player.goalsBank -= needGoals;
           const beforeSk = { limado: player.limado, pulido: player.pulido, velocidad: player.velocidad, dureza: player.dureza };
           const upKeys = upgradePlayerTowardOptimal(player, 1);
@@ -3184,7 +3308,8 @@
         gk.careerCleanSheets = (gk.careerCleanSheets || 0) + 1;
         gk.csBank = (gk.csBank || 0) + 1;
         let needCs = getCleanSheetsForAutoUpgrade(gk.puntaje);
-        while (gk.csBank >= needCs && gk.puntaje < CUSTOM_CLUB_MAX_RATING) {
+        const gPot = computePlayerPotential(gk);
+        while (gk.csBank >= needCs && gk.puntaje < gPot) {
           gk.csBank -= needCs;
           const beforeSk = { limado: gk.limado, pulido: gk.pulido, velocidad: gk.velocidad, dureza: gk.dureza };
           const upKeys = upgradePlayerTowardOptimal(gk, 1);
@@ -3243,6 +3368,8 @@
         isPreset: false,
         nombre: c.nombre,
         nivel: c.nivel,
+        exactNivel: Number.isFinite(Number(c.exactNivel)) ? Number(c.exactNivel) : Number(c.nivel),
+        potencial: Number.isFinite(Number(c.potencial)) ? Math.round(Number(c.potencial)) : Math.max(Math.round(Number(c.nivel) || 60), 91),
         trainingPoints: c.trainingPoints || 0,
         matchesPlayed: c.matchesPlayed || 0,
         wins: c.wins || 0,
@@ -3256,6 +3383,8 @@
         isPreset: true,
         nombre: ov.nombre,
         nivel: ov.nivel,
+        exactNivel: Number.isFinite(Number(ov.exactNivel)) ? Number(ov.exactNivel) : Number(ov.nivel),
+        potencial: Number.isFinite(Number(ov.potencial)) ? Math.round(Number(ov.potencial)) : Math.min(CLUB_OVR_MAX, Math.round(Number(ov.nivel) || 74) + 4),
         trainingPoints: ov.trainingPoints || 0,
         matchesPlayed: ov.matchesPlayed || 0,
         wins: ov.wins || 0,
@@ -3263,11 +3392,14 @@
     }
     const base = baseClubs.find((b) => normKey(b.nombre) === key);
     if (base && isPresetClubInActiveTournament(base.nombre)) {
+      const baseN = Math.round(Number(base.nivel) || 74);
       return {
         idx: -1,
         isPreset: true,
         nombre: base.nombre,
-        nivel: Math.round(Number(base.nivel) || 74),
+        nivel: baseN,
+        exactNivel: baseN,
+        potencial: Math.min(CLUB_OVR_MAX, baseN + (baseN >= 90 ? 2 : 4)),
         trainingPoints: 0,
         matchesPlayed: 0,
         wins: 0,
@@ -3536,7 +3668,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.23.5",
+          version: "1.24.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
