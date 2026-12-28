@@ -1,5 +1,5 @@
 /**
- * BotonGame - Campo de Entrenamiento Interactivo 3D (v1.23.1)
+ * BotonGame - Campo de Entrenamiento Interactivo 3D (v1.24.2)
  * Permite practicar Tiros Libres (con/sin barrera y golero), Práctica Libre,
  * Penales, Córners/Centros y Saque de Arco — moviendo la pelota y cualquier botón
  * libremente sobre la mesa real (165 x 100 cm).
@@ -98,9 +98,12 @@ window.BotonGame = window.BotonGame || {};
 
   function cancelAutoReset(st) {
     const trn = st && st.training;
-    if (trn && trn.autoResetTimer) {
-      clearTimeout(trn.autoResetTimer);
-      trn.autoResetTimer = null;
+    if (trn) {
+      if (trn.autoResetTimer) {
+        clearTimeout(trn.autoResetTimer);
+        trn.autoResetTimer = null;
+      }
+      trn.pendingMandatoryReset = false;
     }
   }
 
@@ -323,16 +326,16 @@ window.BotonGame = window.BotonGame || {};
   function refreshBanner(st) {
     const trn = st.training;
     const drill = getDrill(trn.drillId);
-    const modeTag = trn.arrangeMode ? tr("✋ Modo Acomodar") : tr("🎯 Modo Tirar");
+    const modeTag = trn.arrangeMode ? tr("✋ Mover jugadores") : tr("🎯 Modo Tirar");
     st.bannerText = `${drill.icon} ${tr(drill.title)} • ${modeTag}`;
     if (trn.arrangeMode) {
-      st.bannerSubtext = tr("Arrastrá la pelota o CUALQUIER botón (tuyo, barrera o golero). Tocá 🎯 Tirar para disparar.");
+      st.bannerSubtext = tr("Arrastrá la pelota o CUALQUIER botón a donde quieras. Tocá ✅ Listo para tirar al terminar.");
     } else if (trn.drillId === "freekick") {
-      st.bannerSubtext = tr("Arrastrá la pelota para cambiar el ángulo de tiro o apuntá con tu botón. (Tecla R = Repetir • M = Acomodar)");
+      st.bannerSubtext = tr("Clic derecho o «✋ Mover jugadores» (M) para ubicar tu pateador • «🔄 Reiniciar jugada» (R) para volver al inicio.");
     } else if (trn.drillId === "corner") {
-      st.bannerSubtext = tr("Ejecutá el centro o buscá el gol olímpico. (Tecla R = Repetir • M = Acomodar)");
+      st.bannerSubtext = tr("Ejecutá el centro o buscá el gol olímpico. Clic derecho / M mueve jugadores • R reinicia la jugada.");
     } else {
-      st.bannerSubtext = tr("Sin reloj ni turnos: mové la pelota donde quieras y dispará libremente. (Tecla R = Repetir • M = Acomodar)");
+      st.bannerSubtext = tr("Clic derecho o «✋ Mover jugadores» (M) para ubicar pelota o botones • «🔄 Reiniciar jugada» (R) vuelve al inicio.");
     }
   }
 
@@ -476,6 +479,8 @@ window.BotonGame = window.BotonGame || {};
       squadCount: [1, 3, 11].includes(Number(o.squadCount)) ? Number(o.squadCount) : drill.defaultSquad,
       autoRepeat: o.autoRepeat !== undefined ? !!o.autoRepeat : drill.defaultAutoRepeat,
       arrangeMode: false,
+      shooterCustomPlaced: false,
+      pendingMandatoryReset: false,
       cornerSide: o.cornerSide === "bottom" ? "bottom" : "top",
       shooterSlot: Number.isFinite(Number(o.shooterSlot)) ? Number(o.shooterSlot) : defaultShooter,
       shots: 0,
@@ -501,7 +506,7 @@ window.BotonGame = window.BotonGame || {};
     st.ball.z = 0;
     st.ball.vz = 0;
 
-    if (!st.training.arrangeMode) {
+    if (!st.training.arrangeMode && !st.training.shooterCustomPlaced) {
       if (st.training.drillId === "freekick") {
         placeWallForBall(st);
         placeRivalGkForBall(st);
@@ -512,6 +517,9 @@ window.BotonGame = window.BotonGame || {};
         const sh = pickShooterBtn(st);
         if (sh && !sh.expelled) placeShooterBehindBall(st, sh, C.PITCH_W, C.CENTER_Y);
       }
+    } else if (!st.training.arrangeMode && (st.training.drillId === "freekick" || st.training.drillId === "penalty")) {
+      if (st.training.drillId === "freekick") placeWallForBall(st);
+      placeRivalGkForBall(st);
     }
     BG.Physics.resolveStaticOverlaps(st.buttons.filter((b) => !b.expelled), st.ball);
     saveSnapshot(st);
@@ -520,6 +528,10 @@ window.BotonGame = window.BotonGame || {};
   function dragButton(st, btn, wx, wy) {
     if (!st || !st.training || !btn) return;
     cancelAutoReset(st);
+    if (btn.team === 0) {
+      st.training.shooterCustomPlaced = true;
+      if (!st.training.arrangeMode) st.selectedButtonId = btn.id;
+    }
     const postClearY = btn.r + C.POST_R;
     const ny = clamp(wy, btn.r, C.PITCH_H - btn.r);
     const inMouth = ny >= C.GOAL_Y1 + postClearY && ny <= C.GOAL_Y2 - postClearY;
@@ -549,11 +561,23 @@ window.BotonGame = window.BotonGame || {};
     trn.shots++;
     const maxZ = Number(tracker && tracker.maxHeightZ) || 0;
     const scored = !!(tracker && tracker.goalSide === "right");
+    const scoredOwn = !!(tracker && tracker.goalSide === "left");
+    const foulRes = (tracker && BG.Physics && typeof BG.Physics.evaluateFoul === "function")
+      ? BG.Physics.evaluateFoul(st.buttons, tracker)
+      : null;
+    const isFoul = !!(foulRes && foulRes.foul);
     const hitBar = !!(tracker && (tracker.overCrossbar || tracker.hitCrossbar));
     const hitPost = !!(tracker && tracker.hitPost);
     const wentOut = !!(tracker && tracker.outSide);
+    const isMandatoryReset = scored || scoredOwn || isFoul || wentOut;
 
-    if (scored) {
+    if (isFoul) {
+      trn.streak = 0;
+      trn.lastNote = `🚩 ${tr("Falta")}`;
+      if (typeof window.showToast === "function") {
+        window.showToast(`🚩 ${tr("Falta — Reiniciando jugada")}`, "warning");
+      }
+    } else if (scored) {
       trn.goals++;
       trn.streak++;
       if (trn.streak > trn.bestStreak) trn.bestStreak = trn.streak;
@@ -564,6 +588,12 @@ window.BotonGame = window.BotonGame || {};
       }
       if (typeof window.showToast === "function") {
         window.showToast(`⚽ ${tr("¡GOLAZO!")} • ${tr("Racha")}: ${trn.streak} • ${tr("Alt. máx")}: ${maxZ.toFixed(1)} cm`, "success");
+      }
+    } else if (scoredOwn) {
+      trn.streak = 0;
+      trn.lastNote = `🚫 ${tr("Arco propio")}`;
+      if (typeof window.showToast === "function") {
+        window.showToast(`🚫 ${tr("Pelota en arco propio — Reiniciando jugada")}`, "info");
       }
     } else if (hitPost) {
       if (trn.autoRepeat || drill.id !== "open") trn.streak = 0;
@@ -594,14 +624,16 @@ window.BotonGame = window.BotonGame || {};
     st.currentShotType = drill.shotType;
     st.currentShotIsThrowIn = false;
 
-    const shouldReset = trn.autoRepeat || scored || wentOut;
-    if (shouldReset) {
+    if (trn.autoRepeat || isMandatoryReset) {
       cancelAutoReset(st);
+      trn.pendingMandatoryReset = isMandatoryReset;
+      const delayMs = scored ? 1250 : isFoul ? 1100 : 950;
       trn.autoResetTimer = setTimeout(() => {
         trn.autoResetTimer = null;
+        trn.pendingMandatoryReset = false;
         restoreSnapshot(st);
         if (typeof onAutoResetCb === "function") onAutoResetCb();
-      }, scored ? 1250 : 950);
+      }, delayMs);
     } else {
       BG.Physics.clampButtonsInsidePitch(st.buttons.filter((b) => !b.expelled), st.teamSides);
       refreshBanner(st);
@@ -618,6 +650,8 @@ window.BotonGame = window.BotonGame || {};
     st.training.squadCount = drill.defaultSquad;
     st.training.autoRepeat = drill.defaultAutoRepeat;
     st.training.arrangeMode = false;
+    st.training.shooterCustomPlaced = false;
+    st.training.pendingMandatoryReset = false;
     if (drill.id === "goalkick" && t0.gk) st.training.shooterSlot = t0.gk.slot;
     else if (st.training.shooterSlot === 0 && t0.field[0]) st.training.shooterSlot = t0.field[0].slot;
     setupDrillPositions(st);

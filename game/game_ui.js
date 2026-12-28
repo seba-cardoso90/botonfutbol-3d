@@ -1902,6 +1902,38 @@ window.BotonGame = window.BotonGame || {};
       const isTouch = !!(e.touches || e.pointerType === "touch");
       const { wx, wy } = getWorldPoint(e);
 
+      // En Entrenamiento: si quedó un reinicio obligatorio (gol/falta/afuera) en cuenta regresiva,
+      // cualquier clic lo completa de inmediato para que la pelota nunca quede trabada fuera de juego.
+      if (st.training && st.training.pendingMandatoryReset && BG.Training) {
+        BG.Training.restoreSnapshot(st);
+        forceRenderNextFrame = true;
+        syncHud();
+        e.preventDefault();
+        return;
+      }
+
+      // En Entrenamiento: clic derecho permite mover libremente CUALQUIER botón o la pelota sin cambiar de modo.
+      if (!isTouch && e.button === 2 && st.training && st.phase === "PLAYING") {
+        const rBtn = findButtonAt(wx, wy, 2.0, undefined);
+        if (rBtn) {
+          if (BG.Training) BG.Training.cancelAutoReset(st);
+          interaction.draggingButtonId = rBtn.id;
+          st.selectedButtonId = rBtn.id;
+          syncHud();
+          e.preventDefault();
+          return;
+        }
+        if (hypot(st.ball.x - wx, st.ball.y - wy) <= 3.8) {
+          if (BG.Training) BG.Training.cancelAutoReset(st);
+          interaction.draggingBall = true;
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+        return;
+      }
+      if (!isTouch && e.button === 2) return;
+
       const canDragBallNow =
         st.phase === "GOAL_KICK_DEF_PLACE" ||
         !!(st.training && st.phase === "PLAYING") ||
@@ -2132,7 +2164,6 @@ window.BotonGame = window.BotonGame || {};
         if (pow >= 0.06) {
           if (st.training && BG.Training) {
             BG.Training.cancelAutoReset(st);
-            if (!st.training.autoRepeat) BG.Training.saveSnapshot(st);
           }
           if (st.mode === "online" && BG.Online) {
             BG.Online.sendShot(st, btnId, dx, dy, pow);
@@ -2158,6 +2189,9 @@ window.BotonGame = window.BotonGame || {};
     canvases.forEach((cv) => {
       cv.addEventListener("mousedown", onDown);
       cv.addEventListener("touchstart", onDown, { passive: false });
+      cv.addEventListener("contextmenu", (ev) => {
+        if (matchState && matchState.training) ev.preventDefault();
+      });
     });
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
@@ -8251,12 +8285,12 @@ window.BotonGame = window.BotonGame || {};
         ${cornerBtn}
       </div>
       <div class="trn-hud-group">
-        <button type="button" class="btn btn-xs trn-hud-btn ${trn.arrangeMode ? "btn-warning" : "btn-outline"}" onclick="BotonGame.UI.trainingToggleArrange()">${escapeHtml(trT(trn.arrangeMode ? "🎯 Tirar" : "✋ Acomodar"))}</button>
+        <button type="button" class="btn btn-xs trn-hud-btn ${trn.arrangeMode ? "btn-warning" : "btn-outline"}" title="${escapeHtml(trT("Mover libremente jugadores y pelota (Tecla M o Clic derecho)"))}" onclick="BotonGame.UI.trainingToggleArrange()">${escapeHtml(trT(trn.arrangeMode ? "✅ Listo para tirar" : "✋ Mover jugadores"))}</button>
         <button type="button" class="btn btn-xs trn-hud-btn ${trn.autoRepeat ? "btn-primary" : "btn-outline"}" onclick="BotonGame.UI.trainingToggleAutoRepeat()">${escapeHtml(trT(trn.autoRepeat ? "Auto-repetir" : "Continuo"))}</button>
-        <button type="button" class="btn btn-success btn-xs trn-hud-btn" onclick="BotonGame.UI.trainingRepeatShot()">🔄 R</button>
+        <button type="button" class="btn btn-success btn-xs trn-hud-btn" title="${escapeHtml(trT("Volver a la posición inicial (Tecla R)"))}" onclick="BotonGame.UI.trainingRepeatShot()">🔄 ${escapeHtml(trT("Reiniciar jugada"))}</button>
         <span class="trn-hud-stats">⚽ ${trn.goals}/${trn.shots} • 🔥 ${trn.streak}</span>
         ${noteHtml}
-        <button type="button" class="btn btn-outline btn-xs trn-hud-btn" title="Reiniciar contador" onclick="BotonGame.UI.trainingResetStats()">↺</button>
+        <button type="button" class="btn btn-outline btn-xs trn-hud-btn" title="${escapeHtml(trT("Reiniciar contador"))}" onclick="BotonGame.UI.trainingResetStats()">↺ 0/0</button>
       </div>
     `;
   }
