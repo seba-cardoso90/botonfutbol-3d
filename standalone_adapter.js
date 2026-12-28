@@ -3668,7 +3668,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.24.0",
+          version: "1.24.1",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,

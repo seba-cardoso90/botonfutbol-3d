@@ -703,7 +703,11 @@ window.BotonGame = window.BotonGame || {};
       const tabVisible = !document.hidden && (!tabGame || tabGame.classList.contains("active"));
 
       if (matchState) {
-        update(dt);
+        try {
+          update(dt);
+        } catch (err) {
+          console.error("[GameLoop] update error:", err);
+        }
 
         if (tabVisible) {
           const use3DNow = isUsing3D();
@@ -856,9 +860,8 @@ window.BotonGame = window.BotonGame || {};
     if (window.BotonSound && typeof window.BotonSound.setCrowdExcitement === "function" && st.ball) {
       let exc = 0.14;
       if (st.training) {
-      nextText = `🎯 ${trClk("PRÁCTICA")}`;
-      nextColor = "#38bdf8";
-    } else if (st.shootout && st.shootout.active) {
+        exc = st.phase === "RESOLVING" ? 0.28 : 0.14;
+      } else if (st.shootout && st.shootout.active) {
         exc = 0.72;
       } else {
         const dL = hypot(st.ball.x, st.ball.y - C.CENTER_Y);
@@ -1408,7 +1411,7 @@ window.BotonGame = window.BotonGame || {};
         ctxLabel = `🏆 ${sTag}${st.championshipCtx.stageName || "Campeonato"}`;
       } else if (st.training && BG.Training) {
         const dr = BG.Training.getDrill(st.training.drillId);
-        ctxLabel = `${dr.icon} Entrenamiento • ${dr.title}`;
+        ctxLabel = `${dr.icon} ${trHud("Entrenamiento")} • ${trHud(dr.title)}`;
       } else if (st.challenge && st.challenge.def) {
         ctxLabel = `${st.challenge.def.icon || "🎯"} Desafío • ${st.challenge.def.title || ""}`;
       } else if (st.mode === "online" && st.onlineRoom) {
