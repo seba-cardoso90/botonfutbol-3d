@@ -1319,12 +1319,19 @@
     const mp = club ? (Number(club.matchesPlayed) || 0) : 0;
     const wins = club ? (Number(club.wins) || 0) : 0;
     const tierCls = level >= 85 ? "is-gold" : level >= 74 ? "is-blue" : "";
+    const splitForPot = resolveClubStartersSplit(club, rows);
+    const stForPot = splitForPot.starterEntries.map((e) => e.player).filter(Boolean);
+    const xiPot = stForPot.length
+      ? Math.max(level, Math.round(stForPot.reduce((a, p) => a + computePlayerPotential(p), 0) / stForPot.length))
+      : 91;
 
     if (metaEl) {
       metaEl.innerHTML = club
         ? `<span class="club-hpill is-level">${escapeHtml(tr("Nivel"))} ${level}</span>
+           <span class="club-hpill is-pot">${escapeHtml(tr("Pot."))} ${xiPot}</span>
            <span class="club-hpill-stats">${mp} ${escapeHtml(tr("partidos"))} · ${wins} ${escapeHtml(tr("victorias"))}</span>`
         : `<span class="club-hpill is-level">${escapeHtml(tr("Nivel"))} ${CUSTOM_CLUB_START_RATING}</span>
+           <span class="club-hpill is-pot">${escapeHtml(tr("Pot."))} ${xiPot}</span>
            <span class="club-hpill-stats">🌱 ${escapeHtml(tr("Nuevo club"))}</span>`;
     }
     if (ovrEl) {
@@ -1339,29 +1346,11 @@
         </div>`;
     }
     if (!bar) return;
-    const splitForPot = resolveClubStartersSplit(club, rows);
-    const stForPot = splitForPot.starterEntries.map((e) => e.player).filter(Boolean);
-    const xiPot = stForPot.length
-      ? Math.max(level, Math.round(stForPot.reduce((a, p) => a + computePlayerPotential(p), 0) / stForPot.length))
-      : 91;
-    if (!club) {
-      bar.innerHTML = `
-        <div class="club-hp-head">
-          <strong>${escapeHtml(tr("Media del club"))}</strong>
-          <span>OVR ${CUSTOM_CLUB_START_RATING} • ${escapeHtml(tr("Pot."))} ${xiPot}</span>
-        </div>
-        <div class="club-hp-track"><div class="club-hp-fill" style="width:${Math.max(8, Math.round(((CUSTOM_CLUB_START_RATING - 50) / Math.max(1, xiPot - 50)) * 100))}%;"></div></div>
-        <div class="club-hp-sub">${escapeHtml(tr("Guardá el club para empezar a ganar Puntos de Entrenamiento (PE) y evolucionarlo."))}</div>`;
-      return;
-    }
     const pct = level >= xiPot ? 100 : Math.max(6, Math.min(100, Math.round(((level - 50) / Math.max(1, xiPot - 50)) * 100)));
-    bar.innerHTML = `
-      <div class="club-hp-head">
-        <strong>${escapeHtml(tr("Media del club"))}</strong>
-        <span>${level >= xiPot ? `🏆 OVR ${level} (${escapeHtml(tr("Potencial Máximo"))})` : `OVR ${level} • ${escapeHtml(tr("Pot."))} ${xiPot}`}</span>
-      </div>
-      <div class="club-hp-track"><div class="club-hp-fill" style="width:${pct}%;"></div></div>
-      <div class="club-hp-sub">${escapeHtml(tr("Jugá partidos, conseguí victorias y mejorá tu club para desbloquear nuevas posibilidades."))}</div>`;
+    const tipTxt = !club
+      ? tr("Guardá el club para empezar a ganar Puntos de Entrenamiento (PE) y evolucionarlo.")
+      : (level >= xiPot ? `🏆 OVR ${level} (${tr("Potencial Máximo")})` : `OVR ${level} / ${tr("Pot.")} ${xiPot}`);
+    bar.innerHTML = `<div class="club-hp-track is-slim" title="${escapeHtml(tipTxt)}"><div class="club-hp-fill" style="width:${pct}%;"></div></div>`;
     if (rows && rows.length && selectedPlayerIdx >= rows.length) selectedPlayerIdx = 0;
   }
 
@@ -1507,6 +1496,14 @@
       ? attrMod.loadDefaultLineup(clubName)
       : null;
     const formationName = (saved && saved.formation) || "4.3.3 Saque inicial";
+
+    // Borrador nuevo aún sin guardar: mantener orden exacto de slots para swaps reales antes de guardar
+    if (!club || !clubName) {
+      const starterEntries = rows.slice(0, 11).map((r, i) => ({ player: r, origIdx: i, slotIdx: i }));
+      const benchEntries = rows.slice(11, 18).map((r, i) => ({ player: r, origIdx: i + 11, slotIdx: -1 }));
+      const reserveEntries = rows.slice(18).map((r, i) => ({ player: r, origIdx: i + 18, slotIdx: -1 }));
+      return { starterEntries, benchEntries, reserveEntries, formationName };
+    }
 
     // Única fuente de verdad: delegar directamente en BG.Attributes.buildMatchRoster
     // para garantizar exactamente los mismos 11 titulares, puestos, 7 suplentes y 3 no convocados
@@ -1987,26 +1984,46 @@
     const p = rows[selectedPlayerIdx];
     ensurePlayerPhysicalAttrs(p);
     const curPos = p.posicion_actual || "Volante";
-    const isGk = isGkPos(curPos);
-    const rat = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60)));
+    const natPos = p.posicion_natural || inferNaturalPosition(p) || curPos;
+    p.posicion_natural = natPos;
+    const isGk = isGkPos(natPos);
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const slotDescs = (attrMod && typeof attrMod.getFormationSlotDescriptors === "function")
+      ? attrMod.getFormationSlotDescriptors(split.formationName || "4.3.3 Saque inicial")
+      : [];
+    const starterEntry = split.starterEntries.find((e) => e.origIdx === selectedPlayerIdx) || null;
+    const slotIdx = starterEntry ? starterEntry.slotIdx : -1;
+    const slotDesc = (slotIdx >= 0 && slotDescs[slotIdx]) ? slotDescs[slotIdx] : null;
+    const natCode = (attrMod && attrMod.normalizePos) ? attrMod.normalizePos(natPos) : natPos;
+    const natShort = (attrMod && typeof attrMod.formatPosShort === "function") ? attrMod.formatPosShort(natCode) : natCode;
+    const natName = (attrMod && typeof attrMod.formatPosName === "function") ? attrMod.formatPosName(natCode) : tr(natPos);
+    const eff = (slotDesc && attrMod && typeof attrMod.computeSlotEffectiveOvr === "function")
+      ? attrMod.computeSlotEffectiveOvr(p, slotDesc.role)
+      : { natCode, slotCode: natCode, affinity: 100, natOvr: Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60))), effOvr: Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60))), delta: 0 };
+    const slotLabel = slotDesc
+      ? ((attrMod && typeof attrMod.formatSlotLabel === "function") ? attrMod.formatSlotLabel(slotDesc) : slotDesc.shortRole)
+      : "";
+    const rat = eff.natOvr;
+    const displayOvr = slotDesc ? eff.effOvr : eff.natOvr;
     const pot = computePlayerPotential(p);
     const potTier = getPotentialTierInfo(pot);
     const reachedPot = rat >= pot;
-    const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "";
+    const tierCls = displayOvr >= 85 ? "is-gold" : displayOvr >= 74 ? "is-blue" : "";
     const cost = getTrainingCost(rat, pot);
     const pe = club ? (Number(club.trainingPoints) || 0) : 0;
     const analysis = analyzePlayerUpgrades(p);
     const bestSkillVal = Math.max(...PCF_ATTR_DEFS.map((d) => Math.round(Number(p[d.key]) || 0)));
 
-    const roleTag = split.starterEntries.some((e) => e.origIdx === selectedPlayerIdx)
-      ? tr("Titular")
-      : split.benchEntries.some((e) => e.origIdx === selectedPlayerIdx)
-        ? tr("Suplente")
-        : tr("No Convocado");
+    const isBenchRole = !starterEntry && split.benchEntries.some((e) => e.origIdx === selectedPlayerIdx);
+    const pitchStatusCls = slotDesc
+      ? (eff.affinity >= 100 ? "is-match" : eff.affinity >= 68 ? "is-compat" : "is-oop")
+      : "is-bench";
+    const pitchStatusTxt = slotDesc
+      ? `📍 ${tr("En cancha")}: ${slotLabel}`
+      : (isBenchRole ? `🪑 ${tr("Suplente")}` : `📋 ${tr("No Convocado")}`);
 
-    const attrMod = window.BotonGame && window.BotonGame.Attributes;
     const fitInfo = (attrMod && typeof attrMod.getPhysicalFitDelta === "function")
-      ? attrMod.getPhysicalFitDelta(p, curPos)
+      ? attrMod.getPhysicalFitDelta(p, slotDesc ? slotDesc.role : curPos)
       : { totalDelta: 0 };
 
     const xpBank = isGk ? (Number(p.csBank) || 0) : (Number(p.goalsBank) || 0);
@@ -2090,22 +2107,23 @@
             <span class="cd-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.nombre_completo)}</span>
             ${nameLockControl}
           </div>
-          <div class="cd-meta">${escapeHtml(tr(curPos))} • ${(() => {
-            const natPos = p.posicion_natural || curPos;
-            const sameNat = String(natPos).toLowerCase() === String(curPos).toLowerCase();
-            return `<span class="nat-pos-tag ${sameNat ? "is-match" : "is-oop"}">${sameNat ? "✓ " : "⚠ "}${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(tr(natPos))}</span>`;
-          })()} • ${escapeHtml(roleTag)} • ${escapeHtml(tr("Escala 1–20"))}</div>
+          <div class="cd-pos-strip">
+            <span class="cd-pos-pill ${pitchStatusCls}" data-no-i18n="1">${escapeHtml(pitchStatusTxt)}</span>
+            <span class="cd-pos-pill is-nat" data-no-i18n="1">⭐ ${escapeHtml(tr("Natural"))}: ${escapeHtml(natName)} (${escapeHtml(natShort)})</span>
+          </div>
         </div>
         <div class="cd-ovr-box">
-          <div class="cd-ovr-val ${tierCls}">${rat}${cmp ? deltaHtml(rat, cmp.puntaje) : ""}</div>
-          <div class="cd-pot-lbl">${escapeHtml(tr("Pot."))} ${pot}</div>
+          <div class="cd-ovr-val ${slotDesc && eff.delta < 0 ? "is-oop" : tierCls}">${displayOvr}${cmp ? deltaHtml(displayOvr, cmp.puntaje) : ""}</div>
+          ${slotDesc && eff.delta < 0 ? `<div class="cd-pot-lbl" style="color:#fcd34d;" data-no-i18n="1">${escapeHtml(tr("Nat."))}: ${eff.natOvr} (${eff.delta})</div>` : `<div class="cd-pot-lbl">${escapeHtml(tr("Pot."))} ${pot}</div>`}
           <span class="cd-pot-tier ${potTier.cls}">${potTier.icon} ${escapeHtml(tr(potTier.label))}</span>
         </div>
       </div>
 
+      ${slotDesc && eff.delta < 0 ? `<div class="cd-fit-pill is-warn" style="margin-top:0;" data-no-i18n="1">⚠ ${escapeHtml(tr("Jugando fuera de su puesto natural"))}: ${eff.delta} OVR (${escapeHtml(natShort)} → ${escapeHtml(slotLabel)})</div>` : (slotDesc ? `<div class="cd-fit-pill is-ok" style="margin-top:0;" data-no-i18n="1">✓ ${escapeHtml(tr("Rinde al 100% en su posición natural"))}</div>` : "")}
+
       <div class="cd-xp-row">
         <div class="cd-xp-head"><span>${escapeHtml(tr("Progreso por partidos"))}</span><strong>${xpLbl}</strong></div>
-        <div class="club-hp-track" style="height:6px;"><div class="club-hp-fill" style="width:${xpPct}%;"></div></div>
+        <div class="club-hp-track" style="height:5px;"><div class="club-hp-fill" style="width:${xpPct}%;"></div></div>
       </div>
 
       <div class="cd-section">
@@ -2117,9 +2135,6 @@
       <div class="cd-section">
         <div class="cd-sec-title is-phys"><span>📏 ${escapeHtml(tr("Atributos Físicos Innatos (Fijos • 1–20)"))}</span></div>
         <div class="cd-phys-grid">${physItemsHtml}</div>
-        <div class="cd-fit-pill ${fitInfo.totalDelta === 0 ? "is-ok" : "is-warn"}">
-          ${fitInfo.totalDelta === 0 ? escapeHtml(tr("✓ Encaje físico ideal para esta posición")) : `⚠ ${escapeHtml(tr("Ajuste físico en esta posición"))}: ${fitInfo.totalDelta} OVR`}
-        </div>
       </div>
 
       <div class="cd-section">
@@ -2138,12 +2153,35 @@
     const toolbar = document.getElementById("clubSquadToolbar");
     if (!box) return;
     const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const fmtPosShort = (pCode) => (attrMod && typeof attrMod.formatPosShort === "function") ? attrMod.formatPosShort(pCode) : String(pCode || "");
+    const fmtPosName = (pCode) => (attrMod && typeof attrMod.formatPosName === "function") ? attrMod.formatPosName(pCode) : tr(String(pCode || ""));
+    const fmtGroup = (g) => (attrMod && typeof attrMod.formatPosGroupShort === "function") ? attrMod.formatPosGroupShort(g) : g;
+    const fmtSlot = (desc) => (attrMod && typeof attrMod.formatSlotLabel === "function") ? attrMod.formatSlotLabel(desc) : (desc ? desc.shortRole : "");
+    const normCode = (pCode) => (attrMod && typeof attrMod.normalizePos === "function") ? attrMod.normalizePos(pCode) : String(pCode || "MC");
+
     const club = getActiveEditingClub();
-    const positions = ["Arquero", "Defensa", "Lateral", "Volante", "Mediocampista", "Extremo", "Delantero"];
     const rows = Array.isArray(roster) && roster.length ? roster : getWorkingRoster();
-    rows.forEach((p) => { ensurePlayerPhysicalAttrs(p); });
+    rows.forEach((p) => {
+      ensurePlayerPhysicalAttrs(p);
+      if (!p.posicion_natural) p.posicion_natural = inferNaturalPosition(p) || p.posicion_actual || "Volante";
+    });
 
     const split = resolveClubStartersSplit(club, rows);
+    const slotDescs = (attrMod && typeof attrMod.getFormationSlotDescriptors === "function")
+      ? attrMod.getFormationSlotDescriptors(split.formationName || "4.3.3 Saque inicial")
+      : [];
+    const slotByOrigIdx = new Map();
+    const starterBySlot = new Array(11).fill(null);
+    split.starterEntries.forEach((e, idx) => {
+      const sIdx = Number.isFinite(e.slotIdx) && e.slotIdx >= 0 ? e.slotIdx : idx;
+      if (sIdx >= 0 && sIdx < 11) {
+        slotByOrigIdx.set(e.origIdx, sIdx);
+        starterBySlot[sIdx] = e;
+      }
+    });
+    const benchSet = new Set(split.benchEntries.map((e) => e.origIdx));
+    const benchAndRes = split.benchEntries.concat(split.reserveEntries || []);
 
     // Top 3 jugadores destacados por valoración para mostrar ⭐
     const topIds = new Set(
@@ -2160,34 +2198,25 @@
         { id: "reserves", lbl: `${tr("No Convocados")} (${split.reserveEntries ? split.reserveEntries.length : 0})` },
         { id: "all", lbl: `${tr("Todos")} (${rows.length})` },
       ];
-      const posChips = [
-        { id: "ALL", lbl: tr("Todos") },
-        { id: "GK", lbl: "GK" },
-        { id: "DEF", lbl: "DEF" },
-        { id: "MED", lbl: "MED" },
-        { id: "FWD", lbl: "DEL" },
-      ];
+      const posChips = ["ALL", "GK", "DEF", "MED", "FWD"];
       toolbar.innerHTML = `
         <div class="club-sq-subtabs">
           ${subTabs.map((t) => `<button type="button" class="club-sq-subtab${squadSubTab === t.id ? " is-active" : ""}" onclick="StandaloneApp.setSquadSubTab('${t.id}')">${escapeHtml(t.lbl)}</button>`).join("")}
-          <span class="pcf-scale-pill" style="margin-left:auto;">📊 1–20</span>
         </div>
-        <div class="club-sq-filters">
-          <div class="club-sq-poschips">
-            ${posChips.map((c) => `<button type="button" class="club-pos-chip${squadPosFilter === c.id ? " is-active" : ""}" onclick="StandaloneApp.setSquadPosFilter('${c.id}')">${escapeHtml(c.lbl)}</button>`).join("")}
-          </div>
-          <label style="display:flex;align-items:center;gap:0.3rem;font-size:0.68rem;color:#94a3b8;font-weight:700;">
-            ${escapeHtml(tr("Ordenar:"))}
-            <select class="club-sq-sort" onchange="StandaloneApp.setSquadSort(this.value)">
-              <option value="pos"${squadSortBy === "pos" ? " selected" : ""}>${escapeHtml(tr("Posición"))}</option>
-              <option value="ovr"${squadSortBy === "ovr" ? " selected" : ""}>OVR ↓</option>
-              <option value="pot"${squadSortBy === "pot" ? " selected" : ""}>${escapeHtml(tr("Potencial ↓"))}</option>
-              <option value="limado"${squadSortBy === "limado" ? " selected" : ""}>PRE ↓</option>
-              <option value="pulido"${squadSortBy === "pulido" ? " selected" : ""}>DES ↓</option>
-              <option value="velocidad"${squadSortBy === "velocidad" ? " selected" : ""}>POT ↓</option>
-              <option value="dureza"${squadSortBy === "dureza" ? " selected" : ""}>IMP ↓</option>
-            </select>
-          </label>
+        <div class="club-sq-poschips">
+          ${posChips.map((id) => `<button type="button" class="club-pos-chip${squadPosFilter === id ? " is-active" : ""}" data-no-i18n="1" onclick="StandaloneApp.setSquadPosFilter('${id}')">${escapeHtml(fmtGroup(id))}</button>`).join("")}
+        </div>
+        <div class="club-sq-right-tools">
+          <button type="button" class="btn btn-primary btn-xs sq-bestxi-btn" onclick="StandaloneApp.clubTacticsAutoBestXI()" title="${escapeHtml(tr("Mejor 11 (OVR actual)"))}">⚡ ${escapeHtml(tr("Mejor 11"))}</button>
+          <select class="club-sq-sort" data-no-i18n="1" aria-label="${escapeHtml(tr("Ordenar:"))}" onchange="StandaloneApp.setSquadSort(this.value)">
+            <option value="pos"${squadSortBy === "pos" ? " selected" : ""}>${escapeHtml(tr("En cancha"))}</option>
+            <option value="ovr"${squadSortBy === "ovr" ? " selected" : ""}>OVR ↓</option>
+            <option value="pot"${squadSortBy === "pot" ? " selected" : ""}>${escapeHtml(tr("Potencial ↓"))}</option>
+            <option value="limado"${squadSortBy === "limado" ? " selected" : ""}>${escapeHtml(tr("PRE"))} ↓</option>
+            <option value="pulido"${squadSortBy === "pulido" ? " selected" : ""}>${escapeHtml(tr("DES"))} ↓</option>
+            <option value="velocidad"${squadSortBy === "velocidad" ? " selected" : ""}>${escapeHtml(tr("POT"))} ↓</option>
+            <option value="dureza"${squadSortBy === "dureza" ? " selected" : ""}>${escapeHtml(tr("IMP"))} ↓</option>
+          </select>
         </div>`;
     }
 
@@ -2195,10 +2224,10 @@
     if (squadSubTab === "starters") entries = split.starterEntries.slice();
     else if (squadSubTab === "bench") entries = split.benchEntries.slice();
     else if (squadSubTab === "reserves") entries = (split.reserveEntries || []).slice();
-    else entries = rows.map((player, origIdx) => ({ player, origIdx, slotIdx: -1 }));
+    else entries = rows.map((player, origIdx) => ({ player, origIdx, slotIdx: slotByOrigIdx.has(origIdx) ? slotByOrigIdx.get(origIdx) : -1 }));
 
     if (squadPosFilter !== "ALL") {
-      entries = entries.filter((e) => posGroupFor(e.player.posicion_actual) === squadPosFilter);
+      entries = entries.filter((e) => posGroupFor(e.player.posicion_natural || e.player.posicion_actual) === squadPosFilter);
     }
     if (squadSortBy === "ovr") entries.sort((a, b) => (Number(b.player.puntaje) || 0) - (Number(a.player.puntaje) || 0));
     else if (squadSortBy === "pot") entries.sort((a, b) => computePlayerPotential(b.player) - computePlayerPotential(a.player));
@@ -2209,33 +2238,72 @@
     const headHtml = `<div class="club-sq-head">
       <span>#</span>
       <span class="sq-left">${escapeHtml(tr("Jugador"))}</span>
-      <span>${escapeHtml(tr("Pos."))}</span>
+      <span>${escapeHtml(tr("En cancha"))}</span>
+      <span data-no-i18n="1" title="${escapeHtml(tr("Pos. natural"))}">NAT</span>
       ${PCF_ATTR_DEFS.map((d) => `<span title="${escapeHtml(tr(d.tip || d.name))}">${escapeHtml(tr(d.abbr))}</span>`).join("")}
       <span>OVR</span>
-      <span title="${escapeHtml(tr("Potencial máximo"))}">POT</span>
+      <span data-no-i18n="1" title="${escapeHtml(tr("Potencial máximo"))}">POT</span>
     </div>`;
 
     const rowsHtml = entries.map((entry) => {
       const p = entry.player;
       const i = entry.origIdx;
-      const curPos = p.posicion_actual || "Volante";
-      const natPos = p.posicion_natural || curPos;
-      const lineCls = lineClassForPos(curPos);
-      const rat = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60)));
+      const natPos = p.posicion_natural || p.posicion_actual || "Volante";
+      const natCode = normCode(natPos);
+      const natShort = fmtPosShort(natCode);
+      const natFullName = fmtPosName(natCode);
+      const natLineCls = lineClassForPos(natPos);
+      const mySlotIdx = slotByOrigIdx.has(i) ? slotByOrigIdx.get(i) : -1;
+      const isStarter = mySlotIdx >= 0;
+      const mySlotDesc = (isStarter && slotDescs[mySlotIdx]) ? slotDescs[mySlotIdx] : null;
+      const eff = (mySlotDesc && attrMod && typeof attrMod.computeSlotEffectiveOvr === "function")
+        ? attrMod.computeSlotEffectiveOvr(p, mySlotDesc.role)
+        : { natCode, slotCode: natCode, affinity: 100, natOvr: Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60))), effOvr: Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60))), delta: 0 };
+      const lineCls = mySlotDesc ? lineClassForPos(mySlotDesc.role) : natLineCls;
+      const displayOvr = isStarter ? eff.effOvr : eff.natOvr;
       const pot = computePlayerPotential(p);
-      const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "";
+      const tierCls = displayOvr >= 85 ? "is-gold" : displayOvr >= 74 ? "is-blue" : "";
       const isSel = i === selectedPlayerIdx;
       const bestVal = Math.max(...PCF_ATTR_DEFS.map((d) => Math.round(Number(p[d.key]) || 0)));
-      const attrModP = window.BotonGame && window.BotonGame.Attributes;
-      const natCode = attrModP && attrModP.normalizePos ? attrModP.normalizePos(natPos) : natPos;
-      const curCode = attrModP && attrModP.normalizePos ? attrModP.normalizePos(curPos) : curPos;
-      const natAff = attrModP && typeof attrModP.posAffinityScore === "function" ? attrModP.posAffinityScore(natCode, curCode) : (natCode === curCode ? 100 : 60);
-      const natBadgeHtml = natAff >= 100
-        ? `<span class="nat-pos-tag is-match" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(tr(natPos))}">✓ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`
-        : natAff >= 68
-          ? `<span class="nat-pos-tag is-compat" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(tr(natPos))}">~ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`
-          : `<span class="nat-pos-tag is-oop" title="${escapeHtml(tr("Fuera de puesto"))} (${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(tr(natPos))})">⚠ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`;
-      const opts = positions.map((pos) => `<option value="${pos}"${curPos === pos ? " selected" : ""}>${pos === natPos ? "⭐ " : ""}${escapeHtml(tr(pos))}</option>`).join("");
+
+      let slotSelectHtml = "";
+      if (isStarter) {
+        const cls = eff.affinity >= 100 ? "is-match" : eff.affinity >= 68 ? "is-compat" : "is-oop";
+        const slotOpts = slotDescs.map((sd, sIdx) => {
+          const sLbl = fmtSlot(sd);
+          const sAff = attrMod && typeof attrMod.posAffinityScore === "function" ? attrMod.posAffinityScore(natCode, sd.role) : 100;
+          if (sIdx === mySlotIdx) {
+            const sym = eff.affinity >= 100 ? "✓" : eff.affinity >= 68 ? "~" : "⚠";
+            return `<option value="slot:${sIdx}" selected>${sym} ${escapeHtml(sLbl)}</option>`;
+          }
+          const holder = starterBySlot[sIdx] ? starterBySlot[sIdx].player : null;
+          const hLbl = holder ? ` — ${shortPlayerLabel(holder.nombre_completo)}` : "";
+          return `<option value="slot:${sIdx}">${sAff >= 100 ? "★ " : ""}${escapeHtml(sLbl)}${escapeHtml(hLbl)}</option>`;
+        }).join("");
+        const benchOpts = benchAndRes.map((b) => {
+          const bNat = normCode(b.player.posicion_natural || b.player.posicion_actual);
+          return `<option value="bench:${b.origIdx}">⇄ ${escapeHtml(fmtPosShort(bNat))} #${escapeHtml(b.player.numero_actual || "")} ${escapeHtml(shortPlayerLabel(b.player.nombre_completo))} (${Math.round(Number(b.player.puntaje) || 60)})</option>`;
+        }).join("");
+        slotSelectHtml = `<select class="sq-slot-select ${cls}" data-no-i18n="1" onclick="event.stopPropagation()" onchange="StandaloneApp.onSquadSlotChange(${i}, this.value)" title="${escapeHtml(tr("Puestos del 11 titular"))} (${escapeHtml(tr(split.formationName))})">
+          <optgroup label="${escapeHtml(tr("Puestos del 11 titular"))} (${escapeHtml(tr(split.formationName))})">${slotOpts}</optgroup>
+          ${benchOpts ? `<optgroup label="${escapeHtml(tr("Intercambiar con suplente"))}">${benchOpts}</optgroup>` : ""}
+        </select>`;
+      } else {
+        const isBench = benchSet.has(i);
+        const curLbl = isBench ? `🪑 ${tr("SUB")}` : `📋 ${tr("RES")}`;
+        const slotOpts = slotDescs.map((sd, sIdx) => {
+          const sLbl = fmtSlot(sd);
+          const sAff = attrMod && typeof attrMod.posAffinityScore === "function" ? attrMod.posAffinityScore(natCode, sd.role) : 100;
+          const holder = starterBySlot[sIdx] ? starterBySlot[sIdx].player : null;
+          const hLbl = holder ? ` — ${shortPlayerLabel(holder.nombre_completo)}` : "";
+          return `<option value="slot:${sIdx}">${sAff >= 100 ? "★ " : ""}${escapeHtml(sLbl)}${escapeHtml(hLbl)}</option>`;
+        }).join("");
+        slotSelectHtml = `<select class="sq-slot-select is-bench-sel" data-no-i18n="1" onclick="event.stopPropagation()" onchange="StandaloneApp.onSquadSlotChange(${i}, this.value)" title="${escapeHtml(tr("Ingresar al 11 titular"))}">
+          <option value="" selected>${escapeHtml(curLbl)}</option>
+          <optgroup label="${escapeHtml(tr("Ingresar al 11 titular"))}">${slotOpts}</optgroup>
+        </select>`;
+      }
+
       const isNameLocked = !!(club && isPlayerNameEffectivelyLocked(p));
       const nameHtml = isNameLocked
         ? `<div class="pcf-name-locked-wrap" onclick="event.stopPropagation()">
@@ -2254,15 +2322,17 @@
         </div>`;
       }).join("");
 
+      const ovrTip = isStarter && eff.delta < 0
+        ? `${tr("OVR en cancha")}: ${eff.effOvr} (${tr("Pos. natural")} ${natShort}: ${eff.natOvr}, ${eff.delta})`
+        : `${tr("Pos. natural")} ${natShort}: ${eff.natOvr}`;
+
       return `<div class="club-sq-row ${lineCls}${isSel ? " is-selected" : ""}" data-pcard-idx="${i}" onclick="StandaloneApp.selectRosterPlayer(${i})">
         <input type="text" class="sq-num-pill" value="${escapeHtml(p.numero_actual || String(i + 1))}" maxlength="3" onclick="event.stopPropagation()" oninput="StandaloneApp.onRosterFieldInput(${i}, 'num', this.value)">
-        <div class="sq-name-cell" style="flex-direction:column;align-items:flex-start;gap:0.1rem;">
-          <div style="display:flex;align-items:center;gap:0.2rem;width:100%;">${topIds.has(i) ? `<span class="sq-star-badge" title="Destacado">⭐</span>` : ""}${nameHtml}</div>
-          ${natBadgeHtml}
-        </div>
-        <select class="pcf-in-pos" onclick="event.stopPropagation()" onchange="StandaloneApp.onRosterPosChange(${i}, this.value)">${opts}</select>
+        <div class="sq-name-cell">${topIds.has(i) ? `<span class="sq-star-badge" title="Destacado">⭐</span>` : ""}${nameHtml}</div>
+        ${slotSelectHtml}
+        <span class="sq-nat-pill ${natLineCls}" data-no-i18n="1" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natFullName)}">${escapeHtml(natShort)}</span>
         ${skillChips}
-        <span class="sq-ovr-pill ${tierCls}">${rat}</span>
+        <span class="sq-ovr-pill ${isStarter && eff.delta < 0 ? "is-oop" : tierCls}" data-no-i18n="1" title="${escapeHtml(ovrTip)}">${displayOvr}</span>
         <span class="sq-pot-pill${pot >= 94 ? " is-gem" : pot >= 90 ? " is-elite" : ""}" title="${escapeHtml(tr("Potencial máximo"))}: ${pot}">${pot >= 94 ? "🌟" : ""}${pot}</span>
       </div>`;
     }).join("");
@@ -2295,13 +2365,44 @@
     const formOpts = Array.from(new Set([...formList.map((f) => f.name), curForm]))
       .map((fn) => `<option value="${escapeHtml(fn)}"${fn === curForm ? " selected" : ""}>${escapeHtml(tr(fn))}</option>`).join("");
 
-    const avgSt = Math.round(starters.reduce((a, e) => a + (Number(e.player.puntaje) || 60), 0) / Math.max(1, starters.length));
+    const attrModT = window.BotonGame && window.BotonGame.Attributes;
+    const slotDescsT = (attrModT && typeof attrModT.getFormationSlotDescriptors === "function")
+      ? attrModT.getFormationSlotDescriptors(curForm)
+      : [];
+    const boardSlots = starters.map((e, sIdx) => {
+      const p = e.player;
+      const sd = slotDescsT[sIdx] || { role: sIdx === 0 ? "GK" : "MC", shortRole: sIdx === 0 ? "GK" : "MC", fx: 0.5, fy: 0.5 };
+      const co = coords[sIdx] || sd;
+      const eff = (attrModT && typeof attrModT.computeSlotEffectiveOvr === "function")
+        ? attrModT.computeSlotEffectiveOvr(p, sd.role)
+        : { natCode: p.posicion_natural || p.posicion_actual, affinity: 100, natOvr: Math.round(Number(p.puntaje) || 60), effOvr: Math.round(Number(p.puntaje) || 60), delta: 0 };
+      return {
+        number: p.numero_actual || sIdx + 1,
+        shortName: shortPlayerLabel(p.nombre_completo, p.numero_actual),
+        name: p.nombre_completo,
+        pos: p.posicion_actual || "",
+        shortRole: (attrModT && typeof attrModT.formatPosShort === "function") ? attrModT.formatPosShort(sd.role) : (co.shortRole || sd.shortRole),
+        slotLabel: (attrModT && typeof attrModT.formatSlotLabel === "function") ? attrModT.formatSlotLabel(sd) : (co.shortRole || sd.shortRole),
+        natShort: (attrModT && typeof attrModT.formatPosShort === "function") ? attrModT.formatPosShort(eff.natCode) : eff.natCode,
+        ovr: eff.effOvr,
+        natOvr: eff.natOvr,
+        isOop: eff.affinity < 68,
+        isCompat: eff.affinity >= 68 && eff.affinity < 100,
+        diametro: Number(p.diametro) || 14,
+        fx: Math.max(0, Math.min(1, Number(co.fx) || 0)),
+        fy: Math.max(0, Math.min(1, Number(co.fy) || 0.5)),
+        origIdx: e.origIdx,
+        isEmpty: false,
+      };
+    });
+    const avgSt = Math.round(boardSlots.reduce((a, sl) => a + (Number(sl.ovr) || 60), 0) / Math.max(1, boardSlots.length));
     const benchListHtml = bench.concat(reserves).map((e) => {
       const p = e.player;
       const isBench = bench.some((b) => b.origIdx === e.origIdx);
       const isSel = !tacticsEditMode && tacticsSelectedBenchIdx === e.origIdx;
+      const bNatShort = (attrModT && typeof attrModT.formatPosShort === "function") ? attrModT.formatPosShort(p.posicion_natural || p.posicion_actual) : tr(p.posicion_actual || "");
       return `<div class="club-tbench-item${isSel ? " is-selected" : ""}" draggable="${tacticsEditMode ? "false" : "true"}" ondragstart="StandaloneApp.clubTacticsDragStart(event, 'bench', ${e.origIdx})" ondragover="event.preventDefault()" ondrop="StandaloneApp.clubTacticsDropOnBench(event, ${e.origIdx})" onclick="StandaloneApp.clubTacticsClickBench(${e.origIdx})">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isBench ? "🪑" : "📋"} #${escapeHtml(p.numero_actual || "")} <strong>${escapeHtml(shortPlayerLabel(p.nombre_completo))}</strong> <small style="color:#94a3b8;">${escapeHtml(tr(p.posicion_actual || ""))}</small></span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isBench ? "🪑" : "📋"} #${escapeHtml(p.numero_actual || "")} <strong>${escapeHtml(shortPlayerLabel(p.nombre_completo))}</strong> <small style="color:#94a3b8;" data-no-i18n="1">${escapeHtml(bNatShort)}</small></span>
         <span class="sq-ovr-pill" style="font-size:0.66rem;padding:0.08rem 0.3rem;">${Math.round(Number(p.puntaje) || 60)}</span>
       </div>`;
     }).join("");
@@ -2346,23 +2447,6 @@
     const boardHost = document.getElementById("clubTacticsBoardHost");
     const inspEl = document.getElementById("clubTacticsInspector");
     const tbMod = window.BotonGame && window.BotonGame.TacticsBoard;
-    const boardSlots = starters.map((e, sIdx) => {
-      const p = e.player;
-      const co = coords[sIdx] || { fx: 0.5, fy: 0.5, shortRole: sIdx === 0 ? "GK" : "MC" };
-      return {
-        number: p.numero_actual || sIdx + 1,
-        shortName: shortPlayerLabel(p.nombre_completo, p.numero_actual),
-        name: p.nombre_completo,
-        pos: p.posicion_actual || "",
-        shortRole: co.shortRole || (sIdx === 0 ? "GK" : "MC"),
-        ovr: Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60))),
-        diametro: Number(p.diametro) || 14,
-        fx: Math.max(0, Math.min(1, Number(co.fx) || 0)),
-        fy: Math.max(0, Math.min(1, Number(co.fy) || 0.5)),
-        origIdx: e.origIdx,
-        isEmpty: false,
-      };
-    });
 
     const updateInspector = (slotIdx, cmPos) => {
       if (!inspEl) return;
@@ -2371,7 +2455,8 @@
         return;
       }
       const sl = boardSlots[slotIdx];
-      inspEl.innerHTML = `<span class="tb-insp-main"><strong>#${escapeHtml(sl.number)} ${escapeHtml(sl.shortName)}</strong> <span class="tb-insp-chip">${escapeHtml(tr(sl.shortRole))}</span> <span class="tb-insp-ovr">OVR ${sl.ovr}</span></span>
+      const oopTxt = sl.ovr < sl.natOvr ? ` <span style="color:#fcd34d;font-weight:800;">(${escapeHtml(tr("Nat."))} ${sl.natOvr})</span>` : "";
+      inspEl.innerHTML = `<span class="tb-insp-main" data-no-i18n="1"><strong>#${escapeHtml(sl.number)} ${escapeHtml(sl.shortName)}</strong> <span class="tb-insp-chip">${escapeHtml(sl.slotLabel || sl.shortRole)}</span> <span class="tb-insp-chip" style="opacity:0.85;">${escapeHtml(tr("Nat."))}: ${escapeHtml(sl.natShort || "")}</span> <span class="tb-insp-ovr">OVR ${sl.ovr}${oopTxt}</span></span>
         <span class="tb-insp-coords">Ø ${cmPos.diamCm.toFixed(1)} cm • X ${cmPos.x.toFixed(1)} cm • Y ${cmPos.y.toFixed(1)} cm</span>
         <button type="button" class="btn btn-outline btn-xs" style="padding:0.1rem 0.42rem;font-size:0.66rem;" onclick="StandaloneApp.jumpToPlayerInSquad(${sl.origIdx})">${escapeHtml(tr("Ver ficha →"))}</button>`;
     };
@@ -2460,11 +2545,30 @@
 
   function swapClubLineupPositions(typeA, valA, typeB, valB) {
     const club = getActiveEditingClub();
+    const rows = getWorkingRoster();
     if (!club || !club.nombre) {
-      window.showToast("Primero guardá el club para cambiar el 11 titular.", "info");
+      if (!Array.isArray(draftNewRoster)) return;
+      let idxA = -1;
+      let idxB = -1;
+      if (typeA === "slot" && typeB === "slot") {
+        idxA = valA;
+        idxB = valB;
+      } else {
+        idxA = typeA === "slot" ? valA : valB;
+        idxB = typeA === "bench" ? valA : valB;
+      }
+      if (idxA === idxB || !draftNewRoster[idxA] || !draftNewRoster[idxB]) return;
+      const tmp = draftNewRoster[idxA];
+      draftNewRoster[idxA] = draftNewRoster[idxB];
+      draftNewRoster[idxB] = tmp;
+      if (selectedPlayerIdx === idxA) selectedPlayerIdx = idxB;
+      else if (selectedPlayerIdx === idxB) selectedPlayerIdx = idxA;
+      tacticsSelectedSlot = -1;
+      tacticsSelectedBenchIdx = -1;
+      renderClubEditorEvoBar();
+      renderActiveClubEditorTab();
       return;
     }
-    const rows = getWorkingRoster();
     const split = resolveClubStartersSplit(club, rows);
     const starters = split.starterEntries.slice(0, 11);
     const bench = split.benchEntries.slice();
@@ -2483,7 +2587,32 @@
     saveClubLineupFromSplit(club, rows, starters, bench, tacticsFormationName || split.formationName);
     tacticsSelectedSlot = -1;
     tacticsSelectedBenchIdx = -1;
+    renderClubEditorEvoBar();
     renderActiveClubEditorTab();
+  }
+
+  function onSquadSlotChange(playerIdx, targetSpec) {
+    if (!targetSpec) return;
+    const parts = String(targetSpec).split(":");
+    const kind = parts[0];
+    const targetIdx = Number(parts[1]);
+    if (!Number.isFinite(targetIdx) || targetIdx < 0) return;
+    const club = getActiveEditingClub();
+    const rows = getWorkingRoster();
+    const split = resolveClubStartersSplit(club, rows);
+    const curStarter = split.starterEntries.find((e) => e.origIdx === playerIdx) || null;
+    const curSlotIdx = curStarter ? curStarter.slotIdx : -1;
+
+    if (kind === "slot" && targetIdx < 11) {
+      if (curSlotIdx >= 0) {
+        if (curSlotIdx === targetIdx) return;
+        swapClubLineupPositions("slot", curSlotIdx, "slot", targetIdx);
+      } else {
+        swapClubLineupPositions("bench", playerIdx, "slot", targetIdx);
+      }
+    } else if (kind === "bench" && curSlotIdx >= 0 && rows[targetIdx]) {
+      swapClubLineupPositions("slot", curSlotIdx, "bench", targetIdx);
+    }
   }
 
   function clubTacticsClickSlot(slotIdx) {
@@ -3146,8 +3275,10 @@
         club_actual: clubName,
         numero_actual: String(sp.numero_actual || k + 1).trim(),
         posicion_actual: pPos,
+        posicion_natural: sp.posicion_natural || (prevP && prevP.posicion_natural) || inferNaturalPosition(sp) || pPos,
         foto: (prevP && prevP.foto) || sp.foto || "",
         puntaje: Number.isFinite(Number(sp.puntaje)) ? Number(sp.puntaje) : starterInitialRating(k, pPos),
+        potencial: Number.isFinite(Number(sp.potencial)) ? Number(sp.potencial) : (prevP && Number.isFinite(Number(prevP.potencial)) ? Number(prevP.potencial) : undefined),
         careerGoals: Number(sp.careerGoals) || (prevP ? (Number(prevP.careerGoals) || 0) : 0),
         goalsBank: Number(sp.goalsBank) || (prevP ? (Number(prevP.goalsBank) || 0) : 0),
         careerCleanSheets: Number(sp.careerCleanSheets) || (prevP ? (Number(prevP.careerCleanSheets) || 0) : 0),
@@ -3747,7 +3878,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.25.1",
+          version: "1.26.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -4045,6 +4176,7 @@
     trainCustomPlayerAttr,
     respecCustomPlayer,
     onRosterPosChange,
+    onSquadSlotChange,
     onRosterFieldInput,
     setClubEditorTab,
     setSquadSubTab,

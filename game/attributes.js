@@ -1277,6 +1277,80 @@ window.BotonGame = window.BotonGame || {};
     return { starters, bench, reserves, avgOvr };
   }
 
+  const POS_SHORT_I18N = {
+    es: { GK: "ARQ", DFC: "DFC", LT: "LAT", MC: "MC", ARM: "ENG", EXT: "EXT", DL: "DEL" },
+    en: { GK: "GK",  DFC: "CB",  LT: "FB",  MC: "CM", ARM: "AM",  EXT: "WG",  DL: "ST"  },
+    pt: { GK: "GOL", DFC: "ZAG", LT: "LAT", MC: "MC", ARM: "MEI", EXT: "PON", DL: "ATA" },
+  };
+  const POS_NAME_I18N = {
+    es: { GK: "Arquero", DFC: "Def. Central", LT: "Lateral", MC: "Volante", ARM: "Enganche", EXT: "Extremo", DL: "Delantero" },
+    en: { GK: "Goalkeeper", DFC: "Center-Back", LT: "Full-Back", MC: "Midfielder", ARM: "Playmaker", EXT: "Winger", DL: "Striker" },
+    pt: { GK: "Goleiro", DFC: "Zagueiro", LT: "Lateral", MC: "Meio-Campista", ARM: "Meia", EXT: "Ponta", DL: "Atacante" },
+  };
+  const ZONE_SHORT_I18N = {
+    es: { Arr: "Arr", Abj: "Abj", Cen: "Cen" },
+    en: { Arr: "Top", Abj: "Bot", Cen: "Cen" },
+    pt: { Arr: "Sup", Abj: "Inf", Cen: "Cen" },
+  };
+  const POS_GROUP_I18N = {
+    es: { ALL: "Todos", GK: "ARQ", DEF: "DEF", MED: "MED", FWD: "DEL" },
+    en: { ALL: "All",   GK: "GK",  DEF: "DEF", MED: "MID", FWD: "FWD" },
+    pt: { ALL: "Todos", GK: "GOL", DEF: "DEF", MED: "MEI", FWD: "ATA" },
+  };
+
+  function getActiveLang() {
+    const raw = (window.BotonI18n && typeof window.BotonI18n.getLang === "function")
+      ? window.BotonI18n.getLang()
+      : "es";
+    return POS_SHORT_I18N[raw] ? raw : "es";
+  }
+
+  function formatPosShort(posOrCode) {
+    const code = normalizePos(posOrCode);
+    const tbl = POS_SHORT_I18N[getActiveLang()] || POS_SHORT_I18N.es;
+    return tbl[code] || code;
+  }
+
+  function formatPosName(posOrCode) {
+    const code = normalizePos(posOrCode);
+    const tbl = POS_NAME_I18N[getActiveLang()] || POS_NAME_I18N.es;
+    return tbl[code] || code;
+  }
+
+  function formatPosGroupShort(groupKey) {
+    const tbl = POS_GROUP_I18N[getActiveLang()] || POS_GROUP_I18N.es;
+    return tbl[groupKey] || groupKey;
+  }
+
+  function formatSlotLabel(slotDesc) {
+    if (!slotDesc) return "";
+    const role = normalizePos(slotDesc.role || slotDesc.shortRole || "MC");
+    const shortTxt = formatPosShort(role);
+    if (slotDesc.slotIndex === 0 || role === "GK") return shortTxt;
+    const fy = Number.isFinite(Number(slotDesc.fy)) ? Number(slotDesc.fy) : ((Number(slotDesc.py) || 50) / 100);
+    const zoneKey = fy < 0.34 ? "Arr" : fy > 0.66 ? "Abj" : "Cen";
+    const zTbl = ZONE_SHORT_I18N[getActiveLang()] || ZONE_SHORT_I18N.es;
+    return `${shortTxt} (${zTbl[zoneKey] || zoneKey})`;
+  }
+
+  function computeSlotEffectiveOvr(playerObj, slotRole) {
+    const p = playerObj || {};
+    const nat = normalizePos(p.posicion_natural || p.naturalPos || p.posicion_actual || p.pos || slotRole);
+    const role = normalizePos(slotRole);
+    const attrs = p.attrs || p;
+    const baseNatRaw = calculateOfficialPlayerValue(attrs, nat);
+    const natInt = clamp(Math.round(Number.isFinite(baseNatRaw) ? baseNatRaw : (Number(p.puntaje) || 60)), 45, 99);
+    const roleRaw = calculateOfficialPlayerValue(attrs, role);
+    const roleOvr = Number.isFinite(roleRaw) ? roleRaw : natInt;
+    const aff = posAffinityScore(nat, role);
+    let oopPenalty = 0;
+    if (nat === "GK" && role !== "GK") oopPenalty = 16;
+    else if (nat !== "GK" && role === "GK") oopPenalty = 18;
+    else if (aff < 100) oopPenalty = Math.round(((100 - aff) / 90) * 10);
+    const effInt = aff >= 100 ? natInt : Math.min(natInt, clamp(Math.round(roleOvr - oopPenalty), 40, 99));
+    return { natCode: nat, slotCode: role, affinity: aff, natOvr: natInt, effOvr: effInt, delta: effInt - natInt };
+  }
+
   BG.Attributes = {
     POSITION_WEIGHTS,
     SKILL_DEFS,
@@ -1302,6 +1376,11 @@ window.BotonGame = window.BotonGame || {};
     autoOrderPlayersToFormation,
     posAffinityScore,
     computeBestXIByCurrentOvr,
+    formatPosShort,
+    formatPosName,
+    formatPosGroupShort,
+    formatSlotLabel,
+    computeSlotEffectiveOvr,
     loadDefaultLineup,
     saveDefaultLineup,
     clearDefaultLineup,

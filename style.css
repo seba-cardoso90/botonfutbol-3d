@@ -10283,5 +10283,258 @@ body.match-active .game-phase-banner {
   .train-config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* ============================================================
+   v1.26.0 — Single-Screen Club Editor & Real Tactical Slot UI
+   ============================================================ */
+#modalClubEditor .club-mgr-header {
+  padding: 0.42rem 0.85rem;
+}
+#modalClubEditor .club-editor-stack {
+  gap: 0.4rem;
+  padding: 0.48rem 0.78rem 0.52rem;
+}
+#modalClubEditor .club-hero-card {
+  padding: 0.42rem 0.78rem 0.36rem;
+  border-radius: 12px;
+}
+#modalClubEditor .club-hero-crest {
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+  font-size: 1.45rem;
+}
+#modalClubEditor .club-hero-crest img {
+  width: 42px;
+  height: 42px;
+}
+#modalClubEditor .club-hero-name-input {
+  font-size: 1.05rem;
+  padding: 0.04rem 0.3rem;
+}
+#modalClubEditor .club-hero-text {
+  gap: 0.14rem;
+}
+#modalClubEditor .club-hero-actions {
+  gap: 0.28rem;
+  margin-top: 0;
+}
+#modalClubEditor .club-hero-tp-box {
+  min-width: 78px;
+  padding: 0.24rem 0.58rem;
+  border-radius: 9px;
+}
+#modalClubEditor .club-hero-tp-num {
+  font-size: 1.24rem;
+}
+#modalClubEditor .club-hero-ovr-num {
+  font-size: 1.82rem;
+}
+#modalClubEditor .club-hero-progress {
+  margin-top: 0.3rem;
+  padding-top: 0;
+  border-top: none;
+}
+.club-hp-track.is-slim {
+  height: 5px;
+}
+.club-hpill.is-pot {
+  background: rgba(234, 179, 8, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.38);
+  color: #fde68a;
+}
+#modalClubEditor .club-nav-tabs {
+  padding: 0.18rem;
+  gap: 0.32rem;
+}
+#modalClubEditor .club-nav-tab {
+  padding: 0.34rem 0.6rem;
+  font-size: 0.76rem;
+}
+#modalClubEditor .club-mgr-footer {
+  padding: 0.36rem 0.62rem;
+}
+
+.club-squad-layout {
+  grid-template-columns: minmax(0, 1.48fr) minmax(320px, 0.92fr);
+  gap: 0.56rem;
+}
+.club-squad-toolbar {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.34rem;
+  padding: 0.32rem 0.5rem;
+}
+.club-sq-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+}
+.sq-bestxi-btn {
+  height: 24px;
+  padding: 0 0.5rem;
+  font-size: 0.67rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.club-sq-list {
+  max-height: min(440px, calc(100vh - 280px));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.club-sq-head,
+.club-sq-row {
+  grid-template-columns: 28px minmax(105px, 1.35fr) 114px 44px repeat(4, minmax(36px, 0.85fr)) 42px 44px;
+  gap: 4px;
+  padding: 0.18rem 0.48rem;
+}
+.club-sq-head {
+  padding-top: 0.24rem;
+  padding-bottom: 0.24rem;
+}
+.club-sq-row {
+  min-height: 31px;
+}
+.club-sq-row .sq-num-pill {
+  width: 24px;
+  height: 21px;
+  font-size: 0.66rem;
+}
+.club-sq-row .pcf-in-name {
+  height: 22px;
+  font-size: 0.74rem;
+  padding: 0 0.24rem;
+}
+.sq-slot-select {
+  width: 100%;
+  height: 22px;
+  padding: 0 0.26rem;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  cursor: pointer;
+}
+.sq-slot-select.is-match {
+  background: rgba(20, 83, 45, 0.56);
+  border-color: rgba(74, 222, 128, 0.58);
+  color: #bbf7d0;
+}
+.sq-slot-select.is-compat {
+  background: rgba(12, 74, 110, 0.56);
+  border-color: rgba(56, 189, 248, 0.58);
+  color: #bae6fd;
+}
+.sq-slot-select.is-oop {
+  background: rgba(120, 53, 15, 0.62);
+  border-color: rgba(251, 191, 36, 0.72);
+  color: #fde68a;
+}
+.sq-slot-select.is-bench-sel {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+.sq-slot-select option,
+.sq-slot-select optgroup {
+  background: #0f172a;
+  color: #f8fafc;
+}
+.sq-nat-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(30, 41, 59, 0.78);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+.sq-nat-pill.is-line-gk { color: #fef08a; border-color: rgba(250, 204, 21, 0.55); background: rgba(113, 63, 18, 0.42); }
+.sq-nat-pill.is-line-def { color: #bae6fd; border-color: rgba(56, 189, 248, 0.52); background: rgba(12, 74, 110, 0.42); }
+.sq-nat-pill.is-line-mid { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.52); background: rgba(6, 78, 59, 0.42); }
+.sq-nat-pill.is-line-fwd { color: #fecdd3; border-color: rgba(251, 113, 133, 0.55); background: rgba(136, 19, 55, 0.42); }
+.sq-skill-chip {
+  padding: 0.1rem 0.2rem;
+}
+.sq-ovr-pill.is-oop,
+.lp-ovr-pill.is-oop {
+  color: #fde68a !important;
+  border-color: rgba(251, 191, 36, 0.78) !important;
+  background: rgba(120, 53, 15, 0.58) !important;
+}
+
+.club-detail-pane {
+  padding: 0.52rem 0.64rem;
+  gap: 0.38rem;
+  max-height: min(475px, calc(100vh - 245px));
+}
+.cd-head {
+  padding-bottom: 0.34rem;
+}
+.cd-ovr-val.is-oop {
+  color: #fbbf24;
+}
+.cd-pos-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.26rem;
+  margin-top: 0.2rem;
+}
+.cd-pos-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.63rem;
+  font-weight: 800;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+.cd-pos-pill.is-match { background: rgba(20, 83, 45, 0.52); border-color: rgba(74, 222, 128, 0.56); color: #bbf7d0; }
+.cd-pos-pill.is-compat { background: rgba(12, 74, 110, 0.52); border-color: rgba(56, 189, 248, 0.56); color: #bae6fd; }
+.cd-pos-pill.is-oop { background: rgba(120, 53, 15, 0.6); border-color: rgba(251, 191, 36, 0.72); color: #fde68a; }
+.cd-pos-pill.is-nat { background: rgba(88, 28, 135, 0.34); border-color: rgba(196, 181, 253, 0.48); color: #ede9fe; }
+.cd-section {
+  padding: 0.38rem 0.5rem;
+}
+.cd-sec-title {
+  margin-bottom: 0.24rem;
+}
+.cd-tech-row {
+  padding: 0.14rem 0;
+}
+.cd-phys-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.26rem;
+}
+.cd-phys-item {
+  padding: 0.2rem 0.3rem;
+}
+.cd-phys-head {
+  font-size: 0.6rem;
+}
+.cd-phys-sub {
+  font-size: 0.56rem;
+}
+
+@media (max-width: 980px) {
+  .club-squad-layout { grid-template-columns: 1fr; }
+  .club-sq-list { max-height: 360px; overflow-x: auto; }
+  .club-detail-pane { max-height: none; }
+  .cd-phys-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 
 

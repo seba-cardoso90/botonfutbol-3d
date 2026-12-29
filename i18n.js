@@ -3114,6 +3114,18 @@
       pt: "Nome para a nova formação:",
       en: "Name for the new formation:",
     },
+    // v1.26.0: Club Editor Single-Screen & Real Tactical Slot Swapping
+    "En cancha": { pt: "Em campo", en: "On Pitch" },
+    "Natural": { pt: "Natural", en: "Natural" },
+    "Puestos del 11 titular": { pt: "Posições do 11 titular", en: "Starting XI Slots" },
+    "Intercambiar con suplente": { pt: "Trocar com reserva", en: "Swap with Bench" },
+    "Ingresar al 11 titular": { pt: "Entrar no 11 titular", en: "Move into Starting XI" },
+    "OVR en cancha": { pt: "OVR em campo", en: "On-pitch OVR" },
+    "Mejor 11": { pt: "Melhor 11", en: "Best XI" },
+    "SUB": { pt: "RES", en: "SUB" },
+    "RES": { pt: "NC", en: "RES" },
+    "Jugando fuera de su puesto natural": { pt: "Jogando fora da posição natural", en: "Playing out of natural position" },
+    "Rinde al 100% en su posición natural": { pt: "Rende 100% na posição natural", en: "100% rating in natural position" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================

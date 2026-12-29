@@ -694,6 +694,15 @@ window.BotonGame = window.BotonGame || {};
           ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
           ctx.lineWidth = Math.max(1, rPx * 0.1);
           ctx.stroke();
+
+          // Aro ámbar de advertencia cuando el jugador está fuera de su puesto natural
+          if (slot.isOop && !isSel && !isHov && !isDragging && !isSwapTarget) {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, rPx + 1.8, 0, Math.PI * 2);
+            ctx.strokeStyle = "#f59e0b";
+            ctx.lineWidth = Math.max(1.8, rPx * 0.16);
+            ctx.stroke();
+          }
         }
 
         // Dorsal centrado exactamente en el centro del disco
@@ -713,7 +722,8 @@ window.BotonGame = window.BotonGame || {};
 
         // Registrar etiqueta si corresponde
         if (opts.showLabels || isHov || isSel || isDragging) {
-          const shortLbl = isEmpty ? tr("(Vacío)") : String(slot.shortName || "").slice(0, 10);
+          const baseLbl = isEmpty ? tr("(Vacío)") : String(slot.shortName || "").slice(0, 10);
+          const shortLbl = !isEmpty && baseLbl && slot.isOop ? `${baseLbl} ⚠` : baseLbl;
           if (shortLbl) {
             const fontSize = opts.zoom === "box" ? 10 : 9.2;
             ctx.font = `800 ${fontSize}px Outfit, Inter, sans-serif`;

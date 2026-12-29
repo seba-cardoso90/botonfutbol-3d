@@ -7266,7 +7266,9 @@ window.BotonGame = window.BotonGame || {};
         const isTarget = !isSel && hasAnySelection;
         const isGk = sIdx === 0;
         const lineCls = isGk ? "is-line-gk" : lineClassFor(desc.shortRole);
-        const posBadge = `<span class="lp-pos-chip ${lineCls}">${isGk ? "🧤" : `${sIdx}.`} ${escapeHtml(desc.shortRole)}</span>`;
+        const slotShortLoc = BG.Attributes.formatPosShort ? BG.Attributes.formatPosShort(desc.role || desc.shortRole) : desc.shortRole;
+        const slotLblLoc = BG.Attributes.formatSlotLabel ? BG.Attributes.formatSlotLabel(desc) : slotShortLoc;
+        const posBadge = `<span class="lp-pos-chip ${lineCls}" data-no-i18n="1" title="${escapeHtml(slotLblLoc)}">${isGk ? "🧤" : `${sIdx}.`} ${escapeHtml(slotShortLoc)}</span>`;
 
         if (!p) {
           return `<div class="lp-row is-empty ${lineCls} ${isSel ? "is-selected" : ""} ${isTarget ? "is-swap-target" : ""}"
@@ -7282,18 +7284,24 @@ window.BotonGame = window.BotonGame || {};
             <span></span>
           </div>`;
         }
-        const ovrInt = roundOvr(p.puntaje);
-        const tierCls = ovrInt >= 85 ? "is-gold" : ovrInt >= 74 ? "is-blue" : "is-base";
+        const natCode = p.naturalPos || BG.Attributes.normalizePos(p.pos);
+        const natShortLoc = BG.Attributes.formatPosShort ? BG.Attributes.formatPosShort(natCode) : natCode;
+        const eff = BG.Attributes.computeSlotEffectiveOvr
+          ? BG.Attributes.computeSlotEffectiveOvr(p, desc.role || desc.shortRole)
+          : { natCode, affinity: BG.Attributes.posAffinityScore ? BG.Attributes.posAffinityScore(natCode, desc.shortRole) : 100, natOvr: roundOvr(p.puntaje), effOvr: roundOvr(p.puntaje), delta: 0 };
+        const ovrInt = eff.effOvr;
+        const tierCls = eff.delta < 0 ? "is-oop" : (ovrInt >= 85 ? "is-gold" : ovrInt >= 74 ? "is-blue" : "is-base");
+        const ovrTitle = eff.delta < 0
+          ? `${tr("OVR en cancha")}: ${eff.effOvr} (${tr("Pos. natural")} ${natShortLoc}: ${eff.natOvr}, ${eff.delta})`
+          : `${tr("Pos. natural")} ${natShortLoc}: ${eff.natOvr}`;
         const actionBtn = isTarget
           ? `<button type="button" class="btn btn-primary btn-xs lp-act-btn" onclick="event.stopPropagation();BotonGame.UI.lineupClickSlot(${sIdx})" title="${escapeHtml(tr("Intercambiar con la selección"))}">⇄ ${escapeHtml(tr("Cambiar"))}</button>`
           : `<button type="button" class="btn btn-outline btn-xs lp-act-btn" onclick="event.stopPropagation();BotonGame.UI.lineupVacateSlot(${sIdx})" title="Enviar al banco y dejar este puesto libre">⬇️</button>`;
-        const natCode = p.naturalPos || BG.Attributes.normalizePos(p.pos);
-        const natAff = BG.Attributes.posAffinityScore ? BG.Attributes.posAffinityScore(natCode, desc.shortRole) : 100;
-        const natBadge = natAff >= 100
-          ? `<span class="nat-pos-tag is-match" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natCode)}">✓ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`
-          : natAff >= 68
-            ? `<span class="nat-pos-tag is-compat" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natCode)}">~ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`
-            : `<span class="nat-pos-tag is-oop" title="${escapeHtml(tr("Fuera de puesto"))} (${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natCode)})">⚠ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`;
+        const natBadge = eff.affinity >= 100
+          ? `<span class="nat-pos-tag is-match" data-no-i18n="1" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natShortLoc)}">✓ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natShortLoc)}</span>`
+          : eff.affinity >= 68
+            ? `<span class="nat-pos-tag is-compat" data-no-i18n="1" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natShortLoc)}">~ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natShortLoc)}</span>`
+            : `<span class="nat-pos-tag is-oop" data-no-i18n="1" title="${escapeHtml(tr("Fuera de puesto"))} (${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natShortLoc)})">⚠ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natShortLoc)}</span>`;
         return `<div class="lp-row ${lineCls} ${isSel ? "is-selected" : ""} ${isTarget ? "is-swap-target" : ""}"
           data-lp-row="${sIdx}"
           draggable="true"
@@ -7310,7 +7318,7 @@ window.BotonGame = window.BotonGame || {};
             <small>${natBadge}</small>
           </div>
           <div class="lp-attrs-cell">${escapeHtml(formatTopPosAttrs(p, desc.shortRole))}</div>
-          <span class="club-rating-badge lp-ovr-pill ${tierCls}">${ovrInt}</span>
+          <span class="club-rating-badge lp-ovr-pill ${tierCls}" data-no-i18n="1" title="${escapeHtml(ovrTitle)}">${ovrInt}</span>
           <div class="lp-act-cell">${actionBtn}</div>
         </div>`;
       })
@@ -7324,26 +7332,28 @@ window.BotonGame = window.BotonGame || {};
       const ovrInt = roundOvr(p.puntaje);
       const tierCls = ovrInt >= 85 ? "is-gold" : ovrInt >= 74 ? "is-blue" : "is-base";
       const targetPosLbl = ed.selectedSlot !== null ? slotDescs[ed.selectedSlot].shortRole : (firstEmpty >= 0 ? slotDescs[firstEmpty].shortRole : p.pos);
+      const targetPosLoc = BG.Attributes.formatPosShort ? BG.Attributes.formatPosShort(targetPosLbl) : targetPosLbl;
+      const bNatCode = p.naturalPos || BG.Attributes.normalizePos(p.pos);
+      const bNatShort = BG.Attributes.formatPosShort ? BG.Attributes.formatPosShort(bNatCode) : bNatCode;
       const actionLabel = isBenchSel
         ? `✕`
         : ed.selectedSlot !== null
-          ? `⇄ ${slotDescs[ed.selectedSlot].shortRole}`
+          ? `⇄ ${targetPosLoc}`
           : firstEmpty >= 0
-            ? `⬆️ ${slotDescs[firstEmpty].shortRole}`
+            ? `⬆️ ${targetPosLoc}`
             : `⇄ ${tr("Elegir")}`;
       const btnCls = isBenchSel ? "btn-warning" : (ed.selectedSlot !== null || firstEmpty >= 0 ? "btn-primary" : "btn-outline");
-      const bNatCode = p.naturalPos || BG.Attributes.normalizePos(p.pos);
       const bSlotAff = ed.selectedSlot !== null && BG.Attributes.posAffinityScore
         ? BG.Attributes.posAffinityScore(bNatCode, slotDescs[ed.selectedSlot].shortRole)
         : 0;
-      const bNatBadge = `<span class="nat-pos-tag ${bSlotAff >= 80 ? "is-match" : "is-compat"}">${bSlotAff >= 80 ? "✓ " : ""}${escapeHtml(tr("Nat."))}: ${escapeHtml(bNatCode)}</span>`;
+      const bNatBadge = `<span class="nat-pos-tag ${bSlotAff >= 80 ? "is-match" : "is-compat"}" data-no-i18n="1">${bSlotAff >= 80 ? "✓ " : ""}${escapeHtml(tr("Nat."))}: ${escapeHtml(bNatShort)}</span>`;
       return `<div class="lp-row ${isReserve ? "is-reserve" : "is-bench"} ${lineCls} ${isBenchSel ? "is-selected" : ""} ${hasAnySelection && !isBenchSel ? "is-swap-target" : ""}"
         draggable="true"
         ondragstart="BotonGame.UI.lineupDragStart(event, 'bench', ${pIdx})"
         ondragover="event.preventDefault()"
         ondrop="BotonGame.UI.lineupDropOnBench(event, ${pIdx})"
         onclick="BotonGame.UI.lineupClickBench(${pIdx})">
-        <span class="lp-pos-chip ${lineCls}">${escapeHtml(tr(p.pos).slice(0, 3).toUpperCase())}</span>
+        <span class="lp-pos-chip ${lineCls}" data-no-i18n="1">${escapeHtml(bNatShort)}</span>
         <span class="lp-num">#${escapeHtml(p.number)}</span>
         <div class="lp-name-cell">
           <strong>${escapeHtml(p.name)}</strong>
@@ -7417,13 +7427,24 @@ window.BotonGame = window.BotonGame || {};
         const co = coordsSrc[sIdx] || desc;
         const rawR = p && p.phys && Number.isFinite(Number(p.phys.radius)) ? Number(p.phys.radius) : null;
         const diam = (p && p.attrs && Number(p.attrs.diametro)) || (p && p.raw && Number(p.raw.diametro)) || 14;
+        const effSlot = (p && BG.Attributes.computeSlotEffectiveOvr)
+          ? BG.Attributes.computeSlotEffectiveOvr(p, desc.role || desc.shortRole)
+          : { natCode: p ? (p.naturalPos || p.pos) : desc.shortRole, affinity: 100, natOvr: p ? roundOvr(p.puntaje) : 0, effOvr: p ? roundOvr(p.puntaje) : 0, delta: 0 };
+        const shortRoleLoc = BG.Attributes.formatPosShort ? BG.Attributes.formatPosShort(desc.role || desc.shortRole) : desc.shortRole;
+        const slotLblLoc = BG.Attributes.formatSlotLabel ? BG.Attributes.formatSlotLabel(desc) : shortRoleLoc;
+        const natShortLoc = BG.Attributes.formatPosShort ? BG.Attributes.formatPosShort(effSlot.natCode) : effSlot.natCode;
         return {
           number: p ? (p.number || sIdx + 1) : "?",
           shortName: p ? p.shortName : tr("(Vacío)"),
           name: p ? p.name : tr("Vacante"),
           pos: p ? p.pos : desc.shortRole,
-          shortRole: desc.shortRole,
-          ovr: p ? roundOvr(p.puntaje) : 0,
+          shortRole: shortRoleLoc,
+          slotLabel: slotLblLoc,
+          natShort: natShortLoc,
+          ovr: p ? effSlot.effOvr : 0,
+          natOvr: p ? effSlot.natOvr : 0,
+          isOop: !!(p && effSlot.affinity < 68),
+          isCompat: !!(p && effSlot.affinity >= 68 && effSlot.affinity < 100),
           diametro: diam,
           radiusCm: rawR,
           fx: Math.max(0, Math.min(1, Number(co.fx) || 0)),
@@ -7438,7 +7459,8 @@ window.BotonGame = window.BotonGame || {};
           return;
         }
         const sl = tbSlots[slotIdx];
-        tbInsp.innerHTML = `<span class="tb-insp-main"><strong>${sl.isEmpty ? "—" : `#${escapeHtml(sl.number)} ${escapeHtml(sl.shortName)}`}</strong> <span class="tb-insp-chip">${escapeHtml(tr(sl.shortRole))}</span>${sl.ovr ? ` <span class="tb-insp-ovr">OVR ${sl.ovr}</span>` : ""}</span>
+        const oopTxt = !sl.isEmpty && sl.ovr < sl.natOvr ? ` <span style="color:#fcd34d;font-weight:800;">(${escapeHtml(tr("Nat."))} ${sl.natOvr})</span>` : "";
+        tbInsp.innerHTML = `<span class="tb-insp-main" data-no-i18n="1"><strong>${sl.isEmpty ? "—" : `#${escapeHtml(sl.number)} ${escapeHtml(sl.shortName)}`}</strong> <span class="tb-insp-chip">${escapeHtml(sl.slotLabel || sl.shortRole)}</span>${!sl.isEmpty && sl.natShort ? ` <span class="tb-insp-chip" style="opacity:0.85;">${escapeHtml(tr("Nat."))}: ${escapeHtml(sl.natShort)}</span>` : ""}${sl.ovr ? ` <span class="tb-insp-ovr">OVR ${sl.ovr}${oopTxt}</span>` : ""}</span>
           <span class="tb-insp-coords">Ø ${cmPos.diamCm.toFixed(1)} cm • X ${cmPos.x.toFixed(1)} cm • Y ${cmPos.y.toFixed(1)} cm</span>`;
       };
       lineupTacticsBoardInst = BG.TacticsBoard.mount(tbHost, {
