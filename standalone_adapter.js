@@ -2210,6 +2210,7 @@
           <button type="button" class="btn btn-primary btn-xs sq-bestxi-btn" onclick="StandaloneApp.clubTacticsAutoBestXI()" title="${escapeHtml(tr("Mejor 11 (OVR actual)"))}">⚡ ${escapeHtml(tr("Mejor 11"))}</button>
           <select class="club-sq-sort" data-no-i18n="1" aria-label="${escapeHtml(tr("Ordenar:"))}" onchange="StandaloneApp.setSquadSort(this.value)">
             <option value="pos"${squadSortBy === "pos" ? " selected" : ""}>${escapeHtml(tr("En cancha"))}</option>
+            <option value="nat"${squadSortBy === "nat" ? " selected" : ""}>${escapeHtml(tr("Pos. natural"))}</option>
             <option value="ovr"${squadSortBy === "ovr" ? " selected" : ""}>OVR ↓</option>
             <option value="pot"${squadSortBy === "pot" ? " selected" : ""}>${escapeHtml(tr("Potencial ↓"))}</option>
             <option value="limado"${squadSortBy === "limado" ? " selected" : ""}>${escapeHtml(tr("PRE"))} ↓</option>
@@ -2220,6 +2221,21 @@
         </div>`;
     }
 
+    const POS_SORT_RANK = { GK: 0, DFC: 1, LT: 2, MC: 3, ARM: 4, EXT: 5, DL: 6 };
+    const getEntryEffOvr = (e) => {
+      const p = e.player;
+      const sIdx = slotByOrigIdx.has(e.origIdx) ? slotByOrigIdx.get(e.origIdx) : -1;
+      const sd = (sIdx >= 0 && slotDescs[sIdx]) ? slotDescs[sIdx] : null;
+      if (sd && attrMod && typeof attrMod.computeSlotEffectiveOvr === "function") {
+        return attrMod.computeSlotEffectiveOvr(p, sd.role).effOvr;
+      }
+      return Math.round(Number(p.puntaje) || 60);
+    };
+    const getEntryNatRank = (e) => {
+      const code = normCode(e.player.posicion_natural || e.player.posicion_actual);
+      return POS_SORT_RANK[code] !== undefined ? POS_SORT_RANK[code] : 9;
+    };
+
     let entries = [];
     if (squadSubTab === "starters") entries = split.starterEntries.slice();
     else if (squadSubTab === "bench") entries = split.benchEntries.slice();
@@ -2229,20 +2245,57 @@
     if (squadPosFilter !== "ALL") {
       entries = entries.filter((e) => posGroupFor(e.player.posicion_natural || e.player.posicion_actual) === squadPosFilter);
     }
-    if (squadSortBy === "ovr") entries.sort((a, b) => (Number(b.player.puntaje) || 0) - (Number(a.player.puntaje) || 0));
-    else if (squadSortBy === "pot") entries.sort((a, b) => computePlayerPotential(b.player) - computePlayerPotential(a.player));
-    else if (["limado", "pulido", "velocidad", "dureza"].includes(squadSortBy)) {
+    if (squadSortBy === "pos") {
+      entries.sort((a, b) => {
+        const sA = slotByOrigIdx.has(a.origIdx) ? slotByOrigIdx.get(a.origIdx) : -1;
+        const sB = slotByOrigIdx.has(b.origIdx) ? slotByOrigIdx.get(b.origIdx) : -1;
+        const tierA = sA >= 0 ? 0 : (benchSet.has(a.origIdx) ? 1 : 2);
+        const tierB = sB >= 0 ? 0 : (benchSet.has(b.origIdx) ? 1 : 2);
+        if (tierA !== tierB) return tierA - tierB;
+        if (tierA === 0) {
+          const dA = slotDescs[sA] || {};
+          const dB = slotDescs[sB] || {};
+          const rA = POS_SORT_RANK[normCode(dA.role || dA.shortRole)] ?? 9;
+          const rB = POS_SORT_RANK[normCode(dB.role || dB.shortRole)] ?? 9;
+          if (rA !== rB) return rA - rB;
+          const fxDiff = (Number(dA.fx) || 0) - (Number(dB.fx) || 0);
+          if (Math.abs(fxDiff) > 0.02) return fxDiff;
+          const fyDiff = (Number(dA.fy) || 0.5) - (Number(dB.fy) || 0.5);
+          if (Math.abs(fyDiff) > 0.01) return fyDiff;
+          return getEntryEffOvr(b) - getEntryEffOvr(a);
+        }
+        const nrDiff = getEntryNatRank(a) - getEntryNatRank(b);
+        if (nrDiff !== 0) return nrDiff;
+        return (Number(b.player.puntaje) || 0) - (Number(a.player.puntaje) || 0);
+      });
+    } else if (squadSortBy === "nat") {
+      entries.sort((a, b) => {
+        const nrDiff = getEntryNatRank(a) - getEntryNatRank(b);
+        if (nrDiff !== 0) return nrDiff;
+        return (Number(b.player.puntaje) || 0) - (Number(a.player.puntaje) || 0);
+      });
+    } else if (squadSortBy === "ovr") {
+      entries.sort((a, b) => {
+        const diff = getEntryEffOvr(b) - getEntryEffOvr(a);
+        if (diff !== 0) return diff;
+        return getEntryNatRank(a) - getEntryNatRank(b);
+      });
+    } else if (squadSortBy === "pot") {
+      entries.sort((a, b) => computePlayerPotential(b.player) - computePlayerPotential(a.player));
+    } else if (["limado", "pulido", "velocidad", "dureza"].includes(squadSortBy)) {
       entries.sort((a, b) => (Number(b.player[squadSortBy]) || 0) - (Number(a.player[squadSortBy]) || 0));
     }
 
+    const thCls = (k) => `sq-sort-th${squadSortBy === k ? " is-sort-active" : ""}`;
+    const thArr = (k) => (squadSortBy === k ? " ▾" : "");
     const headHtml = `<div class="club-sq-head">
       <span>#</span>
       <span class="sq-left">${escapeHtml(tr("Jugador"))}</span>
-      <span>${escapeHtml(tr("En cancha"))}</span>
-      <span data-no-i18n="1" title="${escapeHtml(tr("Pos. natural"))}">NAT</span>
-      ${PCF_ATTR_DEFS.map((d) => `<span title="${escapeHtml(tr(d.tip || d.name))}">${escapeHtml(tr(d.abbr))}</span>`).join("")}
-      <span>OVR</span>
-      <span data-no-i18n="1" title="${escapeHtml(tr("Potencial máximo"))}">POT</span>
+      <span class="${thCls("pos")}" onclick="StandaloneApp.setSquadSort('pos')" title="${escapeHtml(tr("En cancha"))}">${escapeHtml(tr("En cancha"))}${thArr("pos")}</span>
+      <span class="${thCls("nat")}" data-no-i18n="1" onclick="StandaloneApp.setSquadSort('nat')" title="${escapeHtml(tr("Pos. natural"))}">NAT${thArr("nat")}</span>
+      ${PCF_ATTR_DEFS.map((d) => `<span class="${thCls(d.key)}" onclick="StandaloneApp.setSquadSort('${d.key}')" title="${escapeHtml(tr(d.tip || d.name))}">${escapeHtml(tr(d.abbr))}${thArr(d.key)}</span>`).join("")}
+      <span class="${thCls("ovr")}" onclick="StandaloneApp.setSquadSort('ovr')">OVR${thArr("ovr")}</span>
+      <span class="${thCls("pot")}" data-no-i18n="1" onclick="StandaloneApp.setSquadSort('pot')" title="${escapeHtml(tr("Potencial máximo"))}">POT${thArr("pot")}</span>
     </div>`;
 
     const rowsHtml = entries.map((entry) => {
@@ -3878,7 +3931,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.26.0",
+          version: "1.26.1",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,

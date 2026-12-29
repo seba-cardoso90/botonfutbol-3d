@@ -7258,8 +7258,24 @@ window.BotonGame = window.BotonGame || {};
       <span style="text-align:center;"></span>
     </div>`;
 
-    const startersHtml = slotDescs
-      .map((desc, sIdx) => {
+    const POS_SORT_RANK = { GK: 0, DFC: 1, LT: 2, MC: 3, ARM: 4, EXT: 5, DL: 6 };
+    const orderedSlotIndices = slotDescs
+      .map((_, idx) => idx)
+      .sort((a, b) => {
+        const dA = slotDescs[a] || {};
+        const dB = slotDescs[b] || {};
+        const rA = POS_SORT_RANK[BG.Attributes.normalizePos(dA.role || dA.shortRole)] ?? 9;
+        const rB = POS_SORT_RANK[BG.Attributes.normalizePos(dB.role || dB.shortRole)] ?? 9;
+        if (rA !== rB) return rA - rB;
+        const fxDiff = (Number(dA.fx) || 0) - (Number(dB.fx) || 0);
+        if (Math.abs(fxDiff) > 0.02) return fxDiff;
+        const fyDiff = (Number(dA.fy) || 0.5) - (Number(dB.fy) || 0.5);
+        if (Math.abs(fyDiff) > 0.01) return fyDiff;
+        return a - b;
+      });
+    const startersHtml = orderedSlotIndices
+      .map((sIdx) => {
+        const desc = slotDescs[sIdx];
         const key = ed.slots[sIdx];
         const p = key ? byKey.get(key) : null;
         const isSel = ed.selectedSlot === sIdx;
@@ -7366,8 +7382,15 @@ window.BotonGame = window.BotonGame || {};
         </div>
       </div>`;
     };
-    const benchHtml = benchPlayers.map((p) => buildPoolRowHtml(p, false)).join("");
-    const reservesHtml = reservePlayers.map((p) => buildPoolRowHtml(p, true)).join("");
+    const sortPoolByPos = (arr) =>
+      arr.slice().sort((a, b) => {
+        const rA = POS_SORT_RANK[BG.Attributes.normalizePos(a.naturalPos || a.pos)] ?? 9;
+        const rB = POS_SORT_RANK[BG.Attributes.normalizePos(b.naturalPos || b.pos)] ?? 9;
+        if (rA !== rB) return rA - rB;
+        return (Number(b.puntaje) || 0) - (Number(a.puntaje) || 0);
+      });
+    const benchHtml = sortPoolByPos(benchPlayers).map((p) => buildPoolRowHtml(p, false)).join("");
+    const reservesHtml = sortPoolByPos(reservePlayers).map((p) => buildPoolRowHtml(p, true)).join("");
 
     const suspBannerHtml =
       Array.isArray(ed.suspendedObjs) && ed.suspendedObjs.length > 0
