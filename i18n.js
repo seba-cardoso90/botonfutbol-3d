@@ -3126,6 +3126,8 @@
     "RES": { pt: "NC", en: "RES" },
     "Jugando fuera de su puesto natural": { pt: "Jogando fora da posição natural", en: "Playing out of natural position" },
     "Rinde al 100% en su posición natural": { pt: "Rende 100% na posição natural", en: "100% rating in natural position" },
+    "Nuevo plantel": { pt: "Novo elenco", en: "Reroll Squad" },
+    "Generar otro plantel variado": { pt: "Gerar outro elenco variado", en: "Generate another balanced squad" },
   };
 
   // ==================== REGLAS REGEX PARA FRASES DINÁMICAS (ES -> PT / EN) ====================

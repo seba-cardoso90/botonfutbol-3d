@@ -508,49 +508,308 @@
   let clubTacticsBoardInst = null;
   let draftNewRoster = null;
 
+  const GEN_FIRST_NAMES = [
+    "Mateo", "Lucas", "Thiago", "Nicolás", "Martín", "Bruno", "Tomás", "Diego", "Gael", "Joaquín",
+    "Santiago", "Valentín", "Franco", "Ramiro", "Emiliano", "Facundo", "Lautaro", "Iván", "Agustín", "Marcos",
+    "Rafael", "Gabriel", "Daniel", "Pedro", "Hugo", "Leo", "Oliver", "Liam", "Noah", "Julian",
+    "Luka", "Enzo", "Dante", "Marco", "Adrian", "Sam", "Alex", "Carlos", "Miguel", "Javier",
+    "Henrique", "Caio", "André", "Pablo", "Benjamín",
+  ];
+  const GEN_LAST_NAMES = [
+    "Silva", "Pereira", "Gómez", "Fernández", "Rodríguez", "Suárez", "López", "Sosa", "Díaz", "Torres",
+    "Rojas", "Castro", "Vega", "Molina", "Paz", "Acosta", "Cabrera", "Medina", "Herrera", "Vargas",
+    "Núñez", "Romero", "Giménez", "Álvarez", "Méndez", "Navarro", "Ortega", "Cruz", "Morales", "Reyes",
+    "Santos", "Costa", "Ribeiro", "Oliveira", "Moretti", "Rossi", "Bianchi", "Keller", "Weber", "Novak",
+    "Kovacs", "Bauer", "Varela", "Cardoso", "Duarte",
+  ];
+  const POS_CODE_TO_LABEL = {
+    GK: "Arquero",
+    DFC: "Defensa",
+    LT: "Lateral",
+    MC: "Volante",
+    ARM: "Enganche",
+    EXT: "Extremo",
+    DL: "Delantero",
+  };
+
+  function makeSeededRng(seedStr) {
+    let h = 2166136261 >>> 0;
+    const s = String(seedStr || "club");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return () => {
+      h = (h + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffleWithRng(arr, rng) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function buildBalancedPositionPlan(rng) {
+    const midVariants = [
+      ["Volante", "Volante", "Enganche"],
+      ["Volante", "Enganche", "Volante"],
+      ["Volante", "Volante", "Volante"],
+      ["Volante", "Enganche", "Enganche"],
+    ];
+    const fwdVariants = [
+      ["Extremo", "Extremo", "Delantero"],
+      ["Extremo", "Delantero", "Delantero"],
+    ];
+    const midXI = midVariants[Math.floor(rng() * midVariants.length)];
+    const fwdXI = fwdVariants[Math.floor(rng() * fwdVariants.length)];
+    const defXI = ["Defensa", "Defensa", "Lateral", "Lateral"];
+    const bench = [
+      "Arquero",
+      "Defensa",
+      "Lateral",
+      "Volante",
+      rng() < 0.6 ? "Enganche" : "Volante",
+      "Extremo",
+      "Delantero",
+    ];
+    const reserves = [
+      rng() < 0.55 ? "Defensa" : "Lateral",
+      rng() < 0.55 ? "Volante" : "Enganche",
+      rng() < 0.5 ? "Extremo" : "Delantero",
+    ];
+    return ["Arquero"].concat(defXI, midXI, fwdXI, bench, reserves);
+  }
+
   function inferNaturalPosition(p) {
     if (!p || typeof p !== "object") return "Volante";
     if (p.posicion_natural && String(p.posicion_natural).trim()) return String(p.posicion_natural).trim();
-    const curPos = String(p.posicion_actual || "Volante").trim();
-    const attrMod = window.BotonGame && window.BotonGame.Attributes;
-    if (!attrMod || typeof attrMod.getPhysicalFitDelta !== "function") return curPos;
-    const curFit = attrMod.getPhysicalFitDelta(p, curPos);
-    if (curFit && curFit.totalDelta === 0) return curPos;
-    const candidates = ["Arquero", "Defensa", "Lateral", "Volante", "Mediocampista", "Extremo", "Delantero"];
-    let bestPos = curPos;
-    let bestScore = -1e9;
-    for (const cPos of candidates) {
-      const f = attrMod.getPhysicalFitDelta(p, cPos);
-      const ov = typeof attrMod.calculateOfficialPlayerValue === "function" ? (attrMod.calculateOfficialPlayerValue(p, cPos) || 0) : 0;
-      const sc = (f ? f.totalDelta : 0) * 10 + ov + (cPos === curPos ? 0.5 : 0);
-      if (sc > bestScore) { bestScore = sc; bestPos = cPos; }
-    }
-    return bestPos;
+    if (p.posicion_actual && String(p.posicion_actual).trim()) return String(p.posicion_actual).trim();
+    return "Volante";
   }
 
-  function createDraftRoster() {
-    const roster = DEFAULT_ROSTER_TEMPLATE.map((r, i) => {
+  function createDraftRoster(seedOpt) {
+    const clubSeed = seedOpt || (`club_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+    const rng = makeSeededRng(clubSeed);
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    const posPlan = buildBalancedPositionPlan(rng);
+    const nums = ["1", "2", "6", "3", "4", "5", "8", "10", "7", "11", "9", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21"];
+    const starterOvrs = shuffleWithRng([64, 63, 62, 62, 61, 60, 60, 59, 59, 58, 58], rng);
+    const benchOvrs = shuffleWithRng([59, 58, 58, 57, 57, 56, 55], rng);
+    const reserveOvrs = shuffleWithRng([57, 55, 54], rng);
+    const usedNames = new Set();
+    const pickUniqueName = () => {
+      for (let tries = 0; tries < 60; tries++) {
+        const fn = GEN_FIRST_NAMES[Math.floor(rng() * GEN_FIRST_NAMES.length)];
+        const ln = GEN_LAST_NAMES[Math.floor(rng() * GEN_LAST_NAMES.length)];
+        const full = `${fn} ${ln}`;
+        if (!usedNames.has(full)) {
+          usedNames.add(full);
+          return full;
+        }
+      }
+      return `Jugador ${usedNames.size + 1}`;
+    };
+
+    const roster = posPlan.map((posLabel, i) => {
+      const name = pickUniqueName();
+      const num = nums[i] || String(i + 1);
+      const initOvr = i < 11 ? starterOvrs[i] : (i < 18 ? benchOvrs[i - 11] : reserveOvrs[i - 18]);
+      const posCode = (attrMod && typeof attrMod.normalizePos === "function") ? attrMod.normalizePos(posLabel) : "MC";
+      const synSeed = `${clubSeed}:${name}:${i}`;
       const dp = {
-        numero_actual: r.num,
-        nombre_completo: r.name,
-        posicion_actual: r.pos,
-        posicion_natural: r.pos,
-        puntaje: starterInitialRating(i, r.pos),
+        numero_actual: num,
+        nombre_completo: name,
+        initialGeneratedName: name,
+        posicion_actual: posLabel,
+        posicion_natural: posLabel,
+        puntaje: initOvr,
         careerGoals: 0,
         goalsBank: 0,
         careerCleanSheets: 0,
         csBank: 0,
         nameLocked: false,
         evoLog: [],
+        attrSchemaVer: 3,
       };
+      if (attrMod && typeof attrMod.synthesizeInnatePhysicalForPos === "function") {
+        const synPhys = attrMod.synthesizeInnatePhysicalForPos(posCode, synSeed, posCode === "DL");
+        PCF_PHYS_DEFS.forEach((d) => {
+          dp[d.key] = Math.max(1, Math.min(20, Math.round(synPhys[d.key])));
+        });
+      }
+      if (attrMod && typeof attrMod.synthesizeSkillsForRating === "function") {
+        const synSk = attrMod.synthesizeSkillsForRating(initOvr, posCode, synSeed);
+        PCF_ATTR_DEFS.forEach((d) => {
+          dp[d.key] = Math.max(1, Math.min(20, Math.round(synSk[d.key])));
+        });
+      }
       ensurePlayerPhysicalAttrs(dp);
+      if (attrMod && typeof attrMod.calculateOfficialPlayerValue === "function") {
+        const cv = attrMod.calculateOfficialPlayerValue(dp, posLabel);
+        if (Number.isFinite(cv)) dp.puntaje = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(cv)));
+      }
       dp.baseSkills = { limado: dp.limado, pulido: dp.pulido, velocidad: dp.velocidad, dureza: dp.dureza };
       dp.spentPe = 0;
       dp.legacySynced = true;
       return dp;
     });
-    assignSquadPotentials(roster, "draft_preview", false);
+    assignSquadPotentials(roster, clubSeed, false);
     return roster;
+  }
+
+  function rerollDraftRoster() {
+    if (getActiveEditingClub()) return;
+    draftNewRoster = createDraftRoster();
+    selectedPlayerIdx = 0;
+    comparePlayerIdx = -1;
+    tacticsSelectedSlot = -1;
+    tacticsSelectedBenchIdx = -1;
+    renderClubEditorEvoBar();
+    renderActiveClubEditorTab();
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    window.showToast(`🎲 ${tr("Nuevo plantel")}`, "info");
+  }
+
+  function rebalanceSkewedCustomClub(club) {
+    if (!club || !club.isCustom || club.posBalanceVer === 2) return false;
+    const players = Array.isArray(club.jugadores) ? club.jugadores : [];
+    if (players.length < 11) { club.posBalanceVer = 2; return true; }
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    if (!attrMod || typeof attrMod.normalizePos !== "function") return false;
+
+    const counts = { GK: 0, DFC: 0, LT: 0, MC: 0, ARM: 0, EXT: 0, DL: 0 };
+    players.forEach((p) => {
+      const c = attrMod.normalizePos(p.posicion_natural || p.posicion_actual || "MC");
+      counts[c] = (counts[c] || 0) + 1;
+    });
+    const maxOutfield = Math.max(counts.DFC, counts.LT, counts.MC, counts.ARM, counts.EXT, counts.DL);
+    const isSkewed = maxOutfield >= 6 || (counts.MC + counts.ARM === 0) || counts.DFC < 2 || counts.LT < 2 || counts.DL < 1;
+    if (!isSkewed) {
+      club.posBalanceVer = 2;
+      return true;
+    }
+
+    const totalN = players.length;
+    const quotas = totalN >= 21
+      ? { GK: 2, DFC: 4, LT: 3, MC: 4, ARM: 2, EXT: 3, DL: totalN - 18 }
+      : { GK: 2, DFC: 3, LT: 2, MC: 2, ARM: 1, EXT: 2, DL: Math.max(1, totalN - 12) };
+    const used = { GK: 0, DFC: 0, LT: 0, MC: 0, ARM: 0, EXT: 0, DL: 0 };
+    const assigned = new Array(totalN).fill(null);
+    const prevCodes = players.map((p) => attrMod.normalizePos(p.posicion_natural || p.posicion_actual || "MC"));
+
+    const nameHintCode = (name) => {
+      const s = String(name || "");
+      if (/arquero|golero/i.test(s)) return "GK";
+      if (/defens|central/i.test(s)) return "DFC";
+      if (/lateral/i.test(s)) return "LT";
+      if (/enganche/i.test(s)) return "ARM";
+      if (/volante|medio/i.test(s)) return "MC";
+      if (/extremo/i.test(s)) return "EXT";
+      if (/delantero/i.test(s)) return "DL";
+      return null;
+    };
+    const numHintCode = (num) => {
+      const n = String(num || "").trim();
+      if (n === "1" || n === "12") return "GK";
+      if (n === "2" || n === "6" || n === "13" || n === "19") return "DFC";
+      if (n === "3" || n === "4" || n === "14") return "LT";
+      if (n === "5" || n === "8" || n === "15" || n === "16" || n === "20") return "MC";
+      if (n === "10") return "ARM";
+      if (n === "7" || n === "11" || n === "17") return "EXT";
+      if (n === "9" || n === "18" || n === "21") return "DL";
+      return null;
+    };
+
+    // Pass 1: Keep GKs, obvious template-named roles, and non-overrepresented current roles
+    for (let i = 0; i < totalN; i++) {
+      const p = players[i];
+      const hint = nameHintCode(p.nombre_completo);
+      const cur = prevCodes[i];
+      if (cur === "GK" && used.GK < quotas.GK) {
+        assigned[i] = "GK"; used.GK++;
+      } else if (hint && used[hint] < quotas[hint]) {
+        assigned[i] = hint; used[hint]++;
+      } else if (!(cur === "EXT" && counts.EXT >= 6) && used[cur] < quotas[cur]) {
+        assigned[i] = cur; used[cur]++;
+      }
+    }
+
+    // Pass 2: Assign remaining players by shirt-number role hint, then fill remaining open quotas
+    const rng = makeSeededRng(`${club.nombre || "club"}:rebal_v2`);
+    const remIndices = [];
+    for (let i = 0; i < totalN; i++) if (!assigned[i]) remIndices.push(i);
+    const shuffledRem = shuffleWithRng(remIndices, rng);
+    for (const i of shuffledRem) {
+      const nHint = numHintCode(players[i].numero_actual);
+      if (nHint && used[nHint] < quotas[nHint]) {
+        assigned[i] = nHint; used[nHint]++;
+      }
+    }
+    const orderCodes = ["DFC", "LT", "MC", "ARM", "DL", "EXT", "GK"];
+    for (const i of shuffledRem) {
+      if (assigned[i]) continue;
+      let pick = "MC";
+      for (const code of orderCodes) {
+        if (used[code] < quotas[code]) { pick = code; break; }
+      }
+      assigned[i] = pick;
+      used[pick] = (used[pick] || 0) + 1;
+    }
+
+    // Apply reassigned roles with matching innate physicals & ZERO OVR loss
+    for (let i = 0; i < totalN; i++) {
+      const p = players[i];
+      const newCode = assigned[i];
+      if (!newCode || newCode === prevCodes[i]) continue;
+      const newPosLabel = POS_CODE_TO_LABEL[newCode] || "Volante";
+      const prevOvr = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60)));
+      p.posicion_natural = newPosLabel;
+      p.posicion_actual = newPosLabel;
+      if (typeof attrMod.synthesizeInnatePhysicalForPos === "function") {
+        const synPhys = attrMod.synthesizeInnatePhysicalForPos(newCode, `${club.nombre || "club"}:${p.nombre_completo || i}`, newCode === "DL");
+        PCF_PHYS_DEFS.forEach((d) => {
+          p[d.key] = Math.max(1, Math.min(20, Math.round(synPhys[d.key])));
+        });
+      }
+      if (typeof attrMod.calculateOfficialPlayerValue === "function") {
+        const weights = (attrMod.SKILL_WEIGHTS_BY_POS && attrMod.SKILL_WEIGHTS_BY_POS[newCode]) || {};
+        let newOvr = attrMod.calculateOfficialPlayerValue(p, newPosLabel);
+        for (let iter = 0; iter < 12 && Number.isFinite(newOvr) && Math.round(newOvr) < prevOvr; iter++) {
+          let bestK = null;
+          let bestW = -1;
+          for (const d of PCF_ATTR_DEFS) {
+            const curV = Math.round(Number(p[d.key]) || 1);
+            if (curV >= 20) continue;
+            const w = (weights[d.key] || 0.25) * (20 - curV);
+            if (w > bestW) { bestW = w; bestK = d.key; }
+          }
+          if (!bestK) break;
+          p[bestK] = Math.min(20, Math.round(Number(p[bestK]) || 1) + 1);
+          newOvr = attrMod.calculateOfficialPlayerValue(p, newPosLabel);
+        }
+        p.puntaje = Math.max(prevOvr, Math.min(PLAYER_OVR_MAX, Math.round(Number.isFinite(newOvr) ? newOvr : prevOvr)));
+      } else {
+        p.puntaje = prevOvr;
+      }
+      const physMax = computePhysicalMaxOvr(p);
+      if (Number.isFinite(Number(p.potencial))) {
+        p.potencial = Math.max(p.puntaje, Math.min(PLAYER_OVR_MAX, Math.min(physMax, Math.round(Number(p.potencial)))));
+      } else {
+        p.potencial = Math.max(p.puntaje, physMax);
+      }
+    }
+
+    club.posBalanceVer = 2;
+    return true;
   }
 
   function getActiveEditingClub() {
@@ -969,6 +1228,7 @@
       }
     });
     if (assignSquadPotentials(club.jugadores, club.nombre || "club", false)) mutated = true;
+    if (rebalanceSkewedCustomClub(club)) mutated = true;
     const prevN = Number(club.nivel);
     const nextN = recomputeClubRating(club);
     if (prevN !== nextN) mutated = true;
@@ -2207,6 +2467,7 @@
           ${posChips.map((id) => `<button type="button" class="club-pos-chip${squadPosFilter === id ? " is-active" : ""}" data-no-i18n="1" onclick="StandaloneApp.setSquadPosFilter('${id}')">${escapeHtml(fmtGroup(id))}</button>`).join("")}
         </div>
         <div class="club-sq-right-tools">
+          ${!club ? `<button type="button" class="btn btn-outline btn-xs sq-bestxi-btn" onclick="StandaloneApp.rerollDraftRoster()" title="${escapeHtml(tr("Generar otro plantel variado"))}">🎲 ${escapeHtml(tr("Nuevo plantel"))}</button>` : ""}
           <button type="button" class="btn btn-primary btn-xs sq-bestxi-btn" onclick="StandaloneApp.clubTacticsAutoBestXI()" title="${escapeHtml(tr("Mejor 11 (OVR actual)"))}">⚡ ${escapeHtml(tr("Mejor 11"))}</button>
           <select class="club-sq-sort" data-no-i18n="1" aria-label="${escapeHtml(tr("Ordenar:"))}" onchange="StandaloneApp.setSquadSort(this.value)">
             <option value="pos"${squadSortBy === "pos" ? " selected" : ""}>${escapeHtml(tr("En cancha"))}</option>
@@ -3318,9 +3579,12 @@
       const prevP = prevRoster[k] || prevRoster.find((rp) => normKey(rp.nombre_completo) === normKey(pName)) || null;
       const unlimRename = !!(window.BotonGame && window.BotonGame.Edition && window.BotonGame.Edition.hasUnlimitedRename && window.BotonGame.Edition.hasUnlimitedRename());
       const finalName = (!unlimRename && prevP && prevP.nameLocked) ? prevP.nombre_completo : pName;
-      const nameLockedNow = (!unlimRename && prevP && prevP.nameLocked) ? true : !isDefaultTemplateName(finalName);
+      const pInitGen = sp.initialGeneratedName || (prevP && prevP.initialGeneratedName) || "";
+      const isUnchangedGenerated = !!(pInitGen && normKey(finalName) === normKey(pInitGen));
+      const nameLockedNow = (!unlimRename && prevP && prevP.nameLocked) ? true : !(isDefaultTemplateName(finalName) || isUnchangedGenerated);
       const pRec = {
         nombre_completo: finalName,
+        initialGeneratedName: pInitGen,
         nameLocked: nameLockedNow,
         spentPe: Number(sp.spentPe) || (prevP ? (Number(prevP.spentPe) || 0) : 0),
         baseSkills: sp.baseSkills || (prevP ? prevP.baseSkills || null : null),
@@ -3365,6 +3629,7 @@
       kitPattern: pendingKitPattern || (existingClub && existingClub.kitPattern) || "solid",
       apodo: "Club Personalizado",
       isCustom: true,
+      posBalanceVer: 2,
       trainingPoints: existingClub ? (Number(existingClub.trainingPoints) || 0) : 0,
       matchesPlayed: existingClub ? (Number(existingClub.matchesPlayed) || 0) : 0,
       wins: existingClub ? (Number(existingClub.wins) || 0) : 0,
@@ -3931,7 +4196,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.26.1",
+          version: "1.26.2",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -4209,6 +4474,7 @@
     openClubLineup,
     closeClubEditor,
     startNewCustomClub,
+    rerollDraftRoster,
     selectCustomClub,
     selectPresetClub,
     resetPresetClub,
