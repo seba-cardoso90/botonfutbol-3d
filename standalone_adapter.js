@@ -508,12 +508,33 @@
   let clubTacticsBoardInst = null;
   let draftNewRoster = null;
 
+  function inferNaturalPosition(p) {
+    if (!p || typeof p !== "object") return "Volante";
+    if (p.posicion_natural && String(p.posicion_natural).trim()) return String(p.posicion_natural).trim();
+    const curPos = String(p.posicion_actual || "Volante").trim();
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    if (!attrMod || typeof attrMod.getPhysicalFitDelta !== "function") return curPos;
+    const curFit = attrMod.getPhysicalFitDelta(p, curPos);
+    if (curFit && curFit.totalDelta === 0) return curPos;
+    const candidates = ["Arquero", "Defensa", "Lateral", "Volante", "Mediocampista", "Extremo", "Delantero"];
+    let bestPos = curPos;
+    let bestScore = -1e9;
+    for (const cPos of candidates) {
+      const f = attrMod.getPhysicalFitDelta(p, cPos);
+      const ov = typeof attrMod.calculateOfficialPlayerValue === "function" ? (attrMod.calculateOfficialPlayerValue(p, cPos) || 0) : 0;
+      const sc = (f ? f.totalDelta : 0) * 10 + ov + (cPos === curPos ? 0.5 : 0);
+      if (sc > bestScore) { bestScore = sc; bestPos = cPos; }
+    }
+    return bestPos;
+  }
+
   function createDraftRoster() {
     const roster = DEFAULT_ROSTER_TEMPLATE.map((r, i) => {
       const dp = {
         numero_actual: r.num,
         nombre_completo: r.name,
         posicion_actual: r.pos,
+        posicion_natural: r.pos,
         puntaje: starterInitialRating(i, r.pos),
         careerGoals: 0,
         goalsBank: 0,
@@ -910,6 +931,7 @@
           club_actual: club.nombre || "",
           numero_actual: String(num),
           posicion_actual: tpl.pos,
+          posicion_natural: tpl.pos,
           foto: "",
           puntaje: starterInitialRating(addIdx, tpl.pos),
           careerGoals: 0,
@@ -941,6 +963,10 @@
         mutated = true;
       }
       if (ensurePlayerPhysicalAttrs(p)) mutated = true;
+      if (!p.posicion_natural) {
+        p.posicion_natural = inferNaturalPosition(p);
+        mutated = true;
+      }
     });
     if (assignSquadPotentials(club.jugadores, club.nombre || "club", false)) mutated = true;
     const prevN = Number(club.nivel);
@@ -1066,6 +1092,10 @@
       if (p.nameLocked === undefined) p.nameLocked = true;
       if (!Array.isArray(p.evoLog)) p.evoLog = [];
       if (ensurePlayerPhysicalAttrs(p)) mutated = true;
+      if (!p.posicion_natural) {
+        p.posicion_natural = p.posicion_actual || "Volante";
+        mutated = true;
+      }
     });
     if (assignSquadPotentials(club.jugadores, club.nombre || "preset", true)) mutated = true;
     const prevN = Number(club.nivel);
@@ -2060,7 +2090,11 @@
             <span class="cd-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.nombre_completo)}</span>
             ${nameLockControl}
           </div>
-          <div class="cd-meta">${escapeHtml(tr(curPos))} • ${escapeHtml(roleTag)} • ${escapeHtml(tr("Escala 1–20"))}</div>
+          <div class="cd-meta">${escapeHtml(tr(curPos))} • ${(() => {
+            const natPos = p.posicion_natural || curPos;
+            const sameNat = String(natPos).toLowerCase() === String(curPos).toLowerCase();
+            return `<span class="nat-pos-tag ${sameNat ? "is-match" : "is-oop"}">${sameNat ? "✓ " : "⚠ "}${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(tr(natPos))}</span>`;
+          })()} • ${escapeHtml(roleTag)} • ${escapeHtml(tr("Escala 1–20"))}</div>
         </div>
         <div class="cd-ovr-box">
           <div class="cd-ovr-val ${tierCls}">${rat}${cmp ? deltaHtml(rat, cmp.puntaje) : ""}</div>
@@ -2185,13 +2219,23 @@
       const p = entry.player;
       const i = entry.origIdx;
       const curPos = p.posicion_actual || "Volante";
+      const natPos = p.posicion_natural || curPos;
       const lineCls = lineClassForPos(curPos);
       const rat = Math.max(50, Math.min(PLAYER_OVR_MAX, Math.round(Number(p.puntaje) || 60)));
       const pot = computePlayerPotential(p);
       const tierCls = rat >= 85 ? "is-gold" : rat >= 74 ? "is-blue" : "";
       const isSel = i === selectedPlayerIdx;
       const bestVal = Math.max(...PCF_ATTR_DEFS.map((d) => Math.round(Number(p[d.key]) || 0)));
-      const opts = positions.map((pos) => `<option value="${pos}"${curPos === pos ? " selected" : ""}>${escapeHtml(tr(pos))}</option>`).join("");
+      const attrModP = window.BotonGame && window.BotonGame.Attributes;
+      const natCode = attrModP && attrModP.normalizePos ? attrModP.normalizePos(natPos) : natPos;
+      const curCode = attrModP && attrModP.normalizePos ? attrModP.normalizePos(curPos) : curPos;
+      const natAff = attrModP && typeof attrModP.posAffinityScore === "function" ? attrModP.posAffinityScore(natCode, curCode) : (natCode === curCode ? 100 : 60);
+      const natBadgeHtml = natAff >= 100
+        ? `<span class="nat-pos-tag is-match" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(tr(natPos))}">✓ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`
+        : natAff >= 68
+          ? `<span class="nat-pos-tag is-compat" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(tr(natPos))}">~ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`
+          : `<span class="nat-pos-tag is-oop" title="${escapeHtml(tr("Fuera de puesto"))} (${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(tr(natPos))})">⚠ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`;
+      const opts = positions.map((pos) => `<option value="${pos}"${curPos === pos ? " selected" : ""}>${pos === natPos ? "⭐ " : ""}${escapeHtml(tr(pos))}</option>`).join("");
       const isNameLocked = !!(club && isPlayerNameEffectivelyLocked(p));
       const nameHtml = isNameLocked
         ? `<div class="pcf-name-locked-wrap" onclick="event.stopPropagation()">
@@ -2212,7 +2256,10 @@
 
       return `<div class="club-sq-row ${lineCls}${isSel ? " is-selected" : ""}" data-pcard-idx="${i}" onclick="StandaloneApp.selectRosterPlayer(${i})">
         <input type="text" class="sq-num-pill" value="${escapeHtml(p.numero_actual || String(i + 1))}" maxlength="3" onclick="event.stopPropagation()" oninput="StandaloneApp.onRosterFieldInput(${i}, 'num', this.value)">
-        <div class="sq-name-cell">${topIds.has(i) ? `<span class="sq-star-badge" title="Destacado">⭐</span>` : ""}${nameHtml}</div>
+        <div class="sq-name-cell" style="flex-direction:column;align-items:flex-start;gap:0.1rem;">
+          <div style="display:flex;align-items:center;gap:0.2rem;width:100%;">${topIds.has(i) ? `<span class="sq-star-badge" title="Destacado">⭐</span>` : ""}${nameHtml}</div>
+          ${natBadgeHtml}
+        </div>
         <select class="pcf-in-pos" onclick="event.stopPropagation()" onchange="StandaloneApp.onRosterPosChange(${i}, this.value)">${opts}</select>
         ${skillChips}
         <span class="sq-ovr-pill ${tierCls}">${rat}</span>
@@ -2272,7 +2319,7 @@
           </div>
           <select class="club-sq-sort" style="height:28px;max-width:220px;" onchange="StandaloneApp.clubTacticsChangeFormation(this.value)">${formOpts}</select>
           <div style="display:flex;gap:0.28rem;flex-wrap:wrap;">
-            ${tacticsEditMode ? `<button type="button" class="btn btn-success btn-xs" onclick="StandaloneApp.clubTacticsSaveFormation(false)">💾 ${escapeHtml(tr("Guardar"))}</button><button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.clubTacticsSaveFormation(true)">➕ ${escapeHtml(tr("Guardar como Nueva"))}</button>${resetOrDelBtn}` : ""}
+            ${!tacticsEditMode ? `<button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.clubTacticsAutoBestXI()">⚡ ${escapeHtml(tr("Mejor 11 (OVR actual)"))}</button>` : `<button type="button" class="btn btn-success btn-xs" onclick="StandaloneApp.clubTacticsSaveFormation(false)">💾 ${escapeHtml(tr("Guardar"))}</button><button type="button" class="btn btn-primary btn-xs" onclick="StandaloneApp.clubTacticsSaveFormation(true)">➕ ${escapeHtml(tr("Guardar como Nueva"))}</button>${resetOrDelBtn}`}
           </div>
         </div>
         <div class="tactics-view-tools">
@@ -2679,6 +2726,32 @@
     renderActiveClubEditorTab();
   }
 
+  function clubTacticsAutoBestXI() {
+    const club = getActiveEditingClub();
+    const rows = getWorkingRoster();
+    const attrMod = window.BotonGame && window.BotonGame.Attributes;
+    if (!club || !attrMod || typeof attrMod.computeBestXIByCurrentOvr !== "function") return;
+    const curForm = tacticsFormationName || "4.3.3 Saque inicial";
+    const resolved = rows.map((r, i) => {
+      const rp = attrMod.resolvePlayerAttributes(r);
+      rp.playerKey = rp.name || r.nombre_completo || `p_${i}`;
+      rp._origIdx = i;
+      return rp;
+    });
+    const best = attrMod.computeBestXIByCurrentOvr(resolved, curForm, []);
+    if (!best || best.starters.filter(Boolean).length < 11) return;
+    const toEntry = (rp, sIdx) => ({ player: rows[rp._origIdx], origIdx: rp._origIdx, slotIdx: sIdx });
+    const starterEntries = best.starters.map((rp, sIdx) => toEntry(rp, sIdx));
+    const benchEntries = best.bench.map((rp) => toEntry(rp, -1));
+    saveClubLineupFromSplit(club, rows, starterEntries, benchEntries, curForm);
+    tacticsSelectedSlot = -1;
+    tacticsSelectedBenchIdx = -1;
+    const tr = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+    window.showToast(`⚡ ${tr("Mejor 11 armado")} (${tr(curForm)} • OVR ${best.avgOvr})`, "success");
+    renderClubEditorEvoBar();
+    renderActiveClubEditorTab();
+  }
+
   // ==================== TAB 3: VALORACIÓN Y ANÁLISIS ====================
   function renderClubAnalysisPane(club, rows, split) {
     const host = document.getElementById("clubAnalysisWorkspace");
@@ -2805,6 +2878,9 @@
     const club = getActiveEditingClub();
     const p = (club && club.jugadores && club.jugadores[playerIdx]) ? club.jugadores[playerIdx] : null;
     if (!p || !attrMod) return;
+    // Fijar primero la alineación actual para que probar posiciones NO mande al jugador al banco ni a la reserva
+    const prevSplit = club ? resolveClubStartersSplit(club, club.jugadores) : null;
+    if (!p.posicion_natural) p.posicion_natural = p.posicion_actual || newPos;
     p.posicion_actual = newPos;
     // Los atributos físicos (DIÁ, ALT, PES, ÁNG) son innatos y NUNCA cambian al mover de posición.
     ensurePlayerPhysicalAttrs(p);
@@ -2815,6 +2891,9 @@
       }
     }
     if (club) {
+      if (prevSplit && prevSplit.starterEntries.length >= 11) {
+        saveClubLineupFromSplit(club, club.jugadores, prevSplit.starterEntries, prevSplit.benchEntries, prevSplit.formationName);
+      }
       recomputeClubRating(club);
       renderClubEditorEvoBar();
       renderActiveClubEditorTab();
@@ -3668,7 +3747,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.24.2",
+          version: "1.25.0",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,
@@ -3987,6 +4066,7 @@
     clubTacticsStartFreeDrag,
     clubTacticsSaveFormation,
     clubTacticsResetOrDeleteFormation,
+    clubTacticsAutoBestXI,
     requestPlayerRename,
     getRenamePasses,
     refreshClubEditorView,

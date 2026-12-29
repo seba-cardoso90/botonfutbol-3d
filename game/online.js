@@ -18,6 +18,8 @@ window.BotonGame = window.BotonGame || {};
   let session = null;
   let unloadBound = false;
   let lastMyTurnFlag = false;
+  let outboundChain = Promise.resolve();
+  let forcePollFn = null;
 
   function getApiBase() {
     const base = typeof window.BOTON_ONLINE_API_BASE === "string" ? window.BOTON_ONLINE_API_BASE.trim() : "";
@@ -487,9 +489,22 @@ window.BotonGame = window.BotonGame || {};
     };
 
     tick();
+    forcePollFn = () => {
+      if (!session || !session.pollActive || session.pollingBusy) return;
+      if (session.pollTimer) {
+        clearTimeout(session.pollTimer);
+        session.pollTimer = null;
+      }
+      tick();
+    };
+  }
+
+  function forcePollNow() {
+    if (typeof forcePollFn === "function") forcePollFn();
   }
 
   function stopPolling() {
+    forcePollFn = null;
     if (session) {
       session.pollActive = false;
       if (session.pollTimer) {
@@ -554,21 +569,149 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  async function sendAction(type, payload) {
-    if (!session || !session.code || !session.playerToken) return false;
-    if (type === "shot" || type === "confirm_phase" || type === "turn_timeout" || type === "toss_choice") {
+  function snapshotFullState(st) {
+    if (!st) return null;
+    const safeClone = (obj) => {
+      try { return obj ? JSON.parse(JSON.stringify(obj)) : null; } catch (_) { return null; }
+    };
+    return {
+      shotCount: st.shotCount || 0,
+      phase: st.phase,
+      phaseTeam: st.phaseTeam,
+      currentTurn: st.currentTurn,
+      teamSides: Array.isArray(st.teamSides) ? st.teamSides.slice() : [-1, 1],
+      scores: [
+        st.teams && st.teams[0] ? (st.teams[0].score || 0) : 0,
+        st.teams && st.teams[1] ? (st.teams[1].score || 0) : 0,
+      ],
+      clockSec: Number(st.clockSec) || 0,
+      clockRunning: !!st.clockRunning,
+      overtimeFinalPlay: !!st.overtimeFinalPlay,
+      extraTimeActive: !!st.extraTimeActive,
+      currentShotType: st.currentShotType || "open",
+      currentShotIsThrowIn: !!st.currentShotIsThrowIn,
+      forcedShooterId: st.forcedShooterId || null,
+      throwInLockedBtnId: Array.isArray(st.throwInLockedBtnId) ? st.throwInLockedBtnId.slice() : [null, null],
+      setupContext: safeClone(st.setupContext),
+      shootout: safeClone(st.shootout),
+      ball: st.ball ? { x: st.ball.x, y: st.ball.y, z: st.ball.z || 0 } : null,
+      buttons: Array.isArray(st.buttons)
+        ? st.buttons.map((b) => ({
+            id: b.id,
+            x: b.x,
+            y: b.y,
+            expelled: !!b.expelled,
+            yellowCards: b.yellowCards || 0,
+          }))
+        : [],
+      bannerText: st.bannerText || "",
+      bannerSubtext: st.bannerSubtext || "",
+      goalBanner: st.goalBanner ? { title: st.goalBanner.title || "", sub: st.goalBanner.sub || "", kind: st.goalBanner.kind || null } : null,
+    };
+  }
+
+  function applyFullStateSnapshot(st, snap) {
+    if (!st || !snap) return false;
+    st.tracker = null;
+    if (typeof snap.shotCount === "number") st.shotCount = snap.shotCount;
+    if (snap.phase) st.phase = snap.phase;
+    if (typeof snap.phaseTeam === "number") st.phaseTeam = snap.phaseTeam;
+    if (typeof snap.currentTurn === "number") st.currentTurn = snap.currentTurn;
+    if (Array.isArray(snap.teamSides) && snap.teamSides.length === 2) st.teamSides = snap.teamSides.slice();
+    if (Array.isArray(snap.scores) && st.teams && st.teams[0] && st.teams[1]) {
+      st.teams[0].score = Number(snap.scores[0]) || 0;
+      st.teams[1].score = Number(snap.scores[1]) || 0;
+    }
+    if (typeof snap.clockSec === "number") st.clockSec = snap.clockSec;
+    if (typeof snap.clockRunning === "boolean") st.clockRunning = snap.clockRunning;
+    if (typeof snap.overtimeFinalPlay === "boolean") st.overtimeFinalPlay = snap.overtimeFinalPlay;
+    if (typeof snap.extraTimeActive === "boolean") st.extraTimeActive = snap.extraTimeActive;
+    st.currentShotType = snap.currentShotType || "open";
+    st.currentShotIsThrowIn = !!snap.currentShotIsThrowIn;
+    st.forcedShooterId = snap.forcedShooterId || null;
+    if (Array.isArray(snap.throwInLockedBtnId)) st.throwInLockedBtnId = snap.throwInLockedBtnId.slice();
+    try {
+      st.setupContext = snap.setupContext ? JSON.parse(JSON.stringify(snap.setupContext)) : null;
+      if (snap.shootout) st.shootout = JSON.parse(JSON.stringify(snap.shootout));
+    } catch (_) {}
+
+    if (snap.ball && st.ball) {
+      st.ball.x = snap.ball.x;
+      st.ball.y = snap.ball.y;
+      st.ball.z = snap.ball.z || 0;
+      st.ball.vx = 0;
+      st.ball.vy = 0;
+      st.ball.vz = 0;
+      st.ball.restingOnButtonId = null;
+      st.ball.handballType = null;
+    }
+    if (Array.isArray(snap.buttons) && Array.isArray(st.buttons)) {
+      const m = new Map();
+      for (const item of snap.buttons) m.set(item.id, item);
+      for (const b of st.buttons) {
+        const s = m.get(b.id);
+        if (s) {
+          b.x = s.x;
+          b.y = s.y;
+          b.vx = 0;
+          b.vy = 0;
+          b.expelled = !!s.expelled;
+          if (typeof s.yellowCards === "number") b.yellowCards = s.yellowCards;
+        }
+      }
+    }
+    if (snap.bannerText) st.bannerText = snap.bannerText;
+    if (snap.bannerSubtext !== undefined) st.bannerSubtext = snap.bannerSubtext;
+    if (snap.goalBanner && snap.goalBanner.title) {
+      st.goalBanner = { title: snap.goalBanner.title, sub: snap.goalBanner.sub || "", timer: 3.0, kind: snap.goalBanner.kind || null };
+    }
+    if (BG.Rules) {
+      if (st.phase === "PLAYING" && typeof BG.Rules.resetShotTimer === "function") {
+        BG.Rules.resetShotTimer(st);
+      } else if (typeof BG.Rules.isSetupPhase === "function" && BG.Rules.isSetupPhase(st.phase)) {
+        st.setupTimerSec = (typeof BG.Rules.isGoalKickSetupPhase === "function" && BG.Rules.isGoalKickSetupPhase(st.phase)) ? 20 : 15;
+        st.shotTimerSec = 0;
+      } else if (st.phase === "FULL_TIME") {
+        st.setupTimerSec = 0;
+        st.shotTimerSec = 0;
+      }
+    }
+    return true;
+  }
+
+  function sendAction(type, payload) {
+    if (!session || !session.code || !session.playerToken) return Promise.resolve(false);
+    const snapCode = session.code;
+    const snapToken = session.playerToken;
+    if (type === "shot" || type === "confirm_phase" || type === "turn_timeout" || type === "toss_choice" || type === "shot_result") {
       lastMyTurnFlag = false;
     }
-    const res = await apiPost("/api/game/rooms/action", {
-      code: session.code,
-      playerToken: session.playerToken,
-      type,
-      payload,
-    });
-    if (res.success && res.seq > session.lastSeq) {
-      session.lastSeq = res.seq;
-    }
-    return !!res.success;
+    const task = async () => {
+      const delays = [0, 350, 800, 1500];
+      for (let attempt = 0; attempt < delays.length; attempt++) {
+        if (!session || session.code !== snapCode || session.playerToken !== snapToken) return false;
+        if (delays[attempt] > 0) {
+          await new Promise((r) => setTimeout(r, delays[attempt]));
+        }
+        const res = await apiPost("/api/game/rooms/action", {
+          code: snapCode,
+          playerToken: snapToken,
+          type,
+          payload,
+        });
+        if (res && res.success) {
+          if (session && session.code === snapCode && res.seq > session.lastSeq) {
+            session.lastSeq = res.seq;
+          }
+          return true;
+        }
+        if (res && res.error && /expirada|inexistente|inválido/i.test(res.error)) return false;
+      }
+      return false;
+    };
+    const next = outboundChain.then(task, task);
+    outboundChain = next.catch(() => {});
+    return next;
   }
 
   function sendTossChoice(type, value) {
@@ -579,6 +722,7 @@ window.BotonGame = window.BotonGame || {};
     return sendAction("confirm_phase", {
       phase: st.phase,
       snapshot: snapshotPositions(st),
+      fullState: snapshotFullState(st),
     });
   }
 
@@ -588,7 +732,14 @@ window.BotonGame = window.BotonGame || {};
       dirX,
       dirY,
       power01,
+      shotCount: st.shotCount,
       snapshotBefore: snapshotPositions(st),
+    });
+  }
+
+  function sendShotResult(st) {
+    return sendAction("shot_result", {
+      fullState: snapshotFullState(st),
     });
   }
 
@@ -596,6 +747,7 @@ window.BotonGame = window.BotonGame || {};
     return sendAction("turn_timeout", {
       team: st.currentTurn,
       snapshot: snapshotPositions(st),
+      fullState: snapshotFullState(st),
     });
   }
 
@@ -663,10 +815,14 @@ window.BotonGame = window.BotonGame || {};
     sendTossChoice,
     sendConfirmPhase,
     sendShot,
+    sendShotResult,
     sendTurnTimeout,
     sendSubstitution,
     sendPause,
     sendResume,
+    forcePollNow,
+    snapshotFullState,
+    applyFullStateSnapshot,
     applyPositionsSnapshot,
     isMyTurn,
     getSession,

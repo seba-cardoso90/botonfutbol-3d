@@ -515,6 +515,8 @@ window.BotonGame = window.BotonGame || {};
       shortName: getShortLabel(rawPlayer),
       number: String(rawPlayer.numero_actual || "").trim() || "",
       pos,
+      naturalPos: normalizePos(rawPlayer.posicion_natural || rawPlayer.posicion_actual || forcedPos || "MC"),
+      naturalPosLabel: rawPlayer.posicion_natural || rawPlayer.posicion_actual || forcedPos || "Volante",
       isGK,
       foto: rawPlayer.foto || "",
       buttonTexture: visualStyle.buttonTexture,
@@ -1164,6 +1166,117 @@ window.BotonGame = window.BotonGame || {};
     return [pal1, pal2];
   }
 
+  function computeBestXIByCurrentOvr(allPlayers, formationName, suspendedNames) {
+    const suspSet = new Set(Array.isArray(suspendedNames) ? suspendedNames : []);
+    const list = (Array.isArray(allPlayers) ? allPlayers : []).filter((p) => p && !suspSet.has(p.name));
+    const slotDescs = getFormationSlotDescriptors(formationName || "4.3.3 Saque inicial");
+    const getNatPos = (p) => normalizePos(p.naturalPos || p.pos || (p.raw && (p.raw.posicion_natural || p.raw.posicion_actual)) || "MC");
+    const curOvrForRole = (p, role) => {
+      const baseOvr = Number(p.puntaje) || 60;
+      if (p.attrs && typeof calculateOfficialPlayerValue === "function") {
+        const v = calculateOfficialPlayerValue(p.attrs, role);
+        if (Number.isFinite(v)) return v;
+      }
+      return baseOvr;
+    };
+    const scoreForSlot = (p, slotRole) => {
+      const nat = getNatPos(p);
+      const isGkP = !!p.isGK || nat === "GK";
+      if (slotRole === "GK") return curOvrForRole(p, "GK") + (isGkP ? 35 : -50);
+      const aff = posAffinityScore(nat, slotRole);
+      return curOvrForRole(p, slotRole) + aff * 0.14 + (isGkP ? -50 : 0);
+    };
+
+    const used = new Set();
+    const starters = new Array(11).fill(null);
+
+    // 1. Slot 0: Mejor arquero disponible por OVR actual
+    let bestGk = null;
+    let bestGkScore = -1e9;
+    for (const p of list) {
+      const sc = scoreForSlot(p, "GK");
+      if (sc > bestGkScore) { bestGkScore = sc; bestGk = p; }
+    }
+    if (bestGk) {
+      starters[0] = bestGk;
+      used.add(bestGk.playerKey || bestGk.name);
+    }
+
+    // 2. Slots 1..10: Asignación greedy inicial (mejor afinidad + OVR actual, sin potencial)
+    const pairs = [];
+    for (let sIdx = 1; sIdx < Math.min(11, slotDescs.length); sIdx++) {
+      const role = slotDescs[sIdx].role || slotDescs[sIdx].shortRole || "MC";
+      for (const p of list) {
+        const pk = p.playerKey || p.name;
+        if (used.has(pk)) continue;
+        pairs.push({ sIdx, p, pk, score: scoreForSlot(p, role) });
+      }
+    }
+    pairs.sort((a, b) => b.score - a.score);
+    for (const pair of pairs) {
+      if (starters[pair.sIdx] || used.has(pair.pk)) continue;
+      starters[pair.sIdx] = pair.p;
+      used.add(pair.pk);
+    }
+    for (let sIdx = 1; sIdx < 11; sIdx++) {
+      if (!starters[sIdx]) {
+        const rem = list.find((p) => !used.has(p.playerKey || p.name));
+        if (rem) { starters[sIdx] = rem; used.add(rem.playerKey || rem.name); }
+      }
+    }
+
+    // 3. Refinamiento 2-opt (swaps entre titulares y con el banco)
+    let improved = true;
+    for (let pass = 0; pass < 12 && improved; pass++) {
+      improved = false;
+      for (let i = 1; i < 11; i++) {
+        if (!starters[i]) continue;
+        const ri = (slotDescs[i] && (slotDescs[i].role || slotDescs[i].shortRole)) || "MC";
+        // Intercambio entre dos titulares
+        for (let j = i + 1; j < 11; j++) {
+          if (!starters[j]) continue;
+          const rj = (slotDescs[j] && (slotDescs[j].role || slotDescs[j].shortRole)) || "MC";
+          const cur = scoreForSlot(starters[i], ri) + scoreForSlot(starters[j], rj);
+          const swp = scoreForSlot(starters[j], ri) + scoreForSlot(starters[i], rj);
+          if (swp > cur + 0.01) {
+            const tmp = starters[i]; starters[i] = starters[j]; starters[j] = tmp;
+            improved = true;
+          }
+        }
+        // Intercambio con suplente/reserva
+        for (const cand of list) {
+          const ck = cand.playerKey || cand.name;
+          if (used.has(ck)) continue;
+          const cur = scoreForSlot(starters[i], ri);
+          const nxt = scoreForSlot(cand, ri);
+          if (nxt > cur + 0.01) {
+            const old = starters[i];
+            used.delete(old.playerKey || old.name);
+            starters[i] = cand;
+            used.add(ck);
+            improved = true;
+          }
+        }
+      }
+    }
+
+    // 4. Suplentes (7: 1 arquero suplente + 6 mejores de campo por OVR actual) y reservas
+    const remAll = list.filter((p) => !used.has(p.playerKey || p.name));
+    const remGks = remAll.filter((p) => p.isGK || getNatPos(p) === "GK").sort((a, b) => (Number(b.puntaje) || 0) - (Number(a.puntaje) || 0));
+    const remField = remAll.filter((p) => !(p.isGK || getNatPos(p) === "GK")).sort((a, b) => (Number(b.puntaje) || 0) - (Number(a.puntaje) || 0));
+    const bench = [];
+    if (remGks.length > 0) bench.push(remGks.shift());
+    while (bench.length < 7 && remField.length > 0) bench.push(remField.shift());
+    while (bench.length < 7 && remGks.length > 0) bench.push(remGks.shift());
+    const reserves = remField.concat(remGks);
+
+    const active11 = starters.filter(Boolean);
+    const avgOvr = active11.length
+      ? Math.round(active11.reduce((acc, p) => acc + (Number(p.puntaje) || 60), 0) / active11.length)
+      : 60;
+    return { starters, bench, reserves, avgOvr };
+  }
+
   BG.Attributes = {
     POSITION_WEIGHTS,
     SKILL_DEFS,
@@ -1187,6 +1300,8 @@ window.BotonGame = window.BotonGame || {};
     buildSquadEleven,
     getFormationSlotDescriptors,
     autoOrderPlayersToFormation,
+    posAffinityScore,
+    computeBestXIByCurrentOvr,
     loadDefaultLineup,
     saveDefaultLineup,
     clearDefaultLineup,

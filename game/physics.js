@@ -102,14 +102,16 @@ window.BotonGame = window.BotonGame || {};
     };
   }
 
-  function createShotTracker(shooterBtn, buttons, ball, teamTurn, ballSkinId) {
+  function createShotTracker(shooterBtn, buttons, ball, teamTurn, ballSkinId, themeIdOpt) {
     const startPos = {};
     for (const b of buttons) {
       startPos[b.id] = { x: b.x, y: b.y };
     }
-    const activeTheme = BG.TableThemes && typeof BG.TableThemes.getActive === "function"
-      ? BG.TableThemes.getActive()
-      : null;
+    const activeTheme = (themeIdOpt && BG.TableThemes && typeof BG.TableThemes.get === "function")
+      ? BG.TableThemes.get(themeIdOpt)
+      : (BG.TableThemes && typeof BG.TableThemes.getActive === "function"
+        ? BG.TableThemes.getActive()
+        : null);
     const effBallId = ballSkinId || (BG.Progression && typeof BG.Progression.getEquippedBall === "function" ? BG.Progression.getEquippedBall() : "ball_classic");
     const ballPhys = (BG.Progression && typeof BG.Progression.getBallPhysics === "function")
       ? BG.Progression.getBallPhysics(effBallId)

@@ -667,10 +667,13 @@ window.BotonGame = window.BotonGame || {};
     st.ball.restingOffsetY = 0;
     st.ball.handballType = null;
 
-    const activeBallId = st.localBallOverride
-      || (st.onlineRoom && st.onlineRoom.host && st.onlineRoom.host.equippedBall)
-      || (BG.Progression && typeof BG.Progression.getEquippedBall === "function" ? BG.Progression.getEquippedBall() : "ball_classic");
-    st.tracker = BG.Physics.createShotTracker(btn, st.buttons, st.ball, btn.team, activeBallId);
+    const isOnlineRoom = st.mode === "online" && !!st.onlineRoom;
+    const activeBallId = isOnlineRoom
+      ? ((st.onlineRoom.host && st.onlineRoom.host.equippedBall) || "ball_classic")
+      : (st.localBallOverride
+        || (BG.Progression && typeof BG.Progression.getEquippedBall === "function" ? BG.Progression.getEquippedBall() : "ball_classic"));
+    const canonicalThemeId = isOnlineRoom ? (st.onlineRoom.themeId || "clasica") : undefined;
+    st.tracker = BG.Physics.createShotTracker(btn, st.buttons, st.ball, btn.team, activeBallId, canonicalThemeId);
     st.tracker.enableAudio = true;
     // Para lanzadores ubicados momentáneamente en el borde externo en córner/lateral/tiro libre,
     // su punto seguro de retorno si vuelven a salir es dentro de cancha cerca de donde estaban
@@ -2726,10 +2729,10 @@ window.BotonGame = window.BotonGame || {};
           const secLbl = (isGoalKickSetupPhase(st.phase) || st.mode === "ai") ? 20 : 15;
           addLog(st, "⏱️", `Tiempo de acomodamiento (${secLbl}s) cumplido para ${st.teams[st.phaseTeam].name}.`);
         }
+        confirmCurrentSetupPhase(st);
         if (st.mode === "online" && BG.Online && BG.Online.sendConfirmPhase) {
           BG.Online.sendConfirmPhase(st);
         }
-        confirmCurrentSetupPhase(st);
         phaseAutoChanged = true;
       }
     }
@@ -2743,10 +2746,10 @@ window.BotonGame = window.BotonGame || {};
         (st.mode === "ai" && !st.challenge && st.currentTurn !== st.aiTeam) ||
         (st.mode === "online" && st.onlineRoom && st.onlineRoom.seat === st.currentTurn);
       if (st.shotTimerSec <= 0 && isActiveShooterClient) {
+        handleShotTimeout(st);
         if (st.mode === "online" && BG.Online && BG.Online.sendTurnTimeout) {
           BG.Online.sendTurnTimeout(st);
         }
-        handleShotTimeout(st);
         phaseAutoChanged = true;
       }
     }
@@ -2761,9 +2764,11 @@ window.BotonGame = window.BotonGame || {};
     const nextTeam = 1 - timedOutTeam;
     const loserName = st.teams[timedOutTeam].name;
     const nextName = st.teams[nextTeam].name;
+    const shotType = st.currentShotType || "open";
+    const wasThrowIn = !!st.currentShotIsThrowIn;
 
     // En tanda de penales, agotar el tiempo límite cuenta como penal errado
-    if (st.currentShotType === "shootout_penalty" && st.shootout && st.shootout.active) {
+    if (shotType === "shootout_penalty" && st.shootout && st.shootout.active) {
       const so = st.shootout;
       const shBtn = st.buttons.find((b) => b.id === st.forcedShooterId) || null;
       if (shBtn && !so.usedShooters[timedOutTeam].includes(shBtn.id)) {
@@ -2786,7 +2791,39 @@ window.BotonGame = window.BotonGame || {};
       return;
     }
 
-    // En juego normal o pelota parada, agotar el tiempo límite hace perder el turno
+    // Saque de banda: pierde el lateral y saca de banda el rival desde el mismo punto
+    if (wasThrowIn || shotType === "throwin") {
+      const side = st.ball.y <= C.CENTER_Y ? "top" : "bottom";
+      const tx = clamp(st.ball.x, 3, C.PITCH_W - 3);
+      const ty = side === "top" ? 0.85 : C.PITCH_H - 0.85;
+      addLog(st, "⏱️", `Tiempo límite (${limitSec}s) cumplido: ${loserName} perdió el lateral — Saque de banda para ${nextName}.`);
+      showToastBanner(st, `⏱️ TIEMPO DE TIRO AGOTADO (${limitSec}s)`, `${loserName} perdió el lateral → Saque de banda para ${nextName}.`);
+      startThrowIn(st, nextTeam, tx, ty, side);
+      return;
+    }
+
+    // Córner: pierde el córner y saca de arco el rival
+    if (shotType === "corner") {
+      addLog(st, "⏱️", `Tiempo límite (${limitSec}s) cumplido: ${loserName} perdió el córner — Saque de arco para ${nextName}.`);
+      showToastBanner(st, `⏱️ TIEMPO DE TIRO AGOTADO (${limitSec}s)`, `${loserName} perdió el córner → Saque de arco para ${nextName}.`);
+      startGoalKick(st, nextTeam);
+      return;
+    }
+
+    // Penal en partido: pierde el penal y saca de arco el rival
+    if (shotType === "penalty") {
+      addLog(st, "⏱️", `Tiempo límite (${limitSec}s) cumplido: ${loserName} perdió el penal — Saque de arco para ${nextName}.`);
+      showToastBanner(st, `⏱️ TIEMPO DE TIRO AGOTADO (${limitSec}s)`, `${loserName} perdió el penal → Saque de arco para ${nextName}.`);
+      startGoalKick(st, nextTeam);
+      return;
+    }
+
+    // Tiro libre, saque de arco o jugada abierta: pierde el turno / saque y juega el rival
+    const lostLbl = shotType === "freekick"
+      ? "perdió el tiro libre"
+      : shotType === "goalkick"
+        ? "perdió el saque de arco"
+        : "perdió el turno";
     st.forcedShooterId = null;
     st.currentShotIsThrowIn = false;
     st.currentShotType = "open";
@@ -2795,8 +2832,8 @@ window.BotonGame = window.BotonGame || {};
     st.phaseTeam = nextTeam;
     st.setupTimerSec = 0;
     resetShotTimer(st);
-    addLog(st, "⏱️", `Tiempo límite de tiro (${limitSec}s) cumplido para ${loserName} — pierde el turno. Juega ${nextName}.`);
-    showToastBanner(st, `⏱️ TIEMPO DE TIRO AGOTADO (${limitSec}s)`, `${loserName} perdió el turno • Juega ${nextName}`);
+    addLog(st, "⏱️", `Tiempo límite de tiro (${limitSec}s) cumplido para ${loserName} — ${lostLbl}. Juega ${nextName}.`);
+    showToastBanner(st, `⏱️ TIEMPO DE TIRO AGOTADO (${limitSec}s)`, `${loserName} ${lostLbl} • Juega ${nextName}`);
     updateTurnBanner(st);
   }
 

@@ -111,6 +111,27 @@ window.BotonGame = window.BotonGame || {};
   let lastTexRev2D = -1;
   let tossFlipTimerId = null;
   let lastTossRenderKey = "";
+  let onlineRemoteQueue = [];
+  let pendingRemoteShotResult = null;
+  let lastRemoteActionTs = 0;
+  let lastRemotePollNudgeTs = 0;
+
+  function drainOnlineRemoteQueue() {
+    if (!matchState || matchState.mode !== "online" || matchState.phase === "RESOLVING") return;
+    if (pendingRemoteShotResult && BG.Online && typeof BG.Online.applyFullStateSnapshot === "function") {
+      const snap = pendingRemoteShotResult;
+      pendingRemoteShotResult = null;
+      BG.Online.applyFullStateSnapshot(matchState, snap);
+      forceRenderNextFrame = true;
+      syncHud();
+    }
+    let guard = 0;
+    while (onlineRemoteQueue.length > 0 && matchState && matchState.phase !== "RESOLVING" && guard < 12) {
+      guard++;
+      const nextAct = onlineRemoteQueue.shift();
+      handleRemoteOnlineAction(nextAct, true);
+    }
+  }
 
   function clearTossFlipTimers() {
     if (tossFlipTimerId !== null) {
@@ -349,6 +370,10 @@ window.BotonGame = window.BotonGame || {};
     recordedShotNum = -1;
     physicsAccum = 0;
     lastAnimatedLogKey = "";
+    onlineRemoteQueue = [];
+    pendingRemoteShotResult = null;
+    lastRemoteActionTs = Date.now();
+    lastRemotePollNudgeTs = 0;
     clearTossFlipTimers();
     subsEditor.open = false;
     el("gameSubsOverlay")?.classList.add("hidden");
@@ -637,6 +662,8 @@ window.BotonGame = window.BotonGame || {};
 
     if (BG.Replays && BG.Replays.isPlaying()) BG.Replays.stopPlayback(matchState);
     if (wasOnline && BG.Online) await BG.Online.leaveRoom(!!(st && st._voluntaryOnlineForfeit));
+    onlineRemoteQueue = [];
+    pendingRemoteShotResult = null;
     if (window.BotonSound && typeof window.BotonSound.setCrowdActive === "function") {
       window.BotonSound.setCrowdActive(false);
     }
@@ -897,7 +924,8 @@ window.BotonGame = window.BotonGame || {};
       }
       if (BG.Replays) BG.Replays.captureStep(st, dt);
 
-      if (BG.Physics.isEverythingStopped(st.buttons, st.ball) || (st.tracker && st.tracker.elapsed > 7.5)) {
+      const isRemoteBehind = st.mode === "online" && (onlineRemoteQueue.length > 0 || !!pendingRemoteShotResult);
+      if (isRemoteBehind || BG.Physics.isEverythingStopped(st.buttons, st.ball) || (st.tracker && st.tracker.elapsed > 7.5)) {
         physicsAccum = 0;
         const trackerBeforeResolve = st.tracker;
         const preEnd = st.phase === "FULL_TIME";
@@ -910,6 +938,17 @@ window.BotonGame = window.BotonGame || {};
           });
         } else {
           BG.Rules.resolveCompletedShot(st);
+          if (st.mode === "online" && st.onlineRoom && BG.Online) {
+            if (trackerBeforeResolve && trackerBeforeResolve.shooterTeam === st.onlineRoom.seat) {
+              if (typeof BG.Online.sendShotResult === "function") BG.Online.sendShotResult(st);
+              lastRemoteActionTs = Date.now();
+            } else if (pendingRemoteShotResult && typeof BG.Online.applyFullStateSnapshot === "function") {
+              const snapRes = pendingRemoteShotResult;
+              pendingRemoteShotResult = null;
+              BG.Online.applyFullStateSnapshot(st, snapRes);
+              forceRenderNextFrame = true;
+            }
+          }
           if (st.challenge && BG.Challenges) {
             BG.Challenges.onShotResolved(st, trackerBeforeResolve, st.lastShotOutcome);
           } else if (!preEnd && st.phase === "FULL_TIME") {
@@ -937,9 +976,20 @@ window.BotonGame = window.BotonGame || {};
           }
         }
         if (BG.Replays) BG.Replays.finishRecording(st, st.lastShotOutcome);
+        drainOnlineRemoteQueue();
         syncHud();
       }
       return;
+    }
+
+    // Watchdog anti-traba Online: si esperamos al rival y ya pasaron >18s o el timer local llegó a 0, forzar sync
+    if (st.mode === "online" && st.onlineRoom && BG.Online && !BG.Online.isMyTurn(st) && st.phase !== "FULL_TIME" && !st.onlineOpponentDisconnected) {
+      const nowMs = Date.now();
+      const timerAtZero = (BG.Rules.isSetupPhase(st.phase) && st.setupTimerSec <= 0) || (st.phase === "PLAYING" && st.shotTimerSec <= 0);
+      if ((timerAtZero || (nowMs - lastRemoteActionTs > 18000)) && (nowMs - lastRemotePollNudgeTs > 2500)) {
+        lastRemotePollNudgeTs = nowMs;
+        if (typeof BG.Online.forcePollNow === "function") BG.Online.forcePollNow();
+      }
     }
 
     physicsAccum = 0;
@@ -2273,10 +2323,11 @@ window.BotonGame = window.BotonGame || {};
       syncHud();
       return;
     }
+    BG.Rules.confirmCurrentSetupPhase(matchState);
     if (matchState.mode === "online" && BG.Online) {
       BG.Online.sendConfirmPhase(matchState);
+      lastRemoteActionTs = Date.now();
     }
-    BG.Rules.confirmCurrentSetupPhase(matchState);
     syncHud();
   }
 
@@ -4755,6 +4806,7 @@ window.BotonGame = window.BotonGame || {};
         seat: sess.seat,
         playerToken: sess.playerToken,
         mode: room.mode || "casual",
+        themeId: room.themeId || "clasica",
         seriesBestOf: room.seriesBestOf || 1,
         seriesScore: room.seriesScore || [0, 0],
         seriesGameNum: room.seriesGameNum || 1,
@@ -4881,24 +4933,56 @@ window.BotonGame = window.BotonGame || {};
     }
   }
 
-  function handleRemoteOnlineAction(act) {
+  function handleRemoteOnlineAction(act, fromQueue) {
     if (!matchState || !act) return;
     const st = matchState;
     const p = act.payload || {};
+    lastRemoteActionTs = Date.now();
+
+    if (act.type === "shot_result") {
+      if (!p.fullState) return;
+      if (st.phase === "RESOLVING" && !fromQueue) {
+        pendingRemoteShotResult = p.fullState;
+        return;
+      }
+      if (BG.Online && typeof BG.Online.applyFullStateSnapshot === "function") {
+        BG.Online.applyFullStateSnapshot(st, p.fullState);
+        forceRenderNextFrame = true;
+        syncHud();
+      }
+      return;
+    }
+
+    if (!fromQueue && st.phase === "RESOLVING" && ["shot", "confirm_phase", "turn_timeout", "toss_choice", "substitution"].includes(act.type)) {
+      onlineRemoteQueue.push(act);
+      return;
+    }
+
     if (act.type === "toss_choice") {
       BG.Rules.handleTossChoice(st, p.choiceType, p.value);
       syncHud();
     } else if (act.type === "confirm_phase") {
-      if (BG.Online && p.snapshot) BG.Online.applyPositionsSnapshot(st, p.snapshot);
-      BG.Rules.confirmCurrentSetupPhase(st);
+      if (BG.Online && p.fullState && typeof BG.Online.applyFullStateSnapshot === "function") {
+        BG.Online.applyFullStateSnapshot(st, p.fullState);
+      } else {
+        if (BG.Online && p.snapshot) BG.Online.applyPositionsSnapshot(st, p.snapshot);
+        BG.Rules.confirmCurrentSetupPhase(st);
+      }
+      forceRenderNextFrame = true;
       syncHud();
     } else if (act.type === "shot") {
       if (BG.Online && p.snapshotBefore) BG.Online.applyPositionsSnapshot(st, p.snapshotBefore);
+      if (typeof p.shotCount === "number" && p.shotCount > 0) st.shotCount = p.shotCount - 1;
       BG.Rules.executeShot(st, p.btnId, p.dirX, p.dirY, p.power01, 0);
       syncHud();
     } else if (act.type === "turn_timeout") {
-      if (BG.Online && p.snapshot) BG.Online.applyPositionsSnapshot(st, p.snapshot);
-      if (BG.Rules.handleShotTimeout) BG.Rules.handleShotTimeout(st);
+      if (BG.Online && p.fullState && typeof BG.Online.applyFullStateSnapshot === "function") {
+        BG.Online.applyFullStateSnapshot(st, p.fullState);
+      } else {
+        if (BG.Online && p.snapshot) BG.Online.applyPositionsSnapshot(st, p.snapshot);
+        if (BG.Rules.handleShotTimeout) BG.Rules.handleShotTimeout(st);
+      }
+      forceRenderNextFrame = true;
       syncHud();
     } else if (act.type === "substitution") {
       BG.Rules.makeSubstitution(st, p.teamIdx, p.outBtnId, -1, p.incomingPlayer);
@@ -7203,6 +7287,13 @@ window.BotonGame = window.BotonGame || {};
         const actionBtn = isTarget
           ? `<button type="button" class="btn btn-primary btn-xs lp-act-btn" onclick="event.stopPropagation();BotonGame.UI.lineupClickSlot(${sIdx})" title="${escapeHtml(tr("Intercambiar con la selección"))}">⇄ ${escapeHtml(tr("Cambiar"))}</button>`
           : `<button type="button" class="btn btn-outline btn-xs lp-act-btn" onclick="event.stopPropagation();BotonGame.UI.lineupVacateSlot(${sIdx})" title="Enviar al banco y dejar este puesto libre">⬇️</button>`;
+        const natCode = p.naturalPos || BG.Attributes.normalizePos(p.pos);
+        const natAff = BG.Attributes.posAffinityScore ? BG.Attributes.posAffinityScore(natCode, desc.shortRole) : 100;
+        const natBadge = natAff >= 100
+          ? `<span class="nat-pos-tag is-match" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natCode)}">✓ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`
+          : natAff >= 68
+            ? `<span class="nat-pos-tag is-compat" title="${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natCode)}">~ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`
+            : `<span class="nat-pos-tag is-oop" title="${escapeHtml(tr("Fuera de puesto"))} (${escapeHtml(tr("Pos. natural"))}: ${escapeHtml(natCode)})">⚠ ${escapeHtml(tr("Nat."))}: ${escapeHtml(natCode)}</span>`;
         return `<div class="lp-row ${lineCls} ${isSel ? "is-selected" : ""} ${isTarget ? "is-swap-target" : ""}"
           data-lp-row="${sIdx}"
           draggable="true"
@@ -7216,7 +7307,7 @@ window.BotonGame = window.BotonGame || {};
           <span class="lp-num">#${escapeHtml(p.number)}</span>
           <div class="lp-name-cell">
             <strong>${escapeHtml(p.name)}</strong>
-            <small>${escapeHtml(tr(p.pos))}</small>
+            <small>${natBadge}</small>
           </div>
           <div class="lp-attrs-cell">${escapeHtml(formatTopPosAttrs(p, desc.shortRole))}</div>
           <span class="club-rating-badge lp-ovr-pill ${tierCls}">${ovrInt}</span>
@@ -7241,6 +7332,11 @@ window.BotonGame = window.BotonGame || {};
             ? `⬆️ ${slotDescs[firstEmpty].shortRole}`
             : `⇄ ${tr("Elegir")}`;
       const btnCls = isBenchSel ? "btn-warning" : (ed.selectedSlot !== null || firstEmpty >= 0 ? "btn-primary" : "btn-outline");
+      const bNatCode = p.naturalPos || BG.Attributes.normalizePos(p.pos);
+      const bSlotAff = ed.selectedSlot !== null && BG.Attributes.posAffinityScore
+        ? BG.Attributes.posAffinityScore(bNatCode, slotDescs[ed.selectedSlot].shortRole)
+        : 0;
+      const bNatBadge = `<span class="nat-pos-tag ${bSlotAff >= 80 ? "is-match" : "is-compat"}">${bSlotAff >= 80 ? "✓ " : ""}${escapeHtml(tr("Nat."))}: ${escapeHtml(bNatCode)}</span>`;
       return `<div class="lp-row ${isReserve ? "is-reserve" : "is-bench"} ${lineCls} ${isBenchSel ? "is-selected" : ""} ${hasAnySelection && !isBenchSel ? "is-swap-target" : ""}"
         draggable="true"
         ondragstart="BotonGame.UI.lineupDragStart(event, 'bench', ${pIdx})"
@@ -7251,7 +7347,7 @@ window.BotonGame = window.BotonGame || {};
         <span class="lp-num">#${escapeHtml(p.number)}</span>
         <div class="lp-name-cell">
           <strong>${escapeHtml(p.name)}</strong>
-          <small>${escapeHtml(tr(p.pos))}</small>
+          <small>${bNatBadge}</small>
         </div>
         <div class="lp-attrs-cell">${escapeHtml(formatTopPosAttrs(p, targetPosLbl))}</div>
         <span class="club-rating-badge lp-ovr-pill ${tierCls}">${ovrInt}</span>
@@ -7302,7 +7398,7 @@ window.BotonGame = window.BotonGame || {};
       footEl.innerHTML = `
         <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.lineupSortByNaturalPos()" title="Acomodar automáticamente los 10 titulares de campo en sus puestos naturales">✨ Ordenar por posición</button>
-          <button type="button" class="btn btn-outline btn-xs" onclick="BotonGame.UI.lineupAutoPick()">↺ Auto (Mejores 11)</button>
+          <button type="button" class="btn btn-primary btn-xs" onclick="BotonGame.UI.lineupAutoPick()">⚡ ${escapeHtml(tr("Mejor 11 (OVR actual)"))}</button>
           ${hasDef ? `<button type="button" class="btn btn-outline btn-xs" style="color:#fca5a5;border-color:rgba(248,113,113,0.45);" onclick="BotonGame.UI.lineupClearDefault()">🗑️ Quitar Predeterminado</button>` : ""}
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
@@ -7587,16 +7683,24 @@ window.BotonGame = window.BotonGame || {};
   }
 
   function lineupAutoPick() {
-    if (!lineupEditor) return;
-    const prevSaved = BG.Attributes.loadDefaultLineup(lineupEditor.teamName);
-    if (prevSaved) BG.Attributes.clearDefaultLineup(lineupEditor.teamName);
+    if (!lineupEditor || !BG.Attributes) return;
     const suspNames = Array.isArray(lineupEditor.suspendedObjs) ? lineupEditor.suspendedObjs.map((s) => s.player) : [];
-    const autoRoster = BG.Attributes.buildMatchRoster(lineupEditor.teamName, lineupEditor.rawPlayers, null, suspNames, lineupEditor.formationName);
-    if (prevSaved) BG.Attributes.saveDefaultLineup(lineupEditor.teamName, prevSaved);
-    lineupEditor.allPlayers = [...autoRoster.starters, ...autoRoster.bench];
-    lineupEditor.slots = autoRoster.starters.map((p) => (p ? p.playerKey : null));
-    while (lineupEditor.slots.length < 11) lineupEditor.slots.push(null);
+    const formName = lineupEditor.formationName || "4.3.3 Saque inicial";
+    let res = null;
+    if (typeof BG.Attributes.computeBestXIByCurrentOvr === "function") {
+      res = BG.Attributes.computeBestXIByCurrentOvr(lineupEditor.allPlayers, formName, suspNames);
+    }
+    if (res && Array.isArray(res.starters) && res.starters.filter(Boolean).length === 11) {
+      lineupEditor.slots = res.starters.map((p) => (p ? p.playerKey : null));
+      lineupEditor.benchKeys = (res.bench || []).slice(0, 7).map((p) => p.playerKey);
+      lineupEditor.allPlayers = [...res.starters, ...(res.bench || []), ...(res.reserves || [])].filter(Boolean);
+      const trB = (s) => (window.BotonI18n && typeof window.BotonI18n.tr === "function" ? window.BotonI18n.tr(s) : s);
+      if (typeof window.showToast === "function") {
+        window.showToast(`⚡ ${trB("Mejor 11 armado")} (${trB(formName)} • OVR ${res.avgOvr})`, "success");
+      }
+    }
     lineupEditor.selectedSlot = null;
+    lineupEditor.selectedBenchKey = null;
     renderLineupModal();
   }
 
