@@ -527,7 +527,7 @@
     DFC: "Defensa",
     LT: "Lateral",
     MC: "Volante",
-    ARM: "Enganche",
+    ARM: "Volante",
     EXT: "Extremo",
     DL: "Delantero",
   };
@@ -559,31 +559,23 @@
   }
 
   function buildBalancedPositionPlan(rng) {
-    const midVariants = [
-      ["Volante", "Volante", "Enganche"],
-      ["Volante", "Enganche", "Volante"],
-      ["Volante", "Volante", "Volante"],
-      ["Volante", "Enganche", "Enganche"],
-    ];
-    const fwdVariants = [
-      ["Extremo", "Extremo", "Delantero"],
-      ["Extremo", "Delantero", "Delantero"],
-    ];
-    const midXI = midVariants[Math.floor(rng() * midVariants.length)];
-    const fwdXI = fwdVariants[Math.floor(rng() * fwdVariants.length)];
+    const fwdXI = rng() < 0.7
+      ? ["Extremo", "Extremo", "Delantero"]
+      : ["Extremo", "Delantero", "Delantero"];
     const defXI = ["Defensa", "Defensa", "Lateral", "Lateral"];
+    const midXI = ["Volante", "Volante", "Volante"];
     const bench = [
       "Arquero",
       "Defensa",
       "Lateral",
       "Volante",
-      rng() < 0.6 ? "Enganche" : "Volante",
+      "Volante",
       "Extremo",
       "Delantero",
     ];
     const reserves = [
       rng() < 0.55 ? "Defensa" : "Lateral",
-      rng() < 0.55 ? "Volante" : "Enganche",
+      "Volante",
       rng() < 0.5 ? "Extremo" : "Delantero",
     ];
     return ["Arquero"].concat(defXI, midXI, fwdXI, bench, reserves);
@@ -686,13 +678,13 @@
     const attrMod = window.BotonGame && window.BotonGame.Attributes;
     if (!attrMod || typeof attrMod.normalizePos !== "function") return false;
 
-    const counts = { GK: 0, DFC: 0, LT: 0, MC: 0, ARM: 0, EXT: 0, DL: 0 };
+    const counts = { GK: 0, DFC: 0, LT: 0, MC: 0, EXT: 0, DL: 0 };
     players.forEach((p) => {
       const c = attrMod.normalizePos(p.posicion_natural || p.posicion_actual || "MC");
       counts[c] = (counts[c] || 0) + 1;
     });
-    const maxOutfield = Math.max(counts.DFC, counts.LT, counts.MC, counts.ARM, counts.EXT, counts.DL);
-    const isSkewed = maxOutfield >= 6 || (counts.MC + counts.ARM === 0) || counts.DFC < 2 || counts.LT < 2 || counts.DL < 1;
+    const maxOutfield = Math.max(counts.DFC, counts.LT, counts.MC, counts.EXT, counts.DL);
+    const isSkewed = maxOutfield >= 7 || counts.MC < 2 || counts.DFC < 2 || counts.LT < 2 || counts.DL < 1;
     if (!isSkewed) {
       club.posBalanceVer = 2;
       return true;
@@ -700,9 +692,9 @@
 
     const totalN = players.length;
     const quotas = totalN >= 21
-      ? { GK: 2, DFC: 4, LT: 3, MC: 4, ARM: 2, EXT: 3, DL: totalN - 18 }
-      : { GK: 2, DFC: 3, LT: 2, MC: 2, ARM: 1, EXT: 2, DL: Math.max(1, totalN - 12) };
-    const used = { GK: 0, DFC: 0, LT: 0, MC: 0, ARM: 0, EXT: 0, DL: 0 };
+      ? { GK: 2, DFC: 4, LT: 3, MC: 6, EXT: 3, DL: totalN - 18 }
+      : { GK: 2, DFC: 3, LT: 2, MC: 3, EXT: 2, DL: Math.max(1, totalN - 12) };
+    const used = { GK: 0, DFC: 0, LT: 0, MC: 0, EXT: 0, DL: 0 };
     const assigned = new Array(totalN).fill(null);
     const prevCodes = players.map((p) => attrMod.normalizePos(p.posicion_natural || p.posicion_actual || "MC"));
 
@@ -711,8 +703,7 @@
       if (/arquero|golero/i.test(s)) return "GK";
       if (/defens|central/i.test(s)) return "DFC";
       if (/lateral/i.test(s)) return "LT";
-      if (/enganche/i.test(s)) return "ARM";
-      if (/volante|medio/i.test(s)) return "MC";
+      if (/enganche|volante|medio/i.test(s)) return "MC";
       if (/extremo/i.test(s)) return "EXT";
       if (/delantero/i.test(s)) return "DL";
       return null;
@@ -722,8 +713,7 @@
       if (n === "1" || n === "12") return "GK";
       if (n === "2" || n === "6" || n === "13" || n === "19") return "DFC";
       if (n === "3" || n === "4" || n === "14") return "LT";
-      if (n === "5" || n === "8" || n === "15" || n === "16" || n === "20") return "MC";
-      if (n === "10") return "ARM";
+      if (n === "5" || n === "8" || n === "10" || n === "15" || n === "16" || n === "20") return "MC";
       if (n === "7" || n === "11" || n === "17") return "EXT";
       if (n === "9" || n === "18" || n === "21") return "DL";
       return null;
@@ -754,7 +744,7 @@
         assigned[i] = nHint; used[nHint]++;
       }
     }
-    const orderCodes = ["DFC", "LT", "MC", "ARM", "DL", "EXT", "GK"];
+    const orderCodes = ["DFC", "LT", "MC", "DL", "EXT", "GK"];
     for (const i of shuffledRem) {
       if (assigned[i]) continue;
       let pick = "MC";
@@ -1224,6 +1214,14 @@
       if (ensurePlayerPhysicalAttrs(p)) mutated = true;
       if (!p.posicion_natural) {
         p.posicion_natural = inferNaturalPosition(p);
+        mutated = true;
+      }
+      if (/^(enganche|arm|playmaker|am)$/i.test(String(p.posicion_natural || "").trim())) {
+        p.posicion_natural = "Volante";
+        mutated = true;
+      }
+      if (/^(enganche|arm|playmaker|am)$/i.test(String(p.posicion_actual || "").trim())) {
+        p.posicion_actual = "Volante";
         mutated = true;
       }
     });
@@ -4196,7 +4194,7 @@
           type: (typeEl && typeEl.value) || "General",
           message: msg,
           contact: String((contactEl && contactEl.value) || "").trim(),
-          version: "1.26.2",
+          version: "1.26.3",
           lang: window.BotonI18n ? window.BotonI18n.getLang() : "es",
           screen: `${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
           userAgent: navigator.userAgent,

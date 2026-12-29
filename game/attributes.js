@@ -34,7 +34,7 @@ window.BotonGame = window.BotonGame || {};
     if (p === "DFC" || p.includes("DEF") || p === "DC" || p === "CEN") return "DFC";
     if (p === "LT" || p.includes("LAT")) return "LT";
     if (p === "MC" || p.includes("MED") || p.includes("VOL")) return "MC";
-    if (p === "ARM" || p.includes("ENG") || p.includes("MP")) return "ARM";
+    if (p === "ARM" || p.includes("ENG") || p.includes("MP")) return "MC";
     if (p === "EXT" || p.includes("EXTR") || p.includes("PUNTERO") || p.includes("WING")) return "EXT";
     if (p === "DL" || p.includes("DEL") || p.includes("ATA") || p.includes("PUNTA") || p === "CF" || p === "ST") return "DL";
     return "MC";
@@ -249,7 +249,7 @@ window.BotonGame = window.BotonGame || {};
     GK:  { diametro: [17, 20, 0.70], altura: [17, 20, 0.65], peso: [13, 17, 0.30], angulo_borde: [1, 1, 1.00] },
     DFC: { diametro: [14, 18, 0.50], altura: [14, 18, 0.50], peso: [14, 18, 0.45], angulo_borde: [10, 14, 0.35] },
     LT:  { diametro: [12, 16, 0.35], altura: [10, 14, 0.30], peso: [10, 14, 0.30], angulo_borde: [9, 11, 0.35] },
-    MC:  { diametro: [12, 16, 0.35], altura: [11, 15, 0.30], peso: [12, 16, 0.30], angulo_borde: [12, 16, 0.35] },
+    MC:  { diametro: [11, 16, 0.35], altura: [10, 15, 0.30], peso: [10, 16, 0.30], angulo_borde: [11, 16, 0.35] },
     ARM: { diametro: [10, 14, 0.35], altura: [10, 14, 0.30], peso: [9, 13, 0.35],  angulo_borde: [10, 15, 0.35] },
     EXT: { diametro: [10, 14, 0.35], altura: [9, 13, 0.30],  peso: [8, 12, 0.35],  angulo_borde: [12, 16, 0.35] },
     DL:  { diametro: [11, 15, 0.30], altura: [13, 17, 0.40], peso: [16, 20, 0.55], angulo_borde: [4, 8, 0.50] },
@@ -703,7 +703,7 @@ window.BotonGame = window.BotonGame || {};
       const relX = (Number(s.fx) || 0.3) / maxFx;
       const fy = Number(s.fy) || 0.5;
       if (relX < 0.36) return (fy < 0.24 || fy > 0.76) ? "LT" : "DFC";
-      if (relX < 0.72) return (fy >= 0.4 && fy <= 0.6 && relX > 0.52) ? "ARM" : "MC";
+      if (relX < 0.72) return "MC";
       return (fy >= 0.38 && fy <= 0.62) ? "DL" : "EXT";
     };
 
@@ -981,7 +981,7 @@ window.BotonGame = window.BotonGame || {};
     const totalSuspendedCount = suspSet.size;
     const targetBenchMin = Math.min(MAX_MATCH_BENCH, Math.max(0, fullSquadSize - 11 - totalSuspendedCount));
 
-    const benchFillRoles = ["GK", "DFC", "LT", "MC", "ARM", "EXT", "EXT"];
+    const benchFillRoles = ["GK", "DFC", "LT", "MC", "MC", "EXT", "DL"];
     let fictionalBenchCount = 0;
     let safetyGuard = 0;
     while (bench.length < targetBenchMin && safetyGuard < 30) {
@@ -1278,14 +1278,14 @@ window.BotonGame = window.BotonGame || {};
   }
 
   const POS_SHORT_I18N = {
-    es: { GK: "ARQ", DFC: "DFC", LT: "LAT", MC: "MC", ARM: "ENG", EXT: "EXT", DL: "DEL" },
-    en: { GK: "GK",  DFC: "CB",  LT: "FB",  MC: "CM", ARM: "AM",  EXT: "WG",  DL: "ST"  },
-    pt: { GK: "GOL", DFC: "ZAG", LT: "LAT", MC: "MC", ARM: "MEI", EXT: "PON", DL: "ATA" },
+    es: { GK: "ARQ", DFC: "DFC", LT: "LAT", MC: "MC", ARM: "MC", EXT: "EXT", DL: "DEL" },
+    en: { GK: "GK",  DFC: "CB",  LT: "FB",  MC: "CM", ARM: "CM", EXT: "WG",  DL: "ST"  },
+    pt: { GK: "GOL", DFC: "ZAG", LT: "LAT", MC: "MC", ARM: "MC", EXT: "PON", DL: "ATA" },
   };
   const POS_NAME_I18N = {
-    es: { GK: "Arquero", DFC: "Def. Central", LT: "Lateral", MC: "Volante", ARM: "Enganche", EXT: "Extremo", DL: "Delantero" },
-    en: { GK: "Goalkeeper", DFC: "Center-Back", LT: "Full-Back", MC: "Midfielder", ARM: "Playmaker", EXT: "Winger", DL: "Striker" },
-    pt: { GK: "Goleiro", DFC: "Zagueiro", LT: "Lateral", MC: "Meio-Campista", ARM: "Meia", EXT: "Ponta", DL: "Atacante" },
+    es: { GK: "Arquero", DFC: "Def. Central", LT: "Lateral", MC: "Volante", ARM: "Volante", EXT: "Extremo", DL: "Delantero" },
+    en: { GK: "Goalkeeper", DFC: "Center-Back", LT: "Full-Back", MC: "Midfielder", ARM: "Midfielder", EXT: "Winger", DL: "Striker" },
+    pt: { GK: "Goleiro", DFC: "Zagueiro", LT: "Lateral", MC: "Meio-Campista", ARM: "Meio-Campista", EXT: "Ponta", DL: "Atacante" },
   };
   const ZONE_SHORT_I18N = {
     es: { Arr: "Arr", Abj: "Abj", Cen: "Cen" },

@@ -3310,7 +3310,7 @@ window.BotonGame = window.BotonGame || {};
       const p = String(b.pos || "").toUpperCase();
       if (p.includes("DFC") || p.includes("DEF")) return "DFC";
       if (p.includes("LT") || p.includes("LAT")) return "LT";
-      if (p.includes("ARM") || p.includes("ENG")) return "ARM";
+      if (p.includes("ARM") || p.includes("ENG")) return "MC";
       if (p.includes("EXT") || p.includes("PUN")) return "EXT";
       if (p.includes("DL") || p.includes("DEL")) return "DL";
       return "MC";
