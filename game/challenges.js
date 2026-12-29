@@ -687,12 +687,12 @@ window.BotonGame = window.BotonGame || {};
         const wall = t1.field.slice(0, 3);
         const gk = t1.gk;
         parkUnusedButtons(st, [sh.id, gk.id, ...wall.map((b) => b.id)]);
-        placeBall(st, 129, 57);
-        setBtn(sh, 124.2, 58.6, { angulo_borde: 1, dureza: 18, limado: 19, pulido: 18 });
-        setBtn(wall[0], 141, 49.5);
-        setBtn(wall[1], 141, 54.0);
-        setBtn(wall[2], 141, 58.5);
-        setBtn(gk, 164.2, 46.8);
+        placeBall(st, 133, 54);
+        setBtn(sh, 128.2, 55.2, { angulo_borde: 1, dureza: 18, limado: 19, pulido: 18 });
+        setBtn(wall[0], 145, 56.2, { diametro: 12 });
+        setBtn(wall[1], 145, 61.0, { diametro: 12 });
+        setBtn(wall[2], 145, 65.8, { diametro: 12 });
+        setBtn(gk, 164.2, 50.4, { diametro: 15 });
         st.selectedButtonId = sh.id;
       },
     },
